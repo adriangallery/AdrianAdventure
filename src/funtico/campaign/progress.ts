@@ -11,8 +11,8 @@
 
 export const CAMPAIGN_PREFIX = 'adrian_adventure_funtico_campaign_';
 export const CASE_COUNT = 5;
-/** Expedientes jugables en este MVP (el resto, «COMING SOON»). */
-export const PLAYABLE_CASES: readonly number[] = [1, 2];
+/** Expedientes jugables (F3.5: la aventura completa; el 5 incluye el epílogo). Fuera de esta lista, «COMING SOON». */
+export const PLAYABLE_CASES: readonly number[] = [1, 2, 3, 4, 5];
 
 export interface KV {
   getItem(key: string): string | null;

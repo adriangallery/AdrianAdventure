@@ -712,3 +712,60 @@ jobs:
           name: funtico-campaign-gif
           path: funtico-campaign-gif/
           if-no-files-found: ignore
+
+  # F3.5: capítulos 2–5 (+ epílogo en el 5) de Campaign, un job por expediente en paralelo (el funtico-campaign ya
+  # tarda ~24 min). `states`: los estados canónicos 2–5 al día (ruta crítica de un tirón, --check). 2..5: desde el
+  # mapa, el expediente con la ruta crítica hasta el resultado (métricas, estrellas, abre el siguiente, el estado al
+  # cerrar = canónico del siguiente). Orientaciones: 2 en 1280x720, 3 y 5 en 390x844, 4 en 844x390.
+  funtico-campaign-chapters:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [states, '2', '3', '4', '5']
+    name: funtico-campaign-chapters (${{ matrix.case }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Funtico
+        run: |
+          npx vite build --mode funtico
+          cp -r assets dist-funtico/
+
+      - name: Servir el build Funtico
+        run: |
+          npx vite preview --mode funtico --host 127.0.0.1 --port 4175 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4175/campaign.html >/dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      - name: Estados canónicos 2–5 al día (--check)
+        if: ${{ matrix.case == 'states' }}
+        run: node scripts/funtico/build-campaign-states.mjs --check
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          CAMPAIGN_STATES_OUT: campaign-chapter-e2e/states
+
+      - name: Expediente ${{ matrix.case }} de punta a punta
+        if: ${{ matrix.case != 'states' }}
+        run: npm run test:funtico:campaign-chapter
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          CHAPTER: ${{ matrix.case }}
+          CAMPAIGN_E2E_OUT: campaign-chapter-e2e/ch${{ matrix.case }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-campaign-chapter-${{ matrix.case }}
+          if-no-files-found: ignore
+          path: campaign-chapter-e2e/

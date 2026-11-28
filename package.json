@@ -27,6 +27,8 @@
     "test:funtico:lobby-e2e": "node scripts/funtico/lobby-e2e.mjs",
     "test:funtico:campaign-flow": "node scripts/funtico/campaign-e2e.mjs",
     "test:funtico:resume": "node scripts/funtico/resume-e2e.mjs",
+    "test:funtico:campaign-chapter": "node scripts/funtico/campaign-chapter-e2e.mjs",
+    "funtico:campaign-states": "node scripts/funtico/build-campaign-states.mjs",
     "test:funtico:layout-e2e": "node scripts/funtico/campaign-layout-e2e.mjs",
     "test:funtico:audio-e2e": "node scripts/funtico/campaign-audio-e2e.mjs",
     "test:funtico:campaign-gif": "bash scripts/funtico/campaign-gif.sh",
