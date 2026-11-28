@@ -36,6 +36,12 @@
         "w": 5,
         "h": 26.2
       },
+      "hotspotBounds": {
+        "x": 31.6,
+        "y": 54.1,
+        "w": 5,
+        "h": 26.2
+      },
       "look": [
         "A solid wooden door with a keypad and a tiny speaker grille. Somebody put a lot of trust in that grille."
       ],
@@ -58,6 +64,12 @@
       "hotspot": "hs_porch_light",
       "name": "Porch Light",
       "bounds": {
+        "x": 34.06,
+        "y": 43.15,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 34.5,
         "y": 45.4,
         "w": 3,
@@ -83,6 +95,12 @@
       "hotspot": "hs_main_window",
       "name": "Main Window",
       "bounds": {
+        "x": 25.11,
+        "y": 51,
+        "w": 3.88,
+        "h": 21
+      },
+      "hotspotBounds": {
         "x": 25.6,
         "y": 51,
         "w": 2.9,
@@ -111,6 +129,12 @@
       "hotspot": "hs_left_window",
       "name": "Side Window",
       "bounds": {
+        "x": 15.46,
+        "y": 53.1,
+        "w": 3.88,
+        "h": 18.3
+      },
+      "hotspotBounds": {
         "x": 16.1,
         "y": 53.1,
         "w": 2.6,
@@ -144,6 +168,12 @@
         "w": 5.3,
         "h": 33.9
       },
+      "hotspotBounds": {
+        "x": 41.9,
+        "y": 0.2,
+        "w": 5.3,
+        "h": 33.9
+      },
       "look": [
         "Magpies nesting in the drainpipe, way too high to reach. They steal anything shiny."
       ],
@@ -166,6 +196,12 @@
       "hotspot": "hs_mailbox",
       "name": "Mailbox",
       "bounds": {
+        "x": 58.71,
+        "y": 67,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 58.8,
         "y": 67.6,
         "w": 3.7,
@@ -196,6 +232,12 @@
         "w": 11.1,
         "h": 23.5
       },
+      "hotspotBounds": {
+        "x": 13.2,
+        "y": 74.1,
+        "w": 11.1,
+        "h": 23.5
+      },
       "look": [
         "Overgrown bushes. Adrian gardens like he answers email."
       ],
@@ -216,6 +258,12 @@
       "hotspot": "hs_doormat",
       "name": "Doormat",
       "bounds": {
+        "x": 31.9,
+        "y": 78,
+        "w": 7.7,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 31.9,
         "y": 81.6,
         "w": 7.7,
@@ -244,6 +292,12 @@
       "name": "Sidewalk",
       "bounds": {
         "x": 43.9,
+        "y": 84.35,
+        "w": 9.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 43.9,
         "y": 88.1,
         "w": 9.5,
         "h": 5
@@ -270,6 +324,12 @@
       "hotspot": "hs_power_pole",
       "name": "Power Pole",
       "bounds": {
+        "x": 55.26,
+        "y": 6.9,
+        "w": 3.88,
+        "h": 60
+      },
+      "hotspotBounds": {
         "x": 55.7,
         "y": 6.9,
         "w": 3,
@@ -300,6 +360,12 @@
         "w": 8.2,
         "h": 55
       },
+      "hotspotBounds": {
+        "x": 91.6,
+        "y": 17.4,
+        "w": 8.2,
+        "h": 55
+      },
       "look": [
         "Dense trees. Very dark between them. Good place to hide. ...If you were hiding."
       ],
@@ -320,6 +386,12 @@
       "hotspot": "hs_roof",
       "name": "Roof",
       "bounds": {
+        "x": 31.5,
+        "y": 0,
+        "w": 10,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 31.5,
         "y": 0,
         "w": 10,
@@ -350,6 +422,12 @@
         "w": 15,
         "h": 30
       },
+      "hotspotBounds": {
+        "x": 69.3,
+        "y": 57.4,
+        "w": 15,
+        "h": 30
+      },
       "look": [
         "Empty carport. The oil stains are three weeks old. So is the hurry."
       ],
@@ -370,6 +448,12 @@
       "hotspot": "hs_keypad",
       "name": "Keypad",
       "bounds": {
+        "x": 36.31,
+        "y": 59.35,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 37.3,
         "y": 61.1,
         "w": 1.9,
@@ -390,36 +474,17 @@
       "bucket": "hard"
     },
     {
-      "id": "outside:hs_sunset_sky",
-      "scene": "outside",
-      "hotspot": "hs_sunset_sky",
-      "name": "Sunset Sky",
-      "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 30,
-        "h": 10
-      },
-      "look": [
-        "A blazing pink and orange sunset. Lovely. I'm not seeing a chart in it. ...Okay, a small one."
-      ],
-      "phrase": "A blazing pink and orange sunset. Lovely. I'm not seeing a chart in it. ...Okay, a small one.",
-      "voice": {
-        "key": "player_a_blazing_pink_and_orange_sunset_32dbdba4",
-        "file": "assets/audio/voice/player_a_blazing_pink_and_orange_sunset_32dbdba4.mp3"
-      },
-      "nameLeak": true,
-      "size": 0.3109,
-      "effective": 0.3109,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
       "id": "outside:hs_fence",
       "scene": "outside",
       "hotspot": "hs_fence",
       "name": "Wooden Fence",
       "bounds": {
+        "x": 0,
+        "y": 45,
+        "w": 5,
+        "h": 30
+      },
+      "hotspotBounds": {
         "x": 0,
         "y": 45,
         "w": 5,
@@ -450,6 +515,12 @@
         "w": 18,
         "h": 20
       },
+      "hotspotBounds": {
+        "x": 21,
+        "y": 18,
+        "w": 18,
+        "h": 20
+      },
       "look": [
         "Four windows glow upstairs. Monitors, lots of them. Somebody worked late. For three weeks."
       ],
@@ -473,6 +544,12 @@
       "hotspot": "hs_stairs_up",
       "name": "Stairs to Upstairs",
       "bounds": {
+        "x": 66,
+        "y": 3,
+        "w": 14,
+        "h": 30
+      },
+      "hotspotBounds": {
         "x": 65.5,
         "y": 2.6,
         "w": 19.7,
@@ -498,6 +575,12 @@
       "hotspot": "hs_plant",
       "name": "Lobby Plant (Fernando)",
       "bounds": {
+        "x": 39.9,
+        "y": 44,
+        "w": 5,
+        "h": 20
+      },
+      "hotspotBounds": {
         "x": 39.9,
         "y": 44,
         "w": 5,
@@ -530,6 +613,12 @@
         "w": 6.2,
         "h": 68.2
       },
+      "hotspotBounds": {
+        "x": 90.5,
+        "y": 22.2,
+        "w": 6.2,
+        "h": 68.2
+      },
       "look": [
         "The front door, from the inside. DOORIS is quieter on this side. Probably still listening."
       ],
@@ -555,6 +644,12 @@
         "w": 4.8,
         "h": 36.1
       },
+      "hotspotBounds": {
+        "x": 53.3,
+        "y": 32.4,
+        "w": 4.8,
+        "h": 36.1
+      },
       "look": [
         "Adrian's wool coat, on the rack. Something card-shaped in the breast pocket."
       ],
@@ -575,6 +670,12 @@
       "hotspot": "hs_monitor_desk",
       "name": "Penny's Desk",
       "bounds": {
+        "x": 10,
+        "y": 19,
+        "w": 18,
+        "h": 30
+      },
+      "hotspotBounds": {
         "x": 3,
         "y": 22,
         "w": 33,
@@ -605,6 +706,12 @@
         "w": 6,
         "h": 15
       },
+      "hotspotBounds": {
+        "x": 47,
+        "y": 5,
+        "w": 6,
+        "h": 15
+      },
       "look": [
         "A vintage pendant lamp. It flickers every few seconds, like it's trying to tell me something. It isn't."
       ],
@@ -620,36 +727,17 @@
       "bucket": "medium"
     },
     {
-      "id": "lobby:hs_floor_tiles",
-      "scene": "lobby",
-      "hotspot": "hs_floor_tiles",
-      "name": "Checkered Floor",
-      "bounds": {
-        "x": 10,
-        "y": 84,
-        "w": 75,
-        "h": 10
-      },
-      "look": [
-        "Checkered tiles. Brown, tan, brown, tan. Somebody here really likes order. I bet it's Penny."
-      ],
-      "phrase": "Checkered tiles. Brown, tan, brown, tan. Somebody here really likes order. I bet it's Penny.",
-      "voice": {
-        "key": "player_checkered_tiles_brown_tan_brown_tan_32bd1cef",
-        "file": "assets/audio/voice/player_checkered_tiles_brown_tan_brown_tan_32bd1cef.mp3"
-      },
-      "nameLeak": true,
-      "size": 0.4916,
-      "effective": 0.4916,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
       "id": "lobby:hs_poster",
       "scene": "lobby",
       "hotspot": "hs_poster",
       "name": "Wall Poster",
       "bounds": {
+        "x": 46.7,
+        "y": 27,
+        "w": 4.3,
+        "h": 20.5
+      },
+      "hotspotBounds": {
         "x": 46.7,
         "y": 27,
         "w": 4.3,
@@ -677,6 +765,12 @@
       "hotspot": "hs_satellite_dish",
       "name": "Satellite Dish",
       "bounds": {
+        "x": 28.5,
+        "y": 1,
+        "w": 14,
+        "h": 40
+      },
+      "hotspotBounds": {
         "x": 27.5,
         "y": 0.5,
         "w": 16,
@@ -708,6 +802,12 @@
         "x": 17.8,
         "y": 19.5,
         "w": 9.7,
+        "h": 35
+      },
+      "hotspotBounds": {
+        "x": 17.8,
+        "y": 19.5,
+        "w": 9.7,
         "h": 59.5
       },
       "look": [
@@ -725,38 +825,17 @@
       "bucket": "easy"
     },
     {
-      "id": "rooftop:hs_night_sky",
-      "scene": "rooftop",
-      "hotspot": "hs_night_sky",
-      "name": "Night Sky",
-      "bounds": {
-        "x": 44,
-        "y": 0,
-        "w": 21,
-        "h": 22
-      },
-      "look": [
-        "Stars above, city lights below. Somewhere out there someone is buying a memecoin at 3 AM. Godspeed."
-      ],
-      "phrase": "Stars above, city lights below. Somewhere out there someone is buying a memecoin at 3 AM. Godspeed.",
-      "voice": {
-        "key": "player_stars_above_city_lights_below_somewhere_fb0c6102",
-        "file": "assets/audio/voice/player_stars_above_city_lights_below_somewhere_fb0c6102.mp3"
-      },
-      "nameLeak": false,
-      "size": 0.3858,
-      "effective": 0.2315,
-      "similar": [
-        "rooftop:hs_roof_access_panel"
-      ],
-      "bucket": "medium"
-    },
-    {
       "id": "rooftop:hs_weather_vane",
       "scene": "rooftop",
       "hotspot": "hs_weather_vane",
       "name": "Weather Vane",
       "bounds": {
+        "x": 66,
+        "y": 6,
+        "w": 12,
+        "h": 36
+      },
+      "hotspotBounds": {
         "x": 65.5,
         "y": 5.5,
         "w": 13,
@@ -785,6 +864,12 @@
       "hotspot": "hs_basement_light",
       "name": "Blinking Light Below",
       "bounds": {
+        "x": 77.86,
+        "y": 59.8,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 77.9,
         "y": 62.3,
         "w": 3.8,
@@ -811,6 +896,12 @@
       "hotspot": "hs_city_skyline",
       "name": "City Skyline",
       "bounds": {
+        "x": 0,
+        "y": 42,
+        "w": 17.5,
+        "h": 14
+      },
+      "hotspotBounds": {
         "x": 0,
         "y": 42,
         "w": 17.5,
@@ -843,6 +934,12 @@
         "w": 19,
         "h": 17
       },
+      "hotspotBounds": {
+        "x": 56.8,
+        "y": 63,
+        "w": 19,
+        "h": 17
+      },
       "look": [
         "Three locks: a card reader, a keyhole, and something mechanical underneath. Adrian trusts nobody.",
         "All three are shut. Obviously."
@@ -856,7 +953,6 @@
       "size": 0.3226,
       "effective": 0.1936,
       "similar": [
-        "rooftop:hs_night_sky",
         "rooftop:hs_lobbyhatch"
       ],
       "bucket": "medium"
@@ -867,6 +963,12 @@
       "hotspot": "hs_parapet",
       "name": "Roof Railing",
       "bounds": {
+        "x": 43.5,
+        "y": 48,
+        "w": 21.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
         "x": 43.5,
         "y": 50,
         "w": 21.5,
@@ -897,6 +999,12 @@
         "w": 6.5,
         "h": 58
       },
+      "hotspotBounds": {
+        "x": 90,
+        "y": 38,
+        "w": 6.5,
+        "h": 58
+      },
       "look": [
         "The door back to the trading floor. Warm light leaks out underneath. Inside sounds nice right now."
       ],
@@ -917,6 +1025,12 @@
       "hotspot": "hs_lobbyhatch",
       "name": "Lobby Hatch",
       "bounds": {
+        "x": 28.5,
+        "y": 63,
+        "w": 19.5,
+        "h": 15
+      },
+      "hotspotBounds": {
         "x": 28.5,
         "y": 63,
         "w": 19.5,
@@ -1063,5 +1177,5 @@
       }
     ]
   },
-  "hash": "b57a5e29d8fa4f6cbca49e40afe6363f538feeda0ac0bd0176b7dd80e6c4d6c9"
+  "hash": "d93febf969b306774014bda6a9cbe4c18cf8b5238b0f3fb290ffb5260a2ba3c0"
 }
