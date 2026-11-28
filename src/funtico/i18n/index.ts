@@ -1,0 +1,38 @@
+/**
+ * F5.1a: entrada de los idiomas para las escenas del build Funtico (solo lo importa código de src/funtico/**: el juego
+ * normal no lo ve). Instala los diccionarios, lee `?lang=` y carga la fuente japonesa cuando hace falta.
+ *
+ * Fuente: Press Start 2P (la del juego) cubre el latín con ñ, tildes, ¿ y ¡, pero no tiene kana ni kanji. Para `ja`
+ * se carga DotGothic16 (Fontworks, SIL Open Font License 1.1, i18n/fonts/DotGothic16-OFL.txt) con la API FontFace,
+ * solo si el idioma es japonés (2 MB: no se baja en EN/ES). Va importada con `?url`: Vite la emite como asset solo en
+ * el build funtico (no está en assets/, así que tampoco se copia al dist/ del juego normal).
+ */
+import en from './locales/en.json';
+import es from './locales/es.json';
+import ja from './locales/ja.json';
+import jaFontUrl from './fonts/DotGothic16-Regular.ttf?url';
+import { configureI18n, getLang, installDicts, langFromQuery, type Lang } from './core';
+
+export * from './core';
+
+installDicts({ en, es, ja });
+if (typeof location !== 'undefined') configureI18n({ query: langFromQuery(location.search) });
+
+const LATIN = '"Press Start 2P", monospace';
+const JA_FAMILY = 'DotGothic16';
+
+/** Familia de fuente para el texto del idioma actual. */
+export function fontStack(l: Lang = getLang()): string {
+  return l === 'ja' ? `"${JA_FAMILY}", ${LATIN}` : LATIN;
+}
+
+let jaLoad: Promise<void> | null = null;
+/** Carga la fuente del idioma si no es la del juego (hoy solo JA). Nunca falla: sin fuente, el navegador usa la suya. */
+export function ensureLangFont(l: Lang = getLang()): Promise<void> {
+  if (l !== 'ja' || typeof document === 'undefined' || typeof FontFace === 'undefined') return Promise.resolve();
+  if (!jaLoad) {
+    const face = new FontFace(JA_FAMILY, `url(${jaFontUrl})`);
+    jaLoad = face.load().then((f) => { document.fonts.add(f); }).catch(() => { jaLoad = null; });
+  }
+  return jaLoad;
+}

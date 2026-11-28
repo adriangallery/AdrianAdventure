@@ -3,6 +3,7 @@
  * local: carreras de Triage (history.ts: puntuación y fecha, la mejor marcada) y expedientes de Campaign
  * (campaign/progress.ts: estrellas, veces terminado y mejor tiempo).
  */
+import { t } from '../i18n';
 import Phaser from 'phaser';
 import { C, MIN_TEXT, textBound, txt, type UiBound } from '../ui';
 import { bestScore, loadTriageHistory, shortDate } from '../history';
@@ -54,10 +55,10 @@ export class MyResultsScene extends Screen {
   constructor() { super('MyResultsScene'); }
 
   create(): void {
-    this.tabs = new Tabs(this, 'tab', ['TRIAGE', 'CAMPAIGN'], (i) => { this.tab = i; this.fill(); }, this.tab);
+    this.tabs = new Tabs(this, 'tab', [t('mode.triage'), t('mode.campaign')], (i) => { this.tab = i; this.fill(); }, this.tab, ['triage', 'campaign']);
     this.list = new ScrollList(this, 76, 8);
     this.empty = txt(this, '', MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0);
-    this.setupScreen('results', 'MY RESULTS');
+    this.setupScreen('results', t('results.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, { tab: () => (this.tab ? 'campaign' : 'triage'), rows: () => this.list.rows.length });
     void loadUser(this).then((u) => { if (this.sys.isActive()) { this.userId = u.id; this.fill(); } });
@@ -73,16 +74,16 @@ export class MyResultsScene extends Screen {
       rows = runs.map((r, i) => {
         const isBest = !marked && r.score === best;
         if (isBest) marked = true;
-        return new ResultRow(this, `run-${i + 1}`, isBest ? 'TRIAGE  BEST' : 'TRIAGE', shortDate(r.at), 'SCORE', String(r.score), null, isBest);
+        return new ResultRow(this, `run-${i + 1}`, isBest ? t('results.best') : t('mode.triage'), shortDate(r.at), t('results.score'), String(r.score), null, isBest);
       });
-      this.empty.setText(rows.length ? '' : 'No runs yet.\nPick TRIAGE and PLAY!');
+      this.empty.setText(rows.length ? '' : t('results.empty'));
     } else {
       const p = loadProgress(localStorage, this.userId);
       for (let ch = 1; ch <= CASE_COUNT; ch++) {
         if (!PLAYABLE_CASES.includes(ch)) continue;
         const rec = caseRecord(p, ch);
-        const t = rec.bestTimeS === null ? '--:--' : `${Math.floor(rec.bestTimeS / 60)}:${String(Math.floor(rec.bestTimeS % 60)).padStart(2, '0')}`;
-        rows.push(new ResultRow(this, `case-${ch}`, `CASE ${ch}`, rec.completions ? `DONE x${rec.completions}  ${t}` : 'NOT SOLVED', '', '', rec.stars));
+        const tm = rec.bestTimeS === null ? '--:--' : `${Math.floor(rec.bestTimeS / 60)}:${String(Math.floor(rec.bestTimeS % 60)).padStart(2, '0')}`;
+        rows.push(new ResultRow(this, `case-${ch}`, t('results.case', { n: ch }), rec.completions ? t('results.doneTimes', { n: rec.completions, time: tm }) : t('results.notSolved'), '', '', rec.stars));
       }
       this.empty.setText('');
     }

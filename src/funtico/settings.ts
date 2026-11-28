@@ -7,7 +7,10 @@
 
 export const SETTINGS_KEY = 'adrian_adventure_funtico_settings';
 export type Lang = 'en' | 'es' | 'ja';
-/** Idiomas con textos ya hechos (ES/JA llegan en otro checkpoint: se enseñan como «soon»). */
+/**
+ * F5.1a: el idioma ya no vive aquí: lo lleva i18n/core.ts (clave `adrian_adventure_funtico_lang`, con detección del
+ * navegador y `?lang=`). Este campo se queda por compatibilidad con los ajustes guardados y no se usa.
+ */
 export const ACTIVE_LANGS: readonly Lang[] = ['en'];
 
 export interface Settings { v: 1; sfx: number; music: number; lang: Lang }

@@ -2,6 +2,7 @@
  * F1.5 (plan FUNTICO_ADVENTURE): «HOW TO PLAY» (pantalla «howto» del kit). Tres pasos deslizables por modo (arte arriba,
  * texto abajo, flechas y DONE). Se abre sola la primera vez que se entra al lobby (marca HOWTO_SEEN_KEY).
  */
+import { t } from '../i18n';
 import Phaser from 'phaser';
 import { Button, C, MIN_TEXT, textBound, txt, type UiBound } from '../ui';
 import { Screen } from './Screen';
@@ -12,14 +13,14 @@ export type HowMode = 'triage' | 'campaign';
 
 export const STEPS: Record<HowMode, Array<{ art: ArtId; title: string; body: string }>> = {
   triage: [
-    { art: 'triage', title: 'OBJECTIVE', body: 'Patients come in one by one. Treat each one before the shift clock runs out.' },
-    { art: 'triage2', title: 'SAMPLE / SYMPTOM', body: 'Read the card, then tap the right spot in the room. Drag to look around.' },
-    { art: 'triage3', title: 'RELAPSE', body: 'A patient is back! Pick the right cure from the options. Streaks score more.' },
+    { art: 'triage', title: 'howto.triage.1.title', body: 'howto.triage.1.body' },
+    { art: 'triage2', title: 'howto.triage.2.title', body: 'howto.triage.2.body' },
+    { art: 'triage3', title: 'howto.triage.3.title', body: 'howto.triage.3.body' },
   ],
   campaign: [
-    { art: 'campaign', title: 'VERBS', body: 'Tap something in the scene and choose a verb: look, use, talk, take.' },
-    { art: 'campaign2', title: 'INVENTORY', body: 'Slide up the drawer to see your items. Use them on the world.' },
-    { art: 'campaign3', title: 'STARS', body: 'Solve the case. Fewer hints and a fast time earn up to 3 stars.' },
+    { art: 'campaign', title: 'howto.campaign.1.title', body: 'howto.campaign.1.body' },
+    { art: 'campaign2', title: 'howto.campaign.2.title', body: 'howto.campaign.2.body' },
+    { art: 'campaign3', title: 'howto.campaign.3.title', body: 'howto.campaign.3.body' },
   ],
 };
 
@@ -62,7 +63,7 @@ export class HowToPlayScene extends Screen {
     this.dots = [0, 1, 2].map(() => this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
     this.prev = new IconButton(this, 'prev', 'left', () => this.go(-1));
     this.next = new IconButton(this, 'next', 'right', () => this.go(1));
-    this.done = new Button(this, 'done', 'DONE', () => this.goBack(), { fill: 0x2a2450 });
+    this.done = new Button(this, 'done', t('howto.done'), () => this.goBack(), { fill: 0x2a2450 });
     // Deslizar sobre el arte o el texto cambia de paso
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { this.swipeX = p.y < this.done.bg.y - 8 && p.y > this.artRect.y ? p.x : null; });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -71,7 +72,7 @@ export class HowToPlayScene extends Screen {
       this.swipeX = null;
       if (Math.abs(dx) > 40) this.go(dx < 0 ? 1 : -1);
     });
-    this.setupScreen('howto', 'HOW TO PLAY');
+    this.setupScreen('howto', t('howto.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, { step: () => this.step, mode: () => this.mode });
     this.show();
@@ -84,10 +85,10 @@ export class HowToPlayScene extends Screen {
 
   private show(): void {
     const s = STEPS[this.mode][this.step];
-    this.sub.setText(`${this.mode.toUpperCase()} - STEP ${this.step + 1} OF 3`);
+    this.sub.setText(t('howto.step', { mode: t(`mode.${this.mode}`), n: this.step + 1 }));
     this.art.setTexture(ART[s.art].key);
-    this.title.setText(s.title);
-    this.body.setText(s.body);
+    this.title.setText(t(s.title));
+    this.body.setText(t(s.body));
     this.dots.forEach((d, i) => d.setFillStyle(i === this.step ? C.yellowN : 0x5c587a));
     this.prev.setVisible(this.step > 0);
     this.next.setVisible(this.step < 2);

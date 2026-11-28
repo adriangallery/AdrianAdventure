@@ -145,9 +145,10 @@ export class Tabs {
   readonly buttons: Button[];
   current: number;
 
-  constructor(scene: Phaser.Scene, idPrefix: string, labels: string[], onPick: (i: number) => void, current = 0) {
+  /** F5.1a: `ids` fija los ids (`tab-triage`…) aunque las etiquetas vayan traducidas; sin él, la etiqueta en minúsculas. */
+  constructor(scene: Phaser.Scene, idPrefix: string, labels: string[], onPick: (i: number) => void, current = 0, ids?: string[]) {
     this.current = current;
-    this.buttons = labels.map((l, i) => new Button(scene, `${idPrefix}-${l.toLowerCase()}`, l, () => { this.pick(i); onPick(i); }));
+    this.buttons = labels.map((l, i) => new Button(scene, `${idPrefix}-${ids?.[i] ?? l.toLowerCase()}`, l, () => { this.pick(i); onPick(i); }));
     this.pick(current);
   }
 

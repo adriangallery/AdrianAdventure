@@ -4,6 +4,7 @@
  * (Scale.RESIZE sin resolución extra), así que los tamaños de aquí ya son px CSS.
  */
 import Phaser from 'phaser';
+import { fontStack } from './i18n';
 
 export const FONT = '"Press Start 2P", monospace';
 export const C = {
@@ -50,9 +51,9 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** Un elemento de UI para `uiBounds()`: texto (con tamaño de fuente) o interactivo. */
 export interface UiBound extends Rect { id: string; kind: 'text' | 'button' | 'area'; fontPx?: number; text?: string }
 
-/** Texto con la fuente del juego. */
+/** Texto con la fuente del juego (F5.1a: en japonés, DotGothic16 delante; ver i18n/index.ts). */
 export function txt(scene: Phaser.Scene, s: string, px: number, color: string = C.white, align: 'left' | 'center' | 'right' = 'left'): Phaser.GameObjects.Text {
-  return scene.add.text(0, 0, s, { fontFamily: FONT, fontSize: `${px}px`, color, align, lineSpacing: Math.round(px * 0.45) });
+  return scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${px}px`, color, align, lineSpacing: Math.round(px * 0.45) });
 }
 
 /** Botón: rectángulo con borde y texto centrado (ajusta línea al ancho). */

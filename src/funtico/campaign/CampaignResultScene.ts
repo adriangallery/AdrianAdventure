@@ -5,6 +5,7 @@
  * (progress.ts), avisa al puente (`completeCampaignLevel`, en mock) y ofrece NEXT CASE / MAP / RETRY.
  * Vertical y horizontal, recolocación en caliente.
  */
+import { t } from '../i18n';
 import Phaser from 'phaser';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import type { FunticoBridge } from '../FunticoBridge';
@@ -63,32 +64,32 @@ export class CampaignResultScene extends Phaser.Scene {
 
     this.dim = this.add.rectangle(0, 0, 10, 10, C.bgN, 0.88).setOrigin(0, 0).setInteractive();
     this.panel = this.add.rectangle(0, 0, 10, 10, C.panelN, 0.96).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
-    const title = CHAPTERS.find((c) => c.id === chapter)?.title.toUpperCase() ?? `CHAPTER ${chapter}`;
-    this.heading = txt(this, this.starCount > 0 ? `CASE ${chapter} CLOSED` : `CASE ${chapter}`, 24, C.yellow, 'center').setOrigin(0.5, 0);
+    const title = CHAPTERS.find((c) => c.id === chapter)?.title.toUpperCase() ?? t('map.chapter', { n: chapter });
+    this.heading = txt(this, this.starCount > 0 ? t('cres.closed', { n: chapter }) : t('cres.case', { n: chapter }), 24, C.yellow, 'center').setOrigin(0.5, 0);
     this.sub = txt(this, title, MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
     this.stars = new StarRow(this);
     const par = parFor(chapter);
     this.stats = txt(this, [
-      `TIME     ${formatTime(metrics.time_s)}${par !== null ? `  PAR ${formatTime(par)}` : ''}`,
-      `HINTS    ${metrics.hints}  (MAX LEVEL ${metrics.hint_max_level})`,
-      `FAILS    ${metrics.fails}`,
-      `ACTIONS  ${metrics.actions}`,
-      `EXTRAS   ${metrics.optional}`,
+      t('cres.time', { time: formatTime(metrics.time_s) }) + (par !== null ? t('cres.par', { par: formatTime(par) }) : ''),
+      t('cres.hints', { n: metrics.hints, max: metrics.hint_max_level }),
+      t('cres.fails', { n: metrics.fails }),
+      t('cres.actions', { n: metrics.actions }),
+      t('cres.extras', { n: metrics.optional }),
     ].join('\n'), MIN_TEXT, C.white, 'left');
     const ok = starChecks(chapter, metrics);
     const marks = [ok.finish, ok.finish && ok.lowHints, this.starCount >= 3];
-    this.rulesTitle = txt(this, 'STAR RULES (LOCAL)', MIN_TEXT, C.yellow, 'left');
-    this.rules = txt(this, starRuleLines(chapter).map((l, i) => `${marks[i] ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'), MIN_TEXT, C.white, 'left');
+    this.rulesTitle = txt(this, t('cres.rules'), MIN_TEXT, C.yellow, 'left');
+    this.rules = txt(this, starRuleLines(chapter, t).map((l, i) => `${marks[i] ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'), MIN_TEXT, C.white, 'left');
     const news: string[] = [];
-    if (this.outcome.newBestStars && before.cases[String(chapter)]) news.push('NEW BEST STARS');
-    if (this.outcome.unlockedCase) news.push(`CASE ${this.outcome.unlockedCase} UNLOCKED`);
-    for (const id of this.outcome.newUnlocks) news.push(`UNLOCKED: ${UNLOCKS.find((u) => u.id === id)?.label ?? id}`);
+    if (this.outcome.newBestStars && before.cases[String(chapter)]) news.push(t('cres.newBest'));
+    if (this.outcome.unlockedCase) news.push(t('cres.caseUnlocked', { n: this.outcome.unlockedCase }));
+    for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
     this.news = txt(this, news.join('\n'), MIN_TEXT, C.green, 'center').setOrigin(0.5, 0);
     const nextCase = chapter + 1;
     const nextOpen = PLAYABLE_CASES.includes(nextCase) && caseState(this.outcome.progress, nextCase) === 'open';
-    this.next = new Button(this, 'next', 'NEXT CASE', () => go(chapterUrl(nextCase)), { fill: 0x2a2450 }).setEnabled(nextOpen);
-    this.map = new Button(this, 'map', 'MAP', () => go(mapUrl()));
-    this.retry = new Button(this, 'retry', 'RETRY', () => go(chapterUrl(chapter)));
+    this.next = new Button(this, 'next', t('cres.next'), () => go(chapterUrl(nextCase)), { fill: 0x2a2450 }).setEnabled(nextOpen);
+    this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
+    this.retry = new Button(this, 'retry', t('cres.retry'), () => go(chapterUrl(chapter)));
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
