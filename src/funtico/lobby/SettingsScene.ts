@@ -61,7 +61,7 @@ export class SettingsScene extends Screen {
   private labels(): void {
     this.sfxLbl.setText(`SOUND ${Math.round(this.sfx.value * 100)}%`);
     this.musLbl.setText(`MUSIC ${Math.round(this.mus.value * 100)}%`);
-    this.mute?.setText(readMuted() ? 'SOUND: OFF' : 'SOUND: ON');
+    this.mute?.setText(readMuted() ? 'AUDIO: OFF' : 'AUDIO: ON');
   }
 
   protected layoutBody(a: { x: number; y: number; w: number; h: number }, portrait: boolean): void {
