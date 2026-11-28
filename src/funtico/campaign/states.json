@@ -109,6 +109,785 @@
         "x": 86,
         "y": 93
       }
+    },
+    "3": {
+      "currentScene": "basement",
+      "flags": {
+        "anon_call_1": true,
+        "basement_unlocked": true,
+        "chapter_1_complete": true,
+        "chapter_1_intro_shown": true,
+        "chapter_2_complete": true,
+        "chapter_2_intro_shown": true,
+        "chapter_3_intro_shown": true,
+        "door_unlocked": true,
+        "dooris_key_ok": true,
+        "dooris_met": true,
+        "dooris_pin_ok": true,
+        "dooris_question_ok": true,
+        "found_code_note": true,
+        "found_envelope": true,
+        "found_keycard": true,
+        "found_ledger": true,
+        "found_note_half_a": true,
+        "found_note_half_b": true,
+        "found_pz_note": true,
+        "found_terminal_key": true,
+        "found_vet_bill": true,
+        "has_antenna": true,
+        "has_code": true,
+        "has_empty_can": true,
+        "has_energy_drink": true,
+        "has_keycard": true,
+        "has_leaky_pen": true,
+        "has_pizza_slice": true,
+        "has_plank": true,
+        "has_rainwater": true,
+        "hatch_lock_ok": true,
+        "hatch_reader_ok": true,
+        "knows_gerald": true,
+        "nest_down": true,
+        "penny_coat_warned": true,
+        "penny_coat_warned_2": true,
+        "penny_envelope_back": true,
+        "penny_mail_hint": true,
+        "penny_met": true,
+        "penny_reading": true,
+        "pockets_ch2_said": true,
+        "porch_light_off": true,
+        "premise_shown": true,
+        "receptionist_mentioned_pz": true,
+        "tos_read_1": true,
+        "tos_read_2": true,
+        "tos_read_3": true,
+        "vane_greased": true,
+        "vane_turned": true
+      },
+      "inventory": [
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "ledger",
+          "name": "Adrian's Ledger"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "keycard",
+          "name": "Adrian's Keycard"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "leaky_pen",
+          "name": "Leaky Pen"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "terminal_key",
+          "name": "Trading Terminal Key"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "energy_drink",
+          "name": "Energy Drink"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "antenna",
+          "name": "Loose Antenna"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "rainwater_can",
+          "name": "Can of Rainwater"
+        }
+      ],
+      "visited": [
+        "basement",
+        "lobby",
+        "outside",
+        "rooftop",
+        "upstairs"
+      ],
+      "firedTriggers": [
+        "tr_lobby_first_visit"
+      ],
+      "dialogueProgress": {
+        "_script": [
+          "dooris_auth",
+          "tos_drawer"
+        ],
+        "npc_receptionist": [
+          "receptionist_intro"
+        ]
+      },
+      "dialogueUsed": {
+        "dooris_auth": [
+          "ask_hub:Satoshi.",
+          "ask_hub:[The name on the vet bill]"
+        ],
+        "receptionist_intro": [
+          "hub:Whose coat is that?",
+          "hub:What about Patient Zero?",
+          "patient_zero:You seem nervous about it."
+        ],
+        "tos_drawer": [
+          "hub:Accept.",
+          "hub:Keep reading."
+        ]
+      },
+      "journal": {
+        "calls": 8,
+        "hints": {
+          "p1_combine": 1,
+          "p1_door": 1,
+          "p1_lamp": 2,
+          "p1_mail": 1,
+          "p1_nest": 1,
+          "p1_question": 1,
+          "p2_coat": 1
+        },
+        "notes": [
+          "n1_half_a",
+          "n1_half_b",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge",
+          "n2_penny",
+          "n2_keycard",
+          "n2_receptionist",
+          "n2_pz_note",
+          "n2_grease",
+          "n2_vane",
+          "n2_hatch",
+          "n2_badge",
+          "n2_blink",
+          "n3_crt"
+        ],
+        "seen": [
+          "n1_half_a",
+          "n1_half_b",
+          "g1_code",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "g1_mail",
+          "g1_porch",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge"
+        ]
+      },
+      "achievements": [
+        "ch1_complete",
+        "ch2_complete",
+        "signal_boost"
+      ],
+      "spawn": {
+        "x": 50,
+        "y": 90
+      }
+    },
+    "4": {
+      "currentScene": "basement",
+      "flags": {
+        "anon_call_1": true,
+        "basement_unlocked": true,
+        "chapter_1_complete": true,
+        "chapter_1_intro_shown": true,
+        "chapter_2_complete": true,
+        "chapter_2_intro_shown": true,
+        "chapter_3_complete": true,
+        "chapter_3_intro_shown": true,
+        "computer_unlocked": true,
+        "coords_known": true,
+        "crt_powered": true,
+        "crt_repaired": true,
+        "door_unlocked": true,
+        "dooris_key_ok": true,
+        "dooris_met": true,
+        "dooris_pin_ok": true,
+        "dooris_question_ok": true,
+        "emergency_glass_broken": true,
+        "emergency_switch_flipped": true,
+        "floppy_inserted": true,
+        "found_broken_mouse": true,
+        "found_burned_chip": true,
+        "found_code_note": true,
+        "found_envelope": true,
+        "found_floppy": true,
+        "found_glasses_3d": true,
+        "found_keycard": true,
+        "found_ledger": true,
+        "found_note_half_a": true,
+        "found_note_half_b": true,
+        "found_pz_note": true,
+        "found_scrap_paper": true,
+        "found_server_log": true,
+        "found_terminal_key": true,
+        "found_vet_bill": true,
+        "has_antenna": true,
+        "has_code": true,
+        "has_empty_can": true,
+        "has_energy_drink": true,
+        "has_extension_cord": true,
+        "has_fake_alpha": true,
+        "has_keycard": true,
+        "has_leaky_pen": true,
+        "has_marked_map": true,
+        "has_pizza_slice": true,
+        "has_plank": true,
+        "has_printout": true,
+        "has_rainwater": true,
+        "hatch_lock_ok": true,
+        "hatch_reader_ok": true,
+        "knows_gerald": true,
+        "met_pzbot": true,
+        "nest_down": true,
+        "penny_coat_warned": true,
+        "penny_coat_warned_2": true,
+        "penny_envelope_back": true,
+        "penny_mail_hint": true,
+        "penny_met": true,
+        "penny_reading": true,
+        "pockets_ch2_said": true,
+        "porch_light_off": true,
+        "premise_shown": true,
+        "pzbot_crashed": true,
+        "receptionist_mentioned_pz": true,
+        "server_room_open": true,
+        "switch_unlocked": true,
+        "tiles_opened": true,
+        "tos_read_1": true,
+        "tos_read_2": true,
+        "tos_read_3": true,
+        "vane_greased": true,
+        "vane_turned": true
+      },
+      "inventory": [
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "keycard",
+          "name": "Adrian's Keycard"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "leaky_pen",
+          "name": "Leaky Pen"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "terminal_key",
+          "name": "Trading Terminal Key"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "energy_drink",
+          "name": "Energy Drink"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "rainwater_can",
+          "name": "Can of Rainwater"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "floppy_disk",
+          "name": "Floppy Disk"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "glasses_3d",
+          "name": "3D Glasses"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "marked_map",
+          "name": "Marked Map"
+        }
+      ],
+      "visited": [
+        "basement",
+        "lobby",
+        "outside",
+        "rooftop",
+        "server_room",
+        "upstairs"
+      ],
+      "firedTriggers": [
+        "tr_lobby_first_visit",
+        "tr_to_basement"
+      ],
+      "dialogueProgress": {
+        "_script": [
+          "dooris_auth",
+          "tos_drawer",
+          "ledger_pin"
+        ],
+        "npc_receptionist": [
+          "receptionist_intro"
+        ]
+      },
+      "dialogueUsed": {
+        "dooris_auth": [
+          "ask_hub:Satoshi.",
+          "ask_hub:[The name on the vet bill]"
+        ],
+        "ledger_pin": [
+          "hub:7314.",
+          "hub:[Gerald's birthday, DDMM]"
+        ],
+        "receptionist_intro": [
+          "hub:Whose coat is that?",
+          "hub:What about Patient Zero?",
+          "patient_zero:You seem nervous about it."
+        ],
+        "tos_drawer": [
+          "hub:Accept.",
+          "hub:Keep reading."
+        ]
+      },
+      "journal": {
+        "calls": 10,
+        "hints": {
+          "p1_combine": 1,
+          "p1_door": 1,
+          "p1_lamp": 2,
+          "p1_mail": 1,
+          "p1_nest": 1,
+          "p1_question": 1,
+          "p2_coat": 1,
+          "p3_glass": 1,
+          "p3_power": 1
+        },
+        "notes": [
+          "n1_half_a",
+          "n1_half_b",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge",
+          "n2_penny",
+          "n2_keycard",
+          "n2_receptionist",
+          "n2_pz_note",
+          "n2_grease",
+          "n2_vane",
+          "n2_hatch",
+          "n2_badge",
+          "n2_blink",
+          "n3_crt",
+          "n3_server_room",
+          "n3_cord",
+          "n3_pzbot",
+          "n3_log",
+          "n3_chip",
+          "n3_coords",
+          "n3_roster",
+          "n3_badge",
+          "n3_map",
+          "n4_vault",
+          "n4_roster"
+        ],
+        "seen": [
+          "n1_half_a",
+          "n1_half_b",
+          "g1_code",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "g1_mail",
+          "g1_porch",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge",
+          "g3_down",
+          "g3_servers",
+          "n2_penny",
+          "n2_keycard",
+          "n2_receptionist",
+          "n2_pz_note",
+          "n2_grease",
+          "n2_vane",
+          "n2_hatch",
+          "n2_badge",
+          "n2_blink",
+          "n3_crt",
+          "n3_server_room",
+          "n3_cord",
+          "n3_pzbot",
+          "n3_log",
+          "n3_chip",
+          "n3_coords"
+        ]
+      },
+      "achievements": [
+        "ch1_complete",
+        "ch2_complete",
+        "ch3_complete",
+        "signal_boost"
+      ],
+      "spawn": {
+        "x": 39,
+        "y": 78
+      }
+    },
+    "5": {
+      "currentScene": "clinic_interior",
+      "flags": {
+        "admitted": true,
+        "anon_call_1": true,
+        "basement_unlocked": true,
+        "beat_chad": true,
+        "chad_losses_1": true,
+        "chapter_1_complete": true,
+        "chapter_1_intro_shown": true,
+        "chapter_2_complete": true,
+        "chapter_2_intro_shown": true,
+        "chapter_3_complete": true,
+        "chapter_3_intro_shown": true,
+        "chapter_4_complete": true,
+        "chapter_4_intro_shown": true,
+        "clinic_unlocked": true,
+        "computer_unlocked": true,
+        "coords_known": true,
+        "crt_powered": true,
+        "crt_repaired": true,
+        "dark_door_opened": true,
+        "door_unlocked": true,
+        "dooris_key_ok": true,
+        "dooris_met": true,
+        "dooris_pin_ok": true,
+        "dooris_question_ok": true,
+        "duck_reunion": true,
+        "emergency_glass_broken": true,
+        "emergency_switch_flipped": true,
+        "floppy_inserted": true,
+        "found_broken_mouse": true,
+        "found_burned_chip": true,
+        "found_clinic_note": true,
+        "found_code_note": true,
+        "found_envelope": true,
+        "found_floppy": true,
+        "found_glasses_3d": true,
+        "found_keycard": true,
+        "found_ledger": true,
+        "found_note_half_a": true,
+        "found_note_half_b": true,
+        "found_pepememe": true,
+        "found_pz_note": true,
+        "found_rubber_duck": true,
+        "found_scrap_paper": true,
+        "found_server_log": true,
+        "found_terminal_key": true,
+        "found_vet_bill": true,
+        "founder_mode": true,
+        "fud_r1": true,
+        "fud_r2": true,
+        "fud_r3": true,
+        "fud_r4": true,
+        "fud_r5": true,
+        "fud_r6": true,
+        "gwei_intake_hint": true,
+        "has_antenna": true,
+        "has_code": true,
+        "has_empty_can": true,
+        "has_energy_drink": true,
+        "has_extension_cord": true,
+        "has_fake_alpha": true,
+        "has_keycard": true,
+        "has_leaky_pen": true,
+        "has_marked_map": true,
+        "has_pizza_slice": true,
+        "has_plank": true,
+        "has_printout": true,
+        "has_rainwater": true,
+        "has_sobriety_chip": true,
+        "hatch_lock_ok": true,
+        "hatch_reader_ok": true,
+        "intake_evidence": true,
+        "intake_insomnia": true,
+        "intake_loss": true,
+        "knows_gerald": true,
+        "lambo_seen": true,
+        "memelab_clear_vision": true,
+        "memelab_visited": true,
+        "met_pzbot": true,
+        "nest_down": true,
+        "penny_coat_warned": true,
+        "penny_coat_warned_2": true,
+        "penny_envelope_back": true,
+        "penny_mail_hint": true,
+        "penny_met": true,
+        "penny_reading": true,
+        "plant_revived": true,
+        "plant_watered": true,
+        "pockets_ch2_said": true,
+        "pool_accepted": true,
+        "porch_light_off": true,
+        "premise_shown": true,
+        "pzbot_crashed": true,
+        "read_lambo_note": true,
+        "read_rug_book": true,
+        "receptionist_mentioned_pz": true,
+        "satoshi_needs_chad": true,
+        "satoshi_pool_hint": true,
+        "satoshi_read_envelope": true,
+        "server_room_open": true,
+        "switch_unlocked": true,
+        "tiles_opened": true,
+        "tos_read_1": true,
+        "tos_read_2": true,
+        "tos_read_3": true,
+        "treatment_room_unlocked": true,
+        "vane_greased": true,
+        "vane_turned": true
+      },
+      "inventory": [
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "leaky_pen",
+          "name": "Leaky Pen"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "terminal_key",
+          "name": "Trading Terminal Key"
+        },
+        {
+          "fromNFT": false,
+          "icon": null,
+          "id": "floppy_disk",
+          "name": "Floppy Disk"
+        }
+      ],
+      "visited": [
+        "basement",
+        "clinic_exterior",
+        "clinic_interior",
+        "lobby",
+        "memelab",
+        "mountain",
+        "outside",
+        "recovery_pool",
+        "rooftop",
+        "server_room",
+        "upstairs"
+      ],
+      "firedTriggers": [
+        "tr_chapter4_intro",
+        "tr_lobby_first_visit",
+        "tr_mountain",
+        "tr_to_basement",
+        "tr_to_lobby"
+      ],
+      "dialogueProgress": {
+        "_script": [
+          "dooris_auth",
+          "tos_drawer",
+          "ledger_pin",
+          "gwei_intake",
+          "apes_left",
+          "apes_right",
+          "bartender_intro",
+          "chad_fud"
+        ],
+        "npc_dr_satoshi": [
+          "dr_satoshi_intro"
+        ],
+        "npc_receptionist": [
+          "receptionist_intro"
+        ]
+      },
+      "dialogueUsed": {
+        "apes_left": [
+          "hub:Teach me to trade insults."
+        ],
+        "apes_right": [
+          "hub:Roast me. For science."
+        ],
+        "bartender_intro": [
+          "hub:I'll have a drink."
+        ],
+        "chad_fud": [
+          "hub:Let's duel.",
+          "i3:A broken clock is right twice a day. You're on a streak of zero.",
+          "i3:And you sold the bottom so often, they gave you a loyalty card.",
+          "i1:At least mine float. Yours sank in a kiddie pool.",
+          "i5:Still more detail than your exit plan.",
+          "i7:[Show the Rare Pepe] This."
+        ],
+        "dooris_auth": [
+          "ask_hub:Satoshi.",
+          "ask_hub:[The name on the vet bill]"
+        ],
+        "dr_satoshi_intro": [
+          "hub:Can I see the treatment room?",
+          "hub:Group therapy went great. Let me in.",
+          "hub:I found confidential documents about Patient Zero.",
+          "hub:I beat Chad. He said you collect these."
+        ],
+        "gwei_intake": [
+          "hub:Maybe I have a problem.",
+          "hub:Problem? I've never even heard of crypto.",
+          "hub:I can stop whenever I want. I just don't want to."
+        ],
+        "ledger_pin": [
+          "hub:7314.",
+          "hub:[Gerald's birthday, DDMM]"
+        ],
+        "receptionist_intro": [
+          "hub:Whose coat is that?",
+          "hub:What about Patient Zero?",
+          "patient_zero:You seem nervous about it."
+        ],
+        "tos_drawer": [
+          "hub:Accept.",
+          "hub:Keep reading."
+        ]
+      },
+      "journal": {
+        "calls": 11,
+        "hints": {
+          "p1_combine": 1,
+          "p1_door": 1,
+          "p1_lamp": 2,
+          "p1_mail": 1,
+          "p1_nest": 1,
+          "p1_question": 1,
+          "p2_coat": 1,
+          "p3_glass": 1,
+          "p3_power": 1,
+          "p4_pool": 1
+        },
+        "notes": [
+          "n1_half_a",
+          "n1_half_b",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge",
+          "n2_penny",
+          "n2_keycard",
+          "n2_receptionist",
+          "n2_pz_note",
+          "n2_grease",
+          "n2_vane",
+          "n2_hatch",
+          "n2_badge",
+          "n2_blink",
+          "n3_crt",
+          "n3_server_room",
+          "n3_cord",
+          "n3_pzbot",
+          "n3_log",
+          "n3_chip",
+          "n3_coords",
+          "n3_roster",
+          "n3_badge",
+          "n3_map",
+          "n4_vault",
+          "n4_roster",
+          "n2_golden",
+          "n2_founder",
+          "n4_gwei",
+          "n4_evidence",
+          "n4_admitted",
+          "n4_pool",
+          "n4_accepted",
+          "n4_book",
+          "n4_fud_left",
+          "n4_fud_right",
+          "n4_fud_bar",
+          "n4_pepe",
+          "n4_chad",
+          "n4_envelope",
+          "n4_badge",
+          "n4_authorized"
+        ],
+        "seen": [
+          "n1_half_a",
+          "n1_half_b",
+          "g1_code",
+          "n1_code",
+          "n1_dooris",
+          "n1_anon",
+          "g1_mail",
+          "g1_porch",
+          "n1_ledger",
+          "n1_envelope",
+          "n1_vet_bill",
+          "n1_badge",
+          "g3_down",
+          "g3_servers",
+          "n2_penny",
+          "n2_keycard",
+          "n2_receptionist",
+          "n2_pz_note",
+          "n2_grease",
+          "n2_vane",
+          "n2_hatch",
+          "n2_badge",
+          "n2_blink",
+          "n3_crt",
+          "n3_server_room",
+          "n3_cord",
+          "n3_pzbot",
+          "n3_log",
+          "n3_chip",
+          "n3_coords",
+          "g4_admitted",
+          "n3_roster",
+          "n3_badge",
+          "n3_map",
+          "n4_vault",
+          "n4_roster",
+          "n2_golden",
+          "n2_founder",
+          "n4_gwei",
+          "n4_evidence",
+          "n4_admitted",
+          "n4_pool"
+        ]
+      },
+      "achievements": [
+        "ch1_complete",
+        "ch2_complete",
+        "ch3_complete",
+        "ch4_complete",
+        "signal_boost"
+      ],
+      "spawn": {
+        "x": 69,
+        "y": 91
+      }
     }
   }
 }
