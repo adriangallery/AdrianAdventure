@@ -17,6 +17,9 @@ export interface ChapterStart {
   spawn: { x: number; y: number } | null;
 }
 
+/** F3.4: los estados de states.json por expediente (para comprobar el `state_id` de los niveles del servidor). */
+export const STATE_CHAPTERS = data.chapters as Record<string, unknown>;
+
 export function chapterStart(chapter: number): ChapterStart {
   const entry = (data.chapters as Record<string, unknown>)[String(chapter)] as (Canon & { fresh?: boolean; scene?: string }) | undefined;
   if (!entry || entry.fresh) return { state: createInitialState(entry?.scene ?? 'outside'), spawn: null };

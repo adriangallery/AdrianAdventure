@@ -15,14 +15,12 @@
 import type {
   CampaignLevelViewModel,
   CampaignLevelsViewModel,
-  CampaignStarRuleCondition,
   CampaignStarRules,
 } from '../sdk/FunticoPhaserSDK';
 import { stateId } from './canonical.js';
-import { allHold, evaluateRules, formatClock, holds, parFromRules, ruleLines, type MetricValues, type Tr } from './rules.js';
 
-export { allHold, evaluateRules, formatClock, holds, parFromRules, ruleLines };
-export type { MetricValues, Tr };
+export { allHold, evaluateRules, formatClock, holds, parFromRules, ruleLines } from './rules.js';
+export type { MetricValues, Tr } from './rules.js';
 
 /** Datos de un nivel (las claves de `LevelData`, iguales en los cinco: el «Level format» del portal). */
 export interface LevelData {

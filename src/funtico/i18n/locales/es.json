@@ -132,5 +132,21 @@
   "stars.finish": "TERMINA EL CASO",
   "stars.direction": "PISTAS: SOLO DIRECCIÓN",
   "stars.underParOrExtras": "SIN PISTAS Y EN MENOS DE {par} O LOS {total} EXTRAS",
-  "stars.underPar": "SIN PISTAS Y EN MENOS DE {par}"
+  "stars.underPar": "SIN PISTAS Y EN MENOS DE {par}",
+
+  "camp.notAvailable": "LA CAMPAÑA AÚN NO ESTÁ DISPONIBLE.\nVUELVE PRONTO.",
+  "camp.loading": "PIDIENDO LOS EXPEDIENTES A FUNTICO...",
+  "camp.errRefresh": "ESTE CASO NO ESTÁ ABIERTO EN FUNTICO.\nVUELVE AL MAPA.",
+  "camp.errTooFast": "FUNTICO DICE QUE ESA PARTIDA FUE DEMASIADO RÁPIDA.\nNO SE HA GUARDADO: JUEGA EL CASO OTRA VEZ.",
+  "camp.errRestart": "ESTA PARTIDA YA NO ESTÁ ABIERTA EN FUNTICO.\nJUEGA EL CASO OTRA VEZ.",
+  "camp.errRetry": "NO SE PUDO CONECTAR CON FUNTICO.\nTU RESULTADO SE CONSERVA: ENVÍALO OTRA VEZ.",
+  "camp.errBug": "ALGO HA FALLADO CON ESTE CASO.\nVUELVE AL MAPA.",
+  "camp.errMismatch": "ESTE CASO NO CORRESPONDE A ESTA VERSIÓN DEL JUEGO.\nVUELVE AL MAPA.",
+  "camp.sending": "ENVIANDO TU RESULTADO A FUNTICO...",
+  "camp.sendAgain": "ENVIAR OTRA VEZ",
+  "camp.tryAgain": "REINTENTAR",
+  "camp.backMap": "VOLVER AL MAPA",
+  "camp.back": "VOLVER",
+  "camp.rulesServer": "REGLAS DE ESTRELLAS",
+  "camp.hint3": "*** {rule}"
 }

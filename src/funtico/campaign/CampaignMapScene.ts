@@ -5,6 +5,10 @@
  * pinta sus estrellas (0–3) y su mejor tiempo. Debajo, los desbloqueos cosméticos por estrellas totales (se encienden y
  * apagan aquí). En vertical, una columna; en horizontal, panel a la izquierda y expedientes en dos columnas. Se
  * recoloca en caliente (Scale.RESIZE). Abrir un expediente navega a campaign.html?chapter=N.
+ *
+ * F3.4, en LIVE: el mapa sale de `GetCampaignLevels(false)` (abierto/bloqueado, `BestStars`, `TotalStarsEarned/MaxStars`
+ * y la pista del ★★★ desde sus `StarRules`); los cosméticos cuentan las estrellas del servidor. Si la Campaign no está
+ * disponible (hoy en staging, sin niveles) o no se puede leer: aviso y vuelta al menú. En simulado, como antes.
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
@@ -19,6 +23,8 @@ import {
 import { StarRow } from './widgets';
 import { campaignHook, chapterUrl, go } from './context';
 import { savedState } from './resume';
+import { campaignErrorKind, serverMap, type ServerMap } from './levels';
+import { ruleLines } from './rules.js';
 
 interface Card {
   chapter: number;
@@ -53,6 +59,10 @@ export class CampaignMapScene extends Phaser.Scene {
   private ready = false;
   private confirm!: Confirm;
   private confirmFor: number | null = null;
+  /** F3.4: el mapa del servidor (solo live; null en simulado). */
+  private server: ServerMap | null = null;
+  /** F3.4: la capa de confirmación hace de aviso (un solo botón, vuelve al menú). */
+  private notice = false;
 
   constructor() {
     super('CampaignMapScene');
@@ -62,6 +72,8 @@ export class CampaignMapScene extends Phaser.Scene {
     this.cards = [];
     this.cosmetics = [];
     this.ready = false;
+    this.server = null;
+    this.notice = false;
     this.heading = txt(this, t('map.title'), 24, C.yellow, 'left');
     this.total = txt(this, '', MIN_TEXT, C.lilac, 'left');
     this.extrasTitle = txt(this, t('map.unlocks'), MIN_TEXT, C.yellow, 'left');
@@ -116,6 +128,9 @@ export class CampaignMapScene extends Phaser.Scene {
       openFresh: (n: number) => this.openCase(n, true),
       /** F3.3: capítulo cuya confirmación de «START OVER» está abierta (null si ninguna). */
       confirming: () => this.confirmFor,
+      /** F3.4: live: el mapa del servidor; aviso abierto (texto) o null. */
+      server: () => this.server,
+      notice: () => (this.notice ? this.confirm.text.text : null),
       toggle: (id: CosmeticId) => this.toggle(id),
     };
     void this.loadUser();
@@ -128,22 +143,59 @@ export class CampaignMapScene extends Phaser.Scene {
       const u = await bridge.getUser();
       if (!this.sys.isActive()) return;
       this.userId = u.ok ? u.value.UserId : null;
+      if (bridge.mode === 'live') {
+        const r = await bridge.getCampaignLevels(false);
+        if (!this.sys.isActive()) return;
+        const sm = r.ok ? serverMap(r.value, CASE_COUNT) : null;
+        if (!sm || !sm.available) {
+          const kind = r.ok ? 'unavailable' : campaignErrorKind(r.error);
+          this.showNotice(t(kind === 'unavailable' ? 'camp.notAvailable' : kind === 'retry' ? 'camp.errRetry' : 'camp.errBug'));
+          return;
+        }
+        this.server = sm;
+      }
     }
     this.progress = loadProgress(localStorage, this.userId);
+    if (this.server) {
+      // Estrellas del servidor (también para los cosméticos); el mejor tiempo sigue siendo local
+      const cases = { ...this.progress.cases };
+      for (const c of this.server.cases) {
+        const rec = caseRecord(this.progress, c.chapter);
+        cases[String(c.chapter)] = { ...rec, stars: c.bestStars };
+      }
+      this.progress = { ...this.progress, cases };
+    }
     this.ready = true;
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
   }
 
+  /** F3.4: estado de un expediente: el del servidor en live, el del progreso local en simulado. */
+  private stateOf(n: number): CaseState {
+    if (this.server) return this.server.cases[n - 1]?.state ?? 'soon';
+    return caseState(this.progress, n);
+  }
+
+  /** F3.4: aviso con un solo botón (BACK → menú), sobre la capa de confirmación. */
+  private showNotice(text: string): void {
+    this.notice = true;
+    this.confirmFor = 0;
+    this.confirm.text.setText(text);
+    this.confirm.no.setText(t('camp.back'));
+    this.setConfirmVisible(true);
+    this.confirm.yes.setVisible(false);
+    this.layout(this.scale.width, this.scale.height);
+  }
+
   /** F3.3: abrir reanuda el intento en curso (si lo hay); `fresh` lo descarta. */
   private openCase(n: number, fresh = false): void {
-    if (!this.ready || caseState(this.progress, n) !== 'open') return;
+    if (!this.ready || this.stateOf(n) !== 'open') return;
     go(fresh ? chapterUrl(n).replace('?', '?fresh=1&') : chapterUrl(n));
   }
 
   /** F3.3: «START OVER» abre la confirmación; solo «START OVER» de la confirmación descarta el intento. */
   private askRestart(n: number): void {
-    if (!this.ready || caseState(this.progress, n) !== 'open' || !this.inProgress(n)) return;
+    if (!this.ready || this.stateOf(n) !== 'open' || !this.inProgress(n)) return;
     this.confirmFor = n;
     this.confirm.text.setText(t('map.confirm', { n }));
     this.setConfirmVisible(true);
@@ -157,6 +209,10 @@ export class CampaignMapScene extends Phaser.Scene {
   }
 
   private closeConfirm(): void {
+    if (this.notice) {
+      this.scene.start('FunticoMenuScene');
+      return;
+    }
     this.confirmFor = null;
     this.setConfirmVisible(false);
   }
@@ -189,16 +245,19 @@ export class CampaignMapScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    const total = totalStars(this.progress);
-    this.total.setText(t('map.stars', { n: total, max: CASE_COUNT * 3 }));
+    const total = this.server ? this.server.totalStars : totalStars(this.progress);
+    this.total.setText(t('map.stars', { n: total, max: this.server ? this.server.maxStars : CASE_COUNT * 3 }));
     for (const c of this.cards) {
-      c.state = this.ready ? caseState(this.progress, c.chapter) : (PLAYABLE_CASES.includes(c.chapter) ? 'locked' : 'soon');
+      c.state = this.ready ? this.stateOf(c.chapter) : (PLAYABLE_CASES.includes(c.chapter) ? 'locked' : 'soon');
       const rec = caseRecord(this.progress, c.chapter);
       if (c.state === 'soon') c.status.setText(t('map.soon')).setColor(C.grey);
       else if (c.state === 'locked') c.status.setText(t('map.locked', { n: c.chapter - 1 })).setColor(C.grey);
       else if (this.inProgress(c.chapter)) c.status.setText(rec.bestTimeS !== null ? t('map.bestResume', { time: formatTime(rec.bestTimeS) }) : t('map.resume')).setColor(C.yellow);
       else if (rec.bestTimeS !== null) c.status.setText(t('map.bestPlay', { time: formatTime(rec.bestTimeS) })).setColor(C.green);
       else c.status.setText(t('map.play')).setColor(C.green);
+      // F3.4 (live): la pista del ★★★ desde las StarRules del nivel
+      const rules = this.server?.cases[c.chapter - 1]?.rules;
+      if (c.state === 'open' && rules) c.status.setText(`${c.status.text}\n${t('camp.hint3', { rule: ruleLines(rules, t)[2] })}`);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);
@@ -339,7 +398,7 @@ export class CampaignMapScene extends Phaser.Scene {
     const pw = Math.min(width - 24, 520);
     const px = Math.round((width - pw) / 2);
     k.text.setFontSize(fs).setLineSpacing(Math.round(fs * 0.45)).setWordWrapWidth(pw - 2 * pad, true);
-    const side = pw - 2 * pad >= 2 * 200 + pad;
+    const side = !this.notice && pw - 2 * pad >= 2 * 200 + pad;
     const bw = side ? (pw - 3 * pad) / 2 : pw - 2 * pad;
     const measure = (y: number): number => {
       let yy = y + pad;
@@ -351,8 +410,8 @@ export class CampaignMapScene extends Phaser.Scene {
         k.yes.place(px + 2 * pad + bw, yy, bw, hh, fs);
         yy += hh;
       } else {
-        yy += k.no.place(px + pad, yy, bw, MIN_TOUCH + 4, fs) + pad;
-        yy += k.yes.place(px + pad, yy, bw, MIN_TOUCH + 4, fs);
+        yy += k.no.place(px + pad, yy, bw, MIN_TOUCH + 4, fs);
+        if (!this.notice) yy += pad + k.yes.place(px + pad, yy + pad, bw, MIN_TOUCH + 4, fs);
       }
       return Math.ceil(yy + pad - y);
     };
@@ -371,7 +430,8 @@ export class CampaignMapScene extends Phaser.Scene {
     }
     if (this.confirmFor !== null) {
       out.push({ id: 'confirm', kind: 'area', x: this.confirm.panel.x, y: this.confirm.panel.y, w: this.confirm.panel.width, h: this.confirm.panel.height });
-      out.push(textBound('confirm-text', this.confirm.text), this.confirm.yes.bound(), this.confirm.no.bound());
+      out.push(textBound('confirm-text', this.confirm.text), this.confirm.no.bound());
+      if (!this.notice) out.push(this.confirm.yes.bound());
     }
     for (const { btn } of this.cosmetics) out.push(btn.bound());
     out.push(this.back.bound());

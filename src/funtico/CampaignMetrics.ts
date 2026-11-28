@@ -160,6 +160,11 @@ export class CampaignMetrics implements PlatformHooks {
     };
   }
 
+  /** F3.4: segundos de juego del capítulo `n` SIN redondear (lo que va a `CompleteCampaignLevel` en live). */
+  timeSeconds(n: number = this.chapterNow): number {
+    return (this.tallies.get(n)?.timeMs ?? 0) / 1000;
+  }
+
   /** Capítulos con algo medido, en orden. */
   chapters(): number[] {
     return [...this.tallies.keys()].sort((a, b) => a - b);

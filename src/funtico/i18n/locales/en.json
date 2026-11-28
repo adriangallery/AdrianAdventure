@@ -132,5 +132,21 @@
   "stars.finish": "FINISH THE CASE",
   "stars.direction": "HINTS: DIRECTION ONLY",
   "stars.underParOrExtras": "NO HINTS AND UNDER {par} OR ALL {total} EXTRAS",
-  "stars.underPar": "NO HINTS AND UNDER {par}"
+  "stars.underPar": "NO HINTS AND UNDER {par}",
+
+  "camp.notAvailable": "CAMPAIGN NOT AVAILABLE YET.\nCOME BACK SOON.",
+  "camp.loading": "ASKING FUNTICO FOR THE CASE FILES...",
+  "camp.errRefresh": "THIS CASE IS NOT OPEN ON FUNTICO.\nBACK TO THE MAP.",
+  "camp.errTooFast": "FUNTICO SAYS THAT RUN WAS TOO FAST.\nIT WAS NOT RECORDED: PLAY THE CASE AGAIN.",
+  "camp.errRestart": "THIS RUN IS NO LONGER OPEN ON FUNTICO.\nPLAY THE CASE AGAIN.",
+  "camp.errRetry": "COULD NOT REACH FUNTICO.\nYOUR RESULT IS KEPT: SEND IT AGAIN.",
+  "camp.errBug": "SOMETHING WENT WRONG WITH THIS CASE.\nBACK TO THE MAP.",
+  "camp.errMismatch": "THIS CASE DOES NOT MATCH THIS VERSION OF THE GAME.\nBACK TO THE MAP.",
+  "camp.sending": "SENDING YOUR RESULT TO FUNTICO...",
+  "camp.sendAgain": "SEND AGAIN",
+  "camp.tryAgain": "TRY AGAIN",
+  "camp.backMap": "BACK TO MAP",
+  "camp.back": "BACK",
+  "camp.rulesServer": "STAR RULES",
+  "camp.hint3": "*** {rule}"
 }
