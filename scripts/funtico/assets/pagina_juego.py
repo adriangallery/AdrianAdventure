@@ -101,65 +101,13 @@ def con_borde(im, col=BG, sombra=LILAC_DD, grosor=1, caida=2):
     return out
 
 
-def marca_lo():
-    """Marca: «Z» del juego en una baldosa escalonada amarilla con cruz clínica lila."""
-    n = 22
-    t = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    d = ImageDraw.Draw(t)
-    d.rectangle((1, 0, n - 2, n - 1), fill=BG)
-    d.rectangle((0, 1, n - 1, n - 2), fill=BG)
-    d.rectangle((1, 1, n - 2, n - 2), fill=YELLOW)
-    d.rectangle((2, n - 4, n - 3, n - 2), fill=YELLOW_D)
-    d.rectangle((3, 3, n - 4, n - 5), fill=BG)
-    z = texto_bin('Z')
-    zz = Image.new('RGBA', z.size, (0, 0, 0, 0))
-    zz.paste(Image.new('RGBA', z.size, YELLOW + (255,)), (0, 0), z)
-    t.alpha_composite(zz, (5, 6))
-    # cruz clínica en la esquina
-    d.rectangle((n - 7, 5, n - 7, 9), fill=LILAC)
-    d.rectangle((n - 9, 7, n - 5, 7), fill=LILAC)
-    return t
-
-
-def logotipo_lo():
-    zero = letras('ZERO', YELLOW, YELLOW_D)
-    adv = letras('adventure', LILAC, LILAC_D)
-    im = Image.new('RGBA', (zero.width + 1 + adv.width, max(zero.height, adv.height)), (0, 0, 0, 0))
-    im.alpha_composite(zero, (0, 0))
-    im.alpha_composite(adv, (zero.width + 1, im.height - adv.height))
-    return con_borde(im)
-
-
-def apilado_lo():
-    zero = letras('ZERO', YELLOW, YELLOW_D)
-    zero = zero.resize((zero.width * 2, zero.height * 2), Image.NEAREST)
-    adv = letras('adventure', LILAC, LILAC_D)
-    w = max(zero.width, adv.width)
-    im = Image.new('RGBA', (w, zero.height + 3 + adv.height), (0, 0, 0, 0))
-    im.alpha_composite(zero, ((w - zero.width) // 2, 0))
-    im.alpha_composite(adv, ((w - adv.width) // 2, zero.height + 3))
-    return con_borde(im)
-
-
-def junta(partes, horizontal, hueco=4):
-    if horizontal:
-        w = sum(p.width for p in partes) + hueco * (len(partes) - 1)
-        h = max(p.height for p in partes)
-        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        x = 0
-        for p in partes:
-            im.alpha_composite(p, (x, (h - p.height) // 2))
-            x += p.width + hueco
-    else:
-        w = max(p.width for p in partes)
-        h = sum(p.height for p in partes) + hueco * (len(partes) - 1)
-        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        y = 0
-        for p in partes:
-            im.alpha_composite(p, ((w - p.width) // 2, y))
-            y += p.height + hueco
-    return im
-
+# ---------------------------------------------------------------- logos
+# No hay logo oficial en el repo: tres propuestas para que Adrián elija (hoja varios/logos-elegir.png).
+#   A  ZERO (dos tonos, x2) + adventure, Press Start 2P a su rejilla de 8 px, contorno #06060c y sombra lila.
+#   B  ZERO / ADVENTURE en mayúsculas, dos líneas justificadas, doble contorno píxel (#06060c + lila).
+#   C  El rótulo de assets/ui/intro.png («ZERO ADVENTURES» sin la S), pixelado a rejilla de 6 px y pasado a la paleta.
+# Cada una en horizontal (una línea o el rótulo tal cual), vertical (apilada, ajustada) y cuadrada (la vertical
+# centrada en un cuadrado; la vertical, en un lienzo 3:4). Todo en baja resolución y escalado por enteros (vecino).
 
 def escala(im, k):
     return im.resize((im.width * k, im.height * k), Image.NEAREST)
@@ -173,38 +121,167 @@ def lienzo_logo(lo_img, k, margen=2):
     return out
 
 
-LOGOS = {
-    'logo-logotipo': lambda: lienzo_logo(logotipo_lo(), 12),
-    'logo-marca': lambda: lienzo_logo(marca_lo(), 24),
-    'logo-horizontal': lambda: lienzo_logo(junta([marca_lo(), logotipo_lo()], True, 5), 10),
-    'logo-cuadrado': lambda: cuadrar(lienzo_logo(junta([marca_lo(), apilado_lo()], False, 5), 10)),
-    'logo-vertical': lambda: lienzo_logo(junta([escala(marca_lo(), 2), apilado_lo()], False, 6), 8),
+def a_zero():
+    return escala(letras('ZERO', YELLOW, YELLOW_D), 2)
+
+
+def a_horizontal():
+    zero, adv = a_zero(), letras('adventure', LILAC, LILAC_D)
+    im = Image.new('RGBA', (zero.width + 2 + adv.width, zero.height), (0, 0, 0, 0))
+    im.alpha_composite(zero, (0, 0))
+    im.alpha_composite(adv, (zero.width + 2, zero.height - adv.height))
+    return con_borde(im)
+
+
+def a_vertical():
+    zero, adv = a_zero(), letras('adventure', LILAC, LILAC_D)
+    w = max(zero.width, adv.width)
+    im = Image.new('RGBA', (w, zero.height + 3 + adv.height), (0, 0, 0, 0))
+    im.alpha_composite(zero, ((w - zero.width) // 2, 0))
+    im.alpha_composite(adv, ((w - adv.width) // 2, zero.height + 3))
+    return con_borde(im)
+
+
+def b_contorno(im):
+    """Doble contorno píxel: #06060c pegado a la letra y lila por fuera, más un filete oscuro final."""
+    im = con_borde(im, col=BG, caida=0)
+    im = con_borde(im, col=LILAC_DD, caida=0)
+    return con_borde(im, col=BG, sombra=BG, caida=1)
+
+
+def b_lineas():
+    zero = escala(letras('ZERO', YELLOW, YELLOW_D), 2)
+    adv = letras('ADVENTURE', WHITE, LILAC)
+    return zero, adv
+
+
+def b_vertical():
+    zero, adv = b_lineas()
+    w = max(zero.width, adv.width)
+    adv_x = (w - adv.width) // 2
+    im = Image.new('RGBA', (w, zero.height + 2 + adv.height), (0, 0, 0, 0))
+    im.alpha_composite(zero, ((w - zero.width) // 2, 0))
+    im.alpha_composite(adv, (adv_x, zero.height + 2))
+    return b_contorno(im)
+
+
+def b_horizontal():
+    zero = letras('ZERO', YELLOW, YELLOW_D)
+    adv = letras('ADVENTURE', WHITE, LILAC)
+    im = Image.new('RGBA', (zero.width + 6 + adv.width, zero.height), (0, 0, 0, 0))
+    im.alpha_composite(zero, (0, 0))
+    im.alpha_composite(adv, (zero.width + 6, 0))
+    return b_contorno(im)
+
+
+C_CROP = (560, 260, 2340, 1100)   # rótulo de intro.png (3268x1741)
+C_REJ = 6                          # rejilla del pixelado (px del original por píxel)
+C_SIN_S = 250                      # columna (en rejilla) a partir de la que empieza la S de «ADVENTURES»
+
+
+def c_rotulo():
+    import numpy as np
+    im = Image.open(os.path.join(R['repo'], 'assets/ui/intro.png')).convert('RGB').crop(C_CROP)
+    a = np.asarray(im).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    k = C_REJ
+    h, w = a.shape[0] // k, a.shape[1] // k
+
+    def red(m):
+        return m[:h * k, :w * k].reshape(h, k, w, k).mean(axis=(1, 3)) > 0.5
+
+    letra = red((r > 140) & (b < 120))       # amarillo y rojo del rótulo; el cielo y los personajes quedan fuera
+    cara = red(g > 140)                       # amarillo = cara; rojo = sombra
+    out = np.zeros((h, w, 4), np.uint8)
+    out[letra & cara] = YELLOW + (255,)
+    out[letra & ~cara] = LILAC_D + (255,)
+    # fuera la S (el título es ZEROadventure): se borran las manchas de cara amarilla que empiezan a la derecha de
+    # C_SIN_S, y la sombra que queda a su derecha y por debajo de la E
+    from scipy import ndimage
+    lab, n = ndimage.label(letra & cara)
+    for i in range(1, n + 1):
+        cols = np.where((lab == i).any(axis=0))[0]
+        if cols.min() >= C_SIN_S:
+            out[lab == i] = 0
+    resto = letra & ~cara
+    lab2, n2 = ndimage.label(resto)
+    cara_viva = out[..., 0] == YELLOW[0]
+    for i in range(1, n2 + 1):
+        m = lab2 == i
+        cols = np.where(m.any(axis=0))[0]
+        if cols.min() >= C_SIN_S - 4 and not ndimage.binary_dilation(m).__and__(cara_viva).any():
+            out[m] = 0
+    img = Image.fromarray(out, 'RGBA')
+    return con_borde(img.crop(img.getbbox()), caida=0)
+
+
+def c_horizontal():
+    return c_rotulo()
+
+
+LOGO_VAR = {
+    'A': (a_horizontal, a_vertical, 10),
+    'B': (b_horizontal, b_vertical, 10),
+    'C': (c_horizontal, c_horizontal, 5),
 }
 
 
-def cuadrar(im):
-    n = max(im.size)
-    out = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    out.alpha_composite(im, ((n - im.width) // 2, (n - im.height) // 2))
+def cuadrar(im, ratio=1.0):
+    """Centra en un lienzo transparente de ancho/alto = ratio (1 = cuadrado, 0.75 = vertical 3:4)."""
+    w, h = im.size
+    if w / h > ratio:
+        W_, H_ = w, round(w / ratio)
+    else:
+        W_, H_ = round(h * ratio), h
+    out = Image.new('RGBA', (W_, H_), (0, 0, 0, 0))
+    out.alpha_composite(im, ((W_ - w) // 2, (H_ - h) // 2))
     return out
 
 
+def logo_png(var, forma):
+    hz, vt, k = LOGO_VAR[var]
+    if forma == 'horizontal':
+        return lienzo_logo(hz(), k)
+    if var == 'C':   # el rótulo no se puede apilar: se centra en el lienzo
+        base = lienzo_logo(hz(), k)
+        return cuadrar(base, 1.0 if forma == 'cuadrado' else 0.75)
+    base = lienzo_logo(vt(), k + 4)
+    return cuadrar(base, 1.0 if forma == 'cuadrado' else 0.75)
+
+
+LOGOS = {f'logo-{v}-{f}': (lambda v=v, f=f: logo_png(v, f)) for v in 'ABC' for f in ('horizontal', 'cuadrado', 'vertical')}
+
+
+def logo_keyart(var):
+    """Logo del key art en baja resolución (se escala por enteros al pegarlo)."""
+    hz, vt, _ = LOGO_VAR[var]
+    return hz() if var == 'C' else vt()
+
+
 # ---------------------------------------------------------------- key art
-def recorte(name, x0, y0, w, h, k=1, file='background.png'):
-    im = pc.scene(name, file)
-    im = im.crop((x0, y0, x0 + w // k, y0 + h // k))
-    return im.resize((w, h), Image.NEAREST).convert('RGBA')
+# Fondo: `outside` (la casa al atardecer, 3712x1152) a 1:1 desde el maestro, oscurecido por franjas; logo grande en el
+# tercio superior del cuadrado central; reparto (sprites del juego x5) sobre una línea de suelo. La versión 1080x1080 es
+# el recorte central del 1920x1080: los mismos elementos, todos dentro de x 420-1500.
+KEY_X0, KEY_Y0 = 300, 36            # recorte del maestro (la puerta del porche queda en el centro)
+SUELO = 1036
+REPARTO = [  # (sprite, x relativo al centro, k, espejo)
+    ('npcs/chad.png', -400, 5, False),
+    ('npcs/receptionist.png', -200, 5, False),
+    ('player/dex2d/idle_0.png', 0, 5, False),
+    ('player/Ape-Idle-1.png', 200, 5, True),
+    ('npcs/dr_satoshi.png', 400, 5, True),
+]
+LOGO_KEY = {'A': 12, 'B': 10, 'C': 5}
 
 
 def banda(c, y0, y1, pasos=(60, 110, 160, 200)):
-    """Oscurecido por franjas discretas (de y0 transparente a y1 casi opaco)."""
+    """Oscurecido por franjas discretas (de y0 a abajo), sin degradado continuo."""
     n = len(pasos)
     alto = (y1 - y0) / n
     for i, a in enumerate(pasos):
         ya = round(y0 + i * alto)
         yb = round(y0 + (i + 1) * alto) if i < n - 1 else c.height
-        capa = Image.new('RGBA', (c.width, yb - ya), BG + (a,))
-        c.alpha_composite(capa, (0, ya))
+        c.alpha_composite(Image.new('RGBA', (c.width, yb - ya), BG + (a,)), (0, ya))
 
 
 def banda_arriba(c, y1, pasos=(200, 150, 100, 50)):
@@ -215,38 +292,39 @@ def banda_arriba(c, y1, pasos=(200, 150, 100, 50)):
         c.alpha_composite(Image.new('RGBA', (c.width, yb - ya), BG + (a,)), (0, ya))
 
 
-def pon(c, rel, x, pie, k, flip=False):
-    pc.R.update(R)
-    return pc.personaje(c, rel, x, pie, k=k, flip=flip)
+def sombra_pie(c, x, pie, ancho, k=5):
+    n = max(4, ancho // k)
+    m = Image.new('RGBA', (n, 4), (0, 0, 0, 0))
+    ImageDraw.Draw(m).ellipse((0, 0, n - 1, 3), fill=BG + (150,))
+    m = escala(m, k)
+    c.alpha_composite(m, (int(x - m.width / 2), int(pie - m.height / 2)))
 
 
-def keyart_base(w):
-    """Clínica por fuera a escala 1:1 (sin reescalar), puerta en el centro."""
-    # puerta de la clínica en x~1880 del arte (3712x1152)
-    x0 = 1880 - w // 2
-    c = recorte('clinic_exterior', x0, 72, w, KH)
+def keyart_1920(logo='A'):
+    c = pc.scene('outside').crop((KEY_X0, KEY_Y0, KEY_X0 + KW, KEY_Y0 + KH)).convert('RGBA')
+    c.alpha_composite(Image.new('RGBA', c.size, BG + (70,)))           # oscurecido general, lo justo
+    banda_arriba(c, 420, pasos=(150, 110, 70, 30))                     # el logo se lee sobre el cielo
+    banda(c, 760, KH, pasos=(40, 90, 140, 180))                        # el reparto sobre suelo oscuro
+    cx = KW // 2
+    for rel, dx, k, flip in REPARTO:
+        im = pc.sprite(rel, k, flip)
+        if rel.endswith('dr_satoshi.png'):
+            # el Dr. Satoshi solo tiene retrato (busto 37x37): va en su marco de pantalla, a la altura de la cara
+            marco = Image.new('RGBA', (im.width + 4 * k, im.height + 4 * k), BG + (255,))
+            ImageDraw.Draw(marco).rectangle((k, k, marco.width - k - 1, marco.height - k - 1), fill=LILAC_DD)
+            marco.alpha_composite(Image.new('RGBA', im.size, PANEL + (255,)), (2 * k, 2 * k))
+            marco.alpha_composite(im, (2 * k, 2 * k))
+            c.alpha_composite(marco, (cx + dx - marco.width // 2, SUELO - 103 * k + 10))
+            continue
+        sombra_pie(c, cx + dx, SUELO, int(im.width * 1.1))
+        c.alpha_composite(im, (cx + dx - im.width // 2, SUELO - im.height))
+    lg = escala(logo_keyart(logo), LOGO_KEY[logo])
+    c.alpha_composite(lg, (cx - lg.width // 2, max(24, (360 - lg.height) // 2 + 20)))
     return c
 
 
-def keyart(w):
-    c = keyart_base(w)
-    cx = w // 2
-    # Dex llega a la puerta; un mono paciente espera en el banco
-    pon(c, 'player/dex2d/walk_r_1.png', cx - 250, 1035, 4)
-    pon(c, 'player/Ape-Idle-1.png', cx + 270, 1035, 4, flip=True)
-    lo_ = con_borde(logotipo_lo(), grosor=1, caida=1)
-    logo = escala(lo_, 9)
-    c.alpha_composite(logo, (cx - logo.width // 2, 28))
-    return c
-
-
-def key_1920():
-    c = keyart(KW)
-    return c
-
-
-def key_1080():
-    return keyart(1080)
+def keyart_1080(logo='A'):
+    return keyart_1920(logo).crop((SQ0, 0, SQ1, KH))
 
 
 # ---------------------------------------------------------------- how to play
@@ -289,62 +367,93 @@ def envolver(s, px, ancho):
 
 
 def howto(modo, i):
+    """Arte arriba (≥ 50 % del alto, la escena de widgets.ts a 1:1) y texto del juego grande abajo (cuerpo 44 px)."""
     pasos, arte = pasos_howto()
     art, titulo, cuerpo = pasos[modo][i]
     esc = arte[art]
     c = Image.new('RGBA', (KW, KH), BG + (255,))
     d = ImageDraw.Draw(c)
-    # arte arriba: marco del kit (panel + filete) y la escena a 1:1
-    ax0, ay0, ax1, ay1 = 60, 96, KW - 60, 640
+    sub = texto_col(f'HOW TO PLAY  {modo.upper()}  {i + 1}/3', 24, LILAC)
+    c.alpha_composite(sub, (60, 28))
+    for k in range(3):
+        x = KW - 60 - (3 - k) * 36
+        d.rectangle((x, 30, x + 20, 50), fill=YELLOW if k == i else DOT_OFF)
+    ax0, ay0, ax1, ay1 = 60, 76, KW - 60, 676          # 600 px de arte = 56 % del alto
     d.rectangle((ax0 - 6, ay0 - 6, ax1 + 6, ay1 + 6), fill=BORDER)
-    d.rectangle((ax0 - 2, ay0 - 2, ax1 + 2, ay1 + 2), fill=PANEL)
     im = pc.scene(esc)
     sx = ENCUADRE.get(esc, 900)
     aw, ah = ax1 - ax0, ay1 - ay0
     sy = (im.height - ah) // 2
     c.paste(im.crop((sx, sy, sx + aw, sy + ah)), (ax0, ay0))
-    # cabecera
-    sub = texto_col(f'{modo.upper()} - STEP {i + 1} OF 3', 24, LILAC)
-    c.alpha_composite(sub, ((KW - sub.width) // 2, 40))
-    # texto abajo
-    tx0, ty0, tx1, ty1 = 60, 680, KW - 60, KH - 40
+    tx0, ty0, tx1, ty1 = 60, 712, KW - 60, KH - 36
     d.rectangle((tx0 - 6, ty0 - 6, tx1 + 6, ty1 + 6), fill=BORDER)
     d.rectangle((tx0 - 2, ty0 - 2, tx1 + 2, ty1 + 2), fill=PANEL)
-    t = texto_col(titulo, 48, YELLOW)
-    c.alpha_composite(t, (tx0 + 48, ty0 + 44))
-    y = ty0 + 44 + t.height + 40
-    for ln in envolver(cuerpo, 32, tx1 - tx0 - 96):
-        lt = texto_col(ln, 32, WHITE)
+    t = texto_col(titulo, 56, YELLOW)
+    lineas = envolver(cuerpo, 44, tx1 - tx0 - 96)
+    alto = t.height + 40 + len(lineas) * 44 + (len(lineas) - 1) * 24
+    y = ty0 + (ty1 - ty0 - alto) // 2
+    c.alpha_composite(t, (tx0 + 48, y))
+    y += t.height + 40
+    for ln in lineas:
+        lt = texto_col(ln, 44, WHITE)
         c.alpha_composite(lt, (tx0 + 48, y))
-        y += lt.height + 22
-    # puntos de paso
-    for k in range(3):
-        x = KW // 2 - 50 + k * 40
-        d.rectangle((x, ty1 - 44, x + 20, ty1 - 24), fill=YELLOW if k == i else DOT_OFF)
+        y += 44 + 24
+    assert y - 24 <= ty1 - 20, f'texto desborda en {modo} {i + 1}'
     return c
 
 
 HOWTO = {f'howto-{m}-{i + 1}': (lambda m=m, i=i: howto(m, i)) for m in ('triage', 'campaign') for i in range(3)}
 
 DESCRIPCION = {
-    'keyart-1920x1080': ('pagina', 'Key art con logo: clínica por fuera, Dex y un paciente; logo y personajes dentro del 1080x1080 central'),
-    'keyart-1080x1080': ('pagina', 'Key art con logo, versión cuadrada'),
-    'logo-logotipo': ('varios', 'Logotipo ZEROadventure (Press Start 2P, fuente del juego), PNG transparente'),
-    'logo-marca': ('varios', 'Marca/símbolo: Z en baldosa amarilla con cruz clínica, PNG transparente'),
-    'logo-horizontal': ('varios', 'Combinación horizontal: marca + logotipo'),
-    'logo-cuadrado': ('varios', 'Combinación cuadrada: marca sobre ZERO / adventure apilado'),
-    'logo-vertical': ('varios', 'Combinación vertical: marca grande sobre ZERO / adventure'),
+    'keyart-1920x1080': ('pagina', 'Key art con logo: la casa al atardecer (outside), logo grande y el reparto; todo dentro del 1080x1080 central'),
+    'keyart-1080x1080': ('pagina', 'Key art con logo, recorte central del 1920x1080'),
 }
+_LOGO_TXT = {'A': 'A: ZERO + adventure, fuente del juego en dos tonos', 'B': 'B: ZERO / ADVENTURE con doble contorno pixel',
+             'C': 'C: rotulo de intro.png pixelado (sin la S)'}
+for _v in 'ABC':
+    for _f in ('horizontal', 'cuadrado', 'vertical'):
+        DESCRIPCION[f'logo-{_v}-{_f}'] = ('varios', f'Logo {_LOGO_TXT[_v]}, {_f}, PNG transparente')
 for _m in ('triage', 'campaign'):
     for _i in range(3):
         DESCRIPCION[f'howto-{_m}-{_i + 1}'] = ('pagina', f'How to play {_m.capitalize()} paso {_i + 1}/3 (texto igual que HowToPlayScene.ts)')
 
 
-def todo():
-    t = {'keyart-1920x1080': key_1920, 'keyart-1080x1080': key_1080}
+def todo(logo='A'):
+    t = {'keyart-1920x1080': lambda: keyart_1920(logo), 'keyart-1080x1080': lambda: keyart_1080(logo)}
     t.update(LOGOS)
     t.update(HOWTO)
     return t
+
+
+def logos_elegir(salida, destino):
+    """Hoja para elegir logo: cada variante en sus tres formas, sobre el fondo del juego y sobre el key art."""
+    f_lab = ImageFont.load_default(size=26)
+    W_, fila, pad = 2400, 520, 24
+    h = Image.new('RGB', (W_, 80 + 3 * (fila + pad)), BG)
+    d = ImageDraw.Draw(h)
+    d.text((pad, 24), 'ZEROadventure - logo: elegir A, B o C (horizontal / cuadrado / vertical / sobre el key art)',
+           fill=YELLOW, font=ImageFont.load_default(size=30))
+    fondo_ka = pc.scene('outside').crop((KEY_X0 + 600, 200, KEY_X0 + 600 + 960, 200 + 540)).convert('RGBA')
+    fondo_ka.alpha_composite(Image.new('RGBA', fondo_ka.size, BG + (90,)))
+    cols = [(pad, 760), (pad * 2 + 760, 460), (pad * 3 + 1220, 340), (pad * 4 + 1560, W_ - pad * 5 - 1560)]
+    for r, v in enumerate('ABC'):
+        y = 80 + r * (fila + pad)
+        for j, f in enumerate(('horizontal', 'cuadrado', 'vertical', 'keyart')):
+            x, w = cols[j]
+            hh = fila - 40
+            if f == 'keyart':
+                caja = fondo_ka.copy()
+                lg = Image.open(os.path.join(salida, 'varios', f'logo-{v}-cuadrado.png')).convert('RGBA')
+            else:
+                caja = Image.new('RGBA', (w, hh), PANEL + (255,))
+                lg = Image.open(os.path.join(salida, 'varios', f'logo-{v}-{f}.png')).convert('RGBA')
+            caja = caja.resize((w, hh), Image.NEAREST) if f == 'keyart' else caja
+            s = min((w - 20) / lg.width, (hh - 20) / lg.height)
+            lg = lg.resize((max(1, round(lg.width * s)), max(1, round(lg.height * s))), Image.NEAREST)
+            caja.alpha_composite(lg, ((w - lg.width) // 2, (hh - lg.height) // 2))
+            h.paste(caja.convert('RGB'), (x, y))
+            d.text((x, y + hh + 6), f'{v} {f}', fill=WHITE, font=f_lab)
+    h.save(destino)
 
 
 def hoja(salida, archivos, destino, ancho=3000, cols=4):
@@ -377,17 +486,50 @@ def hoja(salida, archivos, destino, ancho=3000, cols=4):
     h.save(destino)
 
 
+CAPTURAS = {
+    '01-lobby.png': 'Lobby: tarjetas TRIAGE y CAMPAIGN, PLAY, How to play, Hall of Fame',
+    '02-triage-sample.png': 'Triage, estacion SAMPLE (FIND THIS SAMPLE), reloj 3:00',
+    '03-triage-relapse.png': 'Triage, RELAPSE (Chad en recovery_pool, elegir la respuesta)',
+    '04-campaign-dialogo.png': 'Campaign, capitulo 1 en outside: Dex habla (texto abierto), verbos e inventario',
+    '05-campaign-resultado.png': 'Campaign, resultado del caso 1 con estrellas y reglas',
+}
+
+
+def indice(salida, nombres, logo):
+    L = ['# Entrega Funtico - pagina del juego (F6.2)', '',
+         'Generado por `scripts/funtico/assets/pagina_juego.py` (Pillow, sin IA; solo arte y fuente del juego). '
+         f'Key art con el logo {logo}. Hoja de contacto: `pagina/contacto-pagina.png`; logos: `varios/logos-elegir.png`.', '',
+         '| Archivo | Tamano | Que es |', '|---|---|---|']
+    for n in nombres:
+        sub, txt = DESCRIPCION[n]
+        im = Image.open(os.path.join(salida, sub, n + '.png'))
+        L.append(f'| `{sub}/{n}.png` | {im.width}x{im.height} | {txt} |')
+    L.append('| `varios/logos-elegir.png` | - | Hoja para elegir logo (A, B, C) |')
+    cap = os.path.join(salida, 'pagina', 'capturas')
+    for f, txt in CAPTURAS.items():
+        p = os.path.join(cap, f)
+        if os.path.exists(p):
+            im = Image.open(p)
+            L.append(f'| `pagina/capturas/{f}` | {im.width}x{im.height} | Media gallery: {txt} (build funtico real, CI) |')
+        else:
+            L.append(f'| `pagina/capturas/{f}` | PENDIENTE | Media gallery: {txt} |')
+    L += ['| `pagina/ABOUT.md` | - | About this game (ingles, 2 parrafos) |',
+          '| reel 10 s | PENDIENTE | Portada de funtico.com: sale del video de F4.1, no de esta tarea |', '']
+    open(os.path.join(salida, 'pagina', 'INDICE.md'), 'w').write('\n'.join(L))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', default='.')
     ap.add_argument('--salida', required=True)
     ap.add_argument('--solo', default='*')
+    ap.add_argument('--logo', default='A', choices=list('ABC'), help='logo del key art (A por defecto)')
     a = ap.parse_args()
     R['repo'] = os.path.abspath(a.repo)
     for sub in ('pagina', 'varios'):
         os.makedirs(os.path.join(a.salida, sub), exist_ok=True)
-    hechos = []
-    for nombre, fn in todo().items():
+    tareas = todo(a.logo)
+    for nombre, fn in tareas.items():
         if not fnmatch.fnmatch(nombre, a.solo):
             continue
         img = fn()
@@ -395,12 +537,15 @@ def main():
         if not nombre.startswith('logo-'):
             img = img.convert('RGB')
         img.save(dest)
-        hechos.append(nombre)
         print(dest, img.size)
     if a.solo == '*':
-        rels = [f'{DESCRIPCION[n][0]}/{n}.png' for n in todo()]
+        logos_elegir(a.salida, os.path.join(a.salida, 'varios', 'logos-elegir.png'))
+        rels = [f'pagina/{n}.png' for n in tareas if not n.startswith('logo-')]
+        rels += [f'pagina/capturas/{f}' for f in CAPTURAS if os.path.exists(os.path.join(a.salida, 'pagina', 'capturas', f))]
+        rels.append('varios/logos-elegir.png')
         hoja(a.salida, rels, os.path.join(a.salida, 'pagina', 'contacto-pagina.png'))
-        print('contacto-pagina.png')
+        indice(a.salida, list(tareas), a.logo)
+        print('contacto-pagina.png, logos-elegir.png, INDICE.md')
 
 
 if __name__ == '__main__':
