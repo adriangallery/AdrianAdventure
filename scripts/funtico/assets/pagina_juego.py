@@ -83,10 +83,16 @@ def con_borde(im, col=BG, sombra=LILAC_DD, grosor=1, caida=2):
             t = Image.new('L', (W_, H_), 0)
             t.paste(a, (dx, dy))
             ol = ImageChops.lighter(ol, t)
+    # huecos interiores (ojos de las letras): ahí no cae sombra
+    inv = Image.new('L', (W_ + 2, H_ + 2), 0)
+    inv.paste(ImageChops.invert(ol), (1, 1))
+    ImageDraw.floodfill(inv, (0, 0), 128)
+    huecos = inv.crop((1, 1, W_ + 1, H_ + 1)).point(lambda v: 255 if v == 255 else 0)
     out = Image.new('RGBA', (W_, H_), (0, 0, 0, 0))
     for k in range(caida, 0, -1):
         sh = Image.new('L', (W_, H_), 0)
         sh.paste(ol, (0, k))
+        sh = ImageChops.subtract(sh, huecos)
         out.paste(Image.new('RGBA', (W_, H_), (sombra if k == caida else col) + (255,)), (0, 0), sh)
     out.paste(Image.new('RGBA', (W_, H_), col + (255,)), (0, 0), ol)
     capa = Image.new('RGBA', (W_, H_), (0, 0, 0, 0))
