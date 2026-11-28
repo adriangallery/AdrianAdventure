@@ -77,6 +77,29 @@ export const callQa = (page, s) => page.evaluate(async (s) => {
   }
 }, s);
 
+/**
+ * F3.5: un paso con lo que scripts/walkthrough.mjs hace fuera de la API de QA: `resize` (A1.10; la vuelta a 1280x720
+ * «del viewport de la ruta» vuelve al de ESTA pasada, `home`) y `walk` con `untilScene` (volver a pulsar si un
+ * trigger intermedio paró al personaje, hasta 3 veces).
+ */
+export async function runStep(page, s, home) {
+  if (s.do === 'resize') {
+    const back = s.width === 1280 && s.height === 720 && home;
+    await page.setViewport(back ? home : { width: s.width, height: s.height });
+    await new Promise((r) => setTimeout(r, s.settleMs ?? 1200));
+    return page.evaluate(() => window.__qa.state());
+  }
+  if (s.do === 'walk' && s.untilScene) {
+    let st;
+    for (let i = 0; i < (s.tries ?? 3); i++) {
+      st = await callQa(page, s);
+      if (st.scene === s.untilScene) return st;
+    }
+    throw new Error(`[qa:error] WALK ${s.x},${s.y} no llegó a «${s.untilScene}» (escena «${st?.scene}»)`);
+  }
+  return callQa(page, s);
+}
+
 const lastCall = (page) => page.evaluate(() => window.__game.registry.get('journalLastCall') ?? null);
 
 /**
@@ -94,11 +117,12 @@ export async function playRoute(page, route, problems, warnings, onStep = () => 
   let hintMax = 0;
   let fails = 0;
   let prevFail = null;
+  const home = page.viewport();
   for (const [i, step] of route.steps.entries()) {
     const label = `${i + 1}/${route.steps.length} ${step.do} ${step.verb ?? ''} ${step.target ?? step.item ?? step.npc ?? ''}`.trim();
     let st;
     try {
-      st = await callQa(page, step);
+      st = await runStep(page, step, home);
     } catch (err) {
       problems.push(`paso ${label}: ${String(err.message ?? err).split('\n')[0]}`);
       break;
