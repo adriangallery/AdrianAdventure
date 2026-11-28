@@ -73,5 +73,18 @@ BASE_URL=http://127.0.0.1:4175 npm run test:funtico:layout-e2e
 En el iPhone: abrir un expediente desde el mapa, tocar la escena una vez → suena; con el sonido apagado en los ajustes
 del disquete y recargar → sigue en silencio tras tocar.
 
-## Resultado
-(ver la PR)
+## Resultado (28-nov)
+- Local (iMac, `turno-pesado`): `tsc --noEmit` rc 0; `test:engine`, `test:lint`, `test:funtico` (con los tests nuevos)
+  0 fallos; build funtico ok; `campaign-audio-e2e` OK (sonido y silencio); `campaign-layout-e2e` en vertical: todas las
+  puertas nuevas ok (letra 21 px, verbos de 72 px, tira de 64 px con 4 a la vista, ▶ corre una casilla, escena 55,9 %)
+  y un FALLO de fps (30 con CPU x4) por la carga del iMac en ese momento (en CI, 59,9).
+- CI de la PR #149 (primer commit): `build` (tsc + `check:no-funtico`), `lint`, smoke, webkit 390x844/844x390, proporción,
+  funtico-triage y **funtico-campaign** en verde: capítulo 1 en 390x844 con 4 giros + 844x390 completos, todas las
+  puertas nuevas; en 844x390 los avisos de siempre (verbos de 28 px, flechas 28×42, los mismos tamaños que en F3.2b).
+- Audio en Chrome headless: sin flag, Chrome deja el contexto en `running` ANTES del toque (no aplica la política de
+  autoplay), así que en el primer run la puerta «antes» solo pudo comprobar `unlockedThisSession` falso. Desde el
+  segundo commit el e2e lanza Chrome con `--autoplay-policy=user-gesture-required` (la política que exige gesto,
+  explícita); el «contexto no running antes del toque» sigue como aviso si el navegador no la aplica.
+
+Capturas en `/var/tmp/funtico/p1/shots/`: `390x844-panel-vacio.png`, `390x844-panel-lleno.png`,
+`390x844-panel-lleno-desplazado.png`, `390x844-escena.png`, `844x390-escena.png`, `844x390-inventario.png`.

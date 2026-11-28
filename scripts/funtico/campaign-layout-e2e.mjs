@@ -198,7 +198,7 @@ function judge(size, where, a, { strictPortrait }) {
       const outInv = [...inv.slots, ...inv.arrows].filter((r) => !inVp(r));
       want(outInv.length === 0 && inv.arrows.every((r) => Math.min(r.w, r.h) >= MIN_TOUCH - 0.5), `[${size}] ${where}: casillas y flechas ◀ ▶ dentro de la pantalla y ≥ ${MIN_TOUCH} px`);
     }
-    want(a.sceneRatio >= 0.559, `[${size}] ${where}: la escena no pierde alto (${Math.round(a.sceneRatio * 1000) / 10} % ≥ 56 %)`);
+    want(a.sceneRatio >= 0.559, `[${size}] ${where}: la escena no pierde alto (${Math.round(a.sceneRatio * 1000) / 10} % ≥ 55,9 %, la de F3.2b)`);
   }
   if (size === '844x390') {
     const labels = a.verbs.map((x) => x.text).sort().join(',');

@@ -74,8 +74,9 @@ async function runCase(browser, name, stored) {
 const browser = await launchBrowser({
   engine,
   viewport,
-  // Sin --autoplay-policy: la política de serie (hace falta el gesto)
-  puppeteerOpts: { headless: true, protocolTimeout: 300_000, args: ['--no-sandbox', '--disable-3d-apis', '--disable-webgl'] },
+  // Nunca no-user-gesture-required: la política que exige gesto, explícita (Chrome headless sin el flag deja arrancar el
+  // AudioContext sin gesto y el «antes» no probaría nada)
+  puppeteerOpts: { headless: true, protocolTimeout: 300_000, args: ['--no-sandbox', '--disable-3d-apis', '--disable-webgl', '--autoplay-policy=user-gesture-required'] },
 });
 let exitCode = 1;
 try {
