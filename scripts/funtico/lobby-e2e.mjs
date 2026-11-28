@@ -220,7 +220,12 @@ async function run(size) {
     const a2 = await page.evaluate(() => window.__funtico.screen.audio());
     // Phaser escribe el maestro con setValueAtTime: con el AudioContext parado (toque emulado sin reanudar) el getter
     // devuelve el valor viejo hasta que el contexto corre; solo se compara cuando corre.
-    await sleep(400);
+    // …y aun corriendo, el hilo de audio del CI (sin tarjeta de sonido) tarda en aplicar el valor: se espera a que converja.
+    const want2 = SFX_GAIN * (a2?.sfxVolume ?? -1);
+    await page.waitForFunction((w) => {
+      const snd = window.__funtico.game.sound;
+      return snd.context?.state !== 'running' || Math.abs(snd.volume - w) < 0.001;
+    }, { timeout: 5000 }, want2).catch(() => {});
     const { vol2, ctxState } = await page.evaluate(() => ({ vol2: window.__funtico.game.sound.volume, ctxState: window.__funtico.game.sound.context?.state }));
     const volOk = ctxState !== 'running' || Math.abs(vol2 - SFX_GAIN * (a2?.sfxVolume ?? -1)) < 0.001;
     (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 && volOk ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}, this.sound.volume ${vol2} (contexto ${ctxState})`);
