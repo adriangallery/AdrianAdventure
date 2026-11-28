@@ -14,6 +14,36 @@ export function chapter1Route() {
   return route;
 }
 
+/** La ruta crítica entera (los 5 capítulos y el epílogo). */
+export function criticalRoute() {
+  const file = JSON.parse(readFileSync('qa/walkthrough.json', 'utf-8'));
+  const route = (file.routes ?? file).find((r) => r.id === 'ruta-critica');
+  if (!route?.steps?.length) throw new Error('no hay ruta-critica en qa/walkthrough.json');
+  return route;
+}
+
+/** Índice (desde 0) del paso de la ruta que cierra el capítulo n (su `expect` pide `chapter_<n>_complete`). */
+export function chapterCutIndex(route, n) {
+  const i = route.steps.findIndex((s) => s.expect?.flags?.[`chapter_${n}_complete`] === true);
+  if (i < 0) throw new Error(`la ruta no cierra el capítulo ${n}`);
+  return i;
+}
+
+/**
+ * F3.5: el tramo de la ruta crítica de un expediente: del paso siguiente al cierre del capítulo n-1 hasta el que cierra
+ * el n (el 5, hasta el final: el epílogo, la firma, los créditos y la vuelta a la portada). Desde el 2 el expediente
+ * arranca en su estado canónico, así que el primer paso es un `newGame` (= esperar la primera escena y dejar correr la
+ * cinemática de entrada, ver callQa).
+ */
+export function chapterRoute(n) {
+  if (n === 1) return chapter1Route();
+  const full = criticalRoute();
+  const from = chapterCutIndex(full, n - 1) + 1;
+  const to = n >= 5 ? full.steps.length - 1 : chapterCutIndex(full, n);
+  const steps = [{ do: 'newGame', note: `F3.5: expediente ${n} en su estado canónico` }, ...full.steps.slice(from, to + 1)];
+  return { ...full, title: `${full.title ?? full.id} (expediente ${n}: pasos ${from + 1}–${to + 1} de ${full.steps.length})`, steps, firstStep: from + 1 };
+}
+
 export const callQa = (page, s) => page.evaluate(async (s) => {
   const q = window.__qa;
   switch (s.do) {
@@ -47,6 +77,29 @@ export const callQa = (page, s) => page.evaluate(async (s) => {
   }
 }, s);
 
+/**
+ * F3.5: un paso con lo que scripts/walkthrough.mjs hace fuera de la API de QA: `resize` (A1.10; la vuelta a 1280x720
+ * «del viewport de la ruta» vuelve al de ESTA pasada, `home`) y `walk` con `untilScene` (volver a pulsar si un
+ * trigger intermedio paró al personaje, hasta 3 veces).
+ */
+export async function runStep(page, s, home) {
+  if (s.do === 'resize') {
+    const back = s.width === 1280 && s.height === 720 && home;
+    await page.setViewport(back ? home : { width: s.width, height: s.height });
+    await new Promise((r) => setTimeout(r, s.settleMs ?? 1200));
+    return page.evaluate(() => window.__qa.state());
+  }
+  if (s.do === 'walk' && s.untilScene) {
+    let st;
+    for (let i = 0; i < (s.tries ?? 3); i++) {
+      st = await callQa(page, s);
+      if (st.scene === s.untilScene) return st;
+    }
+    throw new Error(`[qa:error] WALK ${s.x},${s.y} no llegó a «${s.untilScene}» (escena «${st?.scene}»)`);
+  }
+  return callQa(page, s);
+}
+
 const lastCall = (page) => page.evaluate(() => window.__game.registry.get('journalLastCall') ?? null);
 
 /**
@@ -54,16 +107,22 @@ const lastCall = (page) => page.evaluate(() => window.__game.registry.get('journ
  * (a `problems`); el resto, aviso. Devuelve lo que vio QA (pistas, fallos) para comprobar las métricas.
  */
 export async function playChapter1(page, route, problems, warnings, onStep = () => {}) {
+  return playRoute(page, route, problems, warnings, onStep);
+}
+
+/** F3.5: igual para cualquier tramo (`chapterRoute(n)`) o la ruta entera. */
+export async function playRoute(page, route, problems, warnings, onStep = () => {}) {
   await page.waitForFunction(() => !!window.__qa && !!window.__funtico?.metrics, { timeout: 90_000, polling: 250 });
   let hints = 0;
   let hintMax = 0;
   let fails = 0;
   let prevFail = null;
+  const home = page.viewport();
   for (const [i, step] of route.steps.entries()) {
     const label = `${i + 1}/${route.steps.length} ${step.do} ${step.verb ?? ''} ${step.target ?? step.item ?? step.npc ?? ''}`.trim();
     let st;
     try {
-      st = await callQa(page, step);
+      st = await runStep(page, step, home);
     } catch (err) {
       problems.push(`paso ${label}: ${String(err.message ?? err).split('\n')[0]}`);
       break;
@@ -84,7 +143,7 @@ export async function playChapter1(page, route, problems, warnings, onStep = () 
       for (const x of hard) problems.push(`paso ${label}: ${x}`);
       for (const x of soft) warnings.push(`paso ${label}: ${x}`);
     }
-    onStep({ step: label, scene: st?.scene, actions: st?.actions });
+    await onStep({ step: label, scene: st?.scene, actions: st?.actions }, i, step); // F3.5: con el índice y el paso (puede esperar)
     if (problems.length) break;
   }
   return { hints, hintMax, fails };

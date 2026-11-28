@@ -48,9 +48,21 @@ test('guardar y leer el progreso; basura = vacío', () => {
   assert.equal(P.saveProgressTo(throwing, 1, p), false);
 });
 
-test('estados del mapa: 1 abierto, 2 tras ≥ 1 estrella en el 1, 3–5 COMING SOON', () => {
+test('estados del mapa: 1 abierto, N tras ≥ 1 estrella en el N-1 (F3.5: los cinco jugables), 6 fuera', () => {
   let p = P.emptyProgress();
-  assert.deepEqual([1, 2, 3, 4, 5].map((n) => P.caseState(p, n)), ['open', 'locked', 'soon', 'soon', 'soon']);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => P.caseState(p, n)), ['open', 'locked', 'locked', 'locked', 'locked']);
+  assert.deepEqual(P.PLAYABLE_CASES, [1, 2, 3, 4, 5]);
+  assert.equal(P.caseState(p, 6), 'soon');
+  let q = p;
+  for (const n of [1, 2, 3, 4]) {
+    const o = P.recordResult(q, n, 1, 100);
+    assert.equal(o.unlockedCase, n + 1, `el ${n} abre el ${n + 1}`);
+    q = o.progress;
+    assert.equal(P.caseState(q, n + 1), 'open');
+    if (n < 4) assert.equal(P.caseState(q, n + 2), 'locked');
+  }
+  assert.equal(P.recordResult(q, 5, 1, 100).unlockedCase, null, 'el 5 (con el epílogo) es el último');
+  assert.equal(P.caseState(P.recordResult(p, 3, 0, 100).progress, 4), 'locked', 'sin estrellas no abre');
   const r = P.recordResult(p, 1, 1, 900);
   assert.equal(r.unlockedCase, 2);
   p = r.progress;

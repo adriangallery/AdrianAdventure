@@ -97,7 +97,8 @@ try {
   const before = await page.evaluate(() => window.__funtico.campaign.map.cases());
   report.steps.push({ step: 'mapa inicial', cases: before });
   const st = Object.fromEntries(before.map((c) => [c.chapter, c.state]));
-  if (st[1] !== 'open' || st[2] !== 'locked' || st[3] !== 'soon' || st[4] !== 'soon' || st[5] !== 'soon') problems.push(`mapa inicial: estados ${JSON.stringify(st)} (se esperaba 1 open, 2 locked, 3-5 soon)`);
+  // F3.5: los cinco expedientes son jugables (2–5 bloqueados hasta tener ★ en el anterior)
+  if (st[1] !== 'open' || st[2] !== 'locked' || st[3] !== 'locked' || st[4] !== 'locked' || st[5] !== 'locked') problems.push(`mapa inicial: estados ${JSON.stringify(st)} (se esperaba 1 open, 2-5 locked)`);
   await page.setViewport({ width: 390, height: 844 });
   await sleep(500);
   await page.screenshot({ path: `${OUT}/map-initial-390x844.png` });

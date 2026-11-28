@@ -19,13 +19,15 @@ export interface StarMetrics {
 }
 
 /** Par provisional en segundos de tiempo de juego, por capítulo. */
-export const PAR_SECONDS: Readonly<Record<number, number>> = { 1: 600, 2: 1200 };
+export const PAR_SECONDS: Readonly<Record<number, number>> = { 1: 600, 2: 1200, 3: 900, 4: 1200, 5: 1200 };
 
 /**
  * Logros opcionales (categorías `explorer`/`secret`, ver F3.1) por capítulo. Provisional: el capítulo 2 tiene el reloj
  * (`diamond_hands`, 2.8). Fernando y el Golden Token (2.7) no dan logro y no cuentan todavía.
  */
-export const OPTIONAL_TOTAL: Readonly<Record<number, number>> = { 1: 0, 2: 1 };
+// F3.5: los capítulos 3–5 (y el epílogo, dentro del 5) no tienen logros `explorer`/`secret` identificados: 0 (la vía de
+// opcionales no aplica, como en el 1). Sus hilos opcionales (chip quemado y pegatina 3.7, sobre de Adrian 4.10) no dan logro.
+export const OPTIONAL_TOTAL: Readonly<Record<number, number>> = { 1: 0, 2: 1, 3: 0, 4: 0, 5: 0 };
 
 export const MAX_STARS = 3;
 

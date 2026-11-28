@@ -2,7 +2,8 @@
  * F3.2a (plan FUNTICO_ADVENTURE): en la página del capítulo ocupa el sitio de MenuScene (misma clave), así que BootScene
  * entra directo en el expediente sin el menú del juego normal (New Game / Continue / web3). Pone el estado inicial
  * canónico del capítulo (states.ts) con los cosméticos activos y arranca PreloadScene. Si el juego vuelve a «la
- * portada» (p. ej. tras el final), se vuelve al mapa de campaña.
+ * portada» se vuelve al mapa de campaña, salvo que la página lo atienda (F3.5: tras el final del juego, el resultado
+ * del expediente 5).
  */
 import Phaser from 'phaser';
 import { chapterStart } from './states';
@@ -17,6 +18,11 @@ export interface CampaignCtx {
   phoneTheme: boolean;
   /** F3.3: partida del intento en curso (slot 0 de `…_ch<N>_save`); null = estado canónico. */
   resumeState?: Record<string, unknown> | null;
+  /**
+   * F3.5: el juego vuelve a «la portada» (tras los créditos y «THE END» del epílogo). true = ya lo atiende la página
+   * (el resultado del expediente 5); false/ausente = de vuelta al mapa, como antes.
+   */
+  onReturnToTitle?: () => boolean;
 }
 
 export class CampaignEntryScene extends Phaser.Scene {
@@ -26,6 +32,8 @@ export class CampaignEntryScene extends Phaser.Scene {
 
   create(): void {
     if (this.registry.get('funtico.campaignStarted')) {
+      const ctx = this.registry.get(CAMPAIGN_CTX) as CampaignCtx | undefined;
+      if (ctx?.onReturnToTitle?.() === true) return;
       go(mapUrl());
       return;
     }
