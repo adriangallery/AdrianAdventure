@@ -195,6 +195,7 @@ export class TriageScene extends Phaser.Scene {
       this.sessionReady = Promise.resolve(true); // main.ts ya reconectó la sesión (getSession)
     } else {
       this.model = new TriageModel(this.model.run, clock);
+      this.model.runId = runId;
       this.startedWallMs = Date.now();
       this.sessionId = newSessionId(this.startedWallMs);
       this.eventLog = [];
