@@ -184,13 +184,20 @@ export class CampaignMapScene extends Phaser.Scene {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(w / 12), 18, 36));
-      const place = (top: number): number => {
+      // F3.2c: el sobrante de alto va primero a las tarjetas (hasta +45 % cada una) y el resto se reparte arriba y abajo
+      // (antes todo el sobrante quedaba como aire arriba y abajo de la columna)
+      const natural: number[] = [];
+      const place = (top: number, grow = 0): number => {
         let y = top;
         this.heading.setPosition(x, y);
         y += this.heading.height + gap;
         this.total.setPosition(x, y);
         y += this.total.height + gap * 2;
-        for (const c of this.cards) y += this.placeCard(c, x, y, w, base) + gap;
+        this.cards.forEach((c, i) => {
+          const h = this.placeCard(c, x, y, w, base, grow > 0 ? Math.round((natural[i] ?? 0) * (1 + grow)) : 0);
+          if (!grow) natural[i] = h;
+          y += h + gap;
+        });
         y += gap;
         this.extrasTitle.setPosition(x, y);
         y += this.extrasTitle.height + gap;
@@ -203,8 +210,11 @@ export class CampaignMapScene extends Phaser.Scene {
         y += this.back.place(x, y, w, MIN_TOUCH + 4, base);
         return y - top;
       };
-      const total = place(ay);
-      if (total < ah) place(ay + Math.round((ah - total) / 2));
+      let total = place(ay);
+      const cardsH = natural.reduce((a, b) => a + b, 0);
+      const grow = total < ah && cardsH > 0 ? Math.min(0.45, ((ah - total) * 0.75) / cardsH) : 0;
+      if (grow > 0) total = place(ay, grow);
+      if (total < ah) place(ay + Math.round((ah - total) / 2), grow);
     } else {
       const lw = Math.min(Math.round(aw * 0.34), 420);
       const lx = ax;

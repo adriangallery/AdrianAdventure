@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CLASSIC_LAYOUT, STACKED_PORTRAIT_LAYOUT, getLayoutProfile, setLayoutProfile, isStackedPortrait, stackedPanelHeight, mobileMinFontPx,
+  CLASSIC_LAYOUT, STACKED_PORTRAIT_LAYOUT, getLayoutProfile, setLayoutProfile, isStackedPortrait, stackedPanelHeight, mobileMinFontPx, wideSpeechMargin,
 } from '../src/platform/LayoutProfile.ts';
 
 test('por defecto: perfil clásico, sin vertical apilado ni letra mínima en ningún tamaño', () => {
@@ -46,4 +46,15 @@ test('P1: verbos grandes y tira de inventario solo con el perfil apilado (el cl�
 test('LayoutProfile.ts no nombra ninguna plataforma (entra en el bundle normal)', () => {
   const src = readFileSync(new URL('../src/platform/LayoutProfile.ts', import.meta.url), 'utf-8');
   assert.doesNotMatch(src, /funtico/i);
+});
+
+test('F3.2c: bocadillo ancho solo con el perfil apilado y en vertical (el clásico, null = colocación de siempre)', () => {
+  assert.equal(CLASSIC_LAYOUT.portraitSpeechMarginPx, null);
+  for (const [w, h] of [[390, 844], [844, 390], [1280, 720], [375, 667]]) assert.equal(wideSpeechMargin(w, h, CLASSIC_LAYOUT), null);
+  assert.equal(wideSpeechMargin(390, 844, STACKED_PORTRAIT_LAYOUT), 12);
+  assert.equal(wideSpeechMargin(844, 390, STACKED_PORTRAIT_LAYOUT), null);
+  setLayoutProfile({ portraitSceneRatio: 0.5 });
+  assert.equal(wideSpeechMargin(390, 844), null, 'un perfil sin el campo rellena con el clásico');
+  setLayoutProfile(null);
+  assert.equal(wideSpeechMargin(390, 844), null);
 });

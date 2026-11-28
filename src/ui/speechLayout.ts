@@ -347,3 +347,20 @@ export function fitSpeechBlock(o: { x: number; y: number; textW: number; textH: 
   const y = o.textH >= ah ? area.top : clamp(o.y, area.top, area.bottom - o.textH);
   return { x, y, fits: o.textW <= aw && o.textH <= ah };
 }
+
+/**
+ * F3.2c: bocadillo ancho del vertical apilado (perfil con `portraitSpeechMarginPx`; con el clásico no se llama). El
+ * bloque (ya medido con el wrap de `fullSpeechWrap(vp, margen)`) va centrado en quien habla y metido en `area` a lo
+ * ancho; de alto, encima de la cabeza si cabe, si no debajo de los pies, y si tampoco, pegado arriba de la zona.
+ */
+export function placeWideSpeech(o: { head: HeadAnchor; area: SpeechArea; textW: number; textH: number; gap?: number }): { x: number; y: number; where: 'above' | 'below' | 'top' } {
+  const gap = o.gap ?? SPEECH_GAP;
+  const { area } = o;
+  const half = o.textW / 2;
+  const x = o.textW >= area.right - area.left ? (area.left + area.right) / 2 : clamp(o.head.x, area.left + half, area.right - half);
+  const above = o.head.headY - gap - o.textH;
+  if (above >= area.top) return { x, y: above, where: 'above' };
+  const below = o.head.footY + gap;
+  if (below + o.textH <= area.bottom) return { x, y: below, where: 'below' };
+  return { x, y: area.top, where: 'top' };
+}
