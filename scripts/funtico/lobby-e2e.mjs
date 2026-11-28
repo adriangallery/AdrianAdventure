@@ -18,6 +18,8 @@ const MOBILE = new Set(['390x844', '844x390']);
 const SIZES = (process.env.ONLY || '390x844,844x390,1280x720,1920x1080').split(',');
 const IGNORE = [/AudioContext/i, /autoplay/i, /favicon/i, /play\(\) request/i];
 const SETTINGS_KEY = 'adrian_adventure_funtico_settings';
+const MUTE_KEY = 'adrian_adventure_funtico_muted';
+const SFX_GAIN = 2;
 
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  FAIL ${m}`); };
@@ -168,8 +170,9 @@ async function run(size) {
   await sleep(200);
   const v1 = await page.evaluate(() => window.__funtico.screen.values().sfx);
   (Math.abs(v1 - 0.25) <= 0.06 ? ok : fail)(`[${size}] volumen de sonido tras tocar al 25 %: ${v1}`);
+  // Sin audio de Triage aún: solo el maestro de efectos de Phaser, con la ganancia de efectos del juego (SFX_GAIN = 2)
   const vol = await page.evaluate(() => window.__funtico.game.sound.volume);
-  (Math.abs(vol - v1) < 0.001 ? ok : fail)(`[${size}] this.sound.volume = ${vol}`);
+  (Math.abs(vol - SFX_GAIN * v1) < 0.001 ? ok : fail)(`[${size}] this.sound.volume = ${vol} (= ${SFX_GAIN} × ${v1})`);
   await shot(p, '5-settings');
   await page.reload({ waitUntil: 'load' });
   await onLobby(p);
@@ -189,6 +192,43 @@ async function run(size) {
     const m = window.__funtico.game.scene;
     return m.isActive('TriageStartScene') || m.isActive('TriageScene');
   }, { timeout: 20000, polling: 100 }).then(() => ok(`[${size}] PLAY con TRIAGE arranca Triage`), () => fail(`[${size}] PLAY no arranca Triage`));
+
+  // 7. Ajustes → audio de Triage (F1.4). En simulado, TriageScene crea el audio con los volúmenes guardados; luego se
+  // abre Ajustes (atajo del e2e: scene.start, la carrera no tiene botón a Ajustes) y los deslizadores y el silencio
+  // tienen que verse en el estado de QA del audio.
+  if (await page.evaluate(() => window.__funtico.game.scene.isActive('TriageScene'))) {
+    await page.waitForFunction(() => window.__funtico?.triage?.audio, { timeout: 20000, polling: 100 });
+    const a0 = await page.evaluate(() => window.__funtico.triage.audio);
+    const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), SETTINGS_KEY);
+    (Math.abs(a0.sfxVolume - v1) < 0.001 && Math.abs(a0.musicVolume - (saved.music ?? 0.6)) < 0.001 ? ok : fail)(`[${size}] el audio de Triage nace con lo guardado: música ${a0.musicVolume}, sonido ${a0.sfxVolume}`);
+    await page.evaluate(() => window.__funtico.game.scene.getScene('TriageScene').scene.start('SettingsScene', { from: 'FunticoMenuScene' }));
+    await onScreen(p, 'settings');
+    const ms = (await page.evaluate(screenB)).find((b) => b.id === 'music');
+    const mx = ms.x + 12 + (ms.w - 24) * 0.75;
+    if (mobile) await page.touchscreen.tap(mx, ms.y + ms.h / 2); else await page.mouse.click(mx, ms.y + ms.h / 2);
+    await sleep(200);
+    const a1 = await page.evaluate(() => window.__funtico.screen.audio());
+    const m1 = await page.evaluate(() => window.__funtico.screen.values().music);
+    (a1 && Math.abs(m1 - 0.75) <= 0.06 && Math.abs(a1.musicVolume - m1) < 0.001 ? ok : fail)(`[${size}] MÚSICA al 75 % en Ajustes → audio.musicVolume ${a1?.musicVolume} (= ${m1})`);
+    const ss = (await page.evaluate(screenB)).find((b) => b.id === 'sound');
+    const sx = ss.x + 12 + (ss.w - 24) * 0.5;
+    if (mobile) await page.touchscreen.tap(sx, ss.y + ss.h / 2); else await page.mouse.click(sx, ss.y + ss.h / 2);
+    await sleep(200);
+    const a2 = await page.evaluate(() => window.__funtico.screen.audio());
+    const vol2 = await page.evaluate(() => window.__funtico.game.sound.volume);
+    (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 && Math.abs(vol2 - SFX_GAIN * a2.sfxVolume) < 0.001 ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}, this.sound.volume ${vol2}`);
+    const before = a2?.muted;
+    await tap(p, screenB, 'mute');
+    await sleep(200);
+    const a3 = await page.evaluate(() => window.__funtico.screen.audio());
+    const stored = await page.evaluate((k) => localStorage.getItem(k), MUTE_KEY);
+    (a3 && a3.muted === !before && stored === (a3.muted ? '1' : '0') ? ok : fail)(`[${size}] silencio en Ajustes → audio.muted ${before}→${a3?.muted}, guardado «${stored}»`);
+    await tap(p, screenB, 'mute');
+    await sleep(200);
+    const a4 = await page.evaluate(() => window.__funtico.screen.audio());
+    (a4 && a4.muted === before ? ok : fail)(`[${size}] y vuelta: audio.muted ${a4?.muted}`);
+    if (size === '390x844') await shot(p, '6-settings-audio');
+  }
   await ctx.close();
 }
 

@@ -13,7 +13,10 @@ import { HallOfFameScene } from './lobby/HallOfFameScene';
 import { MyResultsScene } from './lobby/MyResultsScene';
 import { HowToPlayScene } from './lobby/HowToPlayScene';
 import { SettingsScene } from './lobby/SettingsScene';
-import { getSfxVolume, onSettingsChange } from './settings';
+import { getSettings, onSettingsChange } from './settings';
+import { bindAudioSettings } from './audioSettings';
+import { TriageAudio } from './triage/TriageAudio';
+import { SFX_GAIN } from '@/systems/AudioMix';
 import { TriageScene, funticoHook } from './TriageScene';
 import { TriageResultScene } from './TriageResultScene';
 import { TriageStartScene } from './TriageStartScene';
@@ -41,9 +44,13 @@ function start(): void {
       ? [CampaignMapScene, LobbyScene, TriageStartScene, TriageScene, TriageResultScene, ...LOBBY_SCREENS]
       : [LobbyScene, TriageStartScene, TriageScene, TriageResultScene, CampaignMapScene, ...LOBBY_SCREENS],
   });
-  // F1.5: volumen de sonido de los ajustes (la música iMUSE de Triage se engancha a getMusicVolume al juntar con F1.4)
-  game.sound.volume = getSfxVolume();
-  onSettingsChange((st) => { game.sound.volume = st.sfx; });
+  // F1.5 + F1.4: los volúmenes de Ajustes mandan sobre el audio de Triage (música iMUSE y efectos); sin él, solo efectos
+  bindAudioSettings({
+    get: getSettings,
+    subscribe: onSettingsChange,
+    sink: () => TriageAudio.peek(game),
+    fallback: (st) => { game.sound.volume = SFX_GAIN * st.sfx; },
+  });
   game.registry.set('platform', { funtico: IS_FUNTICO, web3: WEB3_ENABLED });
   const bridge = createBridge();
   game.registry.set(REG.bridge, bridge);

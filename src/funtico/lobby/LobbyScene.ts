@@ -12,6 +12,7 @@ import { funticoHook } from '../TriageScene';
 import { startTriage } from '../FunticoMenuScene';
 import { HOWTO_SEEN_KEY } from './HowToPlayScene';
 import { LOBBY } from './Screen';
+import { TriageAudio } from '../triage/TriageAudio';
 import { ART, TopBar, coverImage, preloadArt, type ArtId } from './widgets';
 
 interface Card { id: string; art: ArtId; title: string; sub: string; frame: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; band: Phaser.GameObjects.Rectangle; t1: Phaser.GameObjects.Text; t2: Phaser.GameObjects.Text; x: number; y: number; w: number; h: number }
@@ -45,6 +46,8 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create(): void {
+    // F1.4: fuera de Triage, sin música (no crea el audio si aún no existe: nada suena antes del primer gesto)
+    TriageAudio.peek(this.game)?.setMusic(null);
     this.selected = lastSelected;
     this.pos = this.selected;
     this.bar = new TopBar(this, { here: LOBBY });
