@@ -486,8 +486,8 @@ def hoja(salida, archivos, destino, ancho=3000, cols=4):
 
 CAPTURAS = {
     '01-lobby.png': 'Lobby: tarjetas TRIAGE y CAMPAIGN, PLAY, How to play, Hall of Fame',
-    '02-triage-sample.png': 'Triage, estacion SAMPLE (FIND THIS SAMPLE), reloj 3:00',
-    '03-triage-relapse.png': 'Triage, RELAPSE (Chad en recovery_pool, elegir la respuesta)',
+    '02-triage-sample.png': 'Triage, estacion SAMPLE 1/9 (FIND THIS SAMPLE), reloj 2:59',
+    '03-triage-relapse.png': 'Triage, RELAPSE 7/9 con racha x1.77 (Chad en recovery_pool, elegir la respuesta)',
     '04-campaign-dialogo.png': 'Campaign, caso 2 en el lobby de la clinica: Penny habla (linea entera), verbos e inventario',
     '05-campaign-mapa.png': 'Campaign, mapa CASE FILES con los 5 expedientes (progreso sembrado: 3, 3, 2, 2 y 1 estrellas)',
     '06-campaign-resultado.png': 'Campaign, resultado del caso 1 con 3 estrellas (ruta de QA sin pistas)',
