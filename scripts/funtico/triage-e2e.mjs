@@ -497,7 +497,7 @@ async function playRun(size, { rotate = false, missOnce = false, fps = false, fr
       const cx = st.bounds.x + st.bounds.w / 2;
       const cy = st.bounds.y + st.bounds.h / 2;
       if (missOnce && i === 0) {
-        // Un fallo a propósito: a la izquierda o derecha del objetivo, fuera de sus bounds
+        // Un fallo a propósito: a la izquierda o derecha, fuera de la caja de acierto de la estación (st.bounds)
         const mx = cx > 50 ? Math.max(0.5, st.bounds.x - 6) : Math.min(99.5, st.bounds.x + st.bounds.w + 6);
         const m = await bringIntoView(p, mx, cy);
         const before = (await state(page)).taps;

@@ -14,7 +14,10 @@ export interface CatalogTarget {
   scene: string;
   hotspot: string;
   name: string;
+  /** Caja de acierto (SYMPTOM) y zona de la que sale el recorte (SAMPLE): el hotspot ajustado y con mínimo táctil. */
   bounds: Box;
+  /** Bounds originales del hotspot en el scene.json (informativo). */
+  hotspotBounds: Box;
   /** Frases de Dex al mirar en el estado inicial, en orden. */
   look: string[];
   /** La que usa SYMPTOM (la primera que no dice el nombre; si todas lo dicen, la primera). */
@@ -80,6 +83,7 @@ export interface SpotStation extends StationBase {
   hotspot: string;
   name: string;
   bucket: Bucket;
+  /** Caja de acierto efectiva (SYMPTOM: la del objetivo; SAMPLE: alrededor del recorte, sampleHitBox). */
   bounds: Box;
   /** SAMPLE: recorte del fondo que se enseña, en % del mundo (cuadrado en píxeles del maestro). */
   crop?: Box;
@@ -163,6 +167,10 @@ export const BUCKETS: readonly Bucket[];
 export const RULES: Readonly<TriageRules>;
 
 export function catalogId(catalog: Pick<TriageCatalog, 'schema' | 'hash'>): string;
+export const HIT: Readonly<{ minPx: number; sampleScale: number; sampleMaxPx: number }>;
+export function ensureMinBox(box: Box, world: { width: number; height: number }, minPx?: number): Box;
+export function sampleHitBox(crop: Box, bounds: Box, world: { width: number; height: number }): Box;
+export function makeCrop(rng: { next(): number }, bounds: Box, world: { width: number; height: number }, rules: TriageRules): Box;
 export function inBounds(x: number, y: number, b: Box): boolean;
 export function generateRun(seed: string, catalog: TriageCatalog, opts?: GenerateOptions): TriageRun;
 export function speedPoints(elapsed: number, graceMs: number, rules?: TriageRules): number;
