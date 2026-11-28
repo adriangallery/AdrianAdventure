@@ -164,7 +164,7 @@ try {
     const names = await page.evaluate(() => window.__funtico.screen.names());
     const texts = (await page.evaluate(screenB)).filter((b) => b.text).map((b) => b.text);
     out[`hof_${period}`] = { rows: names.length, names };
-    (names.length > 0 ? ok : fail)(`Hall of Fame ${period}: ${names.length} filas (${names.slice(0, 5).join(', ')})`);
+    (names.length > 0 ? ok : fail)(`Hall of Fame ${period}: ${names.length} filas (${names.slice(0, 5).map((n) => n.full ?? n).join(', ')})`);
     if (out.shownScore !== undefined) {
       const mine = texts.some((t) => String(t).replace(/\D/g, '').includes(String(out.shownScore)));
       (mine ? ok : console.log)(`  Hall of Fame ${period}: ${mine ? 'aparece' : 'no veo'} la puntuación ${out.shownScore} en los textos`);
