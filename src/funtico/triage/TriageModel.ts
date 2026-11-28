@@ -47,6 +47,25 @@ export class TriageModel {
     this.score = scoreRun(run, this.taps);
   }
 
+  /**
+   * F3.3: reanuda una carrera con sus toques (`replayTaps`) y `elapsedMs` ya transcurridos (hora de pared desde el
+   * inicio). El reloj sigue desde ahí. null si los toques no cuadran con la carrera.
+   */
+  static resume(run: TriageRun, taps: readonly TapEvent[], elapsedMs: number, clock: () => number = () => performance.now()): TriageModel | null {
+    const rep = replayTaps(run, taps);
+    if (!rep) return null;
+    const m = new TriageModel(run, clock);
+    (m as { startedAt: number }).startedAt = m.startedAt - Math.max(0, elapsedMs);
+    m.taps.push(...taps.map((t) => ({ ...t })));
+    m.current = rep.current;
+    m.openedAt = rep.openedAt;
+    m.misses = rep.misses;
+    m.finishedAt = rep.finishedAt;
+    m.score = scoreRun(run, m.taps);
+    m.tick();
+    return m;
+  }
+
   /** ms enteros desde el inicio. */
   now(): number {
     return Math.max(0, Math.round(this.clock() - this.startedAt));
@@ -162,4 +181,42 @@ export class TriageModel {
   result(): ScoreResult {
     return scoreRun(this.run, this.taps);
   }
+}
+
+export interface Replay {
+  /** Estación abierta tras los toques (= stations.length si se cerraron todas). */
+  current: number;
+  /** ms en que abrió la estación actual. */
+  openedAt: number;
+  /** Fallos en la estación actual. */
+  misses: number;
+  /** ms en que se cerró la última estación (todas cerradas), o null. */
+  finishedAt: number | null;
+}
+
+/**
+ * Reproduce los toques con las mismas reglas que TriageModel.record: un acierto o el último fallo cierran la estación.
+ * Devuelve null si los toques no cuadran con la carrera (estación u objeto que no tocan, tiempos hacia atrás, toques de
+ * más): un estado así no se reanuda.
+ */
+export function replayTaps(run: TriageRun, taps: readonly TapEvent[]): Replay | null {
+  let current = 0;
+  let openedAt = 0;
+  let misses = 0;
+  let lastT = -Infinity;
+  let finishedAt: number | null = null;
+  for (const tap of taps) {
+    const st = run.stations[current];
+    if (!st || tap.est !== st.i || tap.obj !== st.obj || tap.t < lastT || tap.t < openedAt) return null;
+    lastT = tap.t;
+    const hit = st.kind === 'relapse' ? tap.x === st.correct : inBounds(tap.x, tap.y, st.bounds);
+    if (!hit) misses++;
+    if (hit || misses >= st.maxMisses) {
+      current++;
+      openedAt = tap.t;
+      misses = 0;
+      if (current >= run.stations.length) finishedAt = tap.t;
+    }
+  }
+  return { current, openedAt, misses, finishedAt };
 }

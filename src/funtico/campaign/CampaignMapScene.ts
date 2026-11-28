@@ -11,11 +11,12 @@ import type { FunticoBridge } from '../FunticoBridge';
 import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
 import { formatTime } from './stars';
 import {
-  CASE_COUNT, UNLOCKS, caseRecord, caseState, isActive, isUnlocked, loadProgress, saveProgressTo, toggleCosmetic,
+  CASE_COUNT, UNLOCKS, caseRecord, chapterSaveStore, caseState, isActive, isUnlocked, loadProgress, saveProgressTo, toggleCosmetic,
   totalStars, type CampaignProgress, type CaseState, type CosmeticId,
 } from './progress';
 import { StarRow } from './widgets';
 import { campaignHook, chapterUrl, go } from './context';
+import { savedState } from './resume';
 
 interface Card {
   chapter: number;
@@ -85,8 +86,10 @@ export class CampaignMapScene extends Phaser.Scene {
       ready: () => this.ready,
       progress: () => this.progress,
       userId: () => this.userId,
-      cases: () => this.cards.map((c) => ({ chapter: c.chapter, state: c.state, ...caseRecord(this.progress, c.chapter) })),
+      cases: () => this.cards.map((c) => ({ chapter: c.chapter, state: c.state, resume: this.ready && this.inProgress(c.chapter), ...caseRecord(this.progress, c.chapter) })),
       open: (n: number) => this.openCase(n),
+      /** F3.3: abrir descartando el intento en curso (empezar de cero a propósito). */
+      openFresh: (n: number) => this.openCase(n, true),
       toggle: (id: CosmeticId) => this.toggle(id),
     };
     void this.loadUser();
@@ -106,9 +109,19 @@ export class CampaignMapScene extends Phaser.Scene {
     this.layout(this.scale.width, this.scale.height);
   }
 
-  private openCase(n: number): void {
+  /** F3.3: abrir reanuda el intento en curso (si lo hay); `fresh` lo descarta. */
+  private openCase(n: number, fresh = false): void {
     if (!this.ready || caseState(this.progress, n) !== 'open') return;
-    go(chapterUrl(n));
+    go(fresh ? chapterUrl(n).replace('?', '?fresh=1&') : chapterUrl(n));
+  }
+
+  /** F3.3: hay intento en curso (autoguardado del capítulo con partida). */
+  private inProgress(chapter: number): boolean {
+    try {
+      return savedState(chapterSaveStore(localStorage, this.userId, chapter).getItem('adrian_adventure_save')) !== null;
+    } catch {
+      return false;
+    }
   }
 
   private toggle(id: CosmeticId): void {
@@ -127,6 +140,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const rec = caseRecord(this.progress, c.chapter);
       if (c.state === 'soon') c.status.setText('COMING SOON').setColor(C.grey);
       else if (c.state === 'locked') c.status.setText(`LOCKED: CASE ${c.chapter - 1} FIRST`).setColor(C.grey);
+      else if (this.inProgress(c.chapter)) c.status.setText(rec.bestTimeS !== null ? `BEST ${formatTime(rec.bestTimeS)}  RESUME` : 'RESUME').setColor(C.yellow);
       else if (rec.bestTimeS !== null) c.status.setText(`BEST ${formatTime(rec.bestTimeS)}  PLAY`).setColor(C.green);
       else c.status.setText('PLAY').setColor(C.green);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);

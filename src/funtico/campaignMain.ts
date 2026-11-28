@@ -23,7 +23,8 @@ import { setPlatformHooks, type PlatformHooks } from '@/platform/PlatformHooks';
 import { setLayoutProfile, STACKED_PORTRAIT_LAYOUT } from '@/platform/LayoutProfile';
 import { createBridge } from './FunticoBridge';
 import { installCampaignMetrics } from './installCampaignMetrics';
-import type { CampaignMetrics } from './CampaignMetrics';
+import type { CampaignMetrics, CampaignMetricsJSON } from './CampaignMetrics';
+import { campaignResume } from './campaign/resume';
 import { REG } from './ui';
 import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/CampaignEntryScene';
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
@@ -49,18 +50,24 @@ async function start(): Promise<void> {
     go(mapUrl());
     return;
   }
-  // Abrir un expediente = empezar desde su estado canónico: la partida en curso anterior se descarta (F3.3 la reanudará)
+  // F3.3: abrir un expediente con un intento en curso (autoguardado + métricas) lo REANUDA; `?fresh=1` (a propósito,
+  // desde el mapa) lo descarta y empieza en el canónico. Al cerrar el capítulo el intento se borra (onRecorded).
   const saveStore = chapterSaveStore(localStorage, userId, chapter);
-  saveStore.removeItem('adrian_adventure_save');
-  setSaveStorage(saveStore);
   const metricsKey = campaignKey(userId, `ch${chapter}_metrics`);
-  localStorage.removeItem(metricsKey);
+  const fresh = new URLSearchParams(location.search).get('fresh') === '1';
+  const resumed = campaignResume(saveStore.getItem('adrian_adventure_save'), localStorage.getItem(metricsKey), fresh);
+  if (!resumed.resume) {
+    saveStore.removeItem('adrian_adventure_save');
+    localStorage.removeItem(metricsKey);
+  }
+  if (fresh) dropFreshParam();
+  setSaveStorage(saveStore);
   setLayoutProfile(STACKED_PORTRAIT_LAYOUT); // F3.2b: vertical apilado y giro en caliente (antes de crear el juego)
-  const metrics = installCampaignMetrics({ chapter });
+  const metrics = installCampaignMetrics({ chapter, restore: (resumed.metrics as CampaignMetricsJSON | null) ?? null });
   // Intento en el puente (mock: sin red). Si falla, se juega igual.
   void bridge.startCampaignLevel(`chapter_${chapter}`);
 
-  const ctx: CampaignCtx = { chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme') };
+  const ctx: CampaignCtx = { chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme'), resumeState: resumed.state };
   // F3.2c: el desbloqueo de 5 estrellas pinta el móvil de Dex con los colores funtico (hoja de estilo propia)
   const phoneTheme = applyPhoneTheme(document, ctx.phoneTheme);
   const game = new Phaser.Game({
@@ -84,9 +91,10 @@ async function start(): Promise<void> {
   };
   const timer = window.setInterval(saveMetrics, METRICS_SAVE_MS);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveMetrics(); });
+  window.addEventListener('pagehide', saveMetrics); // F3.3: recargar guarda lo último medido
 
   const hook = campaignHook();
-  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, state: 'playing', audio: audioState, phoneTheme });
+  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, resumed: resumed.resume, saveMetrics, state: 'playing', audio: audioState, phoneTheme });
 
   // Los ganchos: el recolector y, además, el cierre del capítulo que se juega
   const showResult = () => waitIdle(game).then(() => {
@@ -149,6 +157,13 @@ function waitIdle(game: Phaser.Game): Promise<void> {
     };
     tick();
   });
+}
+
+/** Quita `fresh=1` de la URL (si no, recargar después volvería a descartar el intento). */
+function dropFreshParam(): void {
+  const u = new URL(location.href);
+  u.searchParams.delete('fresh');
+  history.replaceState(history.state, '', u.toString());
 }
 
 void start();
