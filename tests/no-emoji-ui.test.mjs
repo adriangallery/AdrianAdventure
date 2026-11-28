@@ -31,6 +31,8 @@ export function inFont(cp) {
  */
 export const EXCEPTIONS = {
   'src/qa/': 'API de QA y depuración (notas de consola, no se pintan en el juego)',
+  'src/funtico/i18n/sentence.ts': 'F5.1d: plantilla japonesa de la frase; solo se pinta en ja, con DotGothic16 (no Press Start 2P)',
+  'src/funtico/i18n/jaWrap.ts': 'F5.1d: kinsoku japonés (puntuación que no abre/cierra línea); solo en ja, con DotGothic16',
 };
 
 /** Quita comentarios // y /* *\/ de un fuente TS/JS dejando cadenas y plantillas (aproximado, suficiente aquí). */
