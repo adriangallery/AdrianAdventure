@@ -10,6 +10,7 @@
 //     del viewport; un texto solo falla si el borde lo corta (del todo fuera o en la tarjeta vecina del carrusel, no);
 //   - en ja, DotGothic16 cargada (document.fonts.check) antes de capturar.
 // Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
+// F5.1b: textos de la aventura en campaign.html?chapter=1 (muestra es por el gancho localize; QA sigue en inglés).
 // Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL.
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -315,11 +316,49 @@ async function campaignResult(lang, size) {
   await ctx.close();
 }
 
+// F5.1b: textos de la AVENTURA por el gancho `localize`: en es, una frase de la muestra (es.json) sale traducida en el
+// bocadillo mientras getSpeech() (QA) sigue en inglés; una frase sin traducir sale en inglés; los verbos del panel salen
+// en español. En en/ja (sin muestra) todo sigue en inglés.
+const ADV_EN = "A rusty mailbox. Something's still wedged at the bottom, under the bills.";
+const ADV_ES = 'Un buzón oxidado. Aún queda algo encajado en el fondo, debajo de las facturas.';
+const ADV_MISS = 'I look at it. It looks back. Neither of us learns anything.';
+async function adventureText(lang, size) {
+  if (size !== SIZES[0]) return; // una vez por idioma basta
+  const { ctx, page } = await newPage(lang, size);
+  await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+  await page.waitForFunction(() => window.__game?.scene.isActive('UIScene') && window.__game.scene.getScene('UIScene').dialogueBox, { timeout: 90_000, polling: 250 });
+  const said = async (text) => page.evaluate(async (t) => {
+    const ui = window.__game.scene.getScene('UIScene');
+    ui.events.emit('say', t, undefined, () => {}, false);
+    await new Promise((r) => setTimeout(r, 60));
+    ui.dialogueBox.typewriterTimer?.remove();
+    const box = ui.dialogueBox;
+    return { shown: box.fullMessage, qa: ui.getSpeech()?.text ?? box.sourceMessage };
+  }, text);
+  const want = lang === 'es' ? ADV_ES : ADV_EN;
+  const a = await said(ADV_EN);
+  if (a.shown === want && a.qa === ADV_EN) ok(`[${lang}] aventura: bocadillo «${a.shown.slice(0, 40)}…», QA en inglés`);
+  else fail(`[${lang}] aventura: bocadillo ${JSON.stringify(a)} (esperaba «${want}»)`);
+  const b = await said(ADV_MISS);
+  if (b.shown === ADV_MISS) ok(`[${lang}] aventura: sin traducción cae al inglés`);
+  else fail(`[${lang}] aventura: sin traducción ${JSON.stringify(b)}`);
+  const verbs = await page.evaluate(() => {
+    const out = [];
+    const walk = (list) => { for (const o of list) { if (o.type === 'Text' && o.visible) out.push(o.text); if (o.list) walk(o.list); } };
+    walk(window.__game.scene.getScene('UIScene').children.list);
+    return out;
+  });
+  const wantVerb = lang === 'es' ? 'Mirar' : 'Look';
+  if (verbs.some((t) => t === wantVerb || t === `${wantVerb} at`)) ok(`[${lang}] aventura: verbo «${wantVerb}» en el panel`);
+  else fail(`[${lang}] aventura: no encuentro el verbo «${wantVerb}» (${verbs.slice(0, 12).join(' | ')})`);
+  await ctx.close();
+}
+
 try {
   for (const lang of LANGS) {
     for (const size of SIZES) {
       console.log(`\n== ${lang} ${size} ==`);
-      for (const f of [menus, triage, campaignResult]) {
+      for (const f of [menus, triage, campaignResult, adventureText]) {
         try { await f(lang, size); } catch (e) { fail(`[${lang} ${size}] ${f.name}: excepción ${(e.stack || e.message).slice(0, 400)}`); }
       }
     }
