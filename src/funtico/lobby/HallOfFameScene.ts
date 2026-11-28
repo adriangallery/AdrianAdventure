@@ -35,10 +35,14 @@ class HofRow implements Row {
     const rw = 14 * Math.max(2, String(this.e.rank).length) + 8;
     this.rank.setPosition(x + 10, y + h / 2);
     this.av.place(x + 10 + rw, y + (h - 32) / 2, 32);
-    const rightW = 14 * 8 + 12;
     const nx = x + 10 + rw + 42;
-    const chars = Math.max(3, Math.floor((x + w - rightW - nx - 6) / 14));
-    this.name.setText(fitName(this.e.displayName, chars)).setPosition(nx, y + h / 2);
+    // El nombre se queda con todo el ancho hasta los puntos/fecha (medido, no estimado) y solo se corta si no cabe.
+    const avail = x + w - 10 - Math.max(this.pts.width, this.date.width) - 10 - nx;
+    const full = this.e.displayName;
+    let chars = full.length;
+    this.name.setText(full);
+    while (chars > 3 && this.name.width > avail) this.name.setText(fitName(full, --chars));
+    this.name.setPosition(nx, y + h / 2);
     this.pts.setPosition(x + w - 10, y + 7);
     this.date.setPosition(x + w - 10, y + h - 6);
   }
@@ -46,6 +50,8 @@ class HofRow implements Row {
     for (const o of [this.bg, this.rank, this.name, this.pts, this.date]) o.setVisible(v);
     this.av.setVisible(v);
   }
+  /** Para el e2e: nombre completo y lo que se pinta. */
+  shownName(): { full: string; shown: string } { return { full: this.e.displayName, shown: this.name.text }; }
   bounds(): UiBound[] {
     return [{ id: this.id, kind: 'area', x: this.bg.x, y: this.bg.y, w: this.bg.width, h: this.bg.height },
       textBound(`${this.id}-name`, this.name), textBound(`${this.id}-pts`, this.pts)];
@@ -78,7 +84,8 @@ export class HallOfFameScene extends Screen {
     this.list = new ScrollList(this, 52, 8);
     this.setupScreen('hof', 'HALL OF FAME');
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
-    Object.assign(hook, { loaded: () => this.loaded, period: () => PERIODS[this.period], rows: () => this.list.rows.length });
+    Object.assign(hook, { loaded: () => this.loaded, period: () => PERIODS[this.period], rows: () => this.list.rows.length,
+      names: () => (this.list.rows as HofRow[]).map((r) => r.shownName()) });
     void this.fetchHof();
   }
 
@@ -110,26 +117,32 @@ export class HallOfFameScene extends Screen {
 
   protected layoutBody(a: { x: number; y: number; w: number; h: number }, portrait: boolean): void {
     let y = a.y;
+    if (!portrait && a.h < 300) {
+      // Horizontal bajo: YOU a la izquierda (estrecha), TOP a la derecha con el resto del ancho y su contador «N of M»
+      // en la línea de TOP. El aviso sin partida se parte en líneas dentro de su columna, sin llegar a TOP.
+      const lw = Math.min(a.w, 900);
+      const lx = a.x + (a.w - lw) / 2;
+      y += this.tabs.place(lx, y, lw) + 10;
+      const lcol = Math.floor((lw - 16) * 0.42);
+      const rx = lx + lcol + 16;
+      const rcol = lx + lw - rx;
+      this.youLbl.setPosition(lx, y);
+      this.you?.place(lx, y + 24, lcol, 52);
+      this.status.setWordWrapWidth(lcol, true).setPosition(lx, y + 24 + (this.you ? 60 : 0));
+      this.topLbl.setPosition(rx, y);
+      this.foot.setOrigin(1, 0).setPosition(rx + rcol, y + 2);
+      this.list.place(rx, y + 24, rcol, a.y + a.h - y - 24);
+      return;
+    }
     const lw = Math.min(a.w, 640);
     const lx = a.x + (a.w - lw) / 2;
     y += this.tabs.place(lx, y, lw) + 10;
-    if (!portrait && a.h < 300) {
-      // Horizontal bajo: YOU a la izquierda, TOP a la derecha
-      const half = (lw - 12) / 2;
-      this.youLbl.setPosition(lx, y);
-      this.you?.place(lx, y + 24, half, 52);
-      this.status.setPosition(lx, y + 24 + (this.you ? 60 : 0));
-      this.topLbl.setPosition(lx + half + 12, y);
-      this.foot.setPosition(lx + half / 2, a.y + a.h);
-      this.list.place(lx + half + 12, y + 24, half, a.y + a.h - y - 24);
-      return;
-    }
     this.youLbl.setPosition(lx, y); y += 24;
     if (this.you) { this.you.place(lx, y, lw, 52); y += 60; }
-    this.status.setPosition(lx, y);
-    if (this.status.text) y += 26;
+    this.status.setWordWrapWidth(lw, true).setPosition(lx, y);
+    if (this.status.text) y += this.status.height + 8;
     this.topLbl.setPosition(lx, y); y += 24;
-    this.foot.setPosition(lx + lw / 2, a.y + a.h);
+    this.foot.setOrigin(0.5, 1).setPosition(lx + lw / 2, a.y + a.h);
     this.list.place(lx, y, lw, a.y + a.h - 24 - y);
   }
 
