@@ -22,6 +22,11 @@ export function mapUrl(): string {
   return `./index.html?${carried({ view: 'campaign' })}`;
 }
 
+/** F3.4: el menú del build Funtico (sin `view`). */
+export function menuUrl(): string {
+  return `./index.html?${carried({})}`;
+}
+
 /** La página del capítulo N. */
 export function chapterUrl(chapter: number): string {
   return `./campaign.html?${carried({ chapter: String(chapter) })}`;

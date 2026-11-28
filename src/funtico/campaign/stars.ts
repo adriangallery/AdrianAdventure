@@ -1,14 +1,19 @@
 /**
- * F3.2a (plan FUNTICO_ADVENTURE): estrellas SIMULADAS de Campaign con reglas locales. Lógica pura (sin imports), probada
- * en Node (tests/funtico-campaign-stars.test.mjs). F3.4 sustituirá el par y las reglas por las `StarRules` del servidor.
+ * F3.2a (plan FUNTICO_ADVENTURE): estrellas SIMULADAS de Campaign. F3.4: las reglas ya no son locales: son las
+ * `StarRules` de `docs/funtico/campaign_levels.json` (copia simulada en levels.generated.js), las mismas que importa el
+ * portal de Funtico, evaluadas como el servidor (levels.ts `evaluateRules`). Así mock y live dan las mismas estrellas.
+ * En live NADA de aquí calcula estrellas: las da `CompleteCampaignLevel`.
  *
- *   ★     terminar el capítulo
- *   ★★    terminar con `hint_max_level` ≤ 1 (como mucho la pista de «dirección» de Anon)
- *   ★★★   lo anterior + `hints` == 0 y (`time_s` ≤ par o todos los opcionales del capítulo)
+ *   ★     terminar el capítulo (Win: `completed == 1`)
+ *   ★★    `hint_max_level` ≤ 1 (como mucho la pista de «dirección» de Anon)
+ *   ★★★   `hints` == 0 y `time_s` ≤ par
  *
- * «Todos los opcionales» solo cuenta en un capítulo que tiene alguno (`OPTIONAL_TOTAL` > 0): el capítulo 1 no tiene,
- * y si contara como cumplido el par no serviría de nada.
+ * F3.4: se quitó la vía «o todos los opcionales» del ★★★ (solo la tenía el capítulo 2, con 1 opcional): el formato de
+ * Funtico no tiene OR dentro de un tier. Se queda el par, que vale para los cinco.
  */
+import { MOCK_CAMPAIGN_FILE } from './levels.generated.js';
+import { evaluateRules, parFromRules, ruleLines, type Tr } from './rules.js';
+import type { CampaignStarRules } from '../sdk/FunticoPhaserSDK';
 
 export interface StarMetrics {
   completed: number;
@@ -18,15 +23,20 @@ export interface StarMetrics {
   optional: number;
 }
 
-/** Par provisional en segundos de tiempo de juego, por capítulo. */
-export const PAR_SECONDS: Readonly<Record<number, number>> = { 1: 600, 2: 1200, 3: 900, 4: 1200, 5: 1200 };
+/** Reglas del expediente N en la copia simulada (null fuera de 1–5). */
+export function mockRules(chapter: number): CampaignStarRules | null {
+  return MOCK_CAMPAIGN_FILE.Levels.find((l) => l.LevelData.chapter === chapter)?.StarRules ?? null;
+}
+
+/** Par en segundos de juego por capítulo (el `time_s <=` del tier 3 de campaign_levels.json). */
+export const PAR_SECONDS: Readonly<Record<number, number>> = Object.fromEntries(
+  MOCK_CAMPAIGN_FILE.Levels.map((l) => [l.LevelData.chapter, parFromRules(l.StarRules) ?? l.LevelData.par_s]),
+);
 
 /**
- * Logros opcionales (categorías `explorer`/`secret`, ver F3.1) por capítulo. Provisional: el capítulo 2 tiene el reloj
- * (`diamond_hands`, 2.8). Fernando y el Golden Token (2.7) no dan logro y no cuentan todavía.
+ * Logros opcionales (categorías `explorer`/`secret`, ver F3.1) por capítulo. Informativo desde F3.4 (ya no dan estrella):
+ * se siguen midiendo y mandando como `optional`.
  */
-// F3.5: los capítulos 3–5 (y el epílogo, dentro del 5) no tienen logros `explorer`/`secret` identificados: 0 (la vía de
-// opcionales no aplica, como en el 1). Sus hilos opcionales (chip quemado y pegatina 3.7, sobre de Adrian 4.10) no dan logro.
 export const OPTIONAL_TOTAL: Readonly<Record<number, number>> = { 1: 0, 2: 1, 3: 0, 4: 0, 5: 0 };
 
 export const MAX_STARS = 3;
@@ -42,43 +52,25 @@ export function formatTime(s: number | null | undefined): string {
   return `${String(m).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
 
-/** Qué reglas se cumplen (para pintarlas con su marca). */
-export function starChecks(chapter: number, m: StarMetrics): { finish: boolean; lowHints: boolean; noHints: boolean; underPar: boolean; allOptional: boolean } {
-  const par = parFor(chapter);
-  const total = OPTIONAL_TOTAL[chapter] ?? 0;
-  return {
-    finish: (m.completed ?? 0) >= 1,
-    lowHints: (m.hint_max_level ?? 0) <= 1,
-    noHints: (m.hints ?? 0) === 0,
-    underPar: par !== null && Number.isFinite(m.time_s) && m.time_s <= par,
-    allOptional: total > 0 && (m.optional ?? 0) >= total,
-  };
+/** Qué tiers se cumplen (1, 2, 3), para pintar las reglas con su marca. */
+export function tierChecks(rules: CampaignStarRules | null, m: Partial<StarMetrics>): boolean[] {
+  if (!rules) return [false, false, false];
+  return evaluateRules(rules, m as Record<string, number>).tiers;
 }
 
-/** Estrellas (0–3). Sin terminar, 0. */
+/** Estrellas (0–3) con las reglas simuladas. Sin terminar, 0. */
 export function computeStars(chapter: number, m: StarMetrics): number {
-  const c = starChecks(chapter, m);
-  if (!c.finish) return 0;
-  if (!c.lowHints) return 1;
-  if (c.noHints && (c.underPar || c.allOptional)) return 3;
-  return 2;
+  const rules = mockRules(chapter);
+  return rules ? evaluateRules(rules, m as unknown as Record<string, number>).stars : 0;
 }
 
 /** Traductor opcional (F5.1a: `t` de i18n con las claves `stars.*`); sin él, inglés. */
-export type StarTr = (key: string, params?: Record<string, string | number>) => string;
+export type StarTr = Tr;
 
 /** Las reglas en texto para pintarlas en el resultado y en el mapa (inglés si no se pasa `tr`). */
 export function starRuleLines(chapter: number, tr?: StarTr): string[] {
-  const par = parFor(chapter);
-  const total = OPTIONAL_TOTAL[chapter] ?? 0;
-  if (tr) {
-    const p = { par: formatTime(par), total };
-    return [tr('stars.finish'), tr('stars.direction'), total > 0 ? tr('stars.underParOrExtras', p) : tr('stars.underPar', p)];
-  }
-  const third = total > 0
-    ? `NO HINTS AND UNDER ${formatTime(par)} OR ALL ${total} EXTRAS`
-    : `NO HINTS AND UNDER ${formatTime(par)}`;
-  return ['FINISH THE CASE', 'HINTS: DIRECTION ONLY', third];
+  const rules = mockRules(chapter);
+  return rules ? ruleLines(rules, tr) : [];
 }
 
 /** «★★☆» con caracteres de la fuente del juego (Press Start 2P no tiene ★): `*` llena y `-` vacía. */

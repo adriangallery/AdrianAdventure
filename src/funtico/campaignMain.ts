@@ -30,7 +30,11 @@ import { ensureLangFont } from './i18n';
 import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/CampaignEntryScene';
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
-import { campaignHook, chapterParam, go, mapUrl } from './campaign/context';
+import { campaignHook, chapterParam, go, mapUrl, menuUrl } from './campaign/context';
+import { liveMetrics, prepareLevel, type LiveFail, type PrepareResult } from './campaign/live';
+import { STATE_CHAPTERS } from './campaign/states';
+import { hideNotice, showNotice } from './campaign/notice';
+import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
 
@@ -48,7 +52,9 @@ async function start(): Promise<void> {
   const u = await bridge.getUser();
   const userId = u.ok ? u.value.UserId : null;
   const progress = loadProgress(localStorage, userId);
-  if (caseState(progress, chapter) !== 'open') {
+  // F3.4: en live manda el servidor (bloqueos, datos del nivel); el progreso local solo decide en simulado
+  const live = bridge.mode === 'live';
+  if (!live && caseState(progress, chapter) !== 'open') {
     go(mapUrl());
     return;
   }
@@ -65,15 +71,35 @@ async function start(): Promise<void> {
   if (fresh) dropFreshParam();
   setSaveStorage(saveStore);
   setLayoutProfile(STACKED_PORTRAIT_LAYOUT); // F3.2b: vertical apilado y giro en caliente (antes de crear el juego)
+  // F3.4: en live, el nivel del servidor ANTES de crear el juego: GetCampaignLevels(false) → GetCampaignLevelConfig →
+  // LevelData (chapter + state_id contra states.json de este build) → StartCampaignLevel(level.Id) con el ConfigVersion
+  // del nivel construido. Reanudar tras recargar (F3.3) pasa también por aquí: la recarga pierde el intento del
+  // servidor, así que se abre otro (su reloj de pared empieza ahora; nuestro `time_s` de juego sigue acumulado).
+  let prepared: PrepareResult | null = null;
+  if (live) {
+    showNotice(t('camp.loading'), []);
+    prepared = await prepareLevel(bridge, chapter, STATE_CHAPTERS);
+    campaignHook().live = prepared.ok
+      ? { ok: true, levelId: prepared.level.Id, attemptId: prepared.attempt.AttemptId, configVersion: prepared.attempt.ConfigVersion, data: prepared.data }
+      : { ok: false, kind: prepared.kind, detail: prepared.detail };
+    if (!prepared.ok) {
+      showLiveFail(prepared);
+      return;
+    }
+    hideNotice();
+  }
   const metrics = installCampaignMetrics({ chapter, restore: (resumed.metrics as CampaignMetricsJSON | null) ?? null });
-  // Intento en el puente (mock: sin red). Si falla, se juega igual.
-  void bridge.startCampaignLevel(`chapter_${chapter}`);
+  // Intento en el puente simulado (sin red). Si falla, se juega igual.
+  if (!live) void bridge.startCampaignLevel(`chapter_${chapter}`);
 
   // F3.5 (solo con ?qa=1&chain=1, lo usa scripts/funtico/build-campaign-states.mjs): la ruta crítica entera de un
   // tirón desde el 1, sin pantalla de resultado al cerrar cada capítulo, para generar los estados canónicos 2–5.
   const params = new URLSearchParams(location.search);
   const chain = params.get('qa') === '1' && params.get('chain') === '1';
-  const ctx: CampaignCtx = { chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme'), resumeState: resumed.state };
+  const ctx: CampaignCtx = {
+    chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme'), resumeState: resumed.state,
+    onLeave: () => bridge.abandonCampaignAttempt(),
+  };
   // F3.2c: el desbloqueo de 5 estrellas pinta el móvil de Dex con los colores funtico (hoja de estilo propia)
   const phoneTheme = applyPhoneTheme(document, ctx.phoneTheme);
   const game = new Phaser.Game({
@@ -114,6 +140,9 @@ async function start(): Promise<void> {
       chapter,
       metrics: metrics.metrics(chapter),
       userId,
+      live: prepared?.ok
+        ? { attempt: prepared.attempt, rules: prepared.level.StarRules, payload: liveMetrics(metrics.metrics(chapter), metrics.timeSeconds(chapter)) }
+        : undefined,
       onRecorded: () => {
         saveStore.removeItem('adrian_adventure_save');
         localStorage.removeItem(metricsKey);
@@ -154,6 +183,15 @@ async function start(): Promise<void> {
     return;
   }
   setPlatformHooks(withChapterEnd(metrics, chapter, showResult));
+}
+
+/** F3.4: el nivel del servidor no se puede jugar: aviso y salida (el juego no arranca). */
+function showLiveFail(f: LiveFail): void {
+  const buttons = [];
+  if (f.kind === 'retry') buttons.push({ id: 'notice-retry', label: t('camp.tryAgain'), onClick: () => location.reload() });
+  if (f.kind === 'unavailable') buttons.push({ id: 'notice-back', label: t('camp.back'), onClick: () => go(menuUrl()) });
+  else buttons.push({ id: 'notice-map', label: t('camp.backMap'), onClick: () => go(mapUrl()) });
+  showNotice(t(f.messageKey), buttons);
 }
 
 /** F3.5: el último expediente (con el epílogo dentro). */

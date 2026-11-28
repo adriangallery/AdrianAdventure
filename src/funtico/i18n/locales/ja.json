@@ -132,5 +132,21 @@
   "stars.finish": "事件を解決する",
   "stars.direction": "ヒント：方向のみ",
   "stars.underParOrExtras": "ヒントなしで {par} 以内、またはおまけ {total} 個すべて",
-  "stars.underPar": "ヒントなしで {par} 以内"
+  "stars.underPar": "ヒントなしで {par} 以内",
+
+  "camp.notAvailable": "キャンペーンはまだ遊べません。\nまたあとで来てね。",
+  "camp.loading": "FUNTICOから事件ファイルを取得中...",
+  "camp.errRefresh": "この事件はFUNTICOでまだ開いていません。\nマップに戻ります。",
+  "camp.errTooFast": "FUNTICOによるとクリアが速すぎました。\n記録されていません。もう一度プレイしてね。",
+  "camp.errRestart": "このプレイはFUNTICOで終了しています。\nもう一度プレイしてね。",
+  "camp.errRetry": "FUNTICOにつながりません。\n結果は残っています。もう一度送信してね。",
+  "camp.errBug": "この事件で問題が起きました。\nマップに戻ります。",
+  "camp.errMismatch": "この事件はこのバージョンのゲームと合いません。\nマップに戻ります。",
+  "camp.sending": "結果をFUNTICOに送信中...",
+  "camp.sendAgain": "もう一度送信",
+  "camp.tryAgain": "再試行",
+  "camp.backMap": "マップへ",
+  "camp.back": "戻る",
+  "camp.rulesServer": "星のルール",
+  "camp.hint3": "*** {rule}"
 }

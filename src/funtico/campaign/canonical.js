@@ -62,3 +62,33 @@ export function statesFile(byChapter) {
     chapters,
   };
 }
+
+// F3.4: identificador estable del estado inicial de un expediente (va en `LevelData.state_id` del nivel de Funtico).
+// El estado en sí es contenido del juego (como un «mapa») y se queda en el build; el nivel del portal solo lo nombra y,
+// con el hash, el build comprueba que el nivel que le manda el servidor corresponde al estado que lleva dentro.
+
+/** JSON con las claves ordenadas (mismo texto para el mismo estado, venga del orden que venga). */
+export function stableStringify(v) {
+  return JSON.stringify(sortObj(v));
+}
+
+// FNV-1a de 32 bits (dos semillas → 16 hex). No es criptográfico: solo detecta que el estado cambió.
+const fnv1a = (s, seed) => {
+  let h = seed >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+};
+
+/** Hash corto (16 hex) del estado inicial de un expediente tal como está en `states.json`. */
+export function stateHash(entry) {
+  const s = stableStringify(entry ?? null);
+  return fnv1a(s, 0x811c9dc5) + fnv1a(s, 0x01000193 ^ 0x9e3779b9);
+}
+
+/** `ch<N>-<hash>`: el `state_id` del nivel N (p. ej. `ch2-1a2b3c4d5e6f7a8b`). */
+export function stateId(chapter, entry) {
+  return `ch${chapter}-${stateHash(entry)}`;
+}

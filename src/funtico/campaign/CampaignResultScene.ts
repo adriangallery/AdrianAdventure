@@ -3,15 +3,24 @@
  * cuando llega `onChapterComplete(N)` del capítulo que se juega. Pinta las métricas (time_s, hints, fails, actions,
  * optional), las estrellas SIMULADAS con las reglas locales (stars.ts) y las reglas con su marca; apunta el progreso
  * (progress.ts), avisa al puente (`completeCampaignLevel`, en mock) y ofrece NEXT CASE / MAP / RETRY.
+ *
+ * F3.4, en LIVE: NO calcula estrellas. Manda `CompleteCampaignLevel` UNA vez (métricas sin redondear, con el intento del
+ * Start) y pinta lo que contesta el servidor (`Stars`, `IsNewBest`, `UnlockedLevelId`) y sus `StarRules`. Los errores de
+ * §9 salen como mensaje: `Unknown`/red ofrecen «SEND AGAIN» (el MISMO envío); `CompletionTooFast`/`AttemptNotFound`,
+ * jugar otra vez; el resto, al mapa. El progreso local solo guarda el mejor tiempo y, para los cosméticos, las
+ * estrellas que dio el servidor.
  * Vertical y horizontal, recolocación en caliente.
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import type { FunticoBridge } from '../FunticoBridge';
+import type { CampaignAttemptData, CampaignCompletionResult, CampaignMetrics as SdkMetrics, CampaignStarRules } from '../sdk/FunticoPhaserSDK';
+import { completeIsFinal, completeLevel } from './live';
+import { parFromRules, ruleLines } from './rules.js';
 import type { ChapterMetrics } from '../CampaignMetrics';
 import { Button, C, MIN_TEXT, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
-import { computeStars, formatTime, parFor, starChecks, starRuleLines } from './stars';
+import { computeStars, formatTime, mockRules, parFor, starRuleLines, tierChecks } from './stars';
 import {
   UNLOCKS, caseState, loadProgress, recordResult, saveProgressTo, PLAYABLE_CASES, type RecordOutcome,
 } from './progress';
@@ -22,6 +31,8 @@ export interface ResultData {
   chapter: number;
   metrics: ChapterMetrics;
   userId: number | string | null;
+  /** F3.4: solo en live: el intento del Start, las reglas del nivel del servidor y las métricas a mandar. */
+  live?: { attempt: CampaignAttemptData; rules: CampaignStarRules | null; payload: SdkMetrics };
   /** Se llama al guardar el resultado (borra la partida en curso del capítulo). */
   onRecorded?: () => void;
 }
@@ -52,6 +63,10 @@ export class CampaignResultScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (this.data0.live) {
+      this.createLive();
+      return;
+    }
     const { chapter, metrics, userId } = this.data0;
     this.starCount = computeStars(chapter, metrics);
     const before = loadProgress(localStorage, userId);
@@ -76,8 +91,8 @@ export class CampaignResultScene extends Phaser.Scene {
       t('cres.actions', { n: metrics.actions }),
       t('cres.extras', { n: metrics.optional }),
     ].join('\n'), MIN_TEXT, C.white, 'left');
-    const ok = starChecks(chapter, metrics);
-    const marks = [ok.finish, ok.finish && ok.lowHints, this.starCount >= 3];
+    const tiers = tierChecks(mockRules(chapter), metrics);
+    const marks = [tiers[0], tiers[1], this.starCount >= 3];
     this.rulesTitle = txt(this, t('cres.rules'), MIN_TEXT, C.yellow, 'left');
     this.rules = txt(this, starRuleLines(chapter, t).map((l, i) => `${marks[i] ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'), MIN_TEXT, C.white, 'left');
     const news: string[] = [];
@@ -93,6 +108,125 @@ export class CampaignResultScene extends Phaser.Scene {
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
+  }
+
+  // ─── F3.4: live ───
+
+  private liveBusy = false;
+  private nextAction: () => void = () => {};
+  private retryAction: () => void = () => {};
+
+  /** Las mismas piezas que en simulado, con el resultado pendiente del servidor. */
+  private createLive(): void {
+    const { chapter, metrics } = this.data0;
+    const live = this.data0.live!;
+    this.starCount = 0;
+    const hook = campaignHook();
+    hook.result = { chapter, stars: 0, metrics, outcome: null, uiBounds: () => this.uiBounds(), bridge: null, live: { state: 'sending', sent: 0 } };
+    this.dim = this.add.rectangle(0, 0, 10, 10, C.bgN, 0.88).setOrigin(0, 0).setInteractive();
+    this.panel = this.add.rectangle(0, 0, 10, 10, C.panelN, 0.96).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
+    const title = CHAPTERS.find((c) => c.id === chapter)?.title.toUpperCase() ?? t('map.chapter', { n: chapter });
+    this.heading = txt(this, t('cres.case', { n: chapter }), 24, C.yellow, 'center').setOrigin(0.5, 0);
+    this.sub = txt(this, title, MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
+    this.stars = new StarRow(this);
+    const par = parFromRules(live.rules);
+    this.stats = txt(this, [
+      t('cres.time', { time: formatTime(metrics.time_s) }) + (par !== null ? t('cres.par', { par: formatTime(par) }) : ''),
+      t('cres.hints', { n: metrics.hints, max: metrics.hint_max_level }),
+      t('cres.fails', { n: metrics.fails }),
+      t('cres.actions', { n: metrics.actions }),
+      t('cres.extras', { n: metrics.optional }),
+    ].join('\n'), MIN_TEXT, C.white, 'left');
+    this.rulesTitle = txt(this, t('camp.rulesServer'), MIN_TEXT, C.yellow, 'left');
+    this.rules = txt(this, '', MIN_TEXT, C.white, 'left');
+    this.news = txt(this, t('camp.sending'), MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
+    this.next = new Button(this, 'next', t('cres.next'), () => this.nextAction(), { fill: 0x2a2450 }).setEnabled(false);
+    this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
+    this.retry = new Button(this, 'retry', t('cres.retry'), () => this.retryAction());
+    this.retryAction = () => go(chapterUrl(chapter));
+    this.retry.setEnabled(false);
+    this.paintRules(0);
+    this.layout(this.scale.width, this.scale.height);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
+    void this.sendLive();
+  }
+
+  /** Reglas del servidor con su marca: [x] hasta las estrellas que dio el servidor (nada se calcula aquí). */
+  private paintRules(stars: number): void {
+    const rules = this.data0.live?.rules;
+    const lines = rules ? ruleLines(rules, t) : [];
+    this.rules.setText(lines.map((l, i) => `${stars >= i + 1 ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'));
+  }
+
+  /** CompleteCampaignLevel (una vez; «SEND AGAIN» repite el MISMO envío). */
+  private async sendLive(): Promise<void> {
+    if (this.liveBusy) return;
+    this.liveBusy = true;
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    const live = this.data0.live!;
+    const hook = campaignHook();
+    const res = hook.result as Record<string, unknown> & { live: { state: string; sent: number } };
+    this.news.setText(t('camp.sending')).setColor(C.lilac);
+    this.next.setEnabled(false);
+    this.layout(this.scale.width, this.scale.height);
+    res.live.sent++;
+    const r = bridge ? await completeLevel(bridge, live.payload, live.attempt) : null;
+    this.liveBusy = false;
+    if (!this.sys.isActive()) return;
+    const { chapter } = this.data0;
+    if (!r || !r.ok) {
+      const kind = r && !r.ok ? r.kind : 'bug';
+      res.live.state = 'error';
+      res.bridge = { ok: false, error: r && !r.ok ? (r.error?.campaignCode ?? r.error?.code ?? kind) : 'no_bridge', kind };
+      this.news.setText(t(r && !r.ok ? r.messageKey : 'camp.errBug')).setColor(C.red);
+      if (r && !r.ok && !completeIsFinal(r)) {
+        this.next.setText(t('camp.sendAgain')).setEnabled(true);
+        this.nextAction = () => void this.sendLive();
+      } else {
+        this.data0.onRecorded?.();
+        this.next.setEnabled(false);
+        // Demasiado rápido o intento perdido: el resultado no cuenta; se juega de nuevo desde el principio
+        if (kind === 'too_fast' || kind === 'restart') {
+          this.retry.setEnabled(true);
+          this.retryAction = () => go(chapterUrl(chapter).replace('?', '?fresh=1&'));
+        }
+      }
+      this.layout(this.scale.width, this.scale.height);
+      return;
+    }
+    this.showLiveResult(r.result);
+  }
+
+  private showLiveResult(result: CampaignCompletionResult): void {
+    const { chapter, metrics, userId } = this.data0;
+    this.starCount = result.IsWin ? Math.max(0, Math.min(3, Math.floor(result.Stars || 0))) : 0;
+    // Progreso local: mejor tiempo y, para los cosméticos internos, las estrellas del SERVIDOR (BestStars)
+    const before = loadProgress(localStorage, userId);
+    this.outcome = recordResult(before, chapter, this.starCount, metrics.time_s);
+    const rec = this.outcome.progress.cases[String(chapter)];
+    if (rec && Number.isFinite(result.BestStars)) rec.stars = Math.max(0, Math.min(3, Math.floor(result.BestStars)));
+    saveProgressTo(localStorage, userId, this.outcome.progress);
+    this.data0.onRecorded?.();
+    const hook = campaignHook();
+    const res = hook.result as Record<string, unknown> & { live: { state: string } };
+    res.stars = this.starCount;
+    res.outcome = this.outcome;
+    res.live.state = 'done';
+    res.bridge = { ok: true, stars: result.Stars, isWin: result.IsWin, isNewBest: result.IsNewBest, unlockedLevelId: result.UnlockedLevelId };
+    this.heading.setText(this.starCount > 0 ? t('cres.closed', { n: chapter }) : t('cres.case', { n: chapter }));
+    this.paintRules(this.starCount);
+    const news: string[] = [];
+    if (result.IsNewBest && !result.LevelCompletedFirstTime) news.push(t('cres.newBest'));
+    if (result.UnlockedLevelId && PLAYABLE_CASES.includes(chapter + 1)) news.push(t('cres.caseUnlocked', { n: chapter + 1 }));
+    for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
+    this.news.setText(news.join('\n')).setColor(C.green);
+    const nextCase = chapter + 1;
+    this.next.setText(t('cres.next')).setEnabled(result.IsWin && PLAYABLE_CASES.includes(nextCase));
+    this.nextAction = () => go(chapterUrl(nextCase));
+    this.retry.setEnabled(true);
+    this.retryAction = () => go(chapterUrl(chapter));
+    this.layout(this.scale.width, this.scale.height);
   }
 
   /** Avisa al puente (en mock calcula y guarda sus propias estrellas; F3.4 usará las del servidor). */

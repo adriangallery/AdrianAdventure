@@ -23,6 +23,8 @@ export interface CampaignCtx {
    * (el resultado del expediente 5); false/ausente = de vuelta al mapa, como antes.
    */
   onReturnToTitle?: () => boolean;
+  /** F3.4: el jugador vuelve al mapa sin terminar (live: `AbandonCampaignAttempt`). */
+  onLeave?: () => void;
 }
 
 export class CampaignEntryScene extends Phaser.Scene {
@@ -34,6 +36,7 @@ export class CampaignEntryScene extends Phaser.Scene {
     if (this.registry.get('funtico.campaignStarted')) {
       const ctx = this.registry.get(CAMPAIGN_CTX) as CampaignCtx | undefined;
       if (ctx?.onReturnToTitle?.() === true) return;
+      ctx?.onLeave?.();
       go(mapUrl());
       return;
     }
