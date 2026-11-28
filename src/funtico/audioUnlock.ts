@@ -50,7 +50,11 @@ export interface AudioUnlockState {
 
 const EVENTS = ['touchend', 'pointerup', 'click', 'keydown'] as const;
 
-export function installAudioUnlock(game: Phaser.Game, storage: Pick<Storage, 'getItem'> | null = safeStorage()): () => AudioUnlockState {
+/**
+ * `adjustMute` false (menú/Triage): solo desbloquea; el silencio lo lleva TriageAudio con su propia clave (F1.4) y aquí
+ * no se toca (ni se escribe el ajuste del juego).
+ */
+export function installAudioUnlock(game: Phaser.Game, storage: Pick<Storage, 'getItem'> | null = safeStorage(), adjustMute = true): () => AudioUnlockState {
   let gestures = 0;
   let done = false;
   let silenceApplied = false;
@@ -74,7 +78,7 @@ export function installAudioUnlock(game: Phaser.Game, storage: Pick<Storage, 'ge
       silenceApplied = true;
       const silence = playerChoseSilence(read(GAME_MUTED_KEY), read(TRIAGE_MUTED_KEY));
       music.unlockFromGesture();
-      if (!silence && music.isMuted()) music.toggleMute();
+      if (adjustMute && !silence && music.isMuted()) music.toggleMute();
     } else {
       music.unlockFromGesture();
     }

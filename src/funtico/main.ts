@@ -40,7 +40,7 @@ function start(): void {
   // Para el smoke y las pruebas de F1: sabe que es el build Funtico y que web3 está apagado. F1.2 añade `menu`,
   // `triage` y `result` (los registra cada escena mientras está activa).
   // P1: el primer gesto reanuda el contexto de audio (iOS) por si la escena no lo hace
-  const audio = installAudioUnlock(game);
+  const audio = installAudioUnlock(game, undefined, false); // el silencio de Triage lo lleva TriageAudio (F1.4)
   Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio });
 }
 

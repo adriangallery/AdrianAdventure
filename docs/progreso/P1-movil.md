@@ -88,3 +88,9 @@ del disquete y recargar → sigue en silencio tras tocar.
 
 Capturas en `/var/tmp/funtico/p1/shots/`: `390x844-panel-vacio.png`, `390x844-panel-lleno.png`,
 `390x844-panel-lleno-desplazado.png`, `390x844-escena.png`, `844x390-escena.png`, `844x390-inventario.png`.
+
+## Tras el rebase sobre F1.4 (#147, 28-nov 08:30)
+F1.4 crea un `MusicManager` en Triage (TriageAudio, con su silencio en `adrian_adventure_funtico_muted`). En
+`src/funtico/main.ts` el desbloqueo va ahora con `adjustMute = false`: solo desbloquea en el gesto y no toca el silencio
+(ni escribe el ajuste del juego). Test añadido. Sin tsc local tras este cambio (sin tiempo de carril): lo hace el job
+`build` del CI.

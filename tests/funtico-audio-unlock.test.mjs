@@ -64,3 +64,12 @@ test('con silencio guardado: desbloquea pero no desilencia', () => {
   assert.equal(f.music.toggles, 0);
   assert.equal(state().muted, true);
 });
+
+test('menú/Triage (adjustMute false): desbloquea sin tocar el silencio', () => {
+  const f = fakes();
+  f.reg.set('musicManager', f.music);
+  installAudioUnlock(f.game, f.storage, false);
+  f.tap();
+  assert.equal(f.music.unlocked, true);
+  assert.equal(f.music.toggles, 0);
+});
