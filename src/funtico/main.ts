@@ -17,6 +17,7 @@ import { HallOfFameScene } from './lobby/HallOfFameScene';
 import { MyResultsScene } from './lobby/MyResultsScene';
 import { HowToPlayScene } from './lobby/HowToPlayScene';
 import { SettingsScene } from './lobby/SettingsScene';
+import { LanguageScene } from './lobby/LanguageScene';
 import { getSettings, onSettingsChange } from './settings';
 import { bindAudioSettings } from './audioSettings';
 import { TriageAudio } from './triage/TriageAudio';
@@ -26,10 +27,11 @@ import { TriageResultScene } from './TriageResultScene';
 import { TriageStartScene } from './TriageStartScene';
 import { CampaignMapScene } from './campaign/CampaignMapScene';
 import { FONT, REG } from './ui';
+import { ensureLangFont } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 
 /** F1.5: pantallas del lobby (Hall of Fame, Mis resultados, How to play, Ajustes). */
-const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene];
+const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene, LanguageScene];
 
 function start(): void {
   const game = new Phaser.Game({
@@ -87,5 +89,6 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
 }
 
 // La fuente se carga antes de pintar el texto (si no llega en 3 s, arranca con la de reserva)
-const fontReady = document.fonts?.load(`16px ${FONT}`) ?? Promise.resolve();
+// F5.1a: y la del idioma (DotGothic16 solo si es japonés)
+const fontReady = Promise.all([document.fonts?.load(`16px ${FONT}`) ?? Promise.resolve(), ensureLangFont()]);
 Promise.race([fontReady, new Promise((r) => setTimeout(r, 3000))]).catch(() => undefined).then(start);

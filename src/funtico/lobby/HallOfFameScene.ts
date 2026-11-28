@@ -3,6 +3,7 @@
  * (el puente y el SDK distinguen el periodo: `GetHallOfFame(period)`; en simulado MONTHLY filtra por fecha), fila fija
  * «YOU» con la posición y lista TOP desplazable con avatar (inicial en cuadro píxel), puntos y fecha.
  */
+import { t } from '../i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge } from '../FunticoBridge';
 import type { HallOfFamePlayerEntry } from '../sdk/FunticoPhaserSDK';
@@ -79,13 +80,13 @@ export class HallOfFameScene extends Screen {
   create(): void {
     this.loaded = false;
     this.you = null;
-    this.tabs = new Tabs(this, 'tab', ['GLOBAL', 'MONTHLY'], (i) => { this.period = i; void this.fetchHof(); }, this.period);
-    this.youLbl = txt(this, 'YOU', 16, C.lilac);
-    this.topLbl = txt(this, 'TOP', 16, C.lilac);
-    this.status = txt(this, 'loading...', MIN_TEXT, C.lilacDim);
+    this.tabs = new Tabs(this, 'tab', [t('hof.global'), t('hof.monthly')], (i) => { this.period = i; void this.fetchHof(); }, this.period, ['global', 'monthly']);
+    this.youLbl = txt(this, t('hof.you'), 16, C.lilac);
+    this.topLbl = txt(this, t('hof.top'), 16, C.lilac);
+    this.status = txt(this, t('hof.loading'), MIN_TEXT, C.lilacDim);
     this.foot = txt(this, '', MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 1);
     this.list = new ScrollList(this, 52, 8);
-    this.setupScreen('hof', 'HALL OF FAME');
+    this.setupScreen('hof', t('hof.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, { loaded: () => this.loaded, period: () => PERIODS[this.period], rows: () => this.list.rows.length,
       names: () => (this.list.rows as HofRow[]).map((r) => r.shownName()) });
@@ -95,7 +96,7 @@ export class HallOfFameScene extends Screen {
   private async fetchHof(): Promise<void> {
     const n = ++this.req;
     this.loaded = false;
-    this.status.setText('loading...').setVisible(true);
+    this.status.setText(t('hof.loading')).setVisible(true);
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!bridge) return;
     const me = await loadUser(this);
@@ -106,13 +107,13 @@ export class HallOfFameScene extends Screen {
     for (const r of this.list.rows as HofRow[]) r.destroy();
     if (!h.ok) {
       this.list.setRows([]);
-      this.status.setText('Hall of Fame unavailable');
+      this.status.setText(t('hof.unavailable'));
     } else {
       const cur = h.value.currentPlayer ?? null;
       if (cur) this.you = new HofRow(this, 'you', cur, true);
       this.list.setRows(h.value.leaderboard.map((e, i) => new HofRow(this, `top-${i + 1}`, e, e.userId === me.id)));
-      this.status.setText(cur ? '' : 'No run yet: play TRIAGE!');
-      this.foot.setText(`${h.value.leaderboard.length} of ${h.value.totalPlayers}`);
+      this.status.setText(cur ? '' : t('hof.noRun'));
+      this.foot.setText(t('hof.count', { n: h.value.leaderboard.length, total: h.value.totalPlayers }));
     }
     this.loaded = true;
     this.doLayout();

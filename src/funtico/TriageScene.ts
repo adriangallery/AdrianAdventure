@@ -8,6 +8,7 @@
  * panel; `uiCam` pinta la UI encima en px de pantalla (= px CSS). En vertical la escena llena el ancho con alto
  * generoso y se desplaza arrastrando (con inercia); en horizontal cabe entera a lo ancho en su panel.
  */
+import { fontStack, t } from './i18n';
 import Phaser from 'phaser';
 import { TriageModel, type TapOutcome } from './triage/TriageModel';
 import type { RelapseStation, SpotStation, Station, TriageRun } from './triage/triage';
@@ -172,9 +173,9 @@ export class TriageScene extends Phaser.Scene {
     }
     const w = this.scale.gameSize.width;
     const h = this.scale.gameSize.height;
-    const label = this.add.text(w / 2, h / 2, 'PREPPING THE WARD...', { fontFamily: '"Press Start 2P", monospace', fontSize: '14px', color: C.yellow }).setOrigin(0.5);
+    const label = this.add.text(w / 2, h / 2, t('triage.prepping'), { fontFamily: fontStack(), fontSize: '14px', color: C.yellow }).setOrigin(0.5);
     // Se quita al acabar: la música reutiliza el loader después y el texto ya no existe
-    const onProgress = (p: number) => label.setText(`PREPPING THE WARD... ${Math.round(p * 100)}%`);
+    const onProgress = (p: number) => label.setText(t('triage.preppingPct', { pct: Math.round(p * 100) }));
     this.load.on('progress', onProgress);
     this.load.once('complete', () => { this.load.off('progress', onProgress); label.destroy(); });
   }
@@ -233,7 +234,7 @@ export class TriageScene extends Phaser.Scene {
     this.tScore = txt(this, '0', MIN_TEXT, C.white, 'right');
     this.speedBack = this.add.rectangle(0, 0, 10, 6, C.panel2N).setOrigin(0, 0);
     this.speedBar = this.add.rectangle(0, 0, 10, 6, C.greenN).setOrigin(0, 0);
-    this.muteBtn = new Button(this, 'mute', this.audio.isMuted() ? 'OFF' : 'SND', () => this.toggleMute());
+    this.muteBtn = new Button(this, 'mute', this.audio.isMuted() ? t('triage.off') : t('triage.snd'), () => this.toggleMute());
     this.cardBg = this.add.rectangle(0, 0, 10, 10, C.panelN, 0.94).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
     this.cardTitle = txt(this, '', MIN_TEXT, C.yellow);
     this.cardText = txt(this, '', MIN_TEXT, C.white);
@@ -393,7 +394,7 @@ export class TriageScene extends Phaser.Scene {
     if (this.fg.visible) this.fg.setTexture(fgKey, BASE);
     this.velocity = 0;
     if (st.kind === 'sample') {
-      this.cardTitle.setText('FIND THIS SAMPLE');
+      this.cardTitle.setText(t('triage.findSample'));
       this.cardText.setText('');
       this.cropImg.setTexture(`tri-bg-${st.scene}${CROP_VARIANT}`, cropFrameName(st));
       const fgKey2 = `tri-fg-${st.scene}${CROP_VARIANT}`;
@@ -401,13 +402,13 @@ export class TriageScene extends Phaser.Scene {
       if (hasFg) this.cropFg.setTexture(fgKey2, cropFrameName(st));
       this.cropFg.setData('on', hasFg);
     } else if (st.kind === 'symptom') {
-      this.cardTitle.setText('PATIENT SAYS:');
-      this.cardText.setText(`"${st.phrase ?? ''}"`);
+      this.cardTitle.setText(t('triage.patientSays'));
+      this.cardText.setText(t('triage.quote', { text: st.phrase ?? '' }));
       this.playVoice(st.voice ?? null);
     } else {
       const rel = st as RelapseStation;
-      this.cardTitle.setText('CHAD SAYS:');
-      this.cardText.setText(`"${rel.fud}"`);
+      this.cardTitle.setText(t('triage.chadSays'));
+      this.cardText.setText(t('triage.quote', { text: rel.fud }));
       rel.options.forEach((o, k) => this.options[k].setText(o.text).setEnabled(true));
       this.playVoice(rel.fudVoice);
     }
@@ -417,7 +418,7 @@ export class TriageScene extends Phaser.Scene {
   private toggleMute(): void {
     const m = !this.audio.isMuted();
     this.audio.setMuted(m);
-    this.muteBtn.setText(m ? 'OFF' : 'SND');
+    this.muteBtn.setText(m ? t('triage.off') : t('triage.snd'));
     // Al activar el sonido a mitad de carrera: lo que no se descargó en silencio
     if (!m) this.audio.prefetch(this, this.model.run.stations.some((s) => s.kind === 'relapse'));
   }
@@ -647,7 +648,9 @@ export class TriageScene extends Phaser.Scene {
 
   private floatText(x: number, y: number, s: string, color: string): void {
     const t = this.uiAdd(txt(this, s, Math.max(16, this.basePx() + 2), color).setOrigin(0.5, 1).setStroke('#000000', 4));
-    t.setPosition(Phaser.Math.Clamp(x, 40, this.W - 40), Phaser.Math.Clamp(y, 40, this.H - 10));
+    // F5.1: el margen es medio ancho del propio texto (un «+2420» ancho se salía 2 px con el margen fijo de 40)
+    const half = Math.max(40, Math.ceil(t.width / 2) + 4);
+    t.setPosition(Phaser.Math.Clamp(x, half, this.W - half), Phaser.Math.Clamp(y, 40, this.H - 10));
     this.tweens.add({ targets: t, y: t.y - 36, alpha: 0, duration: 650, onComplete: () => t.destroy() });
   }
 

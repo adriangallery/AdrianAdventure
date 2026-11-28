@@ -174,6 +174,37 @@ jobs:
           name: funtico-lobby-shots
           path: funtico-lobby-shots/
 
+  funtico-i18n:
+    # F5.1: puerta visual de los idiomas (es, ja y en de control) en 390x844 y 844x390: textos dentro del viewport y
+    # de su botón, DotGothic16 cargada en ja y cambio de idioma en caliente; capturas en el artefacto funtico-i18n
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Funtico con assets
+        run: npm run build:funtico
+
+      - name: i18n e2e (F5.1)
+        run: node scripts/funtico/i18n-e2e.mjs
+        env:
+          SHOTS: funtico-i18n
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-i18n
+          path: funtico-i18n/
+
   smoke:
     # V8: arranque, cada escena, cambio de escena y guardar/cargar en Chrome headless contra el build real
     needs: build

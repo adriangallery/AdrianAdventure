@@ -6,6 +6,7 @@
  *
  * En simulado no se usa: `startTriage()` va directa a TriageScene con la semilla local, sin red.
  */
+import { t } from './i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge, FunticoError } from './FunticoBridge';
 import { catalogId, generateRun } from './triage/triage.js';
@@ -26,7 +27,7 @@ export function startErrorText(e: FunticoError): string {
   }
   if (e.code === 'network') return 'COULD NOT REACH THE CLINIC.\nCHECK YOUR CONNECTION AND RETRY.';
   if (e.status === 401 || e.code === 'not_initialized') return 'YOUR FUNTICO SESSION EXPIRED.\nREOPEN THE GAME FROM FUNTICO.';
-  return `THE CLINIC REFUSED THE SHIFT${e.serverCode ? ` (${e.serverCode})` : ''}.\nTRY AGAIN LATER.`;
+  return t('start.refused', { code: e.serverCode ? ` (${e.serverCode})` : '' });
 }
 
 export class TriageStartScene extends Phaser.Scene {
@@ -43,8 +44,8 @@ export class TriageStartScene extends Phaser.Scene {
   create(): void {
     this.status = 'loading';
     this.error = null;
-    this.msg = txt(this, 'OPENING YOUR SHIFT...', MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0.5);
-    this.retry = new Button(this, 'retry', 'RETRY', () => void this.request(), { fill: 0x2a2450 });
+    this.msg = txt(this, t('start.opening'), MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0.5);
+    this.retry = new Button(this, 'retry', t('start.retry'), () => void this.request(), { fill: 0x2a2450 });
     this.menu = new Button(this, 'menu', 'MENU', () => this.scene.start('FunticoMenuScene'));
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -62,7 +63,7 @@ export class TriageStartScene extends Phaser.Scene {
   private async request(): Promise<void> {
     this.status = 'loading';
     this.error = null;
-    this.msg.setText('OPENING YOUR SHIFT...').setColor(C.yellow);
+    this.msg.setText(t('start.opening')).setColor(C.yellow);
     this.layout(this.scale.width, this.scale.height);
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!bridge) return this.fail({ code: 'not_initialized', message: 'no bridge' });

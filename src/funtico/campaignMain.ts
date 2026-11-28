@@ -26,6 +26,7 @@ import { installCampaignMetrics } from './installCampaignMetrics';
 import type { CampaignMetrics, CampaignMetricsJSON } from './CampaignMetrics';
 import { campaignResume } from './campaign/resume';
 import { REG } from './ui';
+import { ensureLangFont } from './i18n';
 import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/CampaignEntryScene';
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
@@ -42,7 +43,8 @@ const MAX_WAIT_RESULT_MS = 30_000;
 async function start(): Promise<void> {
   const chapter = chapterParam();
   const bridge = createBridge();
-  await bridge.init();
+  // F5.1a: la fuente japonesa (solo si el idioma es ja) a la vez que el puente; nunca falla
+  await Promise.all([bridge.init(), Promise.race([ensureLangFont(), new Promise((r) => setTimeout(r, 3000))])]);
   const u = await bridge.getUser();
   const userId = u.ok ? u.value.UserId : null;
   const progress = loadProgress(localStorage, userId);

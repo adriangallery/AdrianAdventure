@@ -1,9 +1,10 @@
 /**
  * F1.5 (plan FUNTICO_ADVENTURE): ajustes (pantalla «settings» del kit). Volumen de sonido y de música por separado
- * (settings.ts; se guardan al momento), silencio (el mismo que SND/OFF de Triage) e idioma: solo EN activo, ES/JA
- * «soon» (llegan en otro checkpoint). Los volúmenes y el silencio mandan sobre el audio de Triage (TriageAudio) si ya
+ * (settings.ts; se guardan al momento), silencio (el mismo que SND/OFF de Triage) e idioma. F5.1a: EN / ES / 日本語
+ * activos (i18n/core.ts); al cambiar se guarda, se carga la fuente si es japonés y la pantalla se repinta. Los volúmenes y el silencio mandan sobre el audio de Triage (TriageAudio) si ya
  * existe; si no, lo coge al crearse.
  */
+import { LANGS, ensureLangFont, fontStack, getLang, langChosen, setLang, t, tIn, type Lang } from '../i18n';
 import Phaser from 'phaser';
 import { Button, C, MIN_TEXT, textBound, txt, type UiBound } from '../ui';
 import { getSettings, setMusicVolume, setSfxVolume } from '../settings';
@@ -31,23 +32,34 @@ export class SettingsScene extends Screen {
     this.sfx = new Slider(this, 'sound', s.sfx, (v) => { setSfxVolume(v); this.labels(); });
     this.mus = new Slider(this, 'music', s.music, (v) => { setMusicVolume(v); this.labels(); });
     this.mute = new Button(this, 'mute', '', () => this.toggleMute(), { fill: 0x2a2450 });
-    this.langLbl = txt(this, 'LANGUAGE', MIN_TEXT, C.white, 'center').setOrigin(0.5, 0);
-    this.langs = [['EN', true], ['ES', false], ['JA', false]].map(([l, on]) => {
-      const b = new Button(this, `lang-${String(l).toLowerCase()}`, on ? String(l) : `${l}\nsoon`, () => undefined, { fill: on ? 0x2a2450 : C.panelN, color: on ? C.yellow : C.lilacDim });
+    this.langLbl = txt(this, t('settings.language'), MIN_TEXT, C.white, 'center').setOrigin(0.5, 0);
+    const cur = getLang();
+    this.langs = LANGS.map((l) => {
+      const on = l === cur;
+      const b = new Button(this, `lang-${l}`, tIn(l, `lang.name.${l}`), () => this.pickLang(l), { fill: on ? 0x2a2450 : C.panel2N, color: on ? C.yellow : C.white });
       if (on) b.bg.setStrokeStyle(3, C.yellowN);
-      else b.setEnabled(false);
+      // F5.1: «日本語» siempre con su fuente (en en/es se baja al abrir Ajustes y se repinta la etiqueta al llegar)
+      if (l === 'ja') b.label.setFontFamily(fontStack('ja'));
       return b;
     });
-    this.saved = txt(this, 'Changes are saved', MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0);
-    this.close = new Button(this, 'close', 'CLOSE', () => this.goBack(), { fill: 0x2a2450 });
+    void ensureLangFont('ja').then(() => { if (this.scene.isActive()) this.langs.forEach((b) => b.label.updateText()); });
+    this.saved = txt(this, t('settings.saved'), MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0);
+    this.close = new Button(this, 'close', t('settings.close'), () => this.goBack(), { fill: 0x2a2450 });
     this.labels();
-    this.setupScreen('settings', 'SETTINGS');
+    this.setupScreen('settings', t('settings.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, {
-      values: () => ({ ...getSettings(), muted: readMuted() }),
+      values: () => ({ ...getSettings(), lang: getLang(), muted: readMuted() }),
       /** Estado de QA del audio de Triage (null si aún no se ha creado) */
       audio: () => TriageAudio.peek(this.game)?.state() ?? null,
     });
+  }
+
+  /** F5.1a: guarda el idioma y repinta la pantalla en él (con la fuente japonesa ya cargada si toca). */
+  private pickLang(l: Lang): void {
+    if (l === getLang() && langChosen()) return;
+    setLang(l);
+    void ensureLangFont(l).then(() => { if (this.scene.isActive()) this.scene.restart({ from: this.from }); });
   }
 
   private toggleMute(): void {
@@ -59,9 +71,9 @@ export class SettingsScene extends Screen {
   }
 
   private labels(): void {
-    this.sfxLbl.setText(`SOUND ${Math.round(this.sfx.value * 100)}%`);
-    this.musLbl.setText(`MUSIC ${Math.round(this.mus.value * 100)}%`);
-    this.mute?.setText(readMuted() ? 'AUDIO: OFF' : 'AUDIO: ON');
+    this.sfxLbl.setText(t('settings.sound', { pct: Math.round(this.sfx.value * 100) }));
+    this.musLbl.setText(t('settings.music', { pct: Math.round(this.mus.value * 100) }));
+    this.mute?.setText(readMuted() ? t('settings.audioOff') : t('settings.audioOn'));
   }
 
   protected layoutBody(a: { x: number; y: number; w: number; h: number }, portrait: boolean): void {

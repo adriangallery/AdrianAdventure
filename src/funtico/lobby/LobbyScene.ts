@@ -6,6 +6,8 @@
  * Sustituye a FunticoMenuScene y usa su misma clave de escena (MENU del resultado y BACK del mapa vuelven aquí).
  * Gancho de QA: `window.__funtico.menu` = { uiBounds, selected, select(i), ready }.
  */
+import { t } from '../i18n';
+import { shouldAskLang } from './LanguageScene';
 import Phaser from 'phaser';
 import { Button, C, MIN_TEXT, safeInsets, textBound, txt, type UiBound } from '../ui';
 import { funticoHook } from '../TriageScene';
@@ -18,8 +20,8 @@ import { ART, TopBar, coverImage, preloadArt, type ArtId } from './widgets';
 interface Card { id: string; art: ArtId; title: string; sub: string; frame: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; band: Phaser.GameObjects.Rectangle; t1: Phaser.GameObjects.Text; t2: Phaser.GameObjects.Text; x: number; y: number; w: number; h: number }
 
 const MODES = [
-  { id: 'triage', art: 'triage' as ArtId, title: 'TRIAGE', sub: 'PRACTICE' },
-  { id: 'campaign', art: 'campaign' as ArtId, title: 'CAMPAIGN', sub: 'CASE FILES' },
+  { id: 'triage', art: 'triage' as ArtId, title: 'mode.triage', sub: 'mode.triage.sub' },
+  { id: 'campaign', art: 'campaign' as ArtId, title: 'mode.campaign', sub: 'mode.campaign.sub' },
 ];
 
 let lastSelected = 0;
@@ -51,18 +53,20 @@ export class LobbyScene extends Phaser.Scene {
     this.selected = lastSelected;
     this.pos = this.selected;
     this.bar = new TopBar(this, { here: LOBBY });
-    this.howto = new Button(this, 'howto', '? HOW TO PLAY', () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: MODES[this.selected].id }));
+    this.howto = new Button(this, 'howto', t('lobby.howto'), () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: MODES[this.selected].id }));
     this.cards = MODES.map((m) => ({
       ...m,
+      title: t(m.title),
+      sub: t(m.sub),
       frame: this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0),
       img: this.add.image(0, 0, ART[m.art].key),
       band: this.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0),
-      t1: txt(this, m.title, 18, C.white, 'center').setOrigin(0.5, 0.5),
-      t2: txt(this, m.sub, MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0.5),
+      t1: txt(this, t(m.title), 18, C.white, 'center').setOrigin(0.5, 0.5),
+      t2: txt(this, t(m.sub), MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0.5),
       x: 0, y: 0, w: 0, h: 0,
     }));
     this.dots = MODES.map(() => this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
-    this.play = new Button(this, 'play', 'PLAY', () => this.startMode(), { fill: 0x2a2450 });
+    this.play = new Button(this, 'play', t('lobby.play'), () => this.startMode(), { fill: 0x2a2450 });
     this.play.bg.setStrokeStyle(3, C.yellowN);
     this.setupInput();
     this.layout();
@@ -76,6 +80,8 @@ export class LobbyScene extends Phaser.Scene {
       uiBounds: () => this.uiBounds(),
       selected: () => MODES[this.selected].id,
       select: (i: number) => this.select(i),
+      /** F5.1 (QA): rectángulos sin recortar de las tarjetas no elegidas del carrusel vertical (asoman a propósito). */
+      neighbourCards: () => (this.portrait ? this.cards.filter((_, i) => i !== this.selected).map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h })) : []),
     };
     // How to play automático la primera vez (`?howto=0` lo apaga para las pruebas)
     let seen = true;
@@ -87,6 +93,8 @@ export class LobbyScene extends Phaser.Scene {
 
   private startMode(): void {
     if (MODES[this.selected].id === 'triage') startTriage(this);
+    // F5.1a: la primera vez que se entra a la historia se pregunta el idioma (salvo `?lang=` o `?howto=0` de QA)
+    else if (shouldAskLang()) this.scene.start('LanguageScene', { next: 'CampaignMapScene' });
     else this.scene.start('CampaignMapScene');
   }
 

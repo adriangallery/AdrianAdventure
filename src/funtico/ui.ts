@@ -4,6 +4,7 @@
  * (Scale.RESIZE sin resolución extra), así que los tamaños de aquí ya son px CSS.
  */
 import Phaser from 'phaser';
+import { fontStack, getLang } from './i18n';
 
 export const FONT = '"Press Start 2P", monospace';
 export const C = {
@@ -50,9 +51,25 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** Un elemento de UI para `uiBounds()`: texto (con tamaño de fuente) o interactivo. */
 export interface UiBound extends Rect { id: string; kind: 'text' | 'button' | 'area'; fontPx?: number; text?: string }
 
-/** Texto con la fuente del juego. */
+/** Texto con la fuente del juego (F5.1a: en japonés, DotGothic16 delante; ver i18n/index.ts). */
 export function txt(scene: Phaser.Scene, s: string, px: number, color: string = C.white, align: 'left' | 'center' | 'right' = 'left'): Phaser.GameObjects.Text {
-  return scene.add.text(0, 0, s, { fontFamily: FONT, fontSize: `${px}px`, color, align, lineSpacing: Math.round(px * 0.45) });
+  const o = scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${langPx(px)}px`, color, align, lineSpacing: langGap(px) });
+  if (getLang() === 'ja') {
+    // DotGothic16 tiene el ojo mucho más pequeño que Press Start 2P: todo tamaño pedido después también se sube
+    const setSize = o.setFontSize.bind(o);
+    const setGap = o.setLineSpacing.bind(o);
+    o.setFontSize = (v: number | string) => setSize(`${langPx(parseFloat(String(v)) || MIN_TEXT)}px`);
+    o.setLineSpacing = (v: number) => setGap(Math.max(v, Math.round(langPx(MIN_TEXT) * 0.6)));
+  }
+  return o;
+}
+
+/** F5.1: tamaño real para el idioma actual (en japonés, más grande para que se lea; en/es sin cambios). */
+export function langPx(px: number): number {
+  return getLang() === 'ja' ? Math.max(16, Math.round(px * 1.15)) : px;
+}
+function langGap(px: number): number {
+  return getLang() === 'ja' ? Math.round(langPx(px) * 0.6) : Math.round(px * 0.45);
 }
 
 /** Botón: rectángulo con borde y texto centrado (ajusta línea al ancho). */
@@ -79,6 +96,12 @@ export class Button {
 
   /** Coloca el botón; el alto crece si el texto (ajustado al ancho) lo necesita, nunca baja de 44 px. */
   place(x: number, y: number, w: number, h: number, fontPx = MIN_TEXT): number {
+    // F5.1: ninguna palabra se parte (en/es: la fuente es monoespaciada de 1 em; se baja el tamaño hasta 10 px si hace
+    // falta). En japonés no hay espacios y el corte entre caracteres es normal.
+    if (getLang() !== 'ja') {
+      const longest = Math.max(1, ...this.label.text.split(/\s+/).map((wd) => wd.length));
+      while (fontPx > 10 && longest * fontPx > w - 20) fontPx--;
+    }
     this.label.setFontSize(fontPx).setLineSpacing(Math.round(fontPx * 0.45)).setWordWrapWidth(Math.max(20, w - 20), true);
     const hh = Math.max(MIN_TOUCH, h, Math.ceil(this.label.height + 16));
     this.bg.setPosition(Math.round(x), Math.round(y)).setSize(Math.round(w), hh);

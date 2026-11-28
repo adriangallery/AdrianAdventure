@@ -64,10 +64,17 @@ export function computeStars(chapter: number, m: StarMetrics): number {
   return 2;
 }
 
-/** Las reglas en texto (inglés) para pintarlas en el resultado y en el mapa. */
-export function starRuleLines(chapter: number): string[] {
+/** Traductor opcional (F5.1a: `t` de i18n con las claves `stars.*`); sin él, inglés. */
+export type StarTr = (key: string, params?: Record<string, string | number>) => string;
+
+/** Las reglas en texto para pintarlas en el resultado y en el mapa (inglés si no se pasa `tr`). */
+export function starRuleLines(chapter: number, tr?: StarTr): string[] {
   const par = parFor(chapter);
   const total = OPTIONAL_TOTAL[chapter] ?? 0;
+  if (tr) {
+    const p = { par: formatTime(par), total };
+    return [tr('stars.finish'), tr('stars.direction'), total > 0 ? tr('stars.underParOrExtras', p) : tr('stars.underPar', p)];
+  }
   const third = total > 0
     ? `NO HINTS AND UNDER ${formatTime(par)} OR ALL ${total} EXTRAS`
     : `NO HINTS AND UNDER ${formatTime(par)}`;

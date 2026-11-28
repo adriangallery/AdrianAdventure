@@ -6,6 +6,7 @@
  * apagan aquí). En vertical, una columna; en horizontal, panel a la izquierda y expedientes en dos columnas. Se
  * recoloca en caliente (Scale.RESIZE). Abrir un expediente navega a campaign.html?chapter=N.
  */
+import { t } from '../i18n';
 import Phaser from 'phaser';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import type { FunticoBridge } from '../FunticoBridge';
@@ -61,20 +62,20 @@ export class CampaignMapScene extends Phaser.Scene {
     this.cards = [];
     this.cosmetics = [];
     this.ready = false;
-    this.heading = txt(this, 'CASE FILES', 24, C.yellow, 'left');
+    this.heading = txt(this, t('map.title'), 24, C.yellow, 'left');
     this.total = txt(this, '', MIN_TEXT, C.lilac, 'left');
-    this.extrasTitle = txt(this, 'UNLOCKS', MIN_TEXT, C.yellow, 'left');
+    this.extrasTitle = txt(this, t('map.unlocks'), MIN_TEXT, C.yellow, 'left');
     for (let n = 1; n <= CASE_COUNT; n++) {
       const bg = this.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
       const card: Card = {
         chapter: n,
         state: 'soon',
         bg,
-        head: txt(this, `CASE ${n}`, MIN_TEXT, C.yellow, 'left'),
-        title: txt(this, CHAPTERS.find((c) => c.id === n)?.title.toUpperCase() ?? `CHAPTER ${n}`, MIN_TEXT, C.white, 'left'),
+        head: txt(this, t('map.case', { n }), MIN_TEXT, C.yellow, 'left'),
+        title: txt(this, CHAPTERS.find((c) => c.id === n)?.title.toUpperCase() ?? t('map.chapter', { n }), MIN_TEXT, C.white, 'left'),
         status: txt(this, '', MIN_TEXT, C.lilacDim, 'left'),
         stars: new StarRow(this),
-        restart: new Button(this, `restart-${n}`, 'START OVER', () => this.askRestart(n), { color: C.red }),
+        restart: new Button(this, `restart-${n}`, t('map.startOver'), () => this.askRestart(n), { color: C.red }),
       };
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => { if (card.state === 'open') bg.setFillStyle(C.borderN); });
@@ -86,15 +87,15 @@ export class CampaignMapScene extends Phaser.Scene {
       this.cards.push(card);
     }
     for (const u of UNLOCKS) {
-      this.cosmetics.push({ id: u.id, btn: new Button(this, `unlock-${u.id}`, u.label, () => this.toggle(u.id)) });
+      this.cosmetics.push({ id: u.id, btn: new Button(this, `unlock-${u.id}`, t(`unlock.${u.id}`), () => this.toggle(u.id)) });
     }
-    this.back = new Button(this, 'back', 'BACK', () => this.scene.start('FunticoMenuScene'));
+    this.back = new Button(this, 'back', t('map.back'), () => this.scene.start('FunticoMenuScene'));
     this.confirm = {
       shade: this.add.rectangle(0, 0, 10, 10, C.bgN, 0.82).setOrigin(0, 0).setInteractive(),
       panel: this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0).setStrokeStyle(2, C.borderN),
       text: txt(this, '', MIN_TEXT, C.white, 'center').setOrigin(0.5, 0),
-      yes: new Button(this, 'confirm-restart', 'START OVER', () => this.doRestart(), { color: C.red }),
-      no: new Button(this, 'confirm-cancel', 'KEEP PLAYING', () => this.closeConfirm()),
+      yes: new Button(this, 'confirm-restart', t('map.startOver'), () => this.doRestart(), { color: C.red }),
+      no: new Button(this, 'confirm-cancel', t('map.keepPlaying'), () => this.closeConfirm()),
     };
     this.closeConfirm();
     this.refresh();
@@ -144,7 +145,7 @@ export class CampaignMapScene extends Phaser.Scene {
   private askRestart(n: number): void {
     if (!this.ready || caseState(this.progress, n) !== 'open' || !this.inProgress(n)) return;
     this.confirmFor = n;
-    this.confirm.text.setText(`START CASE ${n} OVER?\n\nYOUR CURRENT PROGRESS IN THIS CASE WILL BE LOST.`);
+    this.confirm.text.setText(t('map.confirm', { n }));
     this.setConfirmVisible(true);
     this.layout(this.scale.width, this.scale.height);
   }
@@ -189,15 +190,15 @@ export class CampaignMapScene extends Phaser.Scene {
 
   private refresh(): void {
     const total = totalStars(this.progress);
-    this.total.setText(`STARS ${total}/${CASE_COUNT * 3}`);
+    this.total.setText(t('map.stars', { n: total, max: CASE_COUNT * 3 }));
     for (const c of this.cards) {
       c.state = this.ready ? caseState(this.progress, c.chapter) : (PLAYABLE_CASES.includes(c.chapter) ? 'locked' : 'soon');
       const rec = caseRecord(this.progress, c.chapter);
-      if (c.state === 'soon') c.status.setText('COMING SOON').setColor(C.grey);
-      else if (c.state === 'locked') c.status.setText(`LOCKED: CASE ${c.chapter - 1} FIRST`).setColor(C.grey);
-      else if (this.inProgress(c.chapter)) c.status.setText(rec.bestTimeS !== null ? `BEST ${formatTime(rec.bestTimeS)}  RESUME` : 'RESUME').setColor(C.yellow);
-      else if (rec.bestTimeS !== null) c.status.setText(`BEST ${formatTime(rec.bestTimeS)}  PLAY`).setColor(C.green);
-      else c.status.setText('PLAY').setColor(C.green);
+      if (c.state === 'soon') c.status.setText(t('map.soon')).setColor(C.grey);
+      else if (c.state === 'locked') c.status.setText(t('map.locked', { n: c.chapter - 1 })).setColor(C.grey);
+      else if (this.inProgress(c.chapter)) c.status.setText(rec.bestTimeS !== null ? t('map.bestResume', { time: formatTime(rec.bestTimeS) }) : t('map.resume')).setColor(C.yellow);
+      else if (rec.bestTimeS !== null) c.status.setText(t('map.bestPlay', { time: formatTime(rec.bestTimeS) })).setColor(C.green);
+      else c.status.setText(t('map.play')).setColor(C.green);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);
@@ -206,8 +207,8 @@ export class CampaignMapScene extends Phaser.Scene {
     }
     for (const { id, btn } of this.cosmetics) {
       const def = UNLOCKS.find((u) => u.id === id)!;
-      if (!isUnlocked(this.progress, id)) btn.setText(`${def.label}\nLOCKED: ${def.stars} STARS`).setEnabled(false);
-      else btn.setText(`${def.label}\n${isActive(this.progress, id) ? 'ON' : 'OFF'}`).setEnabled(true);
+      if (!isUnlocked(this.progress, id)) btn.setText(t('map.unlockLocked', { label: t(`unlock.${id}`), n: def.stars })).setEnabled(false);
+      else btn.setText(t(isActive(this.progress, id) ? 'map.unlockOn' : 'map.unlockOff', { label: t(`unlock.${id}`) })).setEnabled(true);
     }
   }
 

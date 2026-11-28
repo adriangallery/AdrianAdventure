@@ -1,0 +1,332 @@
+// F5.1 (plan FUNTICO_ADVENTURE): puerta visual de los idiomas del build Funtico (dist-funtico/) en Chrome headless
+// (puppeteer, mismo patrón que lobby-e2e.mjs). Para cada idioma (es, ja y en de control) y cada tamaño móvil (390x844,
+// 844x390), con el idioma del navegador forzado y modo simulado, recorre: How to play (3 pasos de TRIAGE y de CAMPAIGN),
+// lobby, Hall of Fame, Mis resultados (dos pestañas), Ajustes (selector de idioma), pregunta de idioma al primer PLAY de
+// CAMPAIGN y mapa CASE FILES; luego Triage con ?lang= (estación SAMPLE/SYMPTOM, una RELAPSE y el resultado) y el
+// resultado de Campaign (campaign.html, sembrado con unas métricas) y el mapa con ese progreso. En cada pantalla:
+//   - captura PNG en $SHOTS (<lang>-<tamaño>-<n>-<pantalla>.png);
+//   - todos los textos visibles de las escenas Funtico (recorrido del displayList) dentro del viewport;
+//   - el texto de cada botón de uiBounds() dentro de su botón y sin palabras partidas (salvo ja); uiBounds() dentro
+//     del viewport; un texto solo falla si el borde lo corta (del todo fuera o en la tarjeta vecina del carrusel, no);
+//   - en ja, DotGothic16 cargada (document.fonts.check) antes de capturar.
+// Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
+// Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL.
+import http from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import puppeteer from 'puppeteer';
+
+const ROOT = path.resolve('dist-funtico');
+const SHOTS = process.env.SHOTS || '/var/tmp/funtico/f5-1/i18n';
+const SIZES = (process.env.ONLY || '390x844,844x390').split(',');
+const LANGS = (process.env.LANGS || 'es,ja,en').split(',');
+const IGNORE = [/AudioContext/i, /autoplay/i, /favicon/i, /play\(\) request/i, /Failed to load resource/i];
+const SKIP_SCENES = new Set(['GameScene', 'UIScene', 'BootScene', 'PreloadScene', 'CampaignEntryScene']);
+const DICT = Object.fromEntries(['en', 'es', 'ja'].map((l) => [l, JSON.parse(readFileSync(path.resolve(`src/funtico/i18n/locales/${l}.json`), 'utf8'))]));
+
+const failures = [];
+const fail = (m) => { failures.push(m); console.log(`  FAIL ${m}`); };
+const ok = (m) => console.log(`  ok   ${m}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.map': 'application/json' };
+let server = null;
+let BASE = process.env.BASE_URL;
+if (!BASE) {
+  if (!existsSync(path.join(ROOT, 'index.html'))) { console.error('falta dist-funtico/index.html: npm run build:funtico'); process.exit(2); }
+  server = http.createServer(async (req, res) => {
+    const u = decodeURIComponent((req.url || '/').split('?')[0]);
+    const f = path.join(ROOT, u === '/' ? 'index.html' : u);
+    if (!f.startsWith(ROOT)) { res.statusCode = 403; res.end(); return; }
+    try {
+      const body = await readFile(f).catch((e) => (u.startsWith('/assets/') ? readFile(path.join(path.resolve('.'), u)) : Promise.reject(e)));
+      res.setHeader('Content-Type', TYPES[path.extname(f)] || 'application/octet-stream');
+      res.end(body);
+    } catch { res.statusCode = 404; res.end('not found'); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  BASE = `http://127.0.0.1:${server.address().port}`;
+}
+await mkdir(SHOTS, { recursive: true });
+console.log(`i18n e2e contra ${BASE}; capturas en ${SHOTS}`);
+
+const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-3d-apis', '--disable-webgl', '--autoplay-policy=no-user-gesture-required'] });
+const parse = (s) => { const [w, h] = s.split('x').map(Number); return { width: w, height: h }; };
+const vp = (s) => ({ ...parse(s), deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+
+const screenB = () => window.__funtico?.screen?.uiBounds() ?? [];
+const menuB = () => window.__funtico?.menu?.uiBounds() ?? [];
+const mapB = () => window.__funtico?.campaign?.map?.uiBounds() ?? [];
+const triB = () => window.__funtico?.triage?.uiBounds() ?? [];
+const resB = () => window.__funtico?.result?.uiBounds() ?? [];
+const cresB = () => window.__funtico?.campaign?.result?.uiBounds() ?? [];
+
+/** Textos visibles de las escenas activas (salvo las del motor del juego), en px CSS. */
+function visibleTexts(skip) {
+  const g = window.__funtico?.game || window.__game;
+  if (!g) return [];
+  const out = [];
+  const walk = (key, list, parentVisible) => {
+    for (const o of list) {
+      if (!o.visible || o.alpha === 0 || !parentVisible) continue;
+      if (o.type === 'Container') { walk(key, o.list, true); continue; }
+      if (o.type === 'Text' && String(o.text).trim()) {
+        const b = o.getBounds();
+        const lines = typeof o.getWrappedText === 'function' ? o.getWrappedText().map(String) : [String(o.text)];
+        if (b.width > 0 && b.height > 0) out.push({ scene: key, text: String(o.text).replace(/\n/g, '⏎').slice(0, 60), raw: String(o.text), lines, x: b.x, y: b.y, w: b.width, h: b.height, masked: !!o.mask || !!o.parentContainer?.mask });
+      }
+    }
+  };
+  for (const s of g.scene.getScenes(true)) {
+    const key = s.sys.settings.key;
+    if (skip.includes(key)) continue;
+    walk(key, s.children.list, true);
+  }
+  return out;
+}
+
+const r0 = (n) => Math.round(n);
+
+/** Comprobación de una pantalla: uiBounds en el viewport, textos dentro y textos de botones dentro de su botón. */
+async function check(p, where, getter) {
+  const { width, height } = parse(p.size);
+  const tag = `[${p.lang} ${p.size}] ${where}`;
+  const list = await p.page.evaluate(getter).catch(() => []);
+  const texts = await p.page.evaluate(visibleTexts, [...SKIP_SCENES]);
+  let bad = 0;
+  if (!Array.isArray(list) || !list.length) { bad++; fail(`${tag}: uiBounds vacío`); }
+  for (const b of list || []) {
+    if (b.kind === 'area') continue;
+    if (b.x < -1 || b.y < -1 || b.x + b.w > width + 1 || b.y + b.h > height + 1) { bad++; fail(`${tag}: «${b.id}» fuera del viewport (${r0(b.x)},${r0(b.y)} ${r0(b.w)}x${r0(b.h)})`); }
+  }
+  // Tarjetas vecinas del carrusel vertical del lobby: pueden asomar cortadas a propósito
+  const neighbours = await p.page.evaluate(() => window.__funtico?.menu?.scene?.sys.isActive() ? (window.__funtico.menu.neighbourCards?.() ?? []) : []).catch(() => []);
+  const inRect = (t, r) => { const cx = t.x + t.w / 2, cy = t.y + t.h / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
+  for (const t of texts) {
+    if (t.masked) continue; // listas con máscara (filas a medias al desplazar)
+    // Solo falla lo que el borde corta: un texto del todo fuera no se ve (p. ej. la tarjeta no elegida del carrusel)
+    const outside = t.x + t.w <= 0 || t.y + t.h <= 0 || t.x >= width || t.y >= height;
+    if (outside || neighbours.some((r) => inRect(t, r))) continue;
+    if (t.x < -1 || t.y < -1 || t.x + t.w > width + 1 || t.y + t.h > height + 1) { bad++; fail(`${tag}: texto «${t.text}» (${t.scene}) cortado por el borde del viewport (${r0(t.x)},${r0(t.y)} ${r0(t.w)}x${r0(t.h)})`); }
+  }
+  for (const b of (list || []).filter((x) => x.kind === 'button')) {
+    for (const t of texts) {
+      const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+      if (cx < b.x || cx > b.x + b.w || cy < b.y || cy > b.y + b.h) continue;
+      if (t.w * t.h > b.w * b.h) continue; // un texto mayor que el botón no es su etiqueta (fondo, panel)
+      if (t.x < b.x - 1 || t.x + t.w > b.x + b.w + 1 || t.y < b.y - 1 || t.y + t.h > b.y + b.h + 1) { bad++; fail(`${tag}: texto «${t.text}» se sale del botón «${b.id}» (${r0(t.w)}x${r0(t.h)} en ${r0(b.w)}x${r0(b.h)})`); }
+      // Ninguna palabra partida por el ajuste de línea (en japonés no hay espacios: cortar entre caracteres es normal)
+      if (p.lang !== 'ja' && t.lines.length > 1) {
+        const words = new Set(t.raw.split(/\s+/).filter(Boolean));
+        const broken = t.lines.flatMap((l) => l.split(/\s+/).filter(Boolean)).filter((w) => !words.has(w));
+        if (broken.length) { bad++; fail(`${tag}: el botón «${b.id}» parte una palabra («${t.lines.map((l) => l.trim()).join('/')}»)`); }
+      }
+    }
+  }
+  if (p.lang === 'ja') {
+    const font = await p.page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px "DotGothic16"', 'あ漢'); });
+    if (!font) { bad++; fail(`${tag}: DotGothic16 sin cargar`); }
+  }
+  if (!bad) ok(`${tag}: ${(list || []).length} elementos y ${texts.length} textos dentro${p.lang === 'ja' ? ', DotGothic16 cargada' : ''}`);
+  return texts;
+}
+
+let n = 0;
+const shot = async (p, name) => { await sleep(250); await p.page.screenshot({ path: path.join(SHOTS, `${p.lang}-${p.size}-${String(++n).padStart(2, '0')}-${name}.png`) }); };
+async function look(p, name, getter) { const t = await check(p, name, getter); await shot(p, name); return t; }
+
+async function tap(p, getter, id) {
+  const b = (await p.page.evaluate(getter)).find((x) => x.id === id);
+  if (!b) throw new Error(`[${p.lang} ${p.size}] no encuentro «${id}»`);
+  await p.page.touchscreen.tap(b.x + b.w / 2, b.y + b.h / 2);
+  await sleep(200);
+}
+const onScreen = (p, name) => p.page.waitForFunction((nm) => window.__funtico?.screen?.name === nm && window.__funtico.screen.scene.sys.isActive(), { timeout: 15000, polling: 100 }, name);
+const onLobby = (p) => p.page.waitForFunction(() => window.__funtico?.menu?.scene?.sys.isActive() && !window.__funtico?.screen, { timeout: 15000, polling: 100 });
+const lobbyReady = async (p) => { await onLobby(p); await p.page.waitForFunction(() => window.__funtico.menu.uiBounds().some((b) => b.id === 'bar-user'), { timeout: 10000 }); await sleep(300); };
+
+async function newPage(lang, size) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(`[${lang} ${size}] error de página: ${(e.stack || e.message).slice(0, 400)}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.some((re) => re.test(m.text()))) fail(`[${lang} ${size}] console.error: ${m.text().slice(0, 200)}`); });
+  // Idioma del navegador = el probado (así la pregunta de idioma sale con él preseleccionado)
+  const tagFor = { en: 'en-US', es: 'es-ES', ja: 'ja-JP' }[lang];
+  await page.evaluateOnNewDocument((t) => {
+    Object.defineProperty(navigator, 'language', { get: () => t });
+    Object.defineProperty(navigator, 'languages', { get: () => [t] });
+  }, tagFor);
+  await page.setViewport(vp(size));
+  return { ctx, page };
+}
+
+async function menus(lang, size) {
+  const { ctx, page } = await newPage(lang, size);
+  const p = { page, size, lang };
+  await page.goto(`${BASE}/?mock=1`, { waitUntil: 'load' });
+  // How to play (TRIAGE, automático la primera vez)
+  await onScreen(p, 'howto');
+  await look(p, 'howto-triage-1', screenB);
+  await tap(p, screenB, 'next');
+  await look(p, 'howto-triage-2', screenB);
+  await tap(p, screenB, 'next');
+  await look(p, 'howto-triage-3', screenB);
+  await tap(p, screenB, 'done');
+  await lobbyReady(p);
+  const lobbyTexts = await look(p, 'lobby', menuB);
+  const want = DICT[lang]['lobby.play'];
+  (lobbyTexts.some((t) => t.text === want) ? ok : fail)(`[${lang} ${size}] el lobby está en ${lang} (PLAY = «${want}»)`);
+  // How to play de CAMPAIGN (botón del lobby con la tarjeta CAMPAIGN elegida)
+  await tap(p, menuB, 'card-campaign');
+  await sleep(300);
+  await look(p, 'lobby-campaign', menuB);
+  await tap(p, menuB, 'howto');
+  await onScreen(p, 'howto');
+  await look(p, 'howto-campaign-1', screenB);
+  await tap(p, screenB, 'next');
+  await look(p, 'howto-campaign-2', screenB);
+  await tap(p, screenB, 'next');
+  await look(p, 'howto-campaign-3', screenB);
+  await tap(p, screenB, 'done');
+  await lobbyReady(p);
+  // Hall of Fame
+  await tap(p, menuB, 'bar-hof');
+  await onScreen(p, 'hof');
+  await page.waitForFunction(() => window.__funtico.screen.loaded(), { timeout: 10000 });
+  await look(p, 'hof', screenB);
+  await tap(p, screenB, 'bar-back');
+  await lobbyReady(p);
+  // Mis resultados
+  await tap(p, menuB, 'bar-results');
+  await onScreen(p, 'results');
+  await look(p, 'results-triage', screenB);
+  await tap(p, screenB, 'tab-campaign');
+  await look(p, 'results-campaign', screenB);
+  await tap(p, screenB, 'bar-back');
+  await lobbyReady(p);
+  // Ajustes con el selector de idioma
+  await tap(p, menuB, 'bar-settings');
+  await onScreen(p, 'settings');
+  const ids = (await page.evaluate(screenB)).map((b) => b.id);
+  (['lang-en', 'lang-es', 'lang-ja'].every((i) => ids.includes(i)) ? ok : fail)(`[${lang} ${size}] Ajustes con EN/ES/日本語`);
+  await look(p, 'settings', screenB);
+  if (lang === 'en') {
+    // Cambio en caliente: ES en Ajustes → Ajustes y lobby en castellano sin recargar
+    const nav0 = await page.evaluate(() => performance.getEntriesByType('navigation').length + ':' + performance.timeOrigin);
+    await tap(p, screenB, 'lang-es');
+    await sleep(500);
+    await onScreen(p, 'settings');
+    const st = await page.evaluate(visibleTexts, [...SKIP_SCENES]);
+    (st.some((t) => t.text === DICT.es['settings.close']) ? ok : fail)(`[${lang} ${size}] tras tocar ES, Ajustes se repinta («${DICT.es['settings.close']}»)`);
+    await shot(p, 'settings-hot-es');
+    await tap(p, screenB, 'close');
+    await lobbyReady(p);
+    const lt = await page.evaluate(visibleTexts, [...SKIP_SCENES]);
+    const nav1 = await page.evaluate(() => performance.getEntriesByType('navigation').length + ':' + performance.timeOrigin);
+    (lt.some((t) => t.text === DICT.es['lobby.play']) && lt.some((t) => t.text === DICT.es['mode.triage']) && nav0 === nav1 ? ok : fail)(`[${lang} ${size}] el lobby sale en castellano sin recargar («${DICT.es['lobby.play']}», «${DICT.es['mode.triage']}»)`);
+    await shot(p, 'lobby-hot-es');
+    // y se deja como estaba
+    await tap(p, menuB, 'bar-settings');
+    await onScreen(p, 'settings');
+    await tap(p, screenB, 'lang-en');
+    await sleep(400);
+    await page.evaluate(() => localStorage.removeItem('adrian_adventure_funtico_lang'));
+  }
+  await tap(p, screenB, 'close');
+  await lobbyReady(p);
+  // Pregunta de idioma al primer PLAY de CAMPAIGN
+  await tap(p, menuB, 'card-campaign');
+  await sleep(300);
+  await tap(p, menuB, 'play');
+  try {
+    await onScreen(p, 'language');
+    const sel = await page.evaluate(() => window.__funtico.screen.selected());
+    (sel === lang ? ok : fail)(`[${lang} ${size}] la pregunta de idioma preselecciona ${sel} (navegador ${lang})`);
+    await look(p, 'language', screenB);
+    await page.evaluate((l) => window.__funtico.screen.pick(l), lang);
+    await sleep(300);
+    await page.evaluate(() => window.__funtico.screen.go());
+  } catch (e) { fail(`[${lang} ${size}] sin pregunta de idioma: ${String(e.message).split('\n')[0]}`); }
+  await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready(), { timeout: 30000 });
+  await sleep(400);
+  await look(p, 'map', mapB);
+  await ctx.close();
+}
+
+async function triage(lang, size) {
+  const { ctx, page } = await newPage(lang, size);
+  const p = { page, size, lang };
+  await page.goto(`${BASE}/?mock=1&howto=0&lang=${lang}&seed=i18n-e2e`, { waitUntil: 'load' });
+  await lobbyReady(p);
+  await tap(p, menuB, 'card-triage');
+  await sleep(300);
+  await tap(p, menuB, 'play');
+  // Inicio de Triage (la escena recién abierta, antes de la primera estación)
+  await page.waitForFunction(() => window.__funtico?.triage?.scene?.sys.isActive?.() ?? !!window.__funtico?.triage, { timeout: 60000, polling: 50 });
+  await sleep(150);
+  await look(p, 'triage-start', triB);
+  await page.waitForFunction(() => window.__funtico?.triage?.state()?.ready, { timeout: 60000, polling: 100 });
+  const run = await page.evaluate(() => window.__funtico.triage.run);
+  const seen = new Set();
+  for (let i = 0; i < run.stations.length; i++) {
+    const ready = await page.waitForFunction((k) => { const s = window.__funtico?.triage?.state(); return s && (s.finished || s.index >= k); }, { timeout: 8000, polling: 50 }, i).then(() => true, () => false);
+    if (!ready) { fail(`[${lang} ${size}] la estación ${i} no llega`); break; }
+    if ((await page.evaluate(() => window.__funtico.triage.state())).finished) break;
+    await sleep(400);
+    const st = run.stations[i];
+    if (!seen.has(st.kind)) { seen.add(st.kind); await look(p, `triage-${st.kind}`, triB); }
+    if (st.kind === 'relapse') await page.evaluate((c) => window.__funtico.triage.pickOption(c), st.correct);
+    else await page.evaluate((b) => window.__funtico.triage.tapWorld(b.x + b.w / 2, b.y + b.h / 2), st.bounds);
+    if (seen.has('relapse') && seen.size >= 2) break;
+  }
+  if (!seen.has('relapse')) fail(`[${lang} ${size}] Triage sin RELAPSE en la semilla`);
+  // Se acaba el turno: resultado
+  await sleep(400);
+  await page.evaluate(() => window.__funtico.triage.warp(10 * 60 * 1000));
+  await page.waitForFunction(() => window.__funtico?.result?.submitted, { timeout: 20000 }).catch(() => fail(`[${lang} ${size}] sin resultado de Triage`));
+  await sleep(600);
+  await look(p, 'triage-result', resB);
+  await ctx.close();
+}
+
+async function campaignResult(lang, size) {
+  const { ctx, page } = await newPage(lang, size);
+  const p = { page, size, lang };
+  await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+  await page.waitForFunction(() => window.__game && window.__funtico?.campaign?.ctx !== undefined && window.__game.scene.getScene('CampaignResultScene'), { timeout: 90_000, polling: 250 });
+  await page.waitForFunction(() => window.__game.scene.isActive('GameScene'), { timeout: 90_000, polling: 250 }).catch(() => undefined);
+  await page.evaluate(() => {
+    const g = window.__game;
+    const h = window.__funtico.campaign;
+    for (const k of ['GameScene', 'UIScene']) if (g.scene.isActive(k)) g.scene.pause(k);
+    h.state = 'result';
+    g.scene.start('CampaignResultScene', { chapter: 1, userId: h.userId, metrics: { completed: 1, time_s: 420, hints: 1, hint_max_level: 1, fails: 2, duel_losses: 0, optional: 1, actions: 80 } });
+    g.scene.bringToTop('CampaignResultScene');
+  });
+  await page.waitForFunction(() => window.__funtico?.campaign?.result, { timeout: 15000 });
+  await sleep(800);
+  await look(p, 'campaign-result', cresB);
+  // El mapa con el caso 1 cerrado (misma sesión simulada)
+  await page.goto(`${BASE}/?mock=1&view=campaign&lang=${lang}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready(), { timeout: 30000 });
+  await sleep(400);
+  await look(p, 'map-progress', mapB);
+  await ctx.close();
+}
+
+try {
+  for (const lang of LANGS) {
+    for (const size of SIZES) {
+      console.log(`\n== ${lang} ${size} ==`);
+      for (const f of [menus, triage, campaignResult]) {
+        try { await f(lang, size); } catch (e) { fail(`[${lang} ${size}] ${f.name}: excepción ${(e.stack || e.message).slice(0, 400)}`); }
+      }
+    }
+  }
+} finally {
+  await browser.close();
+  server?.close();
+}
+console.log(failures.length ? `\ni18n e2e: ${failures.length} fallos` : '\ni18n e2e: todo bien');
+process.exit(failures.length ? 1 : 0);

@@ -5,6 +5,7 @@
  * (`gameEventsFor`). La puntuación que se enseña es la de `scoreRun` local, la misma función que recalcula el servidor
  * (el SDK no devuelve el cuerpo de la respuesta). Si el envío falla: mensaje claro; RETRY SEND solo si no llegó (red).
  */
+import { t } from './i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge, FunticoError } from './FunticoBridge';
 import type { TriageModel } from './triage/TriageModel';
@@ -23,19 +24,20 @@ import { isGoodResult, musicFor } from './triage/triageMusic.js';
 
 /** Mensaje para el jugador si CompletePractice falla en live. `retry` = el envío no llegó (se puede reintentar). */
 export function submitErrorText(e: FunticoError): { text: string; retry: boolean } {
-  if (e.code === 'network' && !e.serverCode) return { text: 'RESULT NOT SENT: NO CONNECTION.', retry: true };
+  if (e.code === 'network' && !e.serverCode) return { text: t('result.err.network'), retry: true };
   switch (e.serverCode) {
-    case 'run_expired': return { text: 'SHIFT EXPIRED: RESULT NOT COUNTED.', retry: false };
-    case 'run_closed': return { text: 'SHIFT ALREADY CLOSED: NOT COUNTED.', retry: false };
-    case 'catalog_mismatch': return { text: 'OUTDATED VERSION: RELOAD THE PAGE.', retry: false };
-    case 'triage_unconfigured': return { text: 'RANKING OFFLINE: RESULT NOT COUNTED.', retry: false };
+    case 'run_expired': return { text: t('result.err.expired'), retry: false };
+    case 'run_closed': return { text: t('result.err.closed'), retry: false };
+    case 'catalog_mismatch': return { text: t('result.err.catalog'), retry: false };
+    case 'triage_unconfigured': return { text: t('result.err.unconfigured'), retry: false };
     default: break;
   }
-  if (e.serverCode) return { text: `RUN NOT ACCEPTED (${e.serverCode}).`, retry: false };
-  return { text: 'RESULT NOT SENT. TRY ANOTHER SHIFT.', retry: false };
+  if (e.serverCode) return { text: t('result.err.rejected', { code: e.serverCode }), retry: false };
+  return { text: t('result.err.other'), retry: false };
 }
 
-const KIND: Record<string, string> = { sample: 'SAMPLE', symptom: 'SYMPTOM', relapse: 'RELAPSE' };
+/** F5.1a: claves de i18n (`result.kind.sample`…). */
+const kindText = (k: string): string => t(`result.kind.${k}`);
 
 export class TriageResultScene extends Phaser.Scene {
   private model!: TriageModel;
@@ -78,25 +80,28 @@ export class TriageResultScene extends Phaser.Scene {
     this.shownAt = performance.now();
     this.startAudio();
     const n = this.model.run.stations.length;
-    this.head = txt(this, r.completed ? 'SHIFT COMPLETE' : 'TIME\'S UP, DOCTOR', MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
+    this.head = txt(this, r.completed ? t('result.complete') : t('result.timeUp'), MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
     this.big = txt(this, String(r.score), 40, C.yellow, 'center').setOrigin(0.5, 0);
     this.stats = txt(this, [
-      `HITS ${r.hits}/${n}   MISSES ${r.misses}`,
-      `TIME BONUS +${r.leftoverBonus}`,
-      `BEST STREAK ${this.model.bestStreak}`,
+      t('result.hits', { hits: r.hits, n, misses: r.misses }),
+      t('result.bonus', { n: r.leftoverBonus }),
+      t('result.streak', { n: this.model.bestStreak }),
     ].join('\n'), MIN_TEXT, C.white, 'center').setOrigin(0.5, 0);
+    // F5.1a: el relleno de columnas crece si la traducción es más larga (en inglés queda en 7 y 5, como antes)
+    const kindW = Math.max(7, ...['sample', 'symptom', 'relapse'].map((k) => kindText(k).length));
+    const resW = Math.max(5, t('result.cured').length, t('result.lost').length);
     this.breakdown = txt(this, r.stations.map((s) => {
-      const res = s.closedAt === null ? '----' : s.hit ? 'CURED' : 'LOST';
-      return `${s.i + 1} ${KIND[s.kind].padEnd(7)} ${res.padEnd(5)} ${String(s.points).padStart(5)}`;
+      const res = s.closedAt === null ? '----' : s.hit ? t('result.cured') : t('result.lost');
+      return `${s.i + 1} ${kindText(s.kind).padEnd(kindW)} ${res.padEnd(resW)} ${String(s.points).padStart(5)}`;
     }).join('\n'), MIN_TEXT, C.lilac, 'left').setOrigin(0.5, 0);
-    this.hofTitle = txt(this, 'HALL OF FAME', MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0);
-    this.hof = txt(this, 'sending...', MIN_TEXT, C.white, 'left').setOrigin(0.5, 0);
-    this.again = new Button(this, 'play-again', 'PLAY AGAIN', () => {
+    this.hofTitle = txt(this, t('hof.title'), MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0);
+    this.hof = txt(this, t('result.sending'), MIN_TEXT, C.white, 'left').setOrigin(0.5, 0);
+    this.again = new Button(this, 'play-again', t('result.playAgain'), () => {
       if (this.retrySend) void this.submit();
       else startTriage(this);
     }, { fill: 0x2a2450 });
-    this.menu = new Button(this, 'menu', 'MENU', () => this.scene.start('FunticoMenuScene'));
-    this.hofBtn = new Button(this, 'hall-of-fame', 'HALL OF FAME', () => this.scene.start('HallOfFameScene', { from: 'FunticoMenuScene' }));
+    this.menu = new Button(this, 'menu', t('result.menu'), () => this.scene.start('FunticoMenuScene'));
+    this.hofBtn = new Button(this, 'hall-of-fame', t('hof.title'), () => this.scene.start('HallOfFameScene', { from: 'FunticoMenuScene' }));
     this.hofBtn.setVisible(false);
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -158,9 +163,9 @@ export class TriageResultScene extends Phaser.Scene {
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!bridge) return;
     this.retrySend = false;
-    this.again.setText('PLAY AGAIN');
-    this.hofTitle.setText('HALL OF FAME');
-    this.hof.setText('sending...');
+    this.again.setText(t('result.playAgain'));
+    this.hofTitle.setText(t('hof.title'));
+    this.hof.setText(t('result.sending'));
     await bridge.init();
     const live = bridge.mode === 'live';
     const runId = this.model.runId;
@@ -173,7 +178,7 @@ export class TriageResultScene extends Phaser.Scene {
       const why = submitErrorText(sent.error);
       this.sendError = sent.error;
       this.retrySend = why.retry;
-      this.again.setText(why.retry ? 'RETRY SEND' : 'PLAY AGAIN');
+      this.again.setText(why.retry ? t('result.retrySend') : t('result.playAgain'));
       this.hofTitle.setText(why.text);
       this.hof.setText('');
       this.submitted = { ok: false, rank: null, inHof: false, hof: [] };
@@ -201,11 +206,11 @@ export class TriageResultScene extends Phaser.Scene {
         inHof: !!cur && cur.totalPoints >= this.result.score,
         hof: [...top, ...(cur && !top.some((e) => e.userId === me) ? [cur] : [])].map((e) => ({ name: e.displayName, points: e.totalPoints, rank: e.rank, me: e.userId === me })),
       };
-      this.hofTitle.setText(cur ? `YOU: #${cur.rank}` : 'HALL OF FAME');
+      this.hofTitle.setText(cur ? t('result.you', { rank: cur.rank }) : t('hof.title'));
       this.hof.setText('');
       this.hofBtn.setVisible(true);
     } else {
-      this.hof.setText('Hall of Fame unavailable');
+      this.hof.setText(t('hof.unavailable'));
       this.submitted = { ok: sent.ok, rank: null, inHof: false, hof: [] };
     }
     this.layout(this.scale.width, this.scale.height);
