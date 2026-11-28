@@ -898,6 +898,7 @@
 "0bb2eb952521ca":{"kinds":["verb-line"],"speakers":["player"],"scenes":["lobby"],"vars":[],"len":58,"n":1,"where":["assets/scenes/lobby/scene.json#regions.hotspots.5.scripts.TALK.0.text"]},
 "0bb3b47022145a":{"kinds":["verb-line"],"speakers":["player"],"scenes":["basement"],"vars":[],"len":60,"n":1,"where":["assets/scenes/basement/scene.json#regions.hotspots.5.scripts.GIVE.0.text"]},
 "0bbffeea00eee4":{"kinds":["verb-line"],"speakers":["player"],"scenes":["rooftop"],"vars":[],"len":107,"n":1,"where":["assets/scenes/rooftop/scene.json#regions.hotspots.2.scripts.TALK.0.text"]},
+"0bc07ff0b4f6ac":{"kinds":["ui"],"speakers":[],"scenes":[],"vars":[],"len":4,"n":1,"where":["src/ui/JournalPanel.ts#localize"]},
 "0bc265a7b10c8d":{"kinds":["verb-line"],"speakers":["player"],"scenes":["recovery_pool"],"vars":[],"len":92,"n":1,"where":["assets/scenes/recovery_pool/scene.json#regions.hotspots.8.scripts.TALK.0.text"]},
 "0bc32ac6a0fea7":{"kinds":["screen"],"speakers":[],"scenes":["server_room"],"vars":["\\n"],"len":23,"n":1,"where":["assets/scenes/server_room/scene.json#regions.hotspots.2.scripts.OPEN.0.display"]},
 "0bc673d428bb8a":{"kinds":["combo"],"speakers":["player"],"scenes":[],"vars":[],"len":75,"n":2,"where":["assets/config/global.json#itemCombos.9.script.0.then.0.text","assets/config/global.json#itemCombos.10.script.0.then.0.text"]},

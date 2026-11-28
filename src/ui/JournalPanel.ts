@@ -477,7 +477,7 @@ export class JournalPanel {
     const avatar = el('div', 'jr-avatar');
     avatar.textContent = '?';
     const who = el('div');
-    who.append(text('ANON'));
+    who.append(text(localize('ANON', 'ui')));
     const sub = el('div', 'jr-sub');
     sub.textContent = localize('Unknown number. Calls when it feels like it.', 'ui');
     who.appendChild(sub);
