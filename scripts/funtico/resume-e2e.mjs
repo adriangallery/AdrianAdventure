@@ -237,6 +237,8 @@ async function startOver(raw) {
     const card = await find('case-1');
     const inside = r && card && r.x >= card.x && r.y >= card.y && r.x + r.w <= card.x + card.w + 0.5 && r.y + r.h <= card.y + card.h + 0.5;
     (okBtn(r, vp) && inside && r.text === 'START OVER' ? ok : fail)(`${name}: START OVER en la tarjeta del caso 1 (${fmt(r)}, tarjeta ${fmt(card)})`);
+    const out = (await bounds()).filter((x) => x.kind !== 'area' && (x.x < -0.5 || x.y < -0.5 || x.x + x.w > vp.width + 0.5 || x.y + x.h > vp.height + 0.5 || (x.kind === 'button' && (x.w < 44 || x.h < 44))));
+    (!out.length ? ok : fail)(`${name}: todo el mapa dentro de la pantalla y botones ≥ 44 px${out.length ? ` (${out.map((x) => `${x.id} ${fmt(x)}`).join('; ')})` : ''}`);
     await tap('restart-1');
     const conf = await page.evaluate(() => window.__funtico.campaign.map.confirming());
     const yes = await find('confirm-restart');

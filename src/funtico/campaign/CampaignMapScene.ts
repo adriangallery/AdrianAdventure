@@ -309,14 +309,20 @@ export class CampaignMapScene extends Phaser.Scene {
       const rw = ax + aw - rx;
       const cw = (rw - gap) / 2;
       const rows = Math.ceil(this.cards.length / 2);
-      const rowH = Math.floor((ah - (rows - 1) * gap) / rows);
-      // primero se mide (alto natural), luego todos al alto de la fila más alta que quepa
-      let need = 0;
-      this.cards.forEach((c, i) => { need = Math.max(need, this.placeCard(c, rx + (i % 2) * (cw + gap), ay, cw, base)); });
-      const h = Math.max(need, Math.min(rowH, Math.round(need * 1.4)));
-      const blockH = rows * h + (rows - 1) * gap;
-      const top = ay + Math.max(0, Math.round((ah - blockH) / 2));
-      this.cards.forEach((c, i) => this.placeCard(c, rx + (i % 2) * (cw + gap), top + Math.floor(i / 2) * (h + gap), cw, base, h));
+      // primero se mide (alto natural) y cada fila va al alto de su tarjeta más alta; luego todas crecen en la misma
+      // proporción (hasta +40 %) si sobra alto. F3.3: por filas, para que el «START OVER» de una tarjeta no estire las
+      // filas de las demás (en 844x390 no cabría).
+      const need: number[] = new Array(rows).fill(0);
+      this.cards.forEach((c, i) => { const r = Math.floor(i / 2); need[r] = Math.max(need[r], this.placeCard(c, rx + (i % 2) * (cw + gap), ay, cw, base)); });
+      const sum = need.reduce((x, y) => x + y, 0);
+      const g = sum > 0 ? Math.max(1, Math.min(1.4, (ah - (rows - 1) * gap) / sum)) : 1;
+      const hs = need.map((n) => Math.floor(n * g));
+      const blockH = hs.reduce((x, y) => x + y, 0) + (rows - 1) * gap;
+      let top = ay + Math.max(0, Math.round((ah - blockH) / 2));
+      hs.forEach((h, r) => {
+        for (const i of [2 * r, 2 * r + 1]) if (this.cards[i]) this.placeCard(this.cards[i], rx + (i % 2) * (cw + gap), top, cw, base, h);
+        top += h + gap;
+      });
     }
     this.layoutConfirm(width, height, base);
   }
