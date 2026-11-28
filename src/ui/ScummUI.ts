@@ -291,7 +291,13 @@ export class ScummUI {
     const longest = Math.max(...PANEL_VERBS.map((v) => labelOf(v).length));
     // Press Start 2P: cada letra mide lo mismo que el cuerpo
     const fit = Math.floor((colW - cellPad * 2 - 10) / longest);
-    const fontPx = Math.max(profile.portraitMinFontPx, Math.min(big.maxFontPx, Math.max(big.minFontPx, fit), Math.floor((rowH - 12) * 0.6)));
+    let fontPx = Math.max(profile.portraitMinFontPx, Math.min(big.maxFontPx, Math.max(big.minFontPx, fit), Math.floor((rowH - 12) * 0.6)));
+    // F5.1d: si una etiqueta (traducida por `localize`) no cabe en su celda a ese tamaño, baja la letra de todas hasta
+    // que quepa la más ancha (si ya caben, como en inglés, no cambia nada)
+    const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, fontSize: `${fontPx}px` }).setPadding(2, 3).setVisible(false);
+    const widest = (): number => Math.max(...PANEL_VERBS.map((v) => probe.setText(labelOf(v)).width));
+    while (fontPx > 8 && widest() > colW - cellPad * 2) probe.setFontSize(--fontPx);
+    probe.destroy();
 
     PANEL_VERBS.forEach((verb, i) => {
       const col = i % LAYOUT.VERB_COLS;
