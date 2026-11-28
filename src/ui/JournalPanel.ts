@@ -375,7 +375,7 @@ export class JournalPanel {
       const b = el('button', 'jr-tab');
       b.type = 'button';
       b.dataset.tab = id;
-      b.textContent = label;
+      b.textContent = localize(label, 'ui');
       b.addEventListener('click', () => this.showTab(id));
       tabs.appendChild(b);
     }
@@ -400,9 +400,9 @@ export class JournalPanel {
     const title = overlay.querySelector<HTMLDivElement>('[data-role=title]');
     if (title) {
       title.textContent = '';
-      title.append(text(`CHAPTER ${chapter}`), el('br'));
+      title.append(text(`${localize('CHAPTER', 'ui')} ${chapter}`), el('br'));
       const sub = el('div', 'jr-sub');
-      sub.textContent = def?.title ?? '';
+      sub.textContent = def?.title ? localize(def.title, 'title') : '';
       title.appendChild(sub);
     }
     // Punto NEW en las pestañas con algo nuevo
@@ -422,7 +422,7 @@ export class JournalPanel {
 
   private renderGoals(body: HTMLDivElement, chapter: number, world: JournalWorld): void {
     const goals = goalsView(chapterData(JOURNAL_CHAPTERS, chapter), world);
-    if (!goals.length) body.appendChild(empty('No goals. Suspicious.'));
+    if (!goals.length) body.appendChild(empty(localize('No goals. Suspicious.', 'ui')));
     for (const g of goals) {
       const row = el('div', `jr-goal${g.done ? ' done' : ''}`);
       row.dataset.goal = g.id;
@@ -431,21 +431,21 @@ export class JournalPanel {
       if (g.done) box.appendChild(iconEl('check', 10, undefined, '#08080f'));
       const t = el('span', 'jr-text');
       t.textContent = localize(g.text, 'journal');
-      if (g.done && this.freshIds.has(g.id)) t.appendChild(badge('NEW'));
+      if (g.done && this.freshIds.has(g.id)) t.appendChild(badge(localize('NEW', 'ui')));
       row.append(box, t);
       body.appendChild(row);
     }
     const earlier = CHAPTERS.filter((c) => c.id < chapter);
     if (earlier.length) {
       const sec = el('div', 'jr-section');
-      sec.textContent = 'CLOSED CASES';
+      sec.textContent = localize('CLOSED CASES', 'ui');
       body.appendChild(sec);
       for (const c of earlier) {
         const row = el('div', 'jr-goal done');
         const box = el('span', 'jr-box');
         box.appendChild(iconEl('check', 10, undefined, '#08080f'));
         const t = el('span', 'jr-text');
-        t.textContent = `${c.id}. ${c.title}`;
+        t.textContent = `${c.id}. ${localize(c.title, 'title')}`;
         row.append(box, t);
         body.appendChild(row);
       }
@@ -456,15 +456,15 @@ export class JournalPanel {
     const notes = [...progress.notes].reverse().map((id) => findNote(JOURNAL_CHAPTERS, id))
       .filter((n): n is NonNullable<ReturnType<typeof findNote>> => n !== null);
     if (!notes.length) {
-      body.appendChild(empty('Nothing written down yet. Look at things. Read things.'));
+      body.appendChild(empty(localize('Nothing written down yet. Look at things. Read things.', 'ui')));
       return;
     }
     for (const n of notes) {
       const card = el('div', 'jr-note');
       card.dataset.note = n.id;
       const ch = el('div', 'jr-note-ch');
-      ch.textContent = `CH ${n.chapter}`;
-      if (this.freshIds.has(n.id)) ch.appendChild(badge('NEW'));
+      ch.textContent = `${localize('CH', 'ui')} ${n.chapter}`;
+      if (this.freshIds.has(n.id)) ch.appendChild(badge(localize('NEW', 'ui')));
       const t = el('div');
       t.textContent = localize(n.text, 'journal');
       card.append(ch, t);
@@ -477,9 +477,9 @@ export class JournalPanel {
     const avatar = el('div', 'jr-avatar');
     avatar.textContent = '?';
     const who = el('div');
-    who.append(text('ANON'));
+    who.append(text(localize('ANON', 'ui')));
     const sub = el('div', 'jr-sub');
-    sub.textContent = 'Unknown number. Calls when it feels like it.';
+    sub.textContent = localize('Unknown number. Calls when it feels like it.', 'ui');
     who.appendChild(sub);
     contact.append(avatar, who);
     body.appendChild(contact);
@@ -488,15 +488,15 @@ export class JournalPanel {
     call.id = 'journal-call';
     call.type = 'button';
     call.disabled = this.calling;
-    call.textContent = this.calling ? 'CALLING...' : 'CALL ANON';
+    call.textContent = this.calling ? localize('CALLING...', 'ui') : localize('CALL ANON', 'ui');
     call.addEventListener('click', () => { void this.callAnon(); });
     body.appendChild(call);
 
     const open = openPuzzleLevel(JOURNAL_CHAPTERS, chapter, world, progress);
     const level = el('div', 'jr-level');
     level.textContent = open
-      ? `Hints for this lead: ${open.level}/${HINT_LEVELS}${open.level >= HINT_LEVELS ? ' (that was the answer)' : ''}`
-      : 'No open leads. He will still pick up.';
+      ? `${localize('Hints for this lead:', 'ui')} ${open.level}/${HINT_LEVELS}${open.level >= HINT_LEVELS ? ` ${localize('(that was the answer)', 'ui')}` : ''}`
+      : localize('No open leads. He will still pick up.', 'ui');
     body.appendChild(level);
 
     const transcript = el('div');
@@ -505,7 +505,7 @@ export class JournalPanel {
     if (this.calling) {
       const ring = el('div', 'jr-click');
       ring.style.textAlign = 'left';
-      ring.textContent = 'Ringing...';
+      ring.textContent = localize('Ringing...', 'ui');
       transcript.appendChild(ring);
     } else if (last) {
       const bubble = el('div', 'jr-bubble');
@@ -513,7 +513,7 @@ export class JournalPanel {
       bubble.dataset.level = String(last.level);
       bubble.textContent = localize(last.text, 'hint');
       const click = el('div', 'jr-click');
-      click.textContent = '*click*';
+      click.textContent = localize('*click*', 'ui');
       transcript.append(bubble, click);
     }
     body.appendChild(transcript);

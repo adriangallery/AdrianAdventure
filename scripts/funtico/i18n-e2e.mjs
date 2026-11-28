@@ -12,7 +12,7 @@
 // Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
 // F5.1b: textos de la aventura en campaign.html?chapter=1 (muestra es por el gancho localize; QA sigue en inglés).
 // Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL, STEPS
-// (pasos: menus,triage,campaignResult,adventureText).
+// (pasos: menus,triage,campaignResult,adventureText,chapterPlay,chapterPseudo).
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
@@ -322,7 +322,7 @@ async function campaignResult(lang, size) {
 // en español. En en/ja (sin muestra) todo sigue en inglés.
 const ADV_EN = "A rusty mailbox. Something's still wedged at the bottom, under the bills.";
 const ADV_ES = 'Un buzón oxidado. Aún queda algo encajado en el fondo, debajo de las facturas.';
-const ADV_MISS = 'I look at it. It looks back. Neither of us learns anything.';
+const ADV_MISS = 'Zzz. This line is not in the catalogue (e2e 4711).';
 async function adventureText(lang, size) {
   if (size !== SIZES[0]) return; // una vez por idioma basta
   const { ctx, page } = await newPage(lang, size);
@@ -335,7 +335,7 @@ async function adventureText(lang, size) {
     void box.say(t);
     return { shown: box.fullMessage, qa: box.sourceMessage };
   }, text);
-  const want = lang === 'es' ? ADV_ES : ADV_EN;
+  const want = lang === 'es' ? ADV_ES : expectedOf(lang, ADV_EN); // es: literal fijo; ja: lo que diga el catálogo
   const a = await said(ADV_EN);
   if (a.shown === want && a.qa === ADV_EN) ok(`[${lang}] aventura: bocadillo «${a.shown.slice(0, 40)}…», QA en inglés`);
   else fail(`[${lang}] aventura: bocadillo ${JSON.stringify(a)} (esperaba «${want}»)`);
@@ -348,9 +348,176 @@ async function adventureText(lang, size) {
     walk(window.__game.scene.getScene('UIScene').children.list);
     return out;
   });
-  const wantVerb = lang === 'es' ? 'Mirar' : 'Look';
-  if (verbs.some((t) => t === wantVerb || t === `${wantVerb} at`)) ok(`[${lang}] aventura: verbo «${wantVerb}» en el panel`);
+  const wantVerb = lang === 'es' ? 'Mirar' : expectedOf(lang, 'Look');
+  if (verbs.some((t) => t === wantVerb || t === `${wantVerb} at` || t === expectedOf(lang, 'Look at'))) ok(`[${lang}] aventura: verbo «${wantVerb}» en el panel`);
   else fail(`[${lang}] aventura: no encuentro el verbo «${wantVerb}» (${verbs.slice(0, 12).join(' | ')})`);
+  await ctx.close();
+}
+
+// ── F5.1d: primeros pasos del capítulo 1 en es/ja (LOOK, diálogo con opciones, diario) y pseudo-idioma ──────────
+const { adventureKey } = await import('./i18n-extract.mjs');
+const ADV = Object.fromEntries(['es', 'ja'].map((l) => [l, JSON.parse(readFileSync(path.resolve(`src/funtico/i18n/adventure/${l}.json`), 'utf8')).strings ?? {}]));
+const CAPS = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U', Ü: 'U' };
+/** Lo que debe pintar el juego para un texto inglés en `lang` (misma regla que el traductor: catálogo, si no inglés). */
+const expectedOf = (lang, en) => {
+  const hit = ADV[lang]?.[adventureKey(en)];
+  if (!hit) return en;
+  return lang === 'es' ? hit.replace(/[ÁÉÍÓÚÜ]/g, (c) => CAPS[c]) : hit;
+};
+
+/** Textos Phaser visibles del motor (UIScene y GameScene), en px CSS. */
+function gameTexts() {
+  const g = window.__game;
+  const out = [];
+  const canvas = g.canvas.getBoundingClientRect();
+  const sx = canvas.width / g.scale.width, sy = canvas.height / g.scale.height;
+  const walk = (key, list) => {
+    for (const o of list) {
+      if (!o.visible || o.alpha === 0) continue;
+      if (o.type === 'Container') { walk(key, o.list); continue; }
+      if (o.type === 'Text' && String(o.text).trim()) {
+        const b = o.getBounds();
+        const cam = o.scene.cameras.main;
+        const sf = o.scrollFactorX ?? 1;
+        const x = (b.x - cam.scrollX * sf) * (sf ? cam.zoom : 1), y = (b.y - cam.scrollY * sf) * (sf ? cam.zoom : 1);
+        out.push({ scene: key, text: String(o.text), font: o.style.fontFamily, x: canvas.x + x * sx, y: canvas.y + y * sy, w: b.width * sx * (sf ? cam.zoom : 1), h: b.height * sy * (sf ? cam.zoom : 1), masked: !!o.mask || !!o.parentContainer?.mask });
+      }
+    }
+  };
+  for (const key of ['GameScene', 'UIScene']) { const sc = g.scene.getScene(key); if (sc?.sys.isActive()) walk(key, sc.children.list); }
+  return out;
+}
+
+/** Textos DOM visibles del diario (hojas de texto con su caja). */
+function journalTexts() {
+  const root = document.getElementById('journal-phone');
+  if (!root) return [];
+  const out = [];
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const t = n.textContent.trim();
+    if (!t) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    const b = r.getBoundingClientRect();
+    const el = n.parentElement;
+    if (!b.width || getComputedStyle(el).visibility === 'hidden') continue;
+    out.push({ text: t, x: b.x, y: b.y, w: b.width, h: b.height, font: getComputedStyle(el).fontFamily });
+  }
+  const pr = root.getBoundingClientRect();
+  return { phone: { x: pr.x, y: pr.y, w: pr.width, h: pr.height }, texts: out };
+}
+
+function edgeCut(tag, list, width, height, box) {
+  let bad = 0;
+  for (const t of list) {
+    if (t.masked) continue;
+    const outside = t.x + t.w <= 0 || t.y + t.h <= 0 || t.x >= width || t.y >= height;
+    if (outside) continue;
+    const r = box ?? { x: 0, y: 0, w: width, h: height };
+    if (t.x < r.x - 1 || t.y < r.y - 1 || t.x + t.w > r.x + r.w + 1 || t.y + t.h > r.y + r.h + 1) { bad++; fail(`${tag}: «${t.text.slice(0, 50)}» cortado (${r0(t.x)},${r0(t.y)} ${r0(t.w)}x${r0(t.h)})`); }
+  }
+  return bad;
+}
+
+async function openChapter(lang, size, extra = '') {
+  const { ctx, page } = await newPage(lang, size);
+  await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&fresh=1&qa=1&lang=${lang}${extra}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+  await page.waitForFunction(() => window.__qa && window.__game?.scene.isActive('UIScene') && window.__game.scene.getScene('UIScene').dialogueBox, { timeout: 90_000, polling: 250 });
+  await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
+  return { ctx, page, p: { page, size, lang } };
+}
+
+const LOOK_EN = "A rusty mailbox. Something's still wedged at the bottom, under the bills.";
+
+async function chapterPlay(lang, size) {
+  if (lang === 'en') return;
+  const { width, height } = parse(size);
+  const { ctx, page, p } = await openChapter(lang, size);
+  const tag = `[${lang} ${size}] capítulo`;
+  // (1) LOOK con el texto en pantalla
+  void page.evaluate(() => window.__qa.act('LOOK', 'hs_mailbox', [], 5000).catch(() => {}));
+  await page.waitForFunction(() => { const b = window.__game.scene.getScene('UIScene').dialogueBox; return b.sourceMessage && b.sourceMessage.includes('mailbox'); }, { timeout: 30_000, polling: 100 }).catch(() => {});
+  await sleep(1500);
+  const look = await page.evaluate(() => { const b = window.__game.scene.getScene('UIScene').dialogueBox; return { shown: b.fullMessage, qa: b.getSpeech?.()?.text ?? b.sourceMessage, src: b.sourceMessage }; });
+  const want = expectedOf(lang, look.src || LOOK_EN);
+  if (look.src && look.shown === want && look.qa === look.src) ok(`${tag}: LOOK pinta «${want.slice(0, 40)}…» y la QA lee el inglés`);
+  else fail(`${tag}: LOOK ${JSON.stringify(look)} (esperaba «${want}»)`);
+  let texts = await page.evaluate(gameTexts);
+  let bad = edgeCut(`${tag} LOOK`, texts, width, height);
+  if (lang === 'ja') {
+    const pixel = texts.filter((t) => /Press Start 2P/.test(t.font) && !/DotGothic16/.test(t.font));
+    if (pixel.length) { bad++; fail(`${tag}: textos del motor sin DotGothic16: ${pixel.slice(0, 5).map((t) => t.text.slice(0, 20)).join(' | ')}`); }
+    const f = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px DotGothic16'); });
+    if (!f) { bad++; fail(`${tag}: document.fonts.check('16px DotGothic16') = false`); }
+  }
+  if (!bad) ok(`${tag} LOOK: ${texts.length} textos dentro${lang === 'ja' ? ', todos con DotGothic16' : ''}`);
+  await shot(p, 'cap1-look');
+  await page.waitForFunction(() => !window.__game.scene.getScene('UIScene').dialogueBox.sourceMessage?.includes('mailbox'), { timeout: 20_000, polling: 200 }).catch(() => {});
+  await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
+  // (2) diario
+  await page.evaluate(() => window.__qa.openJournal('goals')).catch((e) => fail(`${tag}: diario ${String(e).slice(0, 120)}`));
+  await sleep(600);
+  const j = await page.evaluate(journalTexts);
+  if (!j.texts?.length) fail(`${tag}: diario sin textos`);
+  else {
+    const tab = j.texts.find((t) => t.text === expectedOf(lang, 'GOALS'));
+    if (!tab) fail(`${tag}: pestaña GOALS no pintada como «${expectedOf(lang, 'GOALS')}» (${j.texts.slice(0, 6).map((t) => t.text).join(' | ')})`);
+    else ok(`${tag}: diario con pestaña «${tab.text}»`);
+    if (!edgeCut(`${tag} diario`, j.texts, width, height, j.phone)) ok(`${tag} diario: ${j.texts.length} textos dentro del móvil`);
+    if (lang === 'ja' && j.texts.some((t) => !/DotGothic16/.test(t.font))) fail(`${tag}: diario sin DotGothic16`);
+  }
+  await shot(p, 'cap1-journal');
+  await page.evaluate(() => window.__qa.closeJournal()).catch(() => {});
+  await sleep(400);
+  // (3) diálogo con opciones (DOORIS en la puerta): `act` sin respuestas se para en la primera elección
+  await page.evaluate(() => window.__qa.act('USE', 'hs_front_door').catch((e) => String(e))).catch(() => {});
+  const ch = await page.evaluate(() => {
+    const cp = window.__game.scene.getScene('UIScene').getChoicePanel();
+    const opts = cp.getOptions();
+    const rows = [];
+    const walk = (list) => { for (const o of list) { if (o.type === 'Text' && o.visible) rows.push(String(o.text)); if (o.list) walk(o.list); } };
+    walk(cp.container?.list ?? []);
+    return { opts: opts.map((o) => o.text), rows };
+  });
+  if (!ch.opts.length) fail(`${tag}: el diálogo no llegó a las opciones`);
+  else {
+    const joined = ch.rows.join('\n').replace(/\s+/g, '');
+    const missing = ch.opts.filter((o) => !joined.includes(expectedOf(lang, o).replace(/\s+/g, '')));
+    if (missing.length) fail(`${tag}: opciones sin pintar traducidas: ${missing.join(' | ')} (filas: ${ch.rows.join(' | ').slice(0, 200)})`);
+    else ok(`${tag}: ${ch.opts.length} opciones pintadas en ${lang} (getOptions sigue en inglés: «${ch.opts[0]}»)`);
+    texts = await page.evaluate(gameTexts);
+    if (!edgeCut(`${tag} opciones`, texts, width, height)) ok(`${tag} opciones: ${texts.length} textos dentro`);
+    await shot(p, 'cap1-choices');
+  }
+  await ctx.close();
+}
+
+/** (c) `?i18n_pseudo=1` en inglés: todo lo que pasa por el gancho sale «[~…~]»; lo que no lleve la marca no está enganchado. */
+const PSEUDO_OK = /^[\s\dX?:.\/*%+\-–—·…()[\]◀▶▲▼]*$/; // números, «X» de cerrar, «?», flechas…
+async function chapterPseudo(lang, size) {
+  if (lang !== 'en') return;
+  const { ctx, page, p } = await openChapter('en', size, '&i18n_pseudo=1');
+  const tag = `[pseudo ${size}] capítulo`;
+  const seen = new Map();
+  const grab = async (where) => {
+    for (const t of await page.evaluate(gameTexts)) seen.set(t.text, where);
+    const j = await page.evaluate(journalTexts);
+    for (const t of j.texts ?? []) seen.set(t.text, where);
+  };
+  void page.evaluate(() => window.__qa.act('LOOK', 'hs_mailbox', [], 4000).catch(() => {}));
+  await sleep(2500);
+  await grab('look');
+  await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
+  for (const tab of ['goals', 'notes', 'anon']) { await page.evaluate((t) => window.__qa.openJournal(t), tab).catch(() => {}); await sleep(400); await grab(`diario ${tab}`); }
+  await shot(p, 'pseudo-journal');
+  await page.evaluate(() => window.__qa.closeJournal()).catch(() => {});
+  await sleep(400);
+  await page.evaluate(() => window.__qa.act('USE', 'hs_front_door').catch(() => {})).catch(() => {});
+  await grab('choices');
+  await shot(p, 'pseudo-choices');
+  const unhooked = [...seen].filter(([t]) => !t.includes('[~') && !t.includes('~]') && !PSEUDO_OK.test(t));
+  if (unhooked.length) fail(`${tag}: ${unhooked.length} textos sin pasar por el gancho: ${unhooked.slice(0, 15).map(([t, w]) => `«${t.slice(0, 30)}» (${w})`).join(', ')}`);
+  else ok(`${tag}: ${seen.size} textos vistos, todos por el gancho`);
   await ctx.close();
 }
 
@@ -358,7 +525,7 @@ try {
   for (const lang of LANGS) {
     for (const size of SIZES) {
       console.log(`\n== ${lang} ${size} ==`);
-      for (const f of [menus, triage, campaignResult, adventureText].filter((x) => !process.env.STEPS || process.env.STEPS.split(',').includes(x.name))) {
+      for (const f of [menus, triage, campaignResult, adventureText, chapterPlay, chapterPseudo].filter((x) => !process.env.STEPS || process.env.STEPS.split(',').includes(x.name))) {
         try { await f(lang, size); } catch (e) { fail(`[${lang} ${size}] ${f.name}: excepción ${(e.stack || e.message).slice(0, 400)}`); }
       }
     }
