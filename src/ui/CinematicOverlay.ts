@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { achievementRect, achievementStripHeight, type Rect } from './achievementLayout';
 import { FONT } from '@/config/theme';
+import { localize } from '@/platform/Localize';
 import { BRANDING } from '@/config/branding';
 import { CREDITS_HOLD_MS, CREDITS_LOCK_MS, ENDING_TAP_GUARD_MS, creditsSkipAllowed, endingTapAllowed, type CreditsInput } from '@/systems/Ending';
 
@@ -87,6 +88,10 @@ export class CinematicOverlay {
    * «click to continue»; un toque la cierra antes, como siempre.
    */
   showTitleCard(chapter: string, title: string, subtitle?: string, autoMs?: number): Promise<void> {
+    // F5.1d: lo pintado pasa por `localize` (identidad por defecto)
+    chapter = localize(chapter, 'title');
+    title = localize(title, 'title');
+    if (subtitle) subtitle = localize(subtitle, 'title');
     return new Promise<void>((resolve) => {
       const { width, height } = this.scene.scale;
 
@@ -124,7 +129,7 @@ export class CinematicOverlay {
       container.add(subtitleText);
 
       // "Click to continue" hint — hidden until typing finishes
-      const continueHint = this.scene.add.text(width / 2, height * 0.85, '[ click to continue ]', {
+      const continueHint = this.scene.add.text(width / 2, height * 0.85, localize('[ click to continue ]', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${continueSize}px`,
         color: CONTINUE_COLOR, align: 'center',
       }).setOrigin(0.5).setScrollFactor(0).setAlpha(0);
@@ -211,7 +216,7 @@ export class CinematicOverlay {
       }
 
       // "Click to continue" hint
-      const continueHint = this.scene.add.text(width / 2, height * 0.92, '[ click to continue ]', {
+      const continueHint = this.scene.add.text(width / 2, height * 0.92, localize('[ click to continue ]', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${continueSize}px`,
         color: CONTINUE_COLOR, align: 'center',
       }).setOrigin(0.5).setScrollFactor(0).setAlpha(0);
@@ -277,13 +282,13 @@ export class CinematicOverlay {
         .setOrigin(0.5).setScrollFactor(0);
       container.add(bg);
 
-      const label = this.scene.add.text(width / 2, stripHeight * 0.3, 'ACHIEVEMENT UNLOCKED', {
+      const label = this.scene.add.text(width / 2, stripHeight * 0.3, localize('ACHIEVEMENT UNLOCKED', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${labelSize}px`,
         color: ACHIEVEMENT_TEXT_COLOR, align: 'center',
       }).setOrigin(0.5).setScrollFactor(0);
       container.add(label);
 
-      const achText = this.scene.add.text(width / 2, stripHeight * 0.65, text, {
+      const achText = this.scene.add.text(width / 2, stripHeight * 0.65, localize(text, 'achievement'), {
         fontFamily: FONT.FAMILY, fontSize: `${fontSize}px`,
         color: ACHIEVEMENT_TEXT_COLOR, align: 'center',
         wordWrap: { width: width * 0.85, useAdvancedWrap: true },
@@ -736,7 +741,7 @@ export class CinematicOverlay {
         wordWrap: { width: panelW - pad * 2, useAdvancedWrap: true },
       }).setOrigin(0, 0).setScrollFactor(0);
       container.add(text);
-      const continueHint = this.scene.add.text(width / 2, height / 2 + panelH / 2 - pad, '[ click to continue ]', {
+      const continueHint = this.scene.add.text(width / 2, height / 2 + panelH / 2 - pad, localize('[ click to continue ]', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${Math.max(8, fontSize - 2)}px`, color: '#2bd35a', align: 'center',
       }).setOrigin(0.5, 1).setScrollFactor(0).setAlpha(0);
       container.add(continueHint);

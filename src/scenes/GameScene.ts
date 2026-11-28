@@ -63,6 +63,7 @@ import { ScreenCloseup, type CloseupQaState } from '@/ui/ScreenCloseup';
 import { charDelayMs } from '@/systems/Settings';
 import type { ScreenSayRequest } from '@/systems/ScriptEngine';
 import { getLayoutProfile, stackedPanelHeight } from '@/platform/LayoutProfile';
+import { localize } from '@/platform/Localize';
 
 /** A2.19: una línea de pantalla (QA). A2.19b: `vp` = caja de la pantalla y vista de la cámara en px del viewport */
 export interface ScreenLogEntry {
@@ -2140,7 +2141,7 @@ export class GameScene extends Phaser.Scene {
     // arriba; antes asomaba cortado bajo «Connect» en 390×844
     const cam = this.cameras.main;
     const place = sceneTitlePlacement(this.scale.width, center.y - cam.scrollY);
-    const text = this.add.text(place.x, place.y, title, {
+    const text = this.add.text(place.x, place.y, localize(title, 'title'), {
       fontFamily: FONT.FAMILY, fontSize: `${fontSize}px`,
       color: TWP.SCENE_TITLE, stroke: '#000000', strokeThickness: 3, align: 'center',
       wordWrap: { width: place.wrapW },
@@ -2620,6 +2621,8 @@ export class GameScene extends Phaser.Scene {
       return speak(false);
     }
     const display = screenDisplayText(req.text, req.display);
+    // F5.1d: lo pintado en la pantalla pasa por `localize` (identidad por defecto); la QA (`lastScreen`) sigue con `display`
+    const shown = localize(display, 'screen');
     const a = this.coordSystem.pctToScreen(def.bounds.x, def.bounds.y);
     const b = this.coordSystem.pctToScreen(def.bounds.x + def.bounds.w, def.bounds.y + def.bounds.h);
     const rect = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
@@ -2628,7 +2631,7 @@ export class GameScene extends Phaser.Scene {
     // A2.19b: la caja en px del viewport y lo que enseña la cámara (sin el panel SCUMM de abajo, que la tapa)
     const { screenRect, view } = this.screenViewRects(rect);
     const reason = closeupReason({
-      text: display,
+      text: shown,
       screenPx: { w: rect.w * zoom, h: rect.h * zoom },
       forced: req.closeup,
       closeupOnly: def.closeupOnly === true,
@@ -2649,7 +2652,7 @@ export class GameScene extends Phaser.Scene {
     this.screenLayer ??= new ScreenTextLayer(this);
     if (!def.closeupOnly) {
       // Con primer plano la pantalla de la escena enseña solo la primera fila (lo demás, en el primer plano)
-      const inScene = reason ? display.split('\n')[0].slice(0, 60) : display;
+      const inScene = reason ? shown.split('\n')[0].slice(0, 60) : shown;
       void this.screenLayer.write(req.screen, inScene, rect, { color: def.color, zoom, instant: instant || reason !== null, opaque: def.opaque });
     }
     if (!reason) {
@@ -2667,8 +2670,8 @@ export class GameScene extends Phaser.Scene {
     try {
       await closeup.open({
         screen: req.screen,
-        label: def.label ?? req.screen.replace(/[_-]+/g, ' ').toUpperCase(),
-        text: display,
+        label: def.label ? localize(def.label, 'screen') : req.screen.replace(/[_-]+/g, ' ').toUpperCase(),
+        text: shown,
         color: def.color ?? 'green',
         reason,
         instant,

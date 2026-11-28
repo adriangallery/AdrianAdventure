@@ -8,7 +8,9 @@ import path from 'node:path';
 import * as X from '../scripts/funtico/i18n-extract.mjs';
 import * as C from '../src/funtico/i18n/adventureCore.ts';
 import * as L from '../src/platform/Localize.ts';
-import { sentenceText } from '../src/systems/Sentence.ts';
+import { sentenceText, sentenceParts } from '../src/systems/Sentence.ts';
+import { jaSentence, sentenceFormatFor } from '../src/funtico/i18n/sentence.ts';
+import { wrapJa } from '../src/funtico/i18n/jaWrap.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
@@ -153,4 +155,61 @@ test('catálogos completos: mismas claves que en.json, sin vacíos, mismos marca
     }
   }
   assert.ok(checked >= 1, 'al menos es.json tiene que estar completo');
+});
+
+// F5.1d
+test('formatSentence: sin plantilla devuelve la frase del motor tal cual; plantilla rota → la del motor', () => {
+  const parts = sentenceParts({ verb: 'LOOK', item: null }, 'Look at', null, 'Lamp');
+  assert.deepEqual(parts, { verb: 'LOOK', label: 'Look at', object: 'Lamp', target: null, twoObject: false });
+  assert.equal(L.formatSentence(parts, 'Look at Lamp'), 'Look at Lamp');
+  L.setSentenceFormat(() => { throw new Error('x'); });
+  assert.equal(L.formatSentence(parts, 'Look at Lamp'), 'Look at Lamp');
+  L.setSentenceFormat(() => '');
+  assert.equal(L.formatSentence(parts, 'Look at Lamp'), 'Look at Lamp');
+  L.setSentenceFormat(null);
+  assert.equal(L.formatSentence(parts, 'Look at Lamp'), 'Look at Lamp');
+  // sentenceParts sigue a sentenceText: el propio objeto bajo el ratón no es destino
+  assert.deepEqual(sentenceParts({ verb: 'USE', item: 'duck' }, 'Use', 'Duck', 'Duck'), { verb: 'USE', label: 'Use', object: 'Duck', target: null, twoObject: true });
+  assert.equal(sentenceParts({ verb: 'GIVE', item: 'duck' }, 'Give', null, 'Penny').object, 'duck');
+});
+
+test('frase por idioma: es = orden del motor; ja = objeto + partícula + verbo', () => {
+  assert.equal(sentenceFormatFor('en'), null);
+  assert.equal(sentenceFormatFor('es'), null);
+  const w = (x) => ({ with: 'con', to: 'a', 'Walk to': 'Ir a' }[x] ?? x);
+  assert.equal(sentenceText({ verb: 'LOOK', item: null }, 'Mirar', null, 'lámpara', w), 'Mirar lámpara');
+  assert.equal(sentenceText({ verb: 'USE', item: 'a' }, 'Usar', 'X', 'Y', w), 'Usar X con Y');
+  assert.equal(sentenceText({ verb: 'GIVE', item: 'a' }, 'Dar', 'X', 'Y', w), 'Dar X a Y');
+  const ja = (s, label, item, hov) => jaSentence(sentenceParts(s, label, item, hov));
+  assert.equal(ja({ verb: 'LOOK', item: null }, '見る', null, 'ランプ'), 'ランプを見る');
+  assert.equal(ja({ verb: 'USE', item: 'a' }, '使う', 'X', 'Y'), 'XをYに使う');
+  assert.equal(ja({ verb: 'USE', item: 'a' }, '使う', 'X', null), 'Xを…に使う');
+  assert.equal(ja({ verb: 'GIVE', item: 'a' }, '渡す', 'X', 'Y'), 'XをYに渡す');
+  assert.equal(ja({ verb: 'TALK', item: null }, '話す', null, 'ペニー'), 'ペニーと話す');
+  assert.equal(ja({ verb: 'LOOK', item: null }, '見る', null, null), null); // sin objeto: la etiqueta del motor
+  assert.equal(ja({ verb: 'WALK', item: null }, '行く', null, null), null);
+});
+
+test('wrapJa: parte por caracteres, respeta el ancho y no empieza línea con 。、」', () => {
+  const m = (s) => [...s].length * 10;
+  assert.deepEqual(wrapJa('あいうえおかきくけこ', 50, m), ['あいうえお', 'かきくけこ']);
+  // «。» no abre línea: se lleva un carácter más a la siguiente
+  assert.deepEqual(wrapJa('あいうえ。かき', 40, m), ['あいう', 'え。かき']);
+  // «「» no cierra línea
+  assert.deepEqual(wrapJa('あいう「えお」', 40, m), ['あいう', '「えお」']);
+  // latín dentro: corta en el espacio
+  assert.deepEqual(wrapJa('Dex は CRT を見る', 80, m), ['Dex は', 'CRT を見る']);
+  assert.deepEqual(wrapJa('あ\nい', 50, m), ['あ', 'い']);
+  for (const line of wrapJa('ドアは閉まっている。鍵が必要だ。どこかにあるはずだ。', 70, m)) assert.ok(m(line) <= 70, line);
+});
+
+test('ganchos F5.1d en el motor: textos fijos catalogados y sin traducir en ja todavía no rompen', () => {
+  const ctx = read('src/funtico/i18n/adventure/context.json');
+  const byText = Object.fromEntries(Object.entries(EN).map(([k, v]) => [v, k]));
+  for (const t of ['CLOSED CASES', 'CALL ANON', 'GOALS', 'NOTES', 'ACHIEVEMENT UNLOCKED', '[ click to continue ]', 'Tap to enable sound', 'Breaking & Entering']) {
+    assert.ok(byText[t], `falta en en.json: ${t}`);
+    assert.ok(ctx[byText[t]].kinds.length, t);
+  }
+  const es = read('src/funtico/i18n/adventure/es.json').strings;
+  assert.equal(es[byText['CLOSED CASES']], 'CASOS CERRADOS');
 });
