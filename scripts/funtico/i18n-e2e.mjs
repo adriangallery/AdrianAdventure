@@ -454,7 +454,22 @@ async function chapterPlay(lang, size) {
   await shot(p, 'cap1-look');
   await page.waitForFunction(() => !window.__game.scene.getScene('UIScene').dialogueBox.sourceMessage?.includes('mailbox'), { timeout: 20_000, polling: 200 }).catch(() => {});
   await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
-  // (2) diálogo con opciones (DOORIS en la puerta): `act` sin respuestas se para en la primera elección
+  // (2) diario
+  await page.evaluate(() => window.__qa.openJournal('goals')).catch((e) => fail(`${tag}: diario ${String(e).slice(0, 120)}`));
+  await sleep(600);
+  const j = await page.evaluate(journalTexts);
+  if (!j.texts?.length) fail(`${tag}: diario sin textos`);
+  else {
+    const tab = j.texts.find((t) => t.text === expectedOf(lang, 'GOALS'));
+    if (!tab) fail(`${tag}: pestaña GOALS no pintada como «${expectedOf(lang, 'GOALS')}» (${j.texts.slice(0, 6).map((t) => t.text).join(' | ')})`);
+    else ok(`${tag}: diario con pestaña «${tab.text}»`);
+    if (!edgeCut(`${tag} diario`, j.texts, width, height, j.phone)) ok(`${tag} diario: ${j.texts.length} textos dentro del móvil`);
+    if (lang === 'ja' && j.texts.some((t) => !/DotGothic16/.test(t.font))) fail(`${tag}: diario sin DotGothic16`);
+  }
+  await shot(p, 'cap1-journal');
+  await page.evaluate(() => window.__qa.closeJournal()).catch(() => {});
+  await sleep(400);
+  // (3) diálogo con opciones (DOORIS en la puerta): `act` sin respuestas se para en la primera elección
   await page.evaluate(() => window.__qa.act('USE', 'hs_front_door').catch((e) => String(e))).catch(() => {});
   const ch = await page.evaluate(() => {
     const cp = window.__game.scene.getScene('UIScene').getChoicePanel();
@@ -474,27 +489,11 @@ async function chapterPlay(lang, size) {
     if (!edgeCut(`${tag} opciones`, texts, width, height)) ok(`${tag} opciones: ${texts.length} textos dentro`);
     await shot(p, 'cap1-choices');
   }
-  await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
-  await page.keyboard.press('Escape').catch(() => {});
-  await sleep(500);
-  // (3) diario
-  await page.evaluate(() => window.__qa.openJournal('goals')).catch((e) => fail(`${tag}: diario ${String(e).slice(0, 120)}`));
-  await sleep(600);
-  const j = await page.evaluate(journalTexts);
-  if (!j.texts?.length) fail(`${tag}: diario sin textos`);
-  else {
-    const tab = j.texts.find((t) => t.text === expectedOf(lang, 'GOALS'));
-    if (!tab) fail(`${tag}: pestaña GOALS no pintada como «${expectedOf(lang, 'GOALS')}» (${j.texts.slice(0, 6).map((t) => t.text).join(' | ')})`);
-    else ok(`${tag}: diario con pestaña «${tab.text}»`);
-    if (!edgeCut(`${tag} diario`, j.texts, width, height, j.phone)) ok(`${tag} diario: ${j.texts.length} textos dentro del móvil`);
-    if (lang === 'ja' && j.texts.some((t) => !/DotGothic16/.test(t.font))) fail(`${tag}: diario sin DotGothic16`);
-  }
-  await shot(p, 'cap1-journal');
   await ctx.close();
 }
 
 /** (c) `?i18n_pseudo=1` en inglés: todo lo que pasa por el gancho sale «[~…~]»; lo que no lleve la marca no está enganchado. */
-const PSEUDO_OK = /^[\s\dX?:.\/*%+\-–—·…()[\]]*$/; // números, «X» de cerrar, «?»…
+const PSEUDO_OK = /^[\s\dX?:.\/*%+\-–—·…()[\]◀▶▲▼]*$/; // números, «X» de cerrar, «?», flechas…
 async function chapterPseudo(lang, size) {
   if (lang !== 'en') return;
   const { ctx, page, p } = await openChapter('en', size, '&i18n_pseudo=1');
@@ -509,13 +508,13 @@ async function chapterPseudo(lang, size) {
   await sleep(2500);
   await grab('look');
   await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
-  await page.evaluate(() => window.__qa.act('USE', 'hs_front_door').catch(() => {})).catch(() => {});
-  await grab('choices');
-  await page.evaluate(() => window.__qa.dismissAll()).catch(() => {});
-  await page.keyboard.press('Escape').catch(() => {});
-  await sleep(400);
   for (const tab of ['goals', 'notes', 'anon']) { await page.evaluate((t) => window.__qa.openJournal(t), tab).catch(() => {}); await sleep(400); await grab(`diario ${tab}`); }
   await shot(p, 'pseudo-journal');
+  await page.evaluate(() => window.__qa.closeJournal()).catch(() => {});
+  await sleep(400);
+  await page.evaluate(() => window.__qa.act('USE', 'hs_front_door').catch(() => {})).catch(() => {});
+  await grab('choices');
+  await shot(p, 'pseudo-choices');
   const unhooked = [...seen].filter(([t]) => !t.includes('[~') && !t.includes('~]') && !PSEUDO_OK.test(t));
   if (unhooked.length) fail(`${tag}: ${unhooked.length} textos sin pasar por el gancho: ${unhooked.slice(0, 15).map(([t, w]) => `«${t.slice(0, 30)}» (${w})`).join(', ')}`);
   else ok(`${tag}: ${seen.size} textos vistos, todos por el gancho`);

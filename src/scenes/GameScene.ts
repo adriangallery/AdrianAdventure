@@ -2670,7 +2670,7 @@ export class GameScene extends Phaser.Scene {
     try {
       await closeup.open({
         screen: req.screen,
-        label: def.label ? localize(def.label, 'screen') : req.screen.replace(/[_-]+/g, ' ').toUpperCase(),
+        label: def.label != null ? localize(def.label, 'screen') : req.screen.replace(/[_-]+/g, ' ').toUpperCase(),
         text: shown,
         color: def.color ?? 'green',
         reason,
