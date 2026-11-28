@@ -125,6 +125,23 @@ function engineStrings(add) {
   grab('src/types/game.types.ts', 'VERB_LABELS', 'verb');
   grab('src/ui/ScummUI.ts', 'SHORT_VERB_LABELS', 'verb');
   grab('src/systems/Sentence.ts', 'TWO_OBJECT_VERBS', 'sentence');
+  // F5.1d: títulos, subtítulos y logro de cada capítulo (rótulo, diario, aviso de logro)
+  const chSrc = readFileSync(path.join(ROOT, 'src/systems/ChapterManager.ts'), 'utf8');
+  for (const m of chSrc.matchAll(/^\s*(title|subtitle|achievementText):\s*"([^"]+)"/gm)) {
+    add(m[2], { file: 'src/systems/ChapterManager.ts', scene: null, path: `CHAPTERS.${m[1]}`, kind: m[1] === 'achievementText' ? 'achievement' : 'title', speaker: null });
+  }
+  // F5.1d: pestañas del diario (JournalPanel las pinta con `localize(label, 'ui')` desde una lista)
+  for (const t of ['GOALS', 'NOTES']) add(t, { file: 'src/ui/JournalPanel.ts', scene: null, path: 'tabs', kind: 'ui', speaker: null });
+  // F5.1d: textos fijos del motor pintados con `localize('literal', 'kind')` (diario, avisos, «click to continue»…)
+  for (const dir of ['src/ui', 'src/scenes', 'src/systems']) {
+    for (const f of readdirSync(path.join(ROOT, dir)).filter((x) => x.endsWith('.ts')).sort()) {
+      const file = `${dir}/${f}`;
+      const src = readFileSync(path.join(ROOT, file), 'utf8');
+      for (const m of src.matchAll(/\blocalize\('((?:[^'\\]|\\.)+)',\s*'(\w+)'\)/g)) {
+        add(m[1].replace(/\\(.)/g, '$1'), { file, scene: null, path: 'localize', kind: m[2], speaker: null });
+      }
+    }
+  }
 }
 
 export function extract() {

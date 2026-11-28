@@ -93,3 +93,15 @@ export function sentenceText(s: Sentence, label: string, itemName: string | null
   if (s.verb === 'WALK') return hovered ? `${word('Walk to')} ${hovered}` : '';
   return hovered ? `${label} ${hovered}` : label;
 }
+
+/**
+ * F5.1d: las piezas de la misma frase que `sentenceText` (para una plantilla por idioma, `formatSentence` del gancho
+ * `src/platform/Localize.ts`). `object`: primer objeto en la frase de dos objetos, o lo que hay debajo; `target`: destino.
+ */
+export function sentenceParts(s: Sentence, label: string, itemName: string | null, hovered: string | null): { verb: string; label: string; object: string | null; target: string | null; twoObject: boolean } {
+  if (s.item && isTwoObject(s.verb)) {
+    const name = itemName ?? s.item;
+    return { verb: s.verb, label, object: name, target: hovered && hovered !== name ? hovered : null, twoObject: true };
+  }
+  return { verb: s.verb, label, object: hovered, target: null, twoObject: false };
+}

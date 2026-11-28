@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getMusicLevel, musicVolumeFor } from '@/systems/Settings';
+import { localize } from '@/platform/Localize';
 import { SFX_GAIN, masterLimiter, type MasterChain } from '@/systems/AudioMix';
 import { MUTED_STORAGE_KEY, mutedFromStored, phaserStillLocked, shouldFetchAudio, shouldResumeOnGesture, shouldShowSoundNotice } from '@/systems/AudioPolicy';
 import { DUCK_FADE_MS, duckGainFor } from '@/systems/Cinematics';
@@ -340,7 +341,7 @@ export class MusicManager {
     if (onlyHide || this.soundNotice || typeof document === 'undefined') return;
     const btn = document.createElement('button');
     btn.id = 'tap-enable-sound';
-    btn.textContent = 'Tap to enable sound';
+    btn.textContent = localize('Tap to enable sound', 'ui');
     btn.style.cssText = `
       position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%);
       z-index: 10001; padding: 10px 14px; border-radius: 6px; border: 2px solid #f8e848;

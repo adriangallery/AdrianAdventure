@@ -11,8 +11,8 @@ import { failResponses } from '@/systems/FailResponsesData';
 import { MIN_TOUCH_PX } from './touchTarget';
 import { sfxOf } from '@/systems/Sfx';
 import { getLayoutProfile, isStackedPortrait, stackedPanelHeight } from '@/platform/LayoutProfile';
-import { tapItem, isPending, sentenceText, selectVerb as sentenceSelectVerb } from '@/systems/Sentence';
-import { localize } from '@/platform/Localize';
+import { tapItem, isPending, sentenceText, sentenceParts, selectVerb as sentenceSelectVerb } from '@/systems/Sentence';
+import { localize, formatSentence } from '@/platform/Localize';
 
 export const SCUMM_PANEL_MIN_HEIGHT: number = LAYOUT.PANEL_MIN_HEIGHT;
 // A5.2: 44 px (zona táctil del asa en un iPhone; antes 36)
@@ -680,7 +680,10 @@ export class ScummUI {
     this.actionSource = sentenceText(s, VERB_LABELS[this.selectedVerb], item, this.hoveredObject);
     // F5.1b: lo pintado pasa por `localize` (identidad por defecto: el mismo texto); la QA lee `actionSource`
     const loc = (t: string | null) => (t === null ? null : localize(t, 'name'));
-    this.actionLine.setText(sentenceText(s, localize(VERB_LABELS[this.selectedVerb], 'verb'), loc(item), loc(this.hoveredObject), (w) => localize(w, 'sentence')));
+    const label = localize(VERB_LABELS[this.selectedVerb], 'verb');
+    const shown = sentenceText(s, label, loc(item), loc(this.hoveredObject), (w) => localize(w, 'sentence'));
+    // F5.1d: orden de la frase por idioma (sin plantilla instalada, `shown` tal cual)
+    this.actionLine.setText(formatSentence(sentenceParts(s, label, loc(item), loc(this.hoveredObject)), shown));
     // A2.18: en un móvil vertical una frase larga («Give Hardware Wallet to Receptionist») no se sale de la pantalla
     const maxW = this.scene.scale.width - 64;
     this.actionLine.setScale(1);
