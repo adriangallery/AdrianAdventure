@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+// F5.1b (plan FUNTICO_ADVENTURE): extrae las cadenas visibles de la AVENTURA (escenas, diálogos, combos, respuestas de
+// fallo, diario, pistas, verbos) y escribe el catálogo inglés versionado del build Funtico:
+//   src/funtico/i18n/adventure/en.json      { strings: { clave: texto inglés } }  (lo que se traduce)
+//   src/funtico/i18n/adventure/context.json { clave: { kinds, speakers, scenes, vars, len, n, where[] } } (para quien traduce)
+// Clave = adventureKey(texto) (copia de src/funtico/i18n/adventureCore.ts; un test comprueba que coinciden).
+// Determinista: archivos y claves en orden fijo, sin fechas. Solo lee el repo.
+// Uso: node scripts/funtico/i18n-extract.mjs            escribe los dos archivos
+//      node scripts/funtico/i18n-extract.mjs --check    rc 1 si los archivos no están al día (CI)
+//      node scripts/funtico/i18n-extract.mjs --report   tabla de recuentos (markdown) por tipo y por escena
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT_DIR = path.join(ROOT, 'src/funtico/i18n/adventure');
+const EN_FILE = path.join(OUT_DIR, 'en.json');
+const CTX_FILE = path.join(OUT_DIR, 'context.json');
+
+export function normalizeAdventureText(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+export function adventureKey(text) {
+  const s = normalizeAdventureText(text);
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const n = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  return n.toString(16).padStart(14, '0');
+}
+
+/** Claves cuyo valor (cadena) es texto visible. */
+const TEXT_KEYS = new Set(['text', 'name', 'title', 'label', 'display', 'speaker', 'chapter', 'goal', 'hint']);
+/** Claves cuyo valor es id / condición aunque sea una lista de cadenas. */
+const ID_KEYS = new Set([
+  '_doc', 'id', 'items', 'when', 'shownWhen', 'openWhen', 'doneWhen', 'blockedWhen', 'flags', 'requires', 'npcId',
+  'treeId', 'sceneId', 'key', 'flag', 'screen', 'overlay', 'actor', 'dir', 'rule', 'contract', 'type', 'op', 'sfx',
+  'music', 'image', 'sprite', 'texture', 'anim', 'puzzle', 'next', 'goto', 'colors', 'ambient', 'assets', 'audio',
+  'render', 'maskMapping', 'walkableAreas', 'conditionalOverlays', 'transitions', 'verbs',
+]);
+const ID_LIKE = /^[a-z0-9_:!.\-/#]+$/;
+const VERBS = new Set(['LOOK', 'USE', 'TALK', 'PICK', 'OPEN', 'CLOSE', 'PUSH', 'PULL', 'GIVE', 'WALK']);
+
+/** Variables y marcadores que la traducción tiene que conservar. */
+export function markersOf(text) {
+  const out = new Set();
+  for (const m of text.matchAll(/\$?\{[^}]*\}|%[sd]|\n|<[^>]+>/g)) out.add(m[0] === '\n' ? '\\n' : m[0]);
+  return [...out].sort();
+}
+
+function kindFor(segs, key, op) {
+  if (op === 'achievement') return 'achievement';
+  if (op === 'titleCard' || key === 'chapter' || (key === 'title' && segs.length <= 1)) return 'title';
+  if (key === 'name') return 'name';
+  if (key === 'speaker') return 'speaker';
+  if (key === 'label' || key === 'display') return 'screen';
+  if (segs.includes('choices')) return 'choice';
+  if (segs.includes('dialogues')) return 'dialogue';
+  if (segs.includes('combos') || segs.includes('itemCombos')) return 'combo';
+  if (segs.includes('useResponses') || segs.includes('giveResponses')) return 'response';
+  if (segs.includes('onEnter') || segs.includes('cinematics')) return 'enter';
+  const verb = [...segs].reverse().find((s) => VERBS.has(s));
+  if (verb === 'LOOK') return 'look';
+  if (verb) return 'verb-line';
+  return 'say';
+}
+
+function collector() {
+  const map = new Map(); // key -> { text, occ: [] }
+  const add = (text, occ) => {
+    if (typeof text !== 'string' || !/\p{L}/u.test(text)) return;
+    const key = adventureKey(text);
+    const norm = normalizeAdventureText(text);
+    const cur = map.get(key);
+    if (cur && cur.norm !== norm) throw new Error(`colisión de clave ${key}: «${cur.norm}» / «${norm}»`);
+    if (cur) cur.occ.push(occ);
+    else map.set(key, { text, norm, occ: [occ] });
+  };
+  return { map, add };
+}
+
+/** Recorrido genérico de un JSON de contenido. `classify(segs, key, op)` da el tipo. */
+function walkJson(node, segs, ctx, add, classify, speaker) {
+  if (Array.isArray(node)) {
+    node.forEach((v, i) => {
+      if (typeof v === 'string') {
+        const parent = segs[segs.length - 1];
+        if (ID_KEYS.has(parent) || ID_LIKE.test(v)) return;
+        add(v, { ...ctx, path: [...segs, i].join('.'), kind: classify(segs, parent, null), speaker: speaker ?? 'player' });
+      } else walkJson(v, [...segs, i], ctx, add, classify, speaker);
+    });
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  const op = typeof node.op === 'string' ? node.op : null;
+  const sp = typeof node.speaker === 'string' ? node.speaker : speaker;
+  for (const [k, v] of Object.entries(node)) {
+    if (ID_KEYS.has(k)) continue;
+    if (typeof v === 'string') {
+      if (!TEXT_KEYS.has(k)) continue;
+      const kind = classify(segs, k, op);
+      add(v, { ...ctx, path: [...segs, k].join('.'), kind, speaker: kind === 'name' || kind === 'speaker' || kind === 'title' || kind === 'screen' ? null : (sp ?? 'player') });
+    } else walkJson(v, [...segs, k], ctx, add, classify, sp);
+  }
+}
+
+const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
+const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+
+/** Cadenas sueltas del motor (verbos y preposiciones de la línea de frase). */
+function engineStrings(add) {
+  const grab = (file, constName, kind) => {
+    const src = readFileSync(path.join(ROOT, file), 'utf8');
+    const m = src.match(new RegExp(`const ${constName}[^=]*=\\s*\\{([\\s\\S]*?)\\};`));
+    if (!m) throw new Error(`no encuentro ${constName} en ${file}`);
+    for (const s of m[1].matchAll(/:\s*'([^']+)'/g)) add(s[1], { file, scene: null, path: constName, kind, speaker: null });
+  };
+  grab('src/types/game.types.ts', 'VERB_LABELS', 'verb');
+  grab('src/ui/ScummUI.ts', 'SHORT_VERB_LABELS', 'verb');
+  grab('src/systems/Sentence.ts', 'TWO_OBJECT_VERBS', 'sentence');
+}
+
+export function extract() {
+  const { map, add } = collector();
+  const scenesDir = path.join(ROOT, 'assets/scenes');
+  for (const scene of readdirSync(scenesDir).sort()) {
+    const f = path.join(scenesDir, scene, 'scene.json');
+    if (!existsSync(f)) continue;
+    walkJson(readJson(f), [], { file: rel(f), scene }, add, kindFor, null);
+  }
+  walkJson(readJson(path.join(ROOT, 'assets/config/global.json')), [], { file: 'assets/config/global.json', scene: null }, add, kindFor, null);
+  walkJson(readJson(path.join(ROOT, 'assets/config/fail-responses.json')), [], { file: 'assets/config/fail-responses.json', scene: null }, add, () => 'fail', 'player');
+  const jdir = path.join(ROOT, 'assets/journal');
+  for (const j of readdirSync(jdir).filter((x) => x.endsWith('.json')).sort()) {
+    const classify = (segs) => (segs.includes('hints') || segs.includes('anonIdle') ? 'hint' : 'journal');
+    walkJson(readJson(path.join(jdir, j)), [], { file: `assets/journal/${j}`, scene: `journal:${j.replace('.json', '')}` }, add, classify, null);
+  }
+  engineStrings(add);
+
+  const keys = [...map.keys()].sort();
+  const strings = {};
+  const context = {};
+  for (const k of keys) {
+    const e = map.get(k);
+    strings[k] = e.text;
+    const uniq = (xs) => [...new Set(xs.filter((x) => x != null))].sort();
+    context[k] = {
+      kinds: uniq(e.occ.map((o) => o.kind)),
+      speakers: uniq(e.occ.map((o) => o.speaker)),
+      scenes: uniq(e.occ.map((o) => o.scene)),
+      vars: markersOf(e.text),
+      len: e.norm.length,
+      n: e.occ.length,
+      where: e.occ.slice(0, 4).map((o) => `${o.file}#${o.path}`),
+    };
+  }
+  return { strings, context, occurrences: [...map.values()].flatMap((e) => e.occ.map((o) => ({ ...o, words: e.norm.split(' ').length }))) };
+}
+
+const EN_DOC = 'F5.1b: catálogo inglés de la aventura (lo genera scripts/funtico/i18n-extract.mjs; NO editar a mano). Clave = adventureKey(texto). Contexto en context.json.';
+
+export function render({ strings, context }) {
+  return {
+    en: JSON.stringify({ _doc: EN_DOC, strings }, null, 1) + '\n',
+    ctx: JSON.stringify(context, null, 0).replace(/\},"/g, '},\n"') + '\n',
+  };
+}
+
+function report(ex) {
+  const byKind = new Map();
+  const byScene = new Map();
+  for (const o of ex.occurrences) {
+    const k = o.kind;
+    const s = o.scene ?? path.basename(o.file);
+    for (const [m, id] of [[byKind, k], [byScene, s]]) {
+      const c = m.get(id) ?? { occ: 0, uniq: new Set(), words: 0 };
+      c.occ++;
+      m.set(id, c);
+    }
+  }
+  // únicas y palabras por grupo (de la cadena normalizada)
+  for (const [k, txt] of Object.entries(ex.strings)) {
+    const c = ex.context[k];
+    const w = normalizeAdventureText(txt).split(' ').length;
+    for (const kind of c.kinds) { const g = byKind.get(kind); if (!g.uniq.has(k)) { g.uniq.add(k); g.words += w; } }
+    const scenes = c.scenes.length ? c.scenes : [path.basename(c.where[0].split('#')[0])];
+    for (const sc of scenes) { const g = byScene.get(sc); if (g && !g.uniq.has(k)) { g.uniq.add(k); g.words += w; } }
+  }
+  const table = (title, m) => {
+    const rows = [...m.entries()].sort((a, b) => b[1].uniq.size - a[1].uniq.size);
+    let s = `| ${title} | Apariciones | Únicas | Palabras (únicas) |\n|---|---:|---:|---:|\n`;
+    for (const [id, c] of rows) s += `| ${id} | ${c.occ} | ${c.uniq.size} | ${c.words} |\n`;
+    return s;
+  };
+  const total = Object.keys(ex.strings).length;
+  const words = Object.values(ex.strings).reduce((a, t) => a + normalizeAdventureText(t).split(' ').length, 0);
+  console.log(`Total: ${ex.occurrences.length} apariciones, ${total} cadenas únicas, ${words} palabras (únicas).\n`);
+  console.log(table('Tipo', byKind));
+  console.log(table('Escena / archivo', byScene));
+  console.log('(una cadena que aparece en varios tipos/escenas cuenta en cada uno; el total no es la suma)');
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const ex = extract();
+  const out = render(ex);
+  if (process.argv.includes('--report')) report(ex);
+  else if (process.argv.includes('--check')) {
+    const cur = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+    const stale = [[EN_FILE, out.en], [CTX_FILE, out.ctx]].filter(([f, s]) => cur(f) !== s).map(([f]) => rel(f));
+    if (stale.length) {
+      console.error(`i18n-extract --check: desactualizado: ${stale.join(', ')}. Ejecuta node scripts/funtico/i18n-extract.mjs`);
+      process.exit(1);
+    }
+    console.log(`i18n-extract --check: al día (${Object.keys(ex.strings).length} cadenas)`);
+  } else {
+    mkdirSync(OUT_DIR, { recursive: true });
+    writeFileSync(EN_FILE, out.en);
+    writeFileSync(CTX_FILE, out.ctx);
+    console.log(`i18n-extract: ${Object.keys(ex.strings).length} cadenas → ${rel(EN_FILE)}, ${rel(CTX_FILE)}`);
+  }
+}

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { charDelayMs } from '@/systems/Settings';
+import { localize } from '@/platform/Localize';
 import { getLayoutProfile, mobileMinFontPx, wideSpeechMargin } from '@/platform/LayoutProfile';
 import { TWP, FONT, SPEECH_COLORS } from '@/config/theme';
 import type { SceneData } from '@/types/scene.types';
@@ -72,6 +73,8 @@ export class DialogueBox {
   private headOf: SpeakerHeadProvider | null;
 
   private fullMessage = '';
+  /** F5.1b: texto original (sin `localize`) para la QA y las comparaciones; `fullMessage` es lo pintado. */
+  private sourceMessage = '';
   private displayedChars = 0;
   private typewriterTimer: Phaser.Time.TimerEvent | null = null;
   private resolvePromise: (() => void) | null = null;
@@ -124,7 +127,8 @@ export class DialogueBox {
       this.discreet = discreet;
 
       this.resolvePromise = resolve;
-      this.fullMessage = text;
+      this.sourceMessage = text;
+      this.fullMessage = localize(text, 'say');
       this.displayedChars = 0;
       this.visible = true;
       this.scene.registry.set('dialogueShowing', true);
@@ -201,7 +205,7 @@ export class DialogueBox {
     this.text.setFontSize(`${size.body}px`).setStroke(TWP.DIALOGUE_STROKE, speechStroke(size.body)).setColor(color);
     this.text.setAlpha(this.discreet ? DISCREET_ALPHA : 1);
     // A2.19b: el discreto va sin nombre (la pantalla ya dice quién «habla»)
-    this.speakerText.setFontSize(`${size.speaker}px`).setText(kind !== 'player' && !this.discreet ? speaker ?? '' : '');
+    this.speakerText.setFontSize(`${size.speaker}px`).setText(kind !== 'player' && !this.discreet ? localize(speaker ?? '', 'speaker') : '');
     this.current = { speaker: speaker ?? null, kind, who, color, mode: null, head: null, wrap: 0, narrow: 0, wide: 0, w: 0, h: 0 };
     this.layout();
   }
@@ -310,7 +314,7 @@ export class DialogueBox {
     const cur = this.current;
     if (!this.visible || !cur || !cur.mode) return null;
     return {
-      text: this.fullMessage,
+      text: this.sourceMessage,
       speaker: cur.speaker,
       x: this.text.x,
       y: this.text.y,
@@ -386,12 +390,13 @@ export class DialogueBox {
       this.discreet = discreet;
 
       this.resolvePromise = resolve;
-      this.fullMessage = text;
-      this.displayedChars = text.length;
+      this.sourceMessage = text;
+      this.fullMessage = localize(text, 'say');
+      this.displayedChars = this.fullMessage.length;
       this.visible = true;
       this.scene.registry.set('dialogueShowing', true);
 
-      this.text.setText(text);
+      this.text.setText(this.fullMessage);
       this.begin(speaker);
       this.text.setVisible(true);
 
@@ -430,7 +435,7 @@ export class DialogueBox {
    * toque. Devuelve false si ya no está (lo cerró un toque o lo sustituyó otro texto).
    */
   advanceIfShowing(text: string): boolean {
-    if (!this.visible || this.fullMessage !== text) return false;
+    if (!this.visible || this.sourceMessage !== text) return false;
     this.dismiss();
     return true;
   }

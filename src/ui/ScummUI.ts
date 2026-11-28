@@ -12,6 +12,7 @@ import { MIN_TOUCH_PX } from './touchTarget';
 import { sfxOf } from '@/systems/Sfx';
 import { getLayoutProfile, isStackedPortrait, stackedPanelHeight } from '@/platform/LayoutProfile';
 import { tapItem, isPending, sentenceText, selectVerb as sentenceSelectVerb } from '@/systems/Sentence';
+import { localize } from '@/platform/Localize';
 
 export const SCUMM_PANEL_MIN_HEIGHT: number = LAYOUT.PANEL_MIN_HEIGHT;
 // A5.2: 44 px (zona táctil del asa en un iPhone; antes 36)
@@ -34,6 +35,8 @@ export class ScummUI {
   private scene: Phaser.Scene;
   private container: Phaser.GameObjects.Container;
   private actionLine!: Phaser.GameObjects.Text;
+  /** F5.1b: la frase de acción en el texto original (QA); `actionLine` pinta la versión de `localize`. */
+  private actionSource = '';
   private verbTexts: Map<Verb, Phaser.GameObjects.Text> = new Map();
   /** A2.4: letra del atajo de teclado junto a cada verbo (solo escritorio: panel ancho y puntero fino) */
   private keyHints: Map<Verb, Phaser.GameObjects.Text> = new Map();
@@ -214,7 +217,7 @@ export class ScummUI {
         this.scene.add.rectangle(cellX + colW / 2, cellY + rowH / 2, colW - cellPad * 2, rowH - cellPad * 2, TWP.INV_SLOT_BG, 0.9)
           .setStrokeStyle(1, TWP.INV_SLOT_BORDER, 0.8),
       );
-      const text = this.scene.add.text(cellX + colW / 2, cellY + rowH / 2, VERB_LABELS[verb], {
+      const text = this.scene.add.text(cellX + colW / 2, cellY + rowH / 2, localize(VERB_LABELS[verb], 'verb'), {
         fontFamily: FONT.FAMILY,
         fontSize: `${fontPx}px`,
         color: isActive ? TWP.VERB_ACTIVE : TWP.VERB_NORMAL,
@@ -283,7 +286,7 @@ export class ScummUI {
     const slot = Math.max(minTouch, Math.min(72, Math.floor((stripW + gap) / invCols) - gap, slotTarget + 8));
     const rowH = Math.max(minTouch, Math.min(72, Math.floor((avail - slot - gap * 2) / 3)));
     const colW = Math.floor((width - padX * 2) / LAYOUT.VERB_COLS);
-    const labelOf = (v: Verb) => SHORT_VERB_LABELS[v] ?? VERB_LABELS[v];
+    const labelOf = (v: Verb) => localize(SHORT_VERB_LABELS[v] ?? VERB_LABELS[v], 'verb');
     const longest = Math.max(...PANEL_VERBS.map((v) => labelOf(v).length));
     // Press Start 2P: cada letra mide lo mismo que el cuerpo
     const fit = Math.floor((colW - cellPad * 2 - 10) / longest);
@@ -408,7 +411,7 @@ export class ScummUI {
       keyMeasure.destroy();
     }
     PANEL_VERBS.forEach((verb, i) => {
-      measure.setText(VERB_LABELS[verb]);
+      measure.setText(localize(VERB_LABELS[verb], 'verb'));
       const col = i % cols;
       colMaxW[col] = Math.max(colMaxW[col], measure.width + keyW);
     });
@@ -431,7 +434,7 @@ export class ScummUI {
       const y = verbStartY + row * verbRowH + offY;
       const isActive = verb === this.selectedVerb;
 
-      const text = this.scene.add.text(x, y, VERB_LABELS[verb], {
+      const text = this.scene.add.text(x, y, localize(VERB_LABELS[verb], 'verb'), {
         fontFamily: FONT.FAMILY,
         fontSize: `${mobileVerbSize}px`,
         color: isActive ? TWP.VERB_ACTIVE : TWP.VERB_NORMAL,
@@ -666,13 +669,17 @@ export class ScummUI {
   /** A2.18 (QA): la frase de la línea de acción: verbo, objeto elegido, si espera destino y el texto que se ve. */
   getSentence(): { verb: string; item: string | null; pending: boolean; text: string } {
     const s = { verb: this.selectedVerb as string, item: this.selectedItem?.id ?? null };
-    return { ...s, pending: isPending(s), text: this.actionLine?.text ?? '' };
+    return { ...s, pending: isPending(s), text: this.actionLine ? this.actionSource : '' };
   }
 
   private updateActionLine(): void {
     // A2.18: «Use X with …» / «Give X to …» mientras espera destino (src/systems/Sentence.ts)
     const s = { verb: this.selectedVerb as string, item: this.selectedItem?.id ?? null };
-    this.actionLine.setText(sentenceText(s, VERB_LABELS[this.selectedVerb], this.selectedItem?.name ?? null, this.hoveredObject));
+    const item = this.selectedItem?.name ?? null;
+    this.actionSource = sentenceText(s, VERB_LABELS[this.selectedVerb], item, this.hoveredObject);
+    // F5.1b: lo pintado pasa por `localize` (identidad por defecto: el mismo texto); la QA lee `actionSource`
+    const loc = (t: string | null) => (t === null ? null : localize(t, 'name'));
+    this.actionLine.setText(sentenceText(s, localize(VERB_LABELS[this.selectedVerb], 'verb'), loc(item), loc(this.hoveredObject), (w) => localize(w, 'sentence')));
     // A2.18: en un móvil vertical una frase larga («Give Hardware Wallet to Receptionist») no se sale de la pantalla
     const maxW = this.scene.scale.width - 64;
     this.actionLine.setScale(1);
