@@ -9,8 +9,11 @@
 # Montaje con ffmpeg: lo vertical o apaisado va sobre el key art oscurecido (sin estirar). El audio es el de la carrera
 # de Triage; los tramos de Campaign y las capturas van en silencio (el GIF de Campaign no capta sonido).
 # En el iMac: turno-pesado -n FUNTICO_ADVENTURE -- scripts/funtico/demo-video.sh   (tras pagina_juego.py: usa el key art)
-# Variables: BASE_URL, OUT (trabajo, /var/tmp/funtico/f4-1/demo), ENTREGA (carpeta entrega-funtico), SKIP_E2E=1.
+# Variables: BASE_URL, OUT (trabajo, /var/tmp/funtico/f4-1/demo), ENTREGA (carpeta entrega-funtico), SKIP_E2E=1,
+#   DESTELLOS (capítulos con destello en el vídeo; por defecto «2»: el sótano de los capítulos 3 y 4 tiene un monitor con
+#   «MEMECOIN / NFT FLOOR PRICE» y la sala del 5 un póster con monedas y «MINT CONTROL», y la entrega no lleva nada web3).
 set -euo pipefail
+export LC_ALL=C   # awk y printf con punto decimal (el iMac va en es_ES)
 cd "$(dirname "$0")/../.."
 BASE_URL=${BASE_URL:-https://funtico-adventure.adrianzero.com}
 OUT=${OUT:-/var/tmp/funtico/f4-1/demo}
@@ -50,6 +53,7 @@ quieta() {  # quieta <png> <segundos> <salida> [etiqueta]
 }
 
 echo "== montaje"
+rm -rf "$SEG"; mkdir -p "$SEG"
 quieta "$KEY" 3 "$SEG/01.mp4"
 quieta "$CAP/01-lobby.png" 2.5 "$SEG/02.mp4" "LOBBY"
 # Triage: la carrera en vertical a 1080 de alto sobre el key art; hasta 30 s desde el primer segundo, con su sonido
@@ -70,9 +74,10 @@ CD=$(awk -v n="$NF" 'BEGIN { printf "%.2f", n / 4 }')
 ffmpeg -y -loglevel error -framerate 4 -i "$OUT/frames/844x390/f%04d.png" -loop 1 -i "$KEY" $SIL \
   -filter_complex "$FONDO;[0:v]scale=1920:-2:flags=lanczos,setsar=1,fps=30[fg];[bg][fg]overlay=0:(H-h)/2:shortest=1,$(etiqueta 'CASE 1')[v]" \
   -map "[v]" -map 2:a -t "$CD" $V $A "$SEG/05.mp4"
-quieta "$CAP/04-campaign-dialogo.png" 2.5 "$SEG/06.mp4" "CASE 2"
+quieta "$CAP/04-campaign-dialogo.png" 2.5 "$SEG/06.mp4" "CASE 2 - THE CLINIC"
+DESTELLOS=${DESTELLOS:-2}
 i=7
-for n in 3 4 5; do
+for n in $DESTELLOS; do
   if [ -f "$OUT/shots/demo-ch$n-1.png" ]; then
     ffmpeg -y -loglevel error -framerate 1/0.6 -i "$OUT/shots/demo-ch$n-%d.png" $SIL \
       -vf "scale=1920:1080:flags=neighbor,fps=30,$(etiqueta "CASE $n")" -map 0:v -map 1:a -t 2.4 $V $A "$SEG/$(printf %02d $i).mp4"
@@ -81,15 +86,16 @@ for n in 3 4 5; do
     echo "  sin destello del capítulo $n"
   fi
 done
-quieta "$CAP/06-campaign-resultado.png" 3 "$SEG/$(printf %02d $i).mp4" "UP TO 3 STARS"; i=$((i + 1))
+RES="$SEG/$(printf %02d $i).mp4"
+quieta "$CAP/06-campaign-resultado.png" 3 "$RES" "UP TO 3 STARS"; i=$((i + 1))
 if [ -f "$CAP/07-hall-of-fame.png" ]; then quieta "$CAP/07-hall-of-fame.png" 2.5 "$SEG/$(printf %02d $i).mp4" "HALL OF FAME"; i=$((i + 1)); fi
 quieta "$KEY" 2.5 "$SEG/$(printf %02d $i).mp4"
 ls "$SEG"/*.mp4 | sort | sed "s/^/file '/; s/$/'/" > "$OUT/lista.txt"
 DEMO="$ENTREGA/varios/demo-funtico.mp4"
 ffmpeg -y -loglevel error -f concat -safe 0 -i "$OUT/lista.txt" -c copy -movflags +faststart "$DEMO"
 
-# Reel de 10 s: Triage 3,5 s + capítulo 1 3 s + mapa 1,5 s + capítulo 4 2 s (o el resultado si no hay destello)
-R4="$SEG/08.mp4"; [ -f "$OUT/shots/demo-ch4-1.png" ] || R4="$SEG/$(printf %02d $((i - 3))).mp4"
+# Reel de 10 s: Triage 3,5 s + capítulo 1 3 s + mapa 1,5 s + resultado con estrellas 2 s
+R4="$RES"
 ffmpeg -y -loglevel error -i "$SEG/03.mp4" -i "$SEG/05.mp4" -i "$SEG/04.mp4" -i "$R4" -filter_complex \
   "[0:v]trim=4:7.5,setpts=PTS-STARTPTS[v0];[0:a]atrim=4:7.5,asetpts=PTS-STARTPTS[a0];\
 [1:v]trim=6:9,setpts=PTS-STARTPTS[v1];[1:a]atrim=6:9,asetpts=PTS-STARTPTS[a1];\

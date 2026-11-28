@@ -278,7 +278,7 @@ REPARTO = [  # (sprite, k, espejo)
     ('player/Ape-Idle-1.png', 5, True),
 ]
 HUECO_REPARTO = 80
-LOGO_KEY = {'A': 12, 'B': 10, 'C': 5}
+LOGO_KEY = {'A': 12, 'B': 10, 'C': 4}   # C a x4: a x5 el rótulo tapaba las cabezas del reparto
 
 
 def banda(c, y0, y1, pasos=(60, 110, 160, 200)):
