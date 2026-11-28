@@ -20,7 +20,7 @@ import { completeIsFinal, completeLevel } from './live';
 import { parFromRules, ruleLines } from './rules.js';
 import type { ChapterMetrics } from '../CampaignMetrics';
 import { Button, C, MIN_TEXT, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
-import { computeStars, formatTime, parFor, starChecks, starRuleLines } from './stars';
+import { computeStars, formatTime, mockRules, parFor, starRuleLines, tierChecks } from './stars';
 import {
   UNLOCKS, caseState, loadProgress, recordResult, saveProgressTo, PLAYABLE_CASES, type RecordOutcome,
 } from './progress';
@@ -91,8 +91,8 @@ export class CampaignResultScene extends Phaser.Scene {
       t('cres.actions', { n: metrics.actions }),
       t('cres.extras', { n: metrics.optional }),
     ].join('\n'), MIN_TEXT, C.white, 'left');
-    const ok = starChecks(chapter, metrics);
-    const marks = [ok.finish, ok.finish && ok.lowHints, this.starCount >= 3];
+    const tiers = tierChecks(mockRules(chapter), metrics);
+    const marks = [tiers[0], tiers[1], this.starCount >= 3];
     this.rulesTitle = txt(this, t('cres.rules'), MIN_TEXT, C.yellow, 'left');
     this.rules = txt(this, starRuleLines(chapter, t).map((l, i) => `${marks[i] ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'), MIN_TEXT, C.white, 'left');
     const news: string[] = [];
