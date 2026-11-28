@@ -76,10 +76,7 @@ function start(): void {
 async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<void> {
   const r = await bridge.getSession();
   const saved = r.ok && r.value ? parseTriage(r.value.json) : null;
-  if (!saved) {
-    if (r.ok && r.value) bridge.closeSession(); // sesión que no es una carrera nuestra: no se reanuda
-    return;
-  }
+  if (!saved) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);
   const go = () => {
     for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'TriageScene') game.scene.stop(s.scene.key);
