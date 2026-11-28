@@ -44,14 +44,21 @@ export function canonicalChapterState(state, pos = null) {
   return out;
 }
 
-/** El JSON versionado (`src/funtico/campaign/states.json`). */
-export function statesFile(chapter2State) {
+/** Expedientes cuyo estado inicial sale de la ruta crítica (el 1 empieza de cero). */
+export const CANON_CHAPTERS = [2, 3, 4, 5];
+
+/**
+ * El JSON versionado (`src/funtico/campaign/states.json`). F3.5: `byChapter` = `{ 2: estado, 3: …, 4: …, 5: … }` (el
+ * estado al cerrar el capítulo anterior); un objeto con `currentScene` suelto se toma como el del 2 (forma de F3.2a).
+ * @param {Record<string, unknown>} byChapter
+ */
+export function statesFile(byChapter) {
+  const map = byChapter && typeof byChapter.currentScene === 'string' ? { 2: byChapter } : (byChapter ?? {});
+  const chapters = { 1: { fresh: true, scene: 'outside' } };
+  for (const n of CANON_CHAPTERS) if (map[n]) chapters[n] = map[n];
   return {
     version: 1,
-    note: 'Generado por scripts/funtico/build-campaign-states.mjs (ruta-critica de qa/walkthrough.json hasta chapter:1). No editar a mano.',
-    chapters: {
-      1: { fresh: true, scene: 'outside' },
-      2: chapter2State,
-    },
+    note: 'Generado por scripts/funtico/build-campaign-states.mjs (ruta-critica de qa/walkthrough.json: el estado de N es el que deja al cerrar el capítulo N-1). No editar a mano.',
+    chapters,
   };
 }

@@ -67,6 +67,10 @@ async function start(): Promise<void> {
   // Intento en el puente (mock: sin red). Si falla, se juega igual.
   void bridge.startCampaignLevel(`chapter_${chapter}`);
 
+  // F3.5 (solo con ?qa=1&chain=1, lo usa scripts/funtico/build-campaign-states.mjs): la ruta crítica entera de un
+  // tirón desde el 1, sin pantalla de resultado al cerrar cada capítulo, para generar los estados canónicos 2–5.
+  const params = new URLSearchParams(location.search);
+  const chain = params.get('qa') === '1' && params.get('chain') === '1';
   const ctx: CampaignCtx = { chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme'), resumeState: resumed.state };
   // F3.2c: el desbloqueo de 5 estrellas pinta el móvil de Dex con los colores funtico (hoja de estilo propia)
   const phoneTheme = applyPhoneTheme(document, ctx.phoneTheme);
@@ -80,7 +84,7 @@ async function start(): Promise<void> {
   // P1: sin MenuScene nadie desbloqueaba el audio en móvil; el primer gesto lo hace (respetando el silencio guardado)
   const audioState = installAudioUnlock(game);
   game.events.once('ready', () => game.scale.refresh());
-  if (new URLSearchParams(location.search).get('qa') === '1') {
+  if (params.get('qa') === '1') {
     void import('@/qa/QaApi').then(({ installQa }) => installQa(game));
   }
 
@@ -94,10 +98,10 @@ async function start(): Promise<void> {
   window.addEventListener('pagehide', saveMetrics); // F3.3: recargar guarda lo último medido
 
   const hook = campaignHook();
-  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, resumed: resumed.resume, saveMetrics, state: 'playing', audio: audioState, phoneTheme });
+  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, resumed: resumed.resume, saveMetrics, state: 'playing', audio: audioState, phoneTheme, chain, chapterEnds: [] as number[], waitIdle: () => waitIdle(game) });
 
   // Los ganchos: el recolector y, además, el cierre del capítulo que se juega
-  const showResult = () => waitIdle(game).then(() => {
+  const showResult = (idle = true) => (idle ? waitIdle(game) : Promise.resolve()).then(() => {
     if (done) return;
     done = true;
     window.clearInterval(timer);
@@ -116,11 +120,48 @@ async function start(): Promise<void> {
     game.scene.start('CampaignResultScene', data);
     game.scene.bringToTop('CampaignResultScene');
   });
+  if (chain) {
+    setPlatformHooks({ ...withChapterEnd(metrics, 0, () => {}), onChapterComplete: (n: number) => { metrics.onChapterComplete(n); (hook.chapterEnds as number[]).push(n); } });
+    return;
+  }
+  if (chapter === FINAL_CASE) {
+    // F3.5: el expediente 5 incluye el epílogo. `chapter_5_complete` llega al salir de la sala (paso al epílogo) y no
+    // cierra nada; el expediente se da por terminado con `game_complete` (firmar el NOW HIRING): ahí se cierran sus
+    // métricas. Los créditos y «THE END» se ven enteros y, cuando el juego vuelve a la portada, sale el resultado.
+    let closed = false;
+    const gameComplete = () => !!(game.registry.get('gameState') as { flags?: Record<string, boolean> } | undefined)?.flags?.game_complete;
+    const closeCase = () => {
+      if (closed) return;
+      closed = true;
+      metrics.onChapterComplete(FINAL_CASE);
+      hook.gameComplete = true;
+    };
+    ctx.onReturnToTitle = () => {
+      if (!closed && !gameComplete()) return false; // salió sin terminar: al mapa, como en el resto
+      closeCase();
+      void showResult(false);
+      return true;
+    };
+    setPlatformHooks({
+      ...withChapterEnd(metrics, chapter, () => { /* el 5 no se cierra en chapter_5_complete */ }, true),
+      onPlayTime: (ms) => {
+        metrics.onPlayTime(ms);
+        if (!closed && gameComplete()) closeCase();
+      },
+    });
+    return;
+  }
   setPlatformHooks(withChapterEnd(metrics, chapter, showResult));
 }
 
-/** Los ganchos del recolector, con un aviso extra al cerrarse `chapter`. */
-function withChapterEnd(metrics: CampaignMetrics, chapter: number, onEnd: () => void): Partial<PlatformHooks> {
+/** F3.5: el último expediente (con el epílogo dentro). */
+const FINAL_CASE = 5;
+
+/**
+ * Los ganchos del recolector, con un aviso extra al cerrarse `chapter`. `holdChapter` (F3.5, expediente 5): el cierre
+ * de ese capítulo NO se pasa al recolector (lo hace la página al terminar el juego) para que el epílogo cuente en él.
+ */
+function withChapterEnd(metrics: CampaignMetrics, chapter: number, onEnd: () => void, holdChapter = false): Partial<PlatformHooks> {
   return {
     onAction: (a) => metrics.onAction(a),
     onHint: (level, info) => metrics.onHint(level, info),
@@ -128,6 +169,7 @@ function withChapterEnd(metrics: CampaignMetrics, chapter: number, onEnd: () => 
     onOptional: (id) => metrics.onOptional(id),
     onPlayTime: (ms) => metrics.onPlayTime(ms),
     onChapterComplete: (n) => {
+      if (holdChapter && n === chapter) return;
       metrics.onChapterComplete(n);
       if (n === chapter) onEnd();
     },
