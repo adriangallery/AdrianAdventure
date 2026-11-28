@@ -1,7 +1,7 @@
 // F5.1b: extractor de cadenas de la aventura, gancho neutro `localize` y traductor del build Funtico.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -212,4 +212,24 @@ test('ganchos F5.1d en el motor: textos fijos catalogados y sin traducir en ja t
   }
   const es = read('src/funtico/i18n/adventure/es.json').strings;
   assert.equal(es[byText['CLOSED CASES']], 'CASOS CERRADOS');
+});
+
+test('F5.1e subconjunto de DotGothic16: --check al día (solo Node) y el build carga el woff2, no el TTF', async () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/funtico/font-subset.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /al día/);
+  const S = await import('../scripts/funtico/font-subset.mjs');
+  const chars = S.readSubsetChars();
+  assert.deepEqual(S.missing(chars), []);
+  // un carácter nuevo en el catálogo que no esté en el subconjunto se detecta
+  const sinMadre = new Set([...chars].filter((c) => c !== '見'));
+  assert.ok(S.missing(sinMadre).some((m) => m.char === '見'));
+  // ◀ ▶ no están ni en el TTF completo: caen a Press Start 2P (fontStack), que sí los tiene
+  for (const c of 'あア。「」▲▼★☆…—«»¿¡áéíóúñ0aZ') assert.ok(chars.has(c), `falta ${c} en el subconjunto`);
+  const kb = statSync(S.OUT_WOFF2).size / 1024;
+  assert.ok(kb < 400, `woff2 de ${kb.toFixed(0)} KB`);
+  const idx = readFileSync(path.join(ROOT, 'src/funtico/i18n/index.ts'), 'utf8');
+  assert.match(idx, /DotGothic16-subset\.woff2\?url/);
+  assert.doesNotMatch(idx, /DotGothic16-Regular\.ttf\?url/);
+  assert.ok(readFileSync(path.join(ROOT, 'src/funtico/i18n/fonts/DotGothic16-OFL.txt'), 'utf8').includes('SIL OPEN FONT LICENSE'));
 });
