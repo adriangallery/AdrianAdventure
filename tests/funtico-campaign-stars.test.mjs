@@ -6,10 +6,18 @@ import assert from 'node:assert/strict';
 const S = await import('../src/funtico/campaign/stars.ts');
 const m = (o = {}) => ({ completed: 1, time_s: 100, hints: 0, hint_max_level: 0, optional: 0, ...o });
 
-test('par provisional: cap. 1 = 600 s, cap. 2 = 1200 s', () => {
+test('par provisional: cap. 1 = 600 s, cap. 2 = 1200 s; F3.5: 3 = 900, 4 y 5 = 1200; fuera de 1–5, null', () => {
   assert.equal(S.parFor(1), 600);
   assert.equal(S.parFor(2), 1200);
-  assert.equal(S.parFor(3), null);
+  assert.equal(S.parFor(3), 900);
+  assert.equal(S.parFor(4), 1200);
+  assert.equal(S.parFor(5), 1200);
+  assert.equal(S.parFor(6), null);
+  for (const n of [3, 4, 5]) {
+    assert.equal(S.OPTIONAL_TOTAL[n], 0);
+    assert.equal(S.computeStars(n, m({ time_s: 10 })), 3, `cap. ${n}: sin pistas y bajo el par`);
+    assert.equal(S.computeStars(n, m({ time_s: 99999 })), 2, `cap. ${n}: la vía de opcionales no aplica`);
+  }
 });
 
 test('sin terminar: 0 estrellas', () => {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Generado por scripts/funtico/build-campaign-states.mjs (ruta-critica de qa/walkthrough.json hasta chapter:1). No editar a mano.",
+  "note": "Generado por scripts/funtico/build-campaign-states.mjs (ruta-critica de qa/walkthrough.json: el estado de N es el que deja al cerrar el capítulo N-1). No editar a mano.",
   "chapters": {
     "1": {
       "fresh": true,

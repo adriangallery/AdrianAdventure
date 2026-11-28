@@ -1,6 +1,7 @@
 /**
  * F3.2a (plan FUNTICO_ADVENTURE): mapa de Campaign. Cinco expedientes («case files», los títulos de
- * ChapterManager.CHAPTERS): 1 y 2 jugables (el 2 se abre con ≥ 1 estrella en el 1), 3–5 «COMING SOON». Cada expediente
+ * ChapterManager.CHAPTERS), los cinco jugables (F3.5): el N se abre con ≥ 1 estrella en el N-1; el 5 incluye el
+ * epílogo. Cada expediente
  * pinta sus estrellas (0–3) y su mejor tiempo. Debajo, los desbloqueos cosméticos por estrellas totales (se encienden y
  * apagan aquí). En vertical, una columna; en horizontal, panel a la izquierda y expedientes en dos columnas. Se
  * recoloca en caliente (Scale.RESIZE). Abrir un expediente navega a campaign.html?chapter=N.
@@ -11,7 +12,7 @@ import type { FunticoBridge } from '../FunticoBridge';
 import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
 import { formatTime } from './stars';
 import {
-  CASE_COUNT, UNLOCKS, caseRecord, chapterSaveStore, caseState, isActive, isUnlocked, loadProgress, saveProgressTo, toggleCosmetic,
+  CASE_COUNT, PLAYABLE_CASES, UNLOCKS, caseRecord, chapterSaveStore, caseState, isActive, isUnlocked, loadProgress, saveProgressTo, toggleCosmetic,
   totalStars, type CampaignProgress, type CaseState, type CosmeticId,
 } from './progress';
 import { StarRow } from './widgets';
@@ -190,7 +191,7 @@ export class CampaignMapScene extends Phaser.Scene {
     const total = totalStars(this.progress);
     this.total.setText(`STARS ${total}/${CASE_COUNT * 3}`);
     for (const c of this.cards) {
-      c.state = this.ready ? caseState(this.progress, c.chapter) : (c.chapter <= 2 ? 'locked' : 'soon');
+      c.state = this.ready ? caseState(this.progress, c.chapter) : (PLAYABLE_CASES.includes(c.chapter) ? 'locked' : 'soon');
       const rec = caseRecord(this.progress, c.chapter);
       if (c.state === 'soon') c.status.setText('COMING SOON').setColor(C.grey);
       else if (c.state === 'locked') c.status.setText(`LOCKED: CASE ${c.chapter - 1} FIRST`).setColor(C.grey);
