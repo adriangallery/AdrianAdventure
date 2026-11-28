@@ -147,6 +147,7 @@ export class ScummUI {
 
     // ─── Action / sentence line — top of panel ───
     const actionY = (this.isMobile && collapsedNow) ? (COLLAPSED_HEIGHT / 2 - actionFontSize / 2) : 6;
+    this.actionSource = '';
     this.actionLine = this.scene.add.text(width / 2, actionY, '', {
       fontFamily: FONT.FAMILY,
       fontSize: `${actionFontSize}px`,
