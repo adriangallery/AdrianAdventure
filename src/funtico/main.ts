@@ -44,6 +44,11 @@ function start(): void {
       ? [CampaignMapScene, LobbyScene, TriageStartScene, TriageScene, TriageResultScene, ...LOBBY_SCREENS]
       : [LobbyScene, TriageStartScene, TriageScene, TriageResultScene, CampaignMapScene, ...LOBBY_SCREENS],
   });
+  // F1.5: último volumen maestro escrito en Phaser (evento GLOBAL_VOLUME). El getter `sound.volume` lee
+  // `masterVolumeNode.gain.value`, que Chrome solo refresca mientras el nodo se procesa (algo sonando): con todo en
+  // silencio devuelve el valor anterior aunque el nuevo ya esté programado. Para el e2e (window.__funtico.masterVolume).
+  let masterApplied: number | null = null;
+  game.sound.on('volume', (_m: unknown, v: number) => { masterApplied = v; });
   // F1.5 + F1.4: los volúmenes de Ajustes mandan sobre el audio de Triage (música iMUSE y efectos); sin él, solo efectos
   bindAudioSettings({
     get: getSettings,
@@ -59,7 +64,7 @@ function start(): void {
   // `triage` y `result` (los registra cada escena mientras está activa).
   // P1: el primer gesto reanuda el contexto de audio (iOS) por si la escena no lo hace
   const audio = installAudioUnlock(game, undefined, false); // el silencio de Triage lo lleva TriageAudio (F1.4)
-  Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio });
+  Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio, masterVolume: () => masterApplied });
 }
 
 // La fuente se carga antes de pintar el texto (si no llega en 3 s, arranca con la de reserva)

@@ -54,6 +54,39 @@ const vp = (s, mobile) => ({ ...parse(s), deviceScaleFactor: mobile ? 2 : 1, isM
 const screenB = () => window.__funtico?.screen?.uiBounds() ?? [];
 const menuB = () => window.__funtico?.menu?.uiBounds() ?? [];
 
+/**
+ * Volumen maestro de Phaser de verdad: lo último escrito (window.__funtico.masterVolume, evento GLOBAL_VOLUME) y la
+ * ganancia real del nodo maestro. El getter `sound.volume` lee `masterVolumeNode.gain.value`, que Chrome solo refresca
+ * mientras el nodo se procesa: sin nada sonando se queda en el valor anterior (era el AVISO intermitente). Por eso se le
+ * mete una fuente constante inaudible (1e-4) directa al nodo maestro hasta que su valor refleje lo programado (o 3 s),
+ * con el contexto en marcha (si no corre ni tras resume(), solo se compara lo escrito y se dice).
+ */
+async function masterVolume(page, want) {
+  return page.evaluate(async (w) => {
+    const snd = window.__funtico.game.sound;
+    const applied = window.__funtico.masterVolume?.() ?? null;
+    const ctx = snd.context, node = snd.masterVolumeNode;
+    if (!ctx || !node) return { applied, gain: null, state: 'sin-webaudio' };
+    if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+    if (ctx.state !== 'running') return { applied, gain: null, state: ctx.state };
+    const src = ctx.createConstantSource();
+    src.offset.value = 1e-4;
+    src.connect(node);
+    src.start();
+    const t0 = performance.now();
+    while (Math.abs(node.gain.value - w) >= 0.001 && performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 20));
+    const gain = node.gain.value;
+    src.stop();
+    src.disconnect();
+    return { applied, gain, state: ctx.state };
+  }, want);
+}
+function checkMaster(size, what, m, want) {
+  const okApplied = m.applied !== null && Math.abs(m.applied - want) < 0.001;
+  const okGain = m.gain === null || Math.abs(m.gain - want) < 0.001;
+  (okApplied && okGain ? ok : fail)(`[${size}] ${what}: maestro de Phaser escrito ${m.applied}, ganancia real ${m.gain ?? `sin medir (contexto ${m.state})`} (= ${want})`);
+}
+
 /** Comprueba uiBounds(): dentro del viewport y, en móvil, ≥ 44 px y ≥ 14 px. */
 async function check(p, where, getter) {
   const { width, height } = parse(p.size);
@@ -188,8 +221,7 @@ async function run(size) {
   const v1 = await page.evaluate(() => window.__funtico.screen.values().sfx);
   (Math.abs(v1 - 0.25) <= 0.06 ? ok : fail)(`[${size}] volumen de sonido tras tocar al 25 %: ${v1}`);
   // Sin audio de Triage aún: solo el maestro de efectos de Phaser, con la ganancia de efectos del juego (SFX_GAIN = 2)
-  const vol = await page.evaluate(() => window.__funtico.game.sound.volume);
-  (Math.abs(vol - SFX_GAIN * v1) < 0.001 ? ok : fail)(`[${size}] this.sound.volume = ${vol} (= ${SFX_GAIN} × ${v1})`);
+  checkMaster(size, `sonido al ${v1} en el lobby (${SFX_GAIN} × ${v1})`, await masterVolume(page, SFX_GAIN * v1), SFX_GAIN * v1);
   await shot(p, '5-settings');
   await page.reload({ waitUntil: 'load' });
   await onLobby(p);
@@ -221,6 +253,8 @@ async function run(size) {
     const a0 = await page.evaluate(() => window.__funtico.triage.audio);
     const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), SETTINGS_KEY);
     (Math.abs(a0.sfxVolume - v1) < 0.001 && Math.abs(a0.musicVolume - (saved.music ?? 0.6)) < 0.001 ? ok : fail)(`[${size}] el audio de Triage nace con lo guardado: música ${a0.musicVolume}, sonido ${a0.sfxVolume}`);
+    // MusicManager pone el maestro a SFX_GAIN al nacer: TriageAudio tiene que dejarlo después en lo guardado
+    checkMaster(size, `el audio de Triage nace con el sonido al ${v1}`, await masterVolume(page, SFX_GAIN * v1), SFX_GAIN * v1);
     await page.evaluate(() => window.__funtico.game.scene.getScene('TriageScene').scene.start('SettingsScene', { from: 'FunticoMenuScene' }));
     await onScreen(p, 'settings');
     const ms = (await page.evaluate(screenB)).find((b) => b.id === 'music');
@@ -235,20 +269,8 @@ async function run(size) {
     if (mobile) await page.touchscreen.tap(sx, ss.y + ss.h / 2); else await page.mouse.click(sx, ss.y + ss.h / 2);
     await sleep(200);
     const a2 = await page.evaluate(() => window.__funtico.screen.audio());
-    // Phaser escribe el maestro con setValueAtTime: con el AudioContext parado (toque emulado sin reanudar) el getter
-    // devuelve el valor viejo hasta que el contexto corre; solo se compara cuando corre.
-    // …y aun corriendo, el hilo de audio del CI (sin tarjeta de sonido) tarda en aplicar el valor: se espera a que converja.
-    const want2 = SFX_GAIN * (a2?.sfxVolume ?? -1);
-    await page.waitForFunction((w) => {
-      const snd = window.__funtico.game.sound;
-      return snd.context?.state !== 'running' || Math.abs(snd.volume - w) < 0.001;
-    }, { timeout: 5000 }, want2).catch(() => {});
-    const { vol2, ctxState } = await page.evaluate(() => ({ vol2: window.__funtico.game.sound.volume, ctxState: window.__funtico.game.sound.context?.state }));
-    // El getter de Phaser lee `gain.value`, que Chrome solo actualiza cuando el nodo se procesa (algo sonando): en el CI
-    // se queda a ratos en el valor anterior aunque el contexto corra. No es puerta: se avisa. La puerta es audio.sfxVolume.
-    const volOk = true;
-    if (ctxState === 'running' && Math.abs(vol2 - want2) >= 0.001) console.log(`  aviso [${size}] this.sound.volume ${vol2} aún no refleja ${want2} (getter de gain.value sin procesar)`);
-    (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 && volOk ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}, this.sound.volume ${vol2} (contexto ${ctxState})`);
+    (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}`);
+    checkMaster(size, `SONIDO al ${a2?.sfxVolume} con el audio de Triage`, await masterVolume(page, SFX_GAIN * (a2?.sfxVolume ?? -1)), SFX_GAIN * (a2?.sfxVolume ?? -1));
     const before = a2?.muted;
     await tap(p, screenB, 'mute');
     await sleep(200);
