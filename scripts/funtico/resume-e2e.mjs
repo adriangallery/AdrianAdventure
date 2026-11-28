@@ -5,6 +5,9 @@
 //  (b) Campaign cap. 1 (campaign.html?chapter=1&qa=1&mock=1): ruta crítica hasta coger el primer objeto, espera al
 //      autoguardado, recarga, y comprueba escena + inventario + flags y métricas ≥ las de antes; el mapa lo marca RESUME;
 //      termina el capítulo (resultado con ≥ 1 estrella) y el intento se borra.
+//  (c) Mapa con un intento a medias (el guardado de (b) repuesto): «START OVER» visible en la tarjeta, ≥ 44 px y dentro
+//      de la pantalla en vertical (390x844) y horizontal (844x390); pide confirmación; «KEEP PLAYING» no toca nada y
+//      confirmar abre el capítulo de cero (sin reanudar, sin inventario, sin `fresh` en la URL). Sin intento no sale.
 // Uso: npm run build:funtico && node scripts/funtico/resume-e2e.mjs   (o BASE_URL=http://…). Variables: ONLY=triage|campaign
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -155,7 +158,7 @@ async function campaign() {
     const h = window.__funtico.campaign;
     h.saveMetrics();
     const s = JSON.parse(localStorage.getItem(h.saveKey))['0'].state;
-    return { scene: s.currentScene, inventory: s.inventory, flags: s.flags, metrics: window.__funtico.metrics.metrics(1) };
+    return { scene: s.currentScene, inventory: s.inventory, flags: s.flags, metrics: window.__funtico.metrics.metrics(1), raw: { [h.saveKey]: localStorage.getItem(h.saveKey), [h.metricsKey]: localStorage.getItem(h.metricsKey) } };
   });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__game?.scene.isActive('GameScene') && !window.__game.scene.isActive('PreloadScene') && !!window.__funtico?.metrics, { timeout: 90_000, polling: 250 });
@@ -164,7 +167,11 @@ async function campaign() {
   const st = await gameState();
   (after.resumed ? ok : fail)(`se reanuda el intento (resumed=${after.resumed})`);
   (st.scene === before.scene ? ok : fail)(`misma escena ${before.scene}→${st.scene}`);
-  (before.inventory.every((x) => st.inventory.includes(x)) ? ok : fail)(`inventario conservado [${before.inventory}] → [${st.inventory}]`);
+  // los objetos del inventario son { id, name, icon, fromNFT }: se comparan por id (no por referencia)
+  const ids = (inv) => inv.map((x) => (typeof x === 'string' ? x : x?.id));
+  const invA = ids(before.inventory);
+  const invB = ids(st.inventory);
+  (invA.length > 0 && invA.every((x) => invB.includes(x)) ? ok : fail)(`inventario conservado [${invA}] → [${invB}]`);
   (Object.entries(before.flags).every(([f, v]) => st.flags[f] === v) ? ok : fail)(`flags conservadas (${Object.keys(before.flags).length})`);
   const mOk = ['time_s', 'actions', 'hints', 'fails'].every((m) => (after.metrics[m] ?? 0) >= (before.metrics[m] ?? 0));
   (mOk ? ok : fail)(`métricas ≥ las de antes: ${JSON.stringify(before.metrics)} → ${JSON.stringify(after.metrics)}`);
@@ -189,6 +196,71 @@ async function campaign() {
   });
   ((end.stars ?? 0) >= 1 ? ok : fail)(`capítulo terminado: ${end.stars} estrella(s), time_s ${end.time}`);
   (!end.save && !end.metrics ? ok : fail)('al completar, el intento (guardado + métricas) se borra');
+  await page.close();
+  await startOver(before.raw);
+}
+
+// ───────────────────────────── (c) START OVER en el mapa ─────────────────────────────
+async function startOver(raw) {
+  console.log('(c) Mapa: START OVER de un capítulo a medias (vertical y horizontal, con confirmación)');
+  const page = await browser.newPage();
+  watch(page, 'map');
+  const portrait = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+  const landscape = { width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+  await page.setViewport(portrait);
+  const openMap = async () => {
+    await page.goto(`${BASE}/?mock=1&view=campaign`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready(), { timeout: 30000 });
+    await sleep(400);
+  };
+  const bounds = () => page.evaluate(() => window.__funtico.campaign.map.uiBounds());
+  const find = async (id) => (await bounds()).find((b) => b.id === id);
+  const tap = async (id) => {
+    const b = await find(id);
+    if (!b) throw new Error(`no está ${id}`);
+    await page.touchscreen.tap(b.x + b.w / 2, b.y + b.h / 2);
+    await sleep(250);
+  };
+  const okBtn = (b, vp) => !!b && b.w >= 44 && b.h >= 44 && b.x >= 0 && b.y >= 0 && b.x + b.w <= vp.width + 0.5 && b.y + b.h <= vp.height + 0.5;
+  const fmt = (b) => (b ? `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}×${Math.round(b.h)}` : 'no está');
+
+  // Sin intento a medias no hay START OVER
+  await openMap();
+  (!(await find('restart-1')) ? ok : fail)('sin intento a medias el caso 1 no ofrece START OVER');
+  // Se repone el intento de (b) (guardado + métricas de antes de recargar)
+  await page.evaluate((r) => { for (const [k, v] of Object.entries(r)) if (v !== null) localStorage.setItem(k, v); }, raw);
+  await openMap();
+  for (const [name, vp] of [['vertical', portrait], ['horizontal', landscape]]) {
+    await page.setViewport(vp);
+    await sleep(700);
+    const r = await find('restart-1');
+    const card = await find('case-1');
+    const inside = r && card && r.x >= card.x && r.y >= card.y && r.x + r.w <= card.x + card.w + 0.5 && r.y + r.h <= card.y + card.h + 0.5;
+    (okBtn(r, vp) && inside && r.text === 'START OVER' ? ok : fail)(`${name}: START OVER en la tarjeta del caso 1 (${fmt(r)}, tarjeta ${fmt(card)})`);
+    await tap('restart-1');
+    const conf = await page.evaluate(() => window.__funtico.campaign.map.confirming());
+    const yes = await find('confirm-restart');
+    const no = await find('confirm-cancel');
+    (conf === 1 && okBtn(yes, vp) && okBtn(no, vp) ? ok : fail)(`${name}: pide confirmación (caso ${conf}; START OVER ${fmt(yes)}, KEEP PLAYING ${fmt(no)})`);
+    await tap('confirm-cancel');
+    const after = await page.evaluate(() => ({ conf: window.__funtico.campaign.map.confirming(), c1: window.__funtico.campaign.map.cases().find((c) => c.chapter === 1), href: location.href }));
+    (after.conf === null && after.c1?.resume && !after.href.includes('campaign.html') ? ok : fail)(`${name}: KEEP PLAYING cierra la confirmación sin tocar el intento (resume=${after.c1?.resume})`);
+  }
+  // Confirmar (en horizontal) abre el capítulo de cero
+  await tap('restart-1');
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 90_000 }), tap('confirm-restart')]);
+  await page.waitForFunction(() => window.__game?.scene.isActive('GameScene') && !window.__game.scene.isActive('PreloadScene') && !!window.__funtico?.metrics, { timeout: 90_000, polling: 250 });
+  await sleep(1000);
+  const fresh = await page.evaluate(() => {
+    const h = window.__funtico.campaign;
+    const st = window.__game.registry.get('gameState');
+    let saved = 0;
+    try { saved = JSON.parse(localStorage.getItem(h.saveKey) || 'null')?.['0']?.state?.inventory?.length ?? 0; } catch { saved = -1; }
+    return { resumed: h.resumed, chapter: h.chapter, inv: (st?.inventory ?? []).length, saved, href: location.href, metrics: window.__funtico.metrics.metrics(1) };
+  });
+  (fresh.chapter === 1 && !fresh.resumed && fresh.inv === 0 && fresh.saved === 0 ? ok : fail)(`confirmar empieza el caso 1 de cero (resumed=${fresh.resumed}, inventario ${fresh.inv}, guardado ${fresh.saved})`);
+  ((fresh.metrics.actions ?? 0) === 0 && (fresh.metrics.hints ?? 0) === 0 ? ok : fail)(`métricas a cero: ${JSON.stringify(fresh.metrics)}`);
+  (!/[?&]fresh=1/.test(fresh.href) ? ok : fail)(`la URL ya no lleva fresh=1 (${fresh.href.replace(BASE, '')})`);
   await page.close();
 }
 

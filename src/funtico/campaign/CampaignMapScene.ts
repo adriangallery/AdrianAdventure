@@ -26,6 +26,17 @@ interface Card {
   title: Phaser.GameObjects.Text;
   status: Phaser.GameObjects.Text;
   stars: StarRow;
+  /** F3.3: «START OVER» (solo con intento en curso); pide confirmación antes de descartar. */
+  restart: Button;
+}
+
+/** F3.3: confirmación de «START OVER» (capa encima del mapa que se traga los toques de debajo). */
+interface Confirm {
+  shade: Phaser.GameObjects.Rectangle;
+  panel: Phaser.GameObjects.Rectangle;
+  text: Phaser.GameObjects.Text;
+  yes: Button;
+  no: Button;
 }
 
 export class CampaignMapScene extends Phaser.Scene {
@@ -38,6 +49,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private progress: CampaignProgress = loadProgress({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, null);
   private userId: number | string | null = null;
   private ready = false;
+  private confirm!: Confirm;
+  private confirmFor: number | null = null;
 
   constructor() {
     super('CampaignMapScene');
@@ -60,6 +73,7 @@ export class CampaignMapScene extends Phaser.Scene {
         title: txt(this, CHAPTERS.find((c) => c.id === n)?.title.toUpperCase() ?? `CHAPTER ${n}`, MIN_TEXT, C.white, 'left'),
         status: txt(this, '', MIN_TEXT, C.lilacDim, 'left'),
         stars: new StarRow(this),
+        restart: new Button(this, `restart-${n}`, 'START OVER', () => this.askRestart(n), { color: C.red }),
       };
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => { if (card.state === 'open') bg.setFillStyle(C.borderN); });
@@ -74,6 +88,14 @@ export class CampaignMapScene extends Phaser.Scene {
       this.cosmetics.push({ id: u.id, btn: new Button(this, `unlock-${u.id}`, u.label, () => this.toggle(u.id)) });
     }
     this.back = new Button(this, 'back', 'BACK', () => this.scene.start('FunticoMenuScene'));
+    this.confirm = {
+      shade: this.add.rectangle(0, 0, 10, 10, C.bgN, 0.82).setOrigin(0, 0).setInteractive(),
+      panel: this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0).setStrokeStyle(2, C.borderN),
+      text: txt(this, '', MIN_TEXT, C.white, 'center').setOrigin(0.5, 0),
+      yes: new Button(this, 'confirm-restart', 'START OVER', () => this.doRestart(), { color: C.red }),
+      no: new Button(this, 'confirm-cancel', 'KEEP PLAYING', () => this.closeConfirm()),
+    };
+    this.closeConfirm();
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -90,6 +112,8 @@ export class CampaignMapScene extends Phaser.Scene {
       open: (n: number) => this.openCase(n),
       /** F3.3: abrir descartando el intento en curso (empezar de cero a propósito). */
       openFresh: (n: number) => this.openCase(n, true),
+      /** F3.3: capítulo cuya confirmación de «START OVER» está abierta (null si ninguna). */
+      confirming: () => this.confirmFor,
       toggle: (id: CosmeticId) => this.toggle(id),
     };
     void this.loadUser();
@@ -113,6 +137,36 @@ export class CampaignMapScene extends Phaser.Scene {
   private openCase(n: number, fresh = false): void {
     if (!this.ready || caseState(this.progress, n) !== 'open') return;
     go(fresh ? chapterUrl(n).replace('?', '?fresh=1&') : chapterUrl(n));
+  }
+
+  /** F3.3: «START OVER» abre la confirmación; solo «START OVER» de la confirmación descarta el intento. */
+  private askRestart(n: number): void {
+    if (!this.ready || caseState(this.progress, n) !== 'open' || !this.inProgress(n)) return;
+    this.confirmFor = n;
+    this.confirm.text.setText(`START CASE ${n} OVER?\n\nYOUR CURRENT PROGRESS IN THIS CASE WILL BE LOST.`);
+    this.setConfirmVisible(true);
+    this.layout(this.scale.width, this.scale.height);
+  }
+
+  private doRestart(): void {
+    const n = this.confirmFor;
+    this.closeConfirm();
+    if (n !== null) this.openCase(n, true);
+  }
+
+  private closeConfirm(): void {
+    this.confirmFor = null;
+    this.setConfirmVisible(false);
+  }
+
+  private setConfirmVisible(v: boolean): void {
+    const k = this.confirm;
+    k.shade.setVisible(v);
+    if (k.shade.input) k.shade.input.enabled = v;
+    k.panel.setVisible(v);
+    k.text.setVisible(v);
+    k.yes.setVisible(v);
+    k.no.setVisible(v);
   }
 
   /** F3.3: hay intento en curso (autoguardado del capítulo con partida). */
@@ -147,12 +201,17 @@ export class CampaignMapScene extends Phaser.Scene {
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);
       c.stars.setVisible(c.state !== 'soon');
+      c.restart.setVisible(this.showRestart(c));
     }
     for (const { id, btn } of this.cosmetics) {
       const def = UNLOCKS.find((u) => u.id === id)!;
       if (!isUnlocked(this.progress, id)) btn.setText(`${def.label}\nLOCKED: ${def.stars} STARS`).setEnabled(false);
       else btn.setText(`${def.label}\n${isActive(this.progress, id) ? 'ON' : 'OFF'}`).setEnabled(true);
     }
+  }
+
+  private showRestart(c: Card): boolean {
+    return this.ready && c.state === 'open' && this.inProgress(c.chapter);
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -175,6 +234,10 @@ export class CampaignMapScene extends Phaser.Scene {
     yy += c.title.height + Math.round(fs * 0.4);
     c.status.setPosition(Math.round(x + pad), Math.round(yy));
     yy += c.status.height + pad;
+    if (this.showRestart(c)) {
+      const bw = Math.min(w - 2 * pad, Math.max(MIN_TOUCH * 3, Math.round(fs * 14)));
+      yy += c.restart.place(x + pad, yy - Math.round(pad / 2), bw, MIN_TOUCH, fs) + Math.round(pad / 2);
+    }
     const h = Math.max(MIN_TOUCH, minH, Math.ceil(yy - y));
     c.bg.setPosition(Math.round(x), Math.round(y)).setSize(Math.round(w), h);
     c.bg.input?.hitArea.setTo(0, 0, Math.round(w), h);
@@ -255,6 +318,40 @@ export class CampaignMapScene extends Phaser.Scene {
       const top = ay + Math.max(0, Math.round((ah - blockH) / 2));
       this.cards.forEach((c, i) => this.placeCard(c, rx + (i % 2) * (cw + gap), top + Math.floor(i / 2) * (h + gap), cw, base, h));
     }
+    this.layoutConfirm(width, height, base);
+  }
+
+  /** F3.3: la confirmación, centrada, en vertical y en horizontal (botones uno junto a otro si caben). */
+  private layoutConfirm(width: number, height: number, fs: number): void {
+    const k = this.confirm;
+    k.shade.setPosition(0, 0).setSize(width, height);
+    k.shade.input?.hitArea.setTo(0, 0, width, height);
+    if (this.confirmFor === null) return;
+    const pad = Math.max(12, fs);
+    const pw = Math.min(width - 24, 520);
+    const px = Math.round((width - pw) / 2);
+    k.text.setFontSize(fs).setLineSpacing(Math.round(fs * 0.45)).setWordWrapWidth(pw - 2 * pad, true);
+    const side = pw - 2 * pad >= 2 * 200 + pad;
+    const bw = side ? (pw - 3 * pad) / 2 : pw - 2 * pad;
+    const measure = (y: number): number => {
+      let yy = y + pad;
+      k.text.setPosition(Math.round(px + pw / 2), Math.round(yy));
+      yy += k.text.height + pad * 1.5;
+      if (side) {
+        const hh = Math.max(k.no.place(px + pad, yy, bw, MIN_TOUCH + 4, fs), k.yes.place(px + 2 * pad + bw, yy, bw, MIN_TOUCH + 4, fs));
+        k.no.place(px + pad, yy, bw, hh, fs);
+        k.yes.place(px + 2 * pad + bw, yy, bw, hh, fs);
+        yy += hh;
+      } else {
+        yy += k.no.place(px + pad, yy, bw, MIN_TOUCH + 4, fs) + pad;
+        yy += k.yes.place(px + pad, yy, bw, MIN_TOUCH + 4, fs);
+      }
+      return Math.ceil(yy + pad - y);
+    };
+    const ph = measure(0);
+    const py = Math.max(8, Math.round((height - ph) / 2));
+    measure(py);
+    k.panel.setPosition(px, py).setSize(pw, ph);
   }
 
   uiBounds(): UiBound[] {
@@ -262,6 +359,11 @@ export class CampaignMapScene extends Phaser.Scene {
     for (const c of this.cards) {
       out.push({ id: `case-${c.chapter}`, kind: 'button', x: c.bg.x, y: c.bg.y, w: c.bg.width, h: c.bg.height, fontPx: parseFloat(String(c.head.style.fontSize)) || 0, text: `${c.head.text} ${c.status.text}` });
       out.push(textBound(`case-${c.chapter}-head`, c.head), textBound(`case-${c.chapter}-title`, c.title), textBound(`case-${c.chapter}-status`, c.status));
+      if (c.restart.bg.visible) out.push(c.restart.bound());
+    }
+    if (this.confirmFor !== null) {
+      out.push({ id: 'confirm', kind: 'area', x: this.confirm.panel.x, y: this.confirm.panel.y, w: this.confirm.panel.width, h: this.confirm.panel.height });
+      out.push(textBound('confirm-text', this.confirm.text), this.confirm.yes.bound(), this.confirm.no.bound());
     }
     for (const { btn } of this.cosmetics) out.push(btn.bound());
     out.push(this.back.bound());
