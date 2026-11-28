@@ -176,6 +176,9 @@ async function run(size) {
   await shot(p, '5-settings');
   await page.reload({ waitUntil: 'load' });
   await onLobby(p);
+  // Tras recargar, la barra llega con los datos del puente: sin esperarla, el toque en el engranaje se pierde a veces
+  await page.waitForFunction(() => window.__funtico.menu.uiBounds().some((b) => b.id === 'bar-user'), { timeout: 10000 });
+  await sleep(300);
   const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').sfx, SETTINGS_KEY);
   (kept === v1 ? ok : fail)(`[${size}] el volumen persiste tras recargar (${kept}); sin how to play la segunda vez`);
   await tap(p, menuB, 'bar-settings');
@@ -215,8 +218,12 @@ async function run(size) {
     if (mobile) await page.touchscreen.tap(sx, ss.y + ss.h / 2); else await page.mouse.click(sx, ss.y + ss.h / 2);
     await sleep(200);
     const a2 = await page.evaluate(() => window.__funtico.screen.audio());
-    const vol2 = await page.evaluate(() => window.__funtico.game.sound.volume);
-    (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 && Math.abs(vol2 - SFX_GAIN * a2.sfxVolume) < 0.001 ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}, this.sound.volume ${vol2}`);
+    // Phaser escribe el maestro con setValueAtTime: con el AudioContext parado (toque emulado sin reanudar) el getter
+    // devuelve el valor viejo hasta que el contexto corre; solo se compara cuando corre.
+    await sleep(400);
+    const { vol2, ctxState } = await page.evaluate(() => ({ vol2: window.__funtico.game.sound.volume, ctxState: window.__funtico.game.sound.context?.state }));
+    const volOk = ctxState !== 'running' || Math.abs(vol2 - SFX_GAIN * (a2?.sfxVolume ?? -1)) < 0.001;
+    (a2 && Math.abs(a2.sfxVolume - 0.5) <= 0.06 && volOk ? ok : fail)(`[${size}] SONIDO al 50 % → audio.sfxVolume ${a2?.sfxVolume}, this.sound.volume ${vol2} (contexto ${ctxState})`);
     const before = a2?.muted;
     await tap(p, screenB, 'mute');
     await sleep(200);
