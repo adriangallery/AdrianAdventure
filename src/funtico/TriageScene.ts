@@ -18,7 +18,7 @@ import { catalogId } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { EventQueue, endEvent, startEvent, tapEvent } from './triage/verifierEvents';
-import { TRIAGE_SESSION_EVENT, elapsedSince, newSessionId, serializeTriage, type TriageSave } from './triage/resume';
+import { TRIAGE_SESSION_EVENT, elapsedSince, newSessionId, serializeTriage, sessionSaver, type SessionSaver, type TriageSave } from './triage/resume';
 import { STINGER_CLIPS, TriageAudio, VOICE_START, readMuted, voiceUrl } from './triage/TriageAudio';
 import { musicFor } from './triage/triageMusic.js';
 
@@ -98,6 +98,8 @@ export class TriageScene extends Phaser.Scene {
   private sessionId = '';
   /** F3.3: la sesión guardada existe (CreateSession o Reconnect hechos); null mientras se crea. */
   private sessionReady: Promise<boolean> | null = null;
+  /** Envía los UpdateSession de uno en uno y calla tras el primer fallo (sessionSaver). */
+  private saver: SessionSaver | null = null;
   private locked = false;
   private ending = false;
   private orientation: Orientation = 'portrait';
@@ -128,6 +130,7 @@ export class TriageScene extends Phaser.Scene {
     this.model.runId = data.runId ?? null;
     this.resumeData = data.resume ?? null;
     this.sessionReady = null;
+    this.saver = null;
     this.eventLog = [];
     this.closed = false;
     this.shown = -1;
@@ -289,7 +292,10 @@ export class TriageScene extends Phaser.Scene {
     const ready = this.sessionReady;
     if (!bridge || !ready || this.closed) return;
     const json = this.stateJson();
-    void ready.then((ok) => { if (ok && !this.closed) void bridge.updateSession(json); });
+    // ya cerrada, no se manda (el SDK lanzaría «No active client session»): cuenta como hecho, no como fallo
+    this.saver ??= sessionSaver((j) => (this.closed ? Promise.resolve({ ok: true }) : bridge.updateSession(j)));
+    const saver = this.saver;
+    void ready.then((ok) => { if (ok && !this.closed) saver.save(json); });
   }
 
   /** F3.3: carrera cerrada → la sesión guardada se cierra (recargar ya no la reanuda: no se repite). */

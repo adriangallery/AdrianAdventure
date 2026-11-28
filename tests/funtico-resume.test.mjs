@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { generateRun, scoreRun } from '../src/funtico/triage/triage.js';
 import { TriageModel, replayTaps } from '../src/funtico/triage/TriageModel.ts';
-import { parseTriage, serializeTriage, elapsedSince, newSessionId } from '../src/funtico/triage/resume.ts';
+import { parseTriage, serializeTriage, elapsedSince, newSessionId, sessionSaver } from '../src/funtico/triage/resume.ts';
 import { campaignResume, metricsAhead } from '../src/funtico/campaign/resume.ts';
 
 const catalog = JSON.parse(readFileSync(new URL('../src/funtico/triage/catalog.json', import.meta.url), 'utf-8'));
@@ -88,4 +88,36 @@ test('Campaign: reanuda con partida con progreso; fresh o vacío empiezan de cer
   assert.equal(campaignResume(save, '{', false).metrics, null);
   assert.equal(metricsAhead({ actions: 3, time_s: 5 }, { actions: 2, time_s: 5 }), true);
   assert.equal(metricsAhead({ actions: 1, time_s: 5 }, { actions: 2, time_s: 5 }), false);
+});
+
+test('sessionSaver: uno en vuelo, solo el último pendiente; al primer fallo calla con un único aviso', async () => {
+  const sent = [];
+  const warns = [];
+  let fail = false;
+  const gates = [];
+  const update = (j) => { sent.push(j); return new Promise((res) => gates.push(() => res(fail ? { ok: false, error: {} } : { ok: true, value: true }))); };
+  const s = sessionSaver(update, (m) => warns.push(m));
+  s.save('a'); s.save('b'); s.save('c');
+  assert.deepEqual(sent, ['a'], 'uno a la vez');
+  gates.shift()(); await new Promise((r) => setImmediate(r));
+  assert.deepEqual(sent, ['a', 'c'], 'el intermedio se salta: solo el último');
+  fail = true;
+  s.save('d');
+  gates.shift()(); await new Promise((r) => setImmediate(r));
+  assert.equal(s.disabled, true);
+  for (const j of ['e', 'f', 'g']) s.save(j);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(sent, ['a', 'c'], 'tras el fallo (409) no se manda nada más; d quedó descartado');
+  assert.equal(warns.length, 1);
+});
+
+test('sessionSaver: ok con value false o excepción también cuentan como fallo', async () => {
+  for (const update of [async () => ({ ok: true, value: false }), async () => { throw new Error('x'); }]) {
+    const warns = [];
+    const s = sessionSaver(update, (m) => warns.push(m));
+    s.save('a'); await new Promise((r) => setImmediate(r));
+    s.save('b'); await new Promise((r) => setImmediate(r));
+    assert.equal(s.disabled, true);
+    assert.equal(warns.length, 1);
+  }
 });
