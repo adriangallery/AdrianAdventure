@@ -45,7 +45,9 @@ function assertNoSecret(text, where) {
 }
 
 // ─── Funtico simulado (usa el CryptoHelper del SDK con la clave REAL) ───
-function fakeFuntico({ fail } = {}) {
+// createShape 'real': create-session responde como el Funtico real (staging, 28-nov-2026: `{Id, SessionId}`, sin
+// Data/Hash; visto con `staging-practice-check.mjs --session`). 'full': la sesión guardada entera (la forma del SDK).
+function fakeFuntico({ fail, createShape = 'full' } = {}) {
   const calls = [];
   const state = { practice: [], levels: [], sessions: new Map() };
   const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-server-key': 'nunca-al-cliente' } });
@@ -76,7 +78,7 @@ function fakeFuntico({ fail } = {}) {
         if (await CryptoHelper.hmacSha256(body.Data, body.SessionId) !== body.Hash) return res(400, 'bad hash');
         const saved = { Id: 'db-1', SessionId: body.SessionId, SaveSessionId: body.SaveSessionId, GameType: body.GameType, ReconnectTime: 900, Data: body.Data, Hash: body.Hash };
         state.sessions.set('db-1', saved);
-        return res(200, saved);
+        return res(200, createShape === 'real' ? { Id: saved.Id, SessionId: saved.SessionId } : saved);
       }
       case 'POST /Session/update-session': {
         const s = state.sessions.get(body.Id);
@@ -346,6 +348,49 @@ test('de extremo a extremo con el SDK real: SDK (relleno) → relay → Funtico 
       assert.equal(c.headers['X-User-Key'], publicKey, 'la pública de la config, no la del cliente');
     }
     for (const r of responses) assertNoSecret(r.body, 'respuesta');
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('create → update con la forma REAL de create-session ({Id, SessionId}): el relay apunta el SessionId firmado y update va a Funtico (antes: 409)', async () => {
+  const { relay, calls, state } = mk({ createShape: 'real' });
+  const key = sessionKey(USER_ID, padKey);
+  const D0 = await CryptoHelper.encrypt('{"step":0}', key);
+  const c = await post(relay, '/Session/create-session', { SessionId: 'triage', SaveSessionId: 'triage-abc', GameType: 5, Data: D0, Hash: await CryptoHelper.hmacSha256(D0, 'triage') });
+  assert.equal(c.status, 200);
+  assert.deepEqual(JSON.parse(c.body), { Id: 'db-1', SessionId: 'triage' }, 'sin Data, la respuesta va tal cual');
+  const D1 = await CryptoHelper.encrypt('{"step":1}', key);
+  const u = await post(relay, '/Session/update-session', { Id: 'db-1', Data: D1, Hash: await CryptoHelper.hmacSha256(D1, 'triage') });
+  assert.equal(u.status, 200);
+  assert.equal(u.body, 'true');
+  assert.equal(calls.filter((x) => x.url.endsWith('/update-session')).length, 1);
+  assert.equal(await CryptoHelper.decrypt(state.sessions.get('db-1').Data, sessionKey(USER_ID, realKey)), '{"step":1}');
+  // otro jugador con el mismo Id: sigue sin poder actualizarla
+  const other = createFunticoRelay({ env: baseEnv(), fetch: async (url, init) => (String(url).endsWith('/get-full-data') ? new Response(JSON.stringify({ UserId: 7 }), { status: 200 }) : new Response('true', { status: 200 })) });
+  const o = await post(other, '/Session/update-session', { Id: 'db-1', Data: D1, Hash: await CryptoHelper.hmacSha256(D1, 'triage') }, { authorization: 'Bearer other' });
+  assert.equal(o.status, 409);
+});
+
+test('create → update con la forma REAL, con el SDK real (CreateSession_Client → UpdateSession_Client)', async () => {
+  const fx = fakeFuntico({ createShape: 'real' });
+  const relay = createFunticoRelay({ env: baseEnv(), fetch: fx.fetch });
+  const relayBase = 'https://funtico.test/save-api/funtico';
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(String(url));
+    const r = await relay({ method: init.method || 'GET', path: u.pathname.slice('/save-api/funtico'.length), search: u.search, headers: { authorization: init.headers?.Authorization }, bodyText: init.body ?? '' });
+    return new Response(r.body, { status: r.status, headers: { 'content-type': r.contentType } });
+  };
+  try {
+    const sdk = SDK.FunticoSDK.Instance;
+    await sdk.Initialize({ publicGameKey: 'zeroadventure-public-id-pending', privateGameKey: padKey, env: SDK.FunticoEnvironment.STAGING, apiBaseUrl: relayBase, userToken: 'platform-token' });
+    const saved = await sdk.CreateSession_Client('{"scene":"lobby"}', SDK.GameTypeEnum.Practice, 'triage', 'triage-xyz');
+    assert.equal(saved.Id, 'db-1');
+    assert.equal(await sdk.UpdateSession_Client('{"scene":"upstairs"}'), true);
+    assert.equal(await sdk.UpdateSession_Client('{"scene":"attic"}'), true);
+    assert.equal(await CryptoHelper.decrypt(fx.state.sessions.get('db-1').Data, sessionKey(USER_ID, realKey)), '{"scene":"attic"}');
+    sdk.CloseCurrentSession_Client();
   } finally {
     globalThis.fetch = prevFetch;
   }

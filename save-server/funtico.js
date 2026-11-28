@@ -228,8 +228,9 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
 
   /** Sesión guardada de Funtico (cifrada con la real) → la misma cifrada con el relleno, para el SDK del cliente. */
   function toClientSession(s, userId) {
-    if (!isObj(s) || typeof s.Data !== 'string' || typeof s.SessionId !== 'string') return s;
-    if (typeof s.Id === 'string') remember(sessions, s.Id, { sessionId: s.SessionId, userId });
+    if (!isObj(s) || typeof s.SessionId !== 'string') return s;
+    if (typeof s.Id === 'string' && ID_RE.test(s.Id)) remember(sessions, s.Id, { sessionId: s.SessionId, userId });
+    if (typeof s.Data !== 'string') return s;
     let plain;
     try { plain = decrypt(s.Data, sessionKey(userId, cfg.privateKey)); } catch { return { ...s, Data: '', Hash: '' }; }
     const Data = encrypt(plain, sessionKey(userId, cfg.padKey));
@@ -344,7 +345,18 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         record(routeKey, r.status);
         let text = r.text;
         if (routeKey === 'POST /Session/create-session' && r.status >= 200 && r.status < 300) {
-          try { text = JSON.stringify(toClientSession(JSON.parse(r.text), await userIdFor(auth))); } catch { /* tal cual */ }
+          // La respuesta real de Funtico es solo `{Id, SessionId}` (sin Data/Hash; staging, nov-2026): el Id → SessionId
+          // que necesita update-session se apunta con el SessionId que FIRMAMOS (el del cuerpo enviado), no con lo que
+          // venga de vuelta, y antes de mirar si trae Data.
+          let data = null;
+          try { data = JSON.parse(r.text); } catch { /* tal cual */ }
+          if (isObj(data)) {
+            const userId = await userIdFor(auth);
+            if (typeof data.Id === 'string' && ID_RE.test(data.Id)) remember(sessions, data.Id, { sessionId: body.SessionId, userId });
+            if (typeof data.Data === 'string') {
+              try { text = JSON.stringify(toClientSession({ ...data, SessionId: body.SessionId }, userId)); } catch { /* tal cual */ }
+            }
+          }
         }
         return { status: r.status, body: text, contentType: r.contentType };
       }

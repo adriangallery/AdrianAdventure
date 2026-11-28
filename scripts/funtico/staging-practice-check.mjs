@@ -11,13 +11,13 @@
 //
 // Uso (el token no se escribe en ningún sitio):
 //   FUNTICO_PLAYER_TOKEN="$(ssh macmini 'grep ^FUNTICO_PLAYER_TOKEN= ~/.secrets/funtico-staging.env | cut -d= -f2-')" \
-//     node scripts/funtico/staging-practice-check.mjs
+//     node scripts/funtico/staging-practice-check.mjs [--session]
 // Variables: BASE_URL (por defecto https://funtico-adventure.adrianzero.com), PUBLIC_KEY (la del puente; el relay la
 // sustituye por la real), DRY=1 (para después de run/start, sin enviar), TRIAGE_DIR (carpeta con triage.js, rng.js y
 // catalog.json de OTRA versión, p. ej. los del contenedor desplegado si aún no lleva los de main; por defecto los del repo).
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { encrypt, hmacSha256, practiceKey, signKey } from '../../save-server/funtico-crypto.js';
+import { encrypt, hmacSha256, practiceKey, sessionKey, signKey } from '../../save-server/funtico-crypto.js';
 
 const BASE = (process.env.BASE_URL || 'https://funtico-adventure.adrianzero.com').replace(/\/$/, '');
 const API = `${BASE}/save-api/funtico`;
@@ -78,6 +78,40 @@ const me = await call('GET User/get-full-data', 'GET', '/User/get-full-data', { 
 const user = me.json;
 if (!user || !Number.isFinite(user.UserId)) { console.log('get-full-data sin UserId: se para aquí'); process.exit(1); }
 console.log(`  jugador: «${user.Name}» (UserId ${user.UserId})`);
+
+// --session: sesión guardada como el SDK (CreateSession_Client → UpdateSession_Client → UserHasUnfinishedSession_Client)
+// y para. Enseña solo estados HTTP y la FORMA (claves y tipos) de las respuestas, nunca valores. El «cierre» del SDK
+// (CloseCurrentSession_Client) es local: no hay llamada. La sesión queda guardada en Funtico con eventId `diag`
+// (no es de Triage: `parseTriage` la ignora).
+if (process.argv.includes('--session')) {
+  const shape = (o) => (o && typeof o === 'object' && !Array.isArray(o)
+    ? `{${Object.keys(o).map((k) => `${k}:${o[k] === null ? 'null' : Array.isArray(o[k]) ? `array(${o[k].length})` : typeof o[k]}`).join(', ')}}`
+    : o === null ? 'null' : typeof o);
+  const eventId = 'diag';
+  const saveSessionId = `diag-${Date.now().toString(36)}`;
+  const skey = sessionKey(user.UserId, PAD); // la misma que el SDK con la clave de relleno
+  const mk = (state) => { const D = encrypt(JSON.stringify(state), skey); return { D, H: hmacSha256(D, eventId) }; };
+  const c0 = mk({ diag: 1, step: 0 });
+  const cr = await call('POST Session/create-session', 'POST', '/Session/create-session', { auth: jwt, body: { SessionId: eventId, SaveSessionId: saveSessionId, GameType: 5 /* Practice */, Data: c0.D, Hash: c0.H } });
+  console.log(`  create-session → ${shape(cr.json)}; SessionId ${cr.json?.SessionId === eventId ? '= eventId' : '≠ eventId'}`);
+  const id = cr.json && (typeof cr.json.Id === 'string' || typeof cr.json.Id === 'number') ? cr.json.Id : null;
+  if (id === null) console.log('  create-session sin Id utilizable: el SDK mandaría update con Id undefined');
+  const c1 = mk({ diag: 1, step: 1 });
+  const up = await call('POST Session/update-session', 'POST', '/Session/update-session', { auth: jwt, body: { Id: id, Data: c1.D, Hash: c1.H } });
+  if (up.json !== null) console.log(`  update-session → ${shape(up.json)}`);
+  const un = await call('GET Session/any-unfinished', 'GET', '/Session/any-unfinished-sessions', { auth: jwt });
+  console.log(`  any-unfinished-sessions → ${shape(un.json)}`);
+  const mine = Array.isArray(un.json?.SavedSessions) ? un.json.SavedSessions.find((s) => s && s.SaveSessionId === saveSessionId) : null;
+  for (const s of un.json?.SavedSessions ?? []) console.log(`    guardada: ${shape(s)}; SaveSessionId «${String(s?.SaveSessionId).split('-')[0]}-…»; Id ${s?.Id === id ? '= el de create' : '≠ el de create'}`);
+  console.log(`  la sesión creada ${mine ? `aparece: ${shape(mine)}; Id ${mine.Id === id ? '= el de create' : '≠ el de create'}` : 'no aparece'}`);
+  if (mine && typeof mine.Id === 'string') {
+    const up2 = await call('POST Session/update (tras any)', 'POST', '/Session/update-session', { auth: jwt, body: { Id: mine.Id, Data: c1.D, Hash: c1.H } });
+    if (up2.json !== null) console.log(`  update-session → ${shape(up2.json)}`);
+  }
+  console.log('  (cierre: CloseCurrentSession_Client es solo local)');
+  console.log(failed ? '\nalguna llamada falló' : '\ntodo 2xx');
+  process.exit(failed ? 1 : 0);
+}
 
 // HoF antes (para comparar)
 async function hof(period) {

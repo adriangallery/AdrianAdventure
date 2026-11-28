@@ -71,3 +71,47 @@ export function elapsedSince(startedWallMs: number, nowWall: number): number {
 export function newSessionId(nowWall: number, rnd: () => number = Math.random): string {
   return `triage-${nowWall.toString(36)}-${Math.floor(rnd() * 0x7fffffff).toString(36)}`;
 }
+
+/**
+ * Guardado de la sesión (UpdateSession_Client) que no llena la consola: un envío cada vez (si llegan varios estados
+ * mientras uno está en vuelo, solo se manda el último) y, al primer fallo (p. ej. el 409 del relay cuando no conoce la
+ * sesión), se deja de guardar para el resto de la carrera con UN aviso. El navegador apunta cada respuesta HTTP fallida
+ * en la consola y eso no se puede silenciar desde JS: la única forma es no repetir la petición. La carrera sigue igual;
+ * solo se pierde poder reanudarla.
+ */
+export interface SessionSaver {
+  save(json: string): void;
+  readonly disabled: boolean;
+}
+
+export function sessionSaver(
+  update: (json: string) => Promise<{ ok: boolean; value?: unknown }>,
+  warn: (msg: string) => void = (m) => console.warn(m),
+): SessionSaver {
+  let dead = false;
+  let busy = false;
+  let pending: string | null = null;
+  async function pump(): Promise<void> {
+    busy = true;
+    while (pending !== null && !dead) {
+      const json = pending;
+      pending = null;
+      let ok = false;
+      try { const r = await update(json); ok = r.ok && r.value !== false; } catch { ok = false; }
+      if (!ok) {
+        dead = true;
+        pending = null;
+        warn('[triage] no se pudo guardar la carrera en Funtico; se sigue sin poder reanudarla');
+      }
+    }
+    busy = false;
+  }
+  return {
+    save(json: string) {
+      if (dead) return;
+      pending = json;
+      if (!busy) void pump();
+    },
+    get disabled() { return dead; },
+  };
+}
