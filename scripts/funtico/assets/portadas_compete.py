@@ -91,7 +91,7 @@ def oscurecer(img, a):
     return Image.blend(img, Image.new('RGB', img.size, BG), a)
 
 
-def vineta(canvas, fuerza=(0, 50, 100, 150), lados=60):
+def vineta(canvas, fuerza=(0, 50, 100, 150), lados=0):
     """Viñeta por pasos discretos + oscurecido escalonado fuera de la zona segura."""
     m = lo()
     px = m.load()
@@ -615,33 +615,46 @@ def duotono(img, col, pasos=5, techo=1.0, contraste=2):
 
 ESCENA_TIER = {
     # progresión: camino abierto -> calle -> vestíbulo -> azotea
-    'explorer': dict(name='epilogue_outside', zoom=1.35, cx=0.0, cy=0.62),
+    # el borde del cartel «NOW HIRING» asomaba en el canto derecho: se tapa con el camino de al lado
+    'explorer': dict(name='epilogue_outside', zoom=1.35, cx=0.0, cy=0.62, parche=((2760, 520, 2862, 680), -130, 0)),
     'contender': dict(name='outside', zoom=1.0, cx=0.35),
-    'challenger': dict(name='lobby', zoom=1.0, cx=0.62, parche=((1060, 292, 1290, 392), -240, 0)),
+    'challenger': dict(name='lobby', zoom=1.0, cx=0.62, parche=((1060, 292, 1290, 392), -240, 0),
+                       # pantallas con letras verdes (canto izquierdo): se apagan
+                       pantallas=((0, 395, 165, 575, (0, 406, 147, 568)), (250, 495, 322, 645, (261, 507, 309, 635)))),
     'champion': dict(name='rooftop', zoom=1.0, cx=0.3, parche=((2500, 0, 2862, 560), -440, 0)),
 }
 RANGO = {'explorer': 0, 'contender': 1, 'challenger': 2, 'champion': 3}
 
 
 def insignia(canvas, tier, x, y):
-    """Galones de rango en píxel: 1, 2 o 3 (+ estrella en CHAMPION)."""
+    """Galón de rango en píxel sobre una placa #06060c con filete del color del tier,
+    para que se lea sobre cualquier fondo (también el cian de CONTENDER sobre el cielo):
+    CONTENDER 1 galón, CHALLENGER 2, CHAMPION 3 + estrella. Placa igual para los tres."""
     n = RANGO[tier]
     col = TIERS[tier]
-    g = Image.new('RGBA', (40, 50), (0, 0, 0, 0))
+    osc = tono(col, 0.45)
+    g = Image.new('RGBA', (34, 44), (0, 0, 0, 0))
     d = ImageDraw.Draw(g)
-    cx, cy = 20, 14
+    cx = 17
+    # placa en escudo (escalonada): contorno oscuro, filete del tier, interior negro
+    def escudo(m, fill):
+        d.polygon([(1 + m, 1 + m), (32 - m, 1 + m), (32 - m, 30 - m // 2), (cx, 42 - m),
+                   (1 + m, 30 - m // 2)], fill=fill)
+    escudo(0, BG)
+    escudo(1, col)
+    escudo(3, BG)
+    y0 = 22 - (n - 1) * 3 if tier != 'champion' else 18
     for i in range(n):
-        yy = cy + i * 7
-        for s in (-1, 1):
-            for t in range(12):
-                d.rectangle((cx + s * t - 2, yy - t // 2 - 2 + 6, cx + s * t + 2, yy - t // 2 + 2 + 6), fill=BG)
-        for s in (-1, 1):
-            for t in range(11):
-                d.rectangle((cx + s * t - 1, yy - t // 2 - 1 + 6, cx + s * t + 1, yy - t // 2 + 1 + 6), fill=col)
+        yy = y0 + i * 6
+        for t in range(10):
+            for s_ in (-1, 1):
+                # galón grueso: cara clara arriba, sombra abajo
+                d.rectangle((cx + s_ * t - 1, yy - t // 2, cx + s_ * t, yy - t // 2 + 2), fill=col)
+                d.point((cx + s_ * t, yy - t // 2 + 3), fill=osc)
     if tier == 'champion':
-        sy = cy - 9
-        star = [(0, -6), (2, -2), (6, -2), (3, 1), (4, 5), (0, 3), (-4, 5), (-3, 1), (-6, -2), (-2, -2)]
-        d.polygon([(cx + a * 1 + 0, sy + b) for a, b in star], fill=col, outline=BG)
+        sy = 8
+        star = [(0, -4), (1, -1), (4, -1), (2, 1), (3, 4), (0, 2), (-3, 4), (-2, 1), (-4, -1), (-1, -1)]
+        d.polygon([(cx + a_, sy + b_) for a_, b_ in star], fill=col)
     k = U * 2
     big = g.resize((g.width * k, g.height * k), Image.NEAREST)
     canvas.alpha_composite(big, (x - big.width // 2, y))
@@ -654,7 +667,28 @@ def fondo_tier(tier):
         # tapa un cartel con texto del arte copiando la pared de al lado
         (x0, y0, x1, y1), dx, dy = e['parche']
         img.paste(img.crop((x0 + dx, y0 + dy, x1 + dx, y1 + dy)), (x0, y0))
+    for caja in e.get('pantallas', ()):
+        apagar_pantalla(img, caja)
     return img
+
+
+def apagar_pantalla(img, caja):
+    """Borra el texto de una pantalla del arte: los píxeles verdes/cian de las letras
+    pasan al azul de fondo del propio cristal (queda la pantalla encendida, vacía)."""
+    x0, y0, x1, y1, interior = caja
+    px = img.load()
+    fondo_ = []
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, b = px[x, y][:3]
+            if b > g + 20 and b > r + 30 and g - r < 30:
+                fondo_.append((r, g, b))
+    fondo_.sort(key=sum)
+    cristal = fondo_[len(fondo_) // 2] if fondo_ else (24, 32, 72)
+    # el cristal entero de un color (sin restos de letras) y una franja de reflejo
+    ImageDraw.Draw(img).rectangle(interior, fill=cristal)
+    a, b_, c_, _ = interior
+    ImageDraw.Draw(img).rectangle((a + 6, b_ + 8, c_ - 6, b_ + 13), fill=tuple(min(255, v + 18) for v in cristal))
 
 
 def tier_fondo(tier, techo=1.0):
@@ -674,7 +708,7 @@ def room_tier(tier):
         c.alpha_composite(silueta('player/dex2d/talk_front_0.png', 6, col), (1560, 1216 - 105 * 6 - 20))
     else:
         c.alpha_composite(silueta('player/dex2d/shrug_2.png', 7, col), (1250, 1216 - 105 * 7 - 10))
-    vineta(c, fuerza=(0, 40, 90, 140), lados=50)
+    vineta(c, fuerza=(0, 40, 90, 140), lados=0)
     if tier != 'explorer':
         insignia(c, tier, 2120, 40)
     if tier == 'champion':
@@ -683,69 +717,105 @@ def room_tier(tier):
     return c
 
 
-GRUPOS = [
-    'player/dex2d/idle_0.png', 'npcs/receptionist.png', 'player/Ape-Idle-1.png',
-    'player/dex2d/talk_front_0.png', 'player/dex2d/shrug_2.png',
-]
+def tono(col, t):
+    return tuple(round(BG[i] + (col[i] - BG[i]) * t) for i in range(3))
 
 
-def figuras(c, n, col):
-    k_base = 6
+def figura(rel, k, col, flip=False, techo=1.0):
+    """Personaje del juego en la rampa del tier (4 pasos hasta el color exacto),
+    con contorno #06060c: se distingue quién es (pelo, gorra, falda) sin salir
+    de la paleta de la Room."""
+    im = sprite(rel, 1, flip)
+    a = im.split()[3].point(lambda v: 255 if v > 100 else 0)
+    g = ImageOps.autocontrast(ImageOps.grayscale(im.convert('RGB')), cutoff=2)
+    lv = [tono(col, t * techo) for t in (0.62, 0.8, 0.92, 1.0)]
+    g = g.point(lambda v: min(3, v * 4 // 256))
+    rgb = Image.new('RGB', im.size)
+    px, gp = rgb.load(), g.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            px[x, y] = lv[gp[x, y]]
+    s = rgb.convert('RGBA')
+    s.putalpha(a)
+    pad = Image.new('RGBA', (im.width + 2, im.height + 2), (0, 0, 0, 0))
+    pad.paste(s, (1, 1))
+    pad = contorno(pad)
+    return pad.resize((pad.width * k, pad.height * k), Image.NEAREST)
+
+
+def plantar(c, rel, x, pie, k, col, flip=False, techo=1.0):
+    """Apoya la figura en el suelo: sombra de contacto y pies en y=pie."""
+    s = figura(rel, k, col, flip, techo)
+    sombra(c, x, pie - k, int(s.width * 1.05), h=k * 5, a=170)
+    c.alpha_composite(s, (int(x - s.width / 2), int(pie - s.height + k)))
+
+
+# Elencos por sub-tier: personajes distintos del juego (Dex en varias poses,
+# los monos de la piscina, Penny la recepcionista). (sprite, espejo)
+DEX = 'player/dex2d/'
+ELENCO_5 = [('player/Ape-Idle-1.png', False), (DEX + 'talk_front_0.png', False),
+            ('npcs/receptionist.png', False), (DEX + 'shrug_2.png', False),
+            ('player/Ape-Walk-Left-1.png', False)]
+ELENCO_15_DELANTE = [(DEX + 'walk_r_3.png', False), ('player/Ape-Idle-1.png', False),
+                     ('npcs/receptionist.png', False), (DEX + 'idle_0.png', False),
+                     ('player/Ape-Walk-Right-1.png', True), (DEX + 'tic_glasses_2.png', False),
+                     ('npcs/receptionist_talk.png', True), (DEX + 'walk_l_3.png', False)]
+ELENCO_15_DETRAS = [('player/Ape-Idle-3.png', True), (DEX + 'shrug_2.png', False),
+                    ('player/Ape-Walk-Left-1.png', False), (DEX + 'talk_front_1.png', False),
+                    ('npcs/receptionist.png', True), ('player/Ape-Walk-Right-2.png', False),
+                    (DEX + 'pick_r_mid_2.png', False)]
+
+
+def figuras(c, n, col, suelo=1190):
+    """n=2: duelo (dos personajes distintos, de perfil, mirándose);
+    n=5: una fila de cinco; n=15: ocho delante + siete detrás en los huecos."""
     if n == 2:
-        a = silueta('player/dex2d/walk_r_1.png', 6, col)
-        b = silueta('player/dex2d/walk_l_1.png', 6, col)
-        y = H - a.height - 40
-        c.alpha_composite(a, (1431 - 120 - a.width - 140, y))
-        c.alpha_composite(b, (1431 + 120 + 140, y))
+        plantar(c, DEX + 'talk_r_0.png', 1130, suelo, 7, col)
+        plantar(c, 'player/Ape-Walk-Left-1.png', 1730, suelo, 7, col)
+        brillo(c, 1431, 640, col=col, n=5)
         return
     if n == 5:
-        xs = [-2, -1, 0, 1, 2]
-        for i, xx in enumerate(xs):
-            k = 5 if xx else 6
-            s = silueta(GRUPOS[i % len(GRUPOS)], k, col, flip=xx > 0)
-            y = H - s.height - (60 if xx else 30) + abs(xx) * 0
-            c.alpha_composite(s, (1431 + xx * 330 - s.width // 2, y))
+        for i, (rel, fl) in enumerate(ELENCO_5):
+            plantar(c, rel, 1431 + (i - 2) * 300, suelo, 6, col, flip=fl)
         return
-    # 15: tres filas de cinco, perspectiva por escala entera; las filas de
-    # detrás un paso más oscuras para que cada figura se cuente
-    filas = [(3, 560, 230, 0, 0.7), (4, 300, 290, 1, 0.85), (5, 30, 340, 2, 1.0)]
-    for k, base_y, paso, f, t in filas:
-        cf = col if t >= 1 else tuple(round(BG[i] + (col[i] - BG[i]) * t) for i in range(3))
-        for j in range(5):
-            xx = j - 2
-            s = silueta(GRUPOS[(j + f * 2) % len(GRUPOS)], k, cf, flip=(j + f) % 2 == 1)
-            off = paso // 2 if f == 1 else 0
-            if f == 1:
-                xx = j - 2.5
-            c.alpha_composite(s, (int(1431 + xx * paso - s.width // 2 + (off if f == 1 else 0)),
-                                  H - s.height - base_y))
+    paso = 238
+    for j, (rel, fl) in enumerate(ELENCO_15_DETRAS):
+        plantar(c, rel, int(1431 + (j - 3) * paso), suelo - 95, 4, col, flip=fl, techo=0.82)
+    for j, (rel, fl) in enumerate(ELENCO_15_DELANTE):
+        plantar(c, rel, int(1431 + (j - 3.5) * paso), suelo, 4, col, flip=fl)
+
+
+def fondo_triage():
+    # Sala de tratamiento encuadrada a la izquierda del monitor «IDENTITY REVEAL»
+    # (queda fuera del lienzo): sin un solo rótulo y llenando 2862x1216 entero.
+    return fondo('treatment_room', zoom=1.2, cx=0.0, cy=1.0)
 
 
 def room_sub(tier, modo, n):
     col = TIERS[tier]
-    if modo == 'triage':
-        img = fondo('treatment_room', zoom=1.0, cx=0.0)
-        # el monitor con texto («IDENTITY REVEAL») queda fuera de la zona segura: se tapa con pared
-        caja = (2400, 200, 2862, 720)
-        img.paste(oscurecer(img.crop(caja), 0.9), caja[:2])
-    else:
-        img = fondo_tier(tier)
-    c = duotono(img, col, pasos=5, techo=0.55).convert('RGBA')
+    img = fondo_triage() if modo == 'triage' else fondo_tier(tier)
+    c = duotono(img, col, pasos=5, techo=0.45).convert('RGBA')
     if modo == 'campaign':
-        # expedientes en los tonos del tier (pasos discretos), sello en el color exacto
-        tono = lambda t: tuple(round(BG[i] + (col[i] - BG[i]) * t) for i in range(3))
-        pal = dict(col=tono(0.62), d=tono(0.4), luz=tono(0.8), papel=tono(0.9), papel2=tono(0.55),
-                   col2=tono(0.5), clip=tono(0.9))
+        pal = dict(col=tono(col, 0.62), d=tono(col, 0.4), luz=tono(col, 0.8), papel=tono(col, 0.9),
+                   papel2=tono(col, 0.55), col2=tono(col, 0.5), clip=tono(col, 0.9))
     if modo == 'triage':
         reticula(c, 560, 90, 2300, 1120, col=col, largo=12)
-        ecg(c, 600, 2260, 250, col=col, picos=(0.18, 0.5, 0.82))
-    figuras(c, n, col)
+        ecg(c, 600, 2260, 200, col=col, picos=(0.18, 0.5, 0.82))
+    figuras(c, n, col, suelo=SUELO.get((tier, modo), 1190))
     if modo == 'campaign':
-        # delante, a ras de suelo
-        expedientes(c, 520, 930, n=3, sello=col, pal=pal)
-        expedientes(c, 2110, 950, n=2, sello=col, pal=pal)
-    vineta(c, fuerza=(0, 30, 70, 120), lados=40)
+        # expedientes apoyados en el suelo, a los lados del grupo
+        if n == 5:
+            expedientes(c, 470, 960, n=3, sello=col, pal=pal)
+            expedientes(c, 2140, 1000, n=2, sello=col, pal=pal)
+        else:  # el grupo de 15 ocupa la zona segura: los expedientes, a los lados
+            expedientes(c, 220, 960, n=3, sello=col, pal=pal)
+            expedientes(c, 2400, 1000, n=2, sello=col, pal=pal)
+    # sin escalón lateral (lados=0): no deja costura vertical en x=481/2381
+    vineta(c, fuerza=(0, 30, 70, 120), lados=0)
     return c
+
+
+SUELO = {}
 
 
 def rooms():
@@ -779,16 +849,16 @@ DESCRIPCION = {
     'torneo-privado-triage-4': 'Torneo PRIVADO · Triage · sala de servidores: Private Pass en una ranura del rack, ampliado; retícula.',
     'torneo-privado-campaign-4': 'Torneo PRIVADO · Campaign · piscina: Chad en su flotador enseña un Private Pass; Dex lo mira.',
     'room-tier-explorer': 'Room tier EXPLORER (#38FF00) · camino abierto hacia la clínica, sin moneda ni galones: entrada libre.',
-    'room-tier-contender': 'Room tier CONTENDER (#00C8FF) · la calle (casa de Adrian) · 1 galón.',
-    'room-tier-challenger': 'Room tier CHALLENGER (#8840E6) · el vestíbulo (dentro) · 2 galones.',
-    'room-tier-champion': 'Room tier CHAMPION (#FFB800) · la azotea (arriba del todo) · 3 galones + estrella + destellos.',
+    'room-tier-contender': 'Room tier CONTENDER (#00C8FF) · la calle (casa de Adrian) · escudo con 1 galón.',
+    'room-tier-challenger': 'Room tier CHALLENGER (#8840E6) · el vestíbulo (dentro) · escudo con 2 galones.',
+    'room-tier-champion': 'Room tier CHAMPION (#FFB800) · la azotea (arriba del todo) · escudo con 3 galones + estrella + destellos.',
 }
 for _t in TIERS:
-    for _e, _d in (('triage-1v1', 'Triage 1v1 (2 figuras enfrentadas, retícula + ECG)'),
-                   ('triage-5', 'Triage 5 jugadores (5 figuras, retícula + ECG)'),
-                   ('triage-15', 'Triage 15 jugadores (15 figuras en 3 filas, retícula + ECG)'),
-                   ('campaign-5', 'Campaign 5 jugadores (5 figuras en la escena del tier, expedientes)'),
-                   ('campaign-15', 'Campaign 15 jugadores (15 figuras en 3 filas, escena del tier, expedientes)')):
+    for _e, _d in (('triage-1v1', 'Triage 1v1: duelo, Dex y un mono de perfil frente a frente junto al sillón de la sala de tratamiento; retícula + ECG'),
+                   ('triage-5', 'Triage 5 jugadores: fila de 5 personajes distintos (monos, Dex, Penny) en la sala de tratamiento; retícula + ECG'),
+                   ('triage-15', 'Triage 15 jugadores: 8 delante + 7 detrás (monos, Dex en varias poses, Penny) en la sala de tratamiento; retícula + ECG'),
+                   ('campaign-5', 'Campaign 5 jugadores: fila de 5 personajes distintos en la escena del tier; expedientes'),
+                   ('campaign-15', 'Campaign 15 jugadores: 8 delante + 7 detrás en la escena del tier; expedientes a los lados')):
         DESCRIPCION[f'room-{_t}-{_e}'] = f'Room sub-tier {_t.upper()} (#%02X%02X%02X) · {_d}.' % TIERS[_t]
 
 
@@ -805,25 +875,34 @@ def indice(salida, nombres):
         f.write('| contacto-rooms.png | Hoja de contacto de las Rooms (no se sube) |\n')
 
 
-def hoja(salida, nombres, archivo, cols, ancho=2400):
-    tw = (ancho - (cols + 1) * 12) // cols
+def hoja(salida, nombres, archivo, cols, ancho=3000, titulo=''):
+    """Hoja de contacto (solo para revisar, no se sube). Las marcas amarillas cortas
+    arriba y abajo de cada miniatura señalan los límites de la zona segura; NO
+    están en los PNG finales."""
+    from PIL import ImageFont
+    f_lab = ImageFont.load_default(size=22)
+    f_tit = ImageFont.load_default(size=28)
+    tw = (ancho - (cols + 1) * 16) // cols
     th = round(tw * H / W)
     filas = math.ceil(len(nombres) / cols)
-    lab = 26
-    hoja_ = Image.new('RGB', (ancho, filas * (th + lab + 12) + 12), BG)
+    lab, cab = 36, 90
+    hoja_ = Image.new('RGB', (ancho, cab + filas * (th + lab + 16) + 16), BG)
     d = ImageDraw.Draw(hoja_)
+    d.text((16, 14), titulo, fill=YELLOW, font=f_tit)
+    d.text((16, 52), 'Marcas amarillas arriba/abajo = límites de la zona segura 1900x1216 '
+           '(x 481-2381). Solo en esta hoja; los PNG no las llevan.', fill=LILAC, font=f_lab)
     for i, n in enumerate(nombres):
+        if n is None:  # hueco para cuadrar las filas
+            continue
         im = Image.open(os.path.join(salida, n + '.png')).convert('RGB')
         im = im.resize((tw, th), Image.LANCZOS)
-        x = 12 + (i % cols) * (tw + 12)
-        y = 12 + (i // cols) * (th + lab + 12)
+        x = 16 + (i % cols) * (tw + 16)
+        y = cab + (i // cols) * (th + lab + 16)
         hoja_.paste(im, (x, y))
-        # guías de la zona segura
-        sx0 = x + round(SAFE_X0 * tw / W)
-        sx1 = x + round(SAFE_X1 * tw / W)
-        d.line((sx0, y, sx0, y + th - 1), fill=(90, 90, 110))
-        d.line((sx1, y, sx1, y + th - 1), fill=(90, 90, 110))
-        d.text((x + 2, y + th + 6), n + '.png', fill=WHITE)
+        for sx in (x + round(SAFE_X0 * tw / W), x + round(SAFE_X1 * tw / W)):
+            d.rectangle((sx - 1, y - 8, sx + 1, y - 1), fill=YELLOW)
+            d.rectangle((sx - 1, y + th, sx + 1, y + th + 7), fill=YELLOW)
+        d.text((x + 2, y + th + 9), n + '.png', fill=WHITE, font=f_lab)
     hoja_.save(os.path.join(salida, archivo))
 
 
@@ -850,8 +929,13 @@ def main():
     if a.solo == '*':
         nombres = list(todo)
         indice(a.salida, nombres)
-        hoja(a.salida, [n for n in nombres if n.startswith('torneo-')], 'contacto-torneos.png', 3)
-        hoja(a.salida, [n for n in nombres if n.startswith('room-')], 'contacto-rooms.png', 4)
+        hoja(a.salida, [n for n in nombres if n.startswith('torneo-')], 'contacto-torneos.png', 4,
+             titulo='Torneos Compete-2-Win (16): pagados $PLAYR y privados Private Pass')
+        rooms_ = [n for n in nombres if n.startswith('room-tier-')] + [None]
+        for t in TIERS:
+            rooms_ += [n for n in nombres if n.startswith(f'room-{t}-')]
+        hoja(a.salida, rooms_, 'contacto-rooms.png', 5,
+             titulo='Rooms: 4 tiers (fila 1) y 20 sub-tiers (una fila por tier: Triage 1v1 / 5 / 15, Campaign 5 / 15)')
         print('INDICE.md, contacto-torneos.png, contacto-rooms.png')
 
 
