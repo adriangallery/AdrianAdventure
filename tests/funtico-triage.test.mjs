@@ -61,9 +61,9 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera', () => {
   const run = generateRun('golden-f1.1', catalog);
   const sig = run.stations.map((s) => (s.kind === 'relapse' ? [s.kind, s.obj, s.correct, s.graceMs] : [s.kind, s.obj, s.bucket, s.graceMs, s.crop ?? null]));
   assert.deepEqual(sig, [
-    ['symptom', 'lobby:hs_frontdoor', 'easy', 6000, null],
+    ['symptom', 'lobby:hs_stairs_up', 'easy', 6400, null],
     ['sample', 'rooftop:hs_city_skyline', 'hard', 1500, { x: 11.35, y: 42, w: 4.34, h: 14 }],
-    ['symptom', 'rooftop:hs_weather_vane', 'medium', 3900, null],
+    ['symptom', 'rooftop:hs_roof_access_panel', 'medium', 6400, null],
     ['sample', 'outside:hs_trees', 'easy', 1500, { x: 91.6, y: 26.07, w: 8.2, h: 26.42 }],
     ['sample', 'lobby:hs_coat', 'medium', 1500, { x: 53.3, y: 47.14, w: 4.8, h: 15.47 }],
     ['symptom', 'outside:hs_chimney', 'hard', 5700, null],
@@ -71,9 +71,18 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera', () => {
     ['relapse', 'chad_fud:i1', 0, 6300],
     ['relapse', 'chad_fud:i3', 3, 6900],
   ]);
-  const vane = run.stations[2];
-  assert.equal(vane.phrase, 'Rusted solid. It needs grease. A lot of grease.');
-  assert.match(vane.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
+  // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
+  assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
+    { x: 66, y: 3, w: 14, h: 30 },
+    { x: 10.26, y: 42, w: 6.52, h: 14 },
+    { x: 56.8, y: 63, w: 19, h: 17 },
+    { x: 91.6, y: 21.91, w: 8.2, h: 34.74 },
+    { x: 53.3, y: 43.27, w: 4.8, h: 23.21 },
+    { x: 41.9, y: 0.2, w: 5.3, h: 33.9 },
+  ]);
+  const panel = run.stations[2];
+  assert.equal(panel.phrase, 'Three locks: a card reader, a keyhole, and something mechanical underneath. Adrian trusts nobody.');
+  assert.match(panel.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
 });
 
 test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos; RELAPSE barajado distinto', () => {
