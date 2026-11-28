@@ -1,7 +1,7 @@
 // F5.1b: extractor de cadenas de la aventura, gancho neutro `localize` y traductor del build Funtico.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -111,7 +111,8 @@ test('traductor funtico: encuentra, cae al inglés, conserva variables, pseudo-i
   const trEs = C.makeAdventureLocalizer(es);
   assert.equal(trEs('Look at'), 'Mirar');
   assert.equal(trEs('A rusty mailbox. Something\'s still wedged at the bottom, under the bills.'), 'Un buzón oxidado. Aún queda algo encajado en el fondo, debajo de las facturas.');
-  assert.equal(trEs('I look at it. It looks back. Neither of us learns anything.'), 'I look at it. It looks back. Neither of us learns anything.');
+  assert.notEqual(trEs('I look at it. It looks back. Neither of us learns anything.'), '');
+  assert.equal(trEs('Line that is not in the catalogue.'), 'Line that is not in the catalogue.');
 });
 
 test('catálogos es/ja: sin claves huérfanas, sin vacíos, mismos marcadores que el inglés', () => {
@@ -124,4 +125,32 @@ test('catálogos es/ja: sin claves huérfanas, sin vacíos, mismos marcadores qu
     }
   }
   assert.ok(Object.keys(read('src/funtico/i18n/adventure/es.json').strings).length >= 20, 'muestra es');
+});
+
+// F5.1c: puerta por idioma. Todo `<lang>.json` de la aventura que no sea muestra (`"sample": true`) ni esté vacío
+// tiene que estar COMPLETO: las mismas claves que en.json, ningún valor vacío y los mismos marcadores que el inglés.
+test('catálogos completos: mismas claves que en.json, sin vacíos, mismos marcadores', () => {
+  const dir = path.join(ROOT, 'src/funtico/i18n/adventure');
+  const langs = readdirSync(dir).filter((f) => /^[a-z]{2}(-[A-Za-z]+)?\.json$/.test(f) && f !== 'en.json').map((f) => f.slice(0, -5));
+  assert.ok(langs.includes('es') && langs.includes('ja'), `idiomas: ${langs}`);
+  const enKeys = Object.keys(EN).sort();
+  let checked = 0;
+  for (const lang of langs) {
+    const raw = readFileSync(path.join(dir, `${lang}.json`), 'utf8').trim();
+    if (!raw) continue;
+    const cat = JSON.parse(raw);
+    const tr = cat.strings ?? {};
+    if (cat.sample === true || Object.keys(tr).length === 0) continue;
+    checked++;
+    const keys = Object.keys(tr).sort();
+    const missing = enKeys.filter((k) => !Object.hasOwn(tr, k));
+    const extra = keys.filter((k) => !Object.hasOwn(EN, k));
+    assert.deepEqual(missing, [], `${lang}: faltan ${missing.length} claves`);
+    assert.deepEqual(extra, [], `${lang}: sobran ${extra.length} claves`);
+    for (const k of enKeys) {
+      assert.ok(typeof tr[k] === 'string' && tr[k].trim() !== '', `${lang}: ${k} vacía`);
+      assert.deepEqual(X.markersOf(tr[k]), X.markersOf(EN[k]), `${lang}: marcadores de ${k}`);
+    }
+  }
+  assert.ok(checked >= 1, 'al menos es.json tiene que estar completo');
 });
