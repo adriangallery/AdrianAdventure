@@ -322,7 +322,7 @@ async function campaignResult(lang, size) {
 // en español. En en/ja (sin muestra) todo sigue en inglés.
 const ADV_EN = "A rusty mailbox. Something's still wedged at the bottom, under the bills.";
 const ADV_ES = 'Un buzón oxidado. Aún queda algo encajado en el fondo, debajo de las facturas.';
-const ADV_MISS = 'I look at it. It looks back. Neither of us learns anything.';
+const ADV_MISS = 'Zzz. This line is not in the catalogue (e2e 4711).';
 async function adventureText(lang, size) {
   if (size !== SIZES[0]) return; // una vez por idioma basta
   const { ctx, page } = await newPage(lang, size);
@@ -335,7 +335,7 @@ async function adventureText(lang, size) {
     void box.say(t);
     return { shown: box.fullMessage, qa: box.sourceMessage };
   }, text);
-  const want = lang === 'es' ? ADV_ES : ADV_EN;
+  const want = lang === 'es' ? ADV_ES : expectedOf(lang, ADV_EN); // es: literal fijo; ja: lo que diga el catálogo
   const a = await said(ADV_EN);
   if (a.shown === want && a.qa === ADV_EN) ok(`[${lang}] aventura: bocadillo «${a.shown.slice(0, 40)}…», QA en inglés`);
   else fail(`[${lang}] aventura: bocadillo ${JSON.stringify(a)} (esperaba «${want}»)`);
@@ -348,8 +348,8 @@ async function adventureText(lang, size) {
     walk(window.__game.scene.getScene('UIScene').children.list);
     return out;
   });
-  const wantVerb = lang === 'es' ? 'Mirar' : 'Look';
-  if (verbs.some((t) => t === wantVerb || t === `${wantVerb} at`)) ok(`[${lang}] aventura: verbo «${wantVerb}» en el panel`);
+  const wantVerb = lang === 'es' ? 'Mirar' : expectedOf(lang, 'Look');
+  if (verbs.some((t) => t === wantVerb || t === `${wantVerb} at` || t === expectedOf(lang, 'Look at'))) ok(`[${lang}] aventura: verbo «${wantVerb}» en el panel`);
   else fail(`[${lang}] aventura: no encuentro el verbo «${wantVerb}» (${verbs.slice(0, 12).join(' | ')})`);
   await ctx.close();
 }
