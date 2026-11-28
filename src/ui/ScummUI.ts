@@ -18,6 +18,8 @@ export const SCUMM_PANEL_MIN_HEIGHT: number = LAYOUT.PANEL_MIN_HEIGHT;
 const COLLAPSED_HEIGHT = 44;
 /** A5.2: alto mínimo del panel en móvil vertical: línea de acción + 3 filas de verbos de 44 px (zona táctil). */
 const PORTRAIT_PANEL_MIN = 164;
+/** P1: etiquetas cortas del panel vertical con verbos grandes (la frase de acción sigue con VERB_LABELS). */
+const SHORT_VERB_LABELS: Partial<Record<Verb, string>> = { [Verb.PICK]: 'Take', [Verb.LOOK]: 'Look', [Verb.TALK]: 'Talk' };
 
 /**
  * Thimbleweed Park-style SCUMM bottom panel.
@@ -66,7 +68,9 @@ export class ScummUI {
    * panel grande debajo con verbos a todo el ancho e inventario de dos filas, sin plegar.
    */
   private stacked = false;
-  private stackedInv: { slot: number; cols: number; gap: number } | null = null;
+  /** `strip` (P1, perfil con `portraitBigVerbs`): una sola fila que se desplaza de casilla en casilla con ◀ ▶. */
+  private stackedInv: { slot: number; cols: number; gap: number; strip?: boolean } | null = null;
+  private stripArrows: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text } | null = null;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -99,6 +103,7 @@ export class ScummUI {
     this.verbTexts.clear();
     this.keyHints.clear();
     this.handleBar = null;
+    this.stripArrows = null;
 
     const { width, height } = this.scene.scale;
     const prevPanelHeight = this.panelHeight;
@@ -176,6 +181,10 @@ export class ScummUI {
    */
   private buildStackedContent(width: number, actionFontSize: number): void {
     const profile = getLayoutProfile();
+    if (profile.portraitBigVerbs) {
+      this.buildBigVerbsContent(width, actionFontSize, profile.portraitBigVerbs);
+      return;
+    }
     const minTouch = Math.max(MIN_TOUCH_PX, profile.portraitMinTouchPx);
     const fontPx = Math.max(profile.portraitMinFontPx, Math.min(18, Math.floor(width * 0.038)));
     const padX = 8;
@@ -248,6 +257,94 @@ export class ScummUI {
     this.stackedInv = { slot, cols: invCols, gap };
     this.invStartX = padX;
     this.invContainer = this.scene.add.container(padX, invY);
+    this.container.add(this.invContainer);
+    this.renderInventory();
+  }
+
+  /**
+   * P1: vertical apilado con verbos grandes. Verbos 3×3 a todo el ancho con etiqueta corta y letra de 20–24 px (lo más
+   * grande que quepa con la palabra más larga dentro de su celda); debajo, el inventario en UNA fila de casillas
+   * cuadradas con ◀ ▶ a los lados (cada toque corre una casilla). Mismas fuentes, colores y marcos que el panel F3.2b.
+   */
+  private buildBigVerbsContent(width: number, actionFontSize: number, big: { minFontPx: number; maxFontPx: number }): void {
+    const profile = getLayoutProfile();
+    const minTouch = Math.max(MIN_TOUCH_PX, profile.portraitMinTouchPx);
+    const padX = 8;
+    const gap = 6;
+    const cellPad = 3;
+    const verbStartY = 6 + actionFontSize * 2 + 4 + 10; // dos líneas de frase
+    const bottomPad = 10;
+    const avail = this.fullPanelHeight - verbStartY - bottomPad;
+    // Inventario: casillas de 48–64 px; los verbos se llevan el resto (filas de 44–72 px)
+    const arrowW = minTouch;
+    const stripW = width - padX * 2 - (arrowW + gap) * 2;
+    const slotTarget = Math.max(minTouch + 4, Math.min(64, Math.floor((avail - gap * 2) * 0.24)));
+    const invCols = Math.max(1, Math.floor((stripW + gap) / (slotTarget + gap)));
+    const slot = Math.max(minTouch, Math.min(72, Math.floor((stripW + gap) / invCols) - gap, slotTarget + 8));
+    const rowH = Math.max(minTouch, Math.min(72, Math.floor((avail - slot - gap * 2) / 3)));
+    const colW = Math.floor((width - padX * 2) / LAYOUT.VERB_COLS);
+    const labelOf = (v: Verb) => SHORT_VERB_LABELS[v] ?? VERB_LABELS[v];
+    const longest = Math.max(...PANEL_VERBS.map((v) => labelOf(v).length));
+    // Press Start 2P: cada letra mide lo mismo que el cuerpo
+    const fit = Math.floor((colW - cellPad * 2 - 10) / longest);
+    const fontPx = Math.max(profile.portraitMinFontPx, Math.min(big.maxFontPx, Math.max(big.minFontPx, fit), Math.floor((rowH - 12) * 0.6)));
+
+    PANEL_VERBS.forEach((verb, i) => {
+      const col = i % LAYOUT.VERB_COLS;
+      const row = Math.floor(i / LAYOUT.VERB_COLS);
+      const cellX = padX + col * colW;
+      const cellY = verbStartY + row * rowH;
+      const isActive = verb === this.selectedVerb;
+      this.container.add(
+        this.scene.add.rectangle(cellX + colW / 2, cellY + rowH / 2, colW - cellPad * 2, rowH - cellPad * 2, TWP.INV_SLOT_BG, 0.9)
+          .setStrokeStyle(1, TWP.INV_SLOT_BORDER, 0.8),
+      );
+      const text = this.scene.add.text(cellX + colW / 2, cellY + rowH / 2, labelOf(verb), {
+        fontFamily: FONT.FAMILY,
+        fontSize: `${fontPx}px`,
+        color: isActive ? TWP.VERB_ACTIVE : TWP.VERB_NORMAL,
+      }).setPadding(2, 3).setOrigin(0.5);
+      const left = text.width / 2 - colW / 2;
+      const top = text.height / 2 - rowH / 2;
+      text.setInteractive({
+        hitArea: new Phaser.Geom.Rectangle(left, top, colW, rowH),
+        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+        useHandCursor: true,
+      });
+      text.on('pointerover', () => { if (verb !== this.selectedVerb) text.setColor(TWP.VERB_HOVER); });
+      text.on('pointerout', () => { if (verb !== this.selectedVerb) text.setColor(TWP.VERB_NORMAL); });
+      text.on('pointerdown', () => this.selectVerb(verb));
+      this.verbTexts.set(verb, text);
+      this.container.add(text);
+    });
+
+    // La tira: centrada entre las dos flechas
+    const invY = verbStartY + rowH * 3 + gap * 2;
+    const usedW = invCols * slot + (invCols - 1) * gap;
+    const invX = padX + arrowW + gap + Math.floor((stripW - usedW) / 2);
+    const arrowFont = Math.max(profile.portraitMinFontPx, 18);
+    const mkArrow = (label: string, x: number, onTap: () => void): Phaser.GameObjects.Text => {
+      const t = this.scene.add.text(x + arrowW / 2, invY + slot / 2, label, {
+        fontFamily: FONT.FAMILY, fontSize: `${arrowFont}px`, color: TWP.INV_ARROW,
+      }).setOrigin(0.5);
+      t.setInteractive({
+        hitArea: new Phaser.Geom.Rectangle(t.width / 2 - arrowW / 2, t.height / 2 - slot / 2, arrowW, slot),
+        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+        useHandCursor: true,
+      });
+      t.on('pointerover', () => t.setColor(TWP.INV_ARROW_HOVER));
+      t.on('pointerout', () => t.setColor(TWP.INV_ARROW));
+      t.on('pointerdown', onTap);
+      this.container.add(t);
+      return t;
+    };
+    const arrowL = mkArrow('\u25C0', padX, () => { if (this.invScrollOffset > 0) { this.invScrollOffset--; this.renderInventory(); } });
+    const arrowR = mkArrow('\u25B6', width - padX - arrowW, () => { this.invScrollOffset++; this.renderInventory(); });
+    this.stripArrows = { left: arrowL, right: arrowR };
+
+    this.stackedInv = { slot, cols: invCols, gap, strip: true };
+    this.invStartX = invX;
+    this.invContainer = this.scene.add.container(invX, invY);
     this.container.add(this.invContainer);
     this.renderInventory();
   }
@@ -1012,9 +1109,17 @@ export class ScummUI {
     if (!this.stackedInv && room < slotSize * 2 + gap) slotSize = Math.max(40, Math.floor((room - gap) / 2));
     const cols = this.stackedInv ? this.stackedInv.cols
       : Math.max(1, Math.min(Math.max(2, Math.floor(availableW / (slotSize + gap))), Math.floor((room + gap) / (slotSize + gap))));
-    const rows = 2; // TWP always uses 2 rows
+    // P1: la tira del vertical con verbos grandes es de una fila y corre de casilla en casilla
+    const strip = !!this.stackedInv?.strip;
+    const rows = strip ? 1 : 2; // TWP always uses 2 rows
     const maxVisible = cols * rows;
-    const visible = items.slice(this.invScrollOffset * cols, this.invScrollOffset * cols + maxVisible);
+    if (strip) this.invScrollOffset = Math.max(0, Math.min(this.invScrollOffset, items.length - maxVisible));
+    const first = strip ? this.invScrollOffset : this.invScrollOffset * cols;
+    const visible = items.slice(first, first + maxVisible);
+    if (strip && this.stripArrows) {
+      this.stripArrows.left.setAlpha(first > 0 ? 1 : 0.35);
+      this.stripArrows.right.setAlpha(first + maxVisible < items.length ? 1 : 0.35);
+    }
 
     // F3.2b: en vertical apilado se ven las casillas vacías (marco tenue), para que el inventario no sea un hueco negro
     if (this.stackedInv) {

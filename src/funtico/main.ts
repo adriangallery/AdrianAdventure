@@ -14,6 +14,7 @@ import { TriageResultScene } from './TriageResultScene';
 import { TriageStartScene } from './TriageStartScene';
 import { CampaignMapScene } from './campaign/CampaignMapScene';
 import { FONT, REG } from './ui';
+import { installAudioUnlock } from './audioUnlock';
 
 function start(): void {
   const game = new Phaser.Game({
@@ -38,7 +39,9 @@ function start(): void {
   void bridge.init();
   // Para el smoke y las pruebas de F1: sabe que es el build Funtico y que web3 está apagado. F1.2 añade `menu`,
   // `triage` y `result` (los registra cada escena mientras está activa).
-  Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode });
+  // P1: el primer gesto reanuda el contexto de audio (iOS) por si la escena no lo hace
+  const audio = installAudioUnlock(game);
+  Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio });
 }
 
 // La fuente se carga antes de pintar el texto (si no llega en 3 s, arranca con la de reserva)

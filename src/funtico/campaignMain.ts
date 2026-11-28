@@ -29,6 +29,7 @@ import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/C
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
 import { campaignHook, chapterParam, go, mapUrl } from './campaign/context';
+import { installAudioUnlock } from './audioUnlock';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;
@@ -66,6 +67,8 @@ async function start(): Promise<void> {
   game.registry.set(REG.bridge, bridge);
   game.registry.set(CAMPAIGN_CTX, ctx);
   (window as unknown as { __game?: Phaser.Game }).__game = game;
+  // P1: sin MenuScene nadie desbloqueaba el audio en móvil; el primer gesto lo hace (respetando el silencio guardado)
+  const audioState = installAudioUnlock(game);
   game.events.once('ready', () => game.scale.refresh());
   if (new URLSearchParams(location.search).get('qa') === '1') {
     void import('@/qa/QaApi').then(({ installQa }) => installQa(game));
@@ -80,7 +83,7 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveMetrics(); });
 
   const hook = campaignHook();
-  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, state: 'playing' });
+  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, state: 'playing', audio: audioState });
 
   // Los ganchos: el recolector y, además, el cierre del capítulo que se juega
   const showResult = () => waitIdle(game).then(() => {
