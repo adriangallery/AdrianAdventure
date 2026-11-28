@@ -24,6 +24,12 @@ export interface LayoutProfile {
    * La frase de acción sigue diciendo el verbo completo («Look at lamp»). Solo cuenta en vertical apilado.
    */
   portraitBigVerbs: { minFontPx: number; maxFontPx: number } | null;
+  /**
+   * F3.2c — vertical apilado: el bocadillo sobre la cabeza usa todo el ancho visible de la escena menos este margen (px
+   * CSS por lado), encima de la cabeza o, si no cabe, debajo de los pies; nunca a un lado ni con el wrap estrecho de
+   * A7.2. `null` = la colocación de siempre. Solo cuenta en vertical apilado.
+   */
+  portraitSpeechMarginPx: number | null;
 }
 
 export const CLASSIC_LAYOUT: Readonly<LayoutProfile> = Object.freeze({
@@ -31,6 +37,7 @@ export const CLASSIC_LAYOUT: Readonly<LayoutProfile> = Object.freeze({
   portraitMinFontPx: 11,
   portraitMinTouchPx: 44,
   portraitBigVerbs: null,
+  portraitSpeechMarginPx: null,
 });
 
 /** Perfil para móviles que se juegan en vertical y en horizontal, con giro en caliente. */
@@ -41,6 +48,8 @@ export const STACKED_PORTRAIT_LAYOUT: Readonly<LayoutProfile> = Object.freeze({
   portraitMinTouchPx: 44,
   // P1: verbos de 20–24 px a todo el ancho y el inventario en su propia fila (tira con flechas ◀ ▶)
   portraitBigVerbs: { minFontPx: 20, maxFontPx: 24 },
+  // F3.2c: el bocadillo a casi todo el ancho (antes salía en columnas de 1–3 palabras a un lado de Dex)
+  portraitSpeechMarginPx: 12,
 });
 
 let current: Readonly<LayoutProfile> = CLASSIC_LAYOUT;
@@ -52,6 +61,14 @@ export function setLayoutProfile(profile: Partial<LayoutProfile> | null | undefi
 
 export function getLayoutProfile(): Readonly<LayoutProfile> {
   return current;
+}
+
+/**
+ * F3.2c: margen del bocadillo ancho en vertical apilado, o null si no aplica (clásico, horizontal o perfil sin el campo:
+ * entonces manda la colocación de siempre).
+ */
+export function wideSpeechMargin(width: number, height: number, profile: Readonly<LayoutProfile> = current): number | null {
+  return profile.portraitSpeechMarginPx !== null && isStackedPortrait(width, height, profile) ? profile.portraitSpeechMarginPx : null;
 }
 
 /** ¿Va el layout vertical apilado con esta ventana? Solo con un perfil que lo pida y la ventana más alta que ancha. */

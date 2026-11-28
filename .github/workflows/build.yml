@@ -685,3 +685,23 @@ jobs:
           name: funtico-campaign-audio
           if-no-files-found: ignore
           path: campaign-audio-e2e/
+
+      # F3.2c: GIF de la Campaign (mapa → expediente → andar, bocadillo, coger, inventario; en vertical, un giro y
+      # vuelta). Para Adrián, como el de Triage. No es puerta: si falla, avisa.
+      - name: GIF de la Campaign (vertical y horizontal)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          bash scripts/funtico/campaign-gif.sh
+          mkdir -p funtico-campaign-gif && cp campaign-gif-work/campaign-*.gif funtico-campaign-gif/
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-gif-work
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-campaign-gif
+          path: funtico-campaign-gif/
+          if-no-files-found: ignore

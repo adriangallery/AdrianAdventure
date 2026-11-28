@@ -18,7 +18,9 @@
 //   npx vite build --mode funtico && cp -r assets dist-funtico/
 //   npx vite preview --mode funtico --outDir dist-funtico --host 127.0.0.1 --port 4175 --strictPort &
 //   BASE_URL=http://127.0.0.1:4175 node scripts/funtico/campaign-layout-e2e.mjs
-// Variables: OUT (por defecto campaign-layout-e2e/), ONLY=portrait,landscape,desktop (fases a correr).
+// Variables: OUT (por defecto campaign-layout-e2e/), ONLY=portrait,theme,landscape,desktop (fases a correr).
+// F3.2c: en vertical, una frase larga sale a ≥ 60 % del ancho y dentro de la escena (toques reales); fase `theme`: el
+// desbloqueo de 5★ pinta el móvil de Dex (borde amarillo) y sin él, el de siempre.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from '../lib/browser.mjs';
@@ -27,7 +29,7 @@ import { callQa } from './lib/campaign-route.mjs';
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:4175').replace(/\/+$/, '');
 const OUT = process.env.OUT || 'campaign-layout-e2e';
-const ONLY = new Set((process.env.ONLY || 'portrait,landscape,desktop').split(',').map((s) => s.trim()));
+const ONLY = new Set((process.env.ONLY || 'portrait,theme,landscape,desktop').split(',').map((s) => s.trim()));
 const IGNORE = [/AudioContext/i, /autoplay/i, /WalletConnect/i, /ethereum/i, /favicon/i, /Failed to load resource/i];
 const MIN_TOUCH = 44;
 const MIN_FONT = 14;
@@ -297,6 +299,38 @@ const verbScreen = (page, verb) => page.evaluate((verb) => {
   return { x: b.centerX, y: b.centerY };
 }, verb);
 
+/** F3.2c: color del borde del móvil de Dex abierto (HTML), o null si no está. */
+const phoneBorder = (page) => page.evaluate(() => { const el = document.getElementById('journal-phone'); return el ? getComputedStyle(el).borderTopColor : null; });
+
+/** F3.2c: el tema del móvil (desbloqueo de 5 estrellas) cambia el móvil de Dex; sin él, el de siempre. */
+async function phoneTheme(browser) {
+  const size = '390x844';
+  const { page, ctx } = await newPage(browser, size);
+  await callQa(page, route.steps[0]);
+  await page.evaluate(() => window.__qa.openJournal('goals'));
+  await sleep(400);
+  const plain = await phoneBorder(page);
+  want(plain === 'rgb(80, 72, 120)' && (await page.evaluate(() => window.__funtico.campaign.phoneTheme)) === false, `[${size}] sin el tema: el móvil de siempre (borde ${plain})`);
+  await page.evaluate(() => window.__qa.closeJournal());
+  // 6 estrellas (3 + 3) y el tema encendido, como lo deja el mapa; abrir el expediente otra vez
+  await page.evaluate(() => {
+    const id = String(window.__funtico.campaign.userId ?? 'anon').replace(/[^A-Za-z0-9-]/g, '_') || 'anon';
+    localStorage.setItem(`adrian_adventure_funtico_campaign_${id}_progress`, JSON.stringify({ v: 1, cases: { 1: { stars: 3, bestTimeS: 120, completions: 1 }, 2: { stars: 3, bestTimeS: 400, completions: 1 } }, active: { phone_theme: true } }));
+  });
+  await page.goto(PAGE(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await waitQa(page);
+  await callQa(page, route.steps[0]);
+  await page.evaluate(() => window.__qa.openJournal('goals'));
+  await sleep(400);
+  const themed = await phoneBorder(page);
+  const on = await page.evaluate(() => window.__funtico.campaign.phoneTheme === true && document.documentElement.classList.contains('funtico-phone-theme'));
+  report.phoneTheme = { plain, themed, on };
+  want(on && themed === 'rgb(248, 232, 72)', `[${size}] con el tema de 5★: móvil con la carcasa funtico (borde ${themed})`);
+  await shot(page, size, 'movil-tema');
+  await page.evaluate(() => window.__qa.closeJournal());
+  await ctx.close();
+}
+
 async function realTaps(page, size) {
   // hs_fence no: su borde está pegado a tr_mountain (x 0-3 %), que cambia de escena
   const targets = ['hs_mailbox', 'hs_trees', 'hs_bushes'];
@@ -327,6 +361,17 @@ async function realTaps(page, size) {
     const after = (await page.evaluate(() => window.__qa.state())).actions;
     report.realTaps.push({ size, id, startedOff, at: { x: Math.round(s.x), y: Math.round(s.y) }, actions: [before, after] });
     want(after > before, `[${size}] toque real LOOK sobre «${id}» en (${Math.round(s.x)},${Math.round(s.y)}): la acción se ejecuta`);
+    // F3.2c: en vertical una frase larga usa casi todo el ancho visible (antes: columna de 1–3 palabras a un lado)
+    if (size === '390x844') {
+      const sp = await page.waitForFunction(() => { const q = window.__qa.state().speech; return q && q.w > 0 ? { ...q, W: window.__game.scale.width, H: window.__game.scale.height, panelH: window.__game.registry.get('scummPanelHeight') ?? 0 } : null; }, { timeout: 5000, polling: 100 })
+        .then((h) => h.jsonValue()).catch(() => null);
+      if (sp && String(sp.text ?? '').length >= 60) {
+        const left = sp.x - sp.w / 2;
+        report.speechWidth = [...(report.speechWidth ?? []), { id, text: String(sp.text).slice(0, 60), x: Math.round(left), y: Math.round(sp.y), w: Math.round(sp.w), h: Math.round(sp.h), W: sp.W }];
+        want(sp.w >= 0.6 * sp.W, `[${size}] bocadillo de «${id}» (frase larga): ancho ${Math.round(sp.w)} px ≥ 60 % de ${sp.W}`);
+        want(left >= -0.5 && left + sp.w <= sp.W + 0.5 && sp.y >= -0.5 && sp.y + sp.h <= sp.H - sp.panelH + 2, `[${size}] bocadillo de «${id}» dentro de la escena (${Math.round(left)},${Math.round(sp.y)} ${Math.round(sp.w)}x${Math.round(sp.h)})`);
+      }
+    }
     await page.evaluate(() => window.__qa.dismissAll());
   }
 }
@@ -436,6 +481,7 @@ try {
     report.fps = { renderer: 'canvas', size: '390x844', cpuThrottle: 4, ...raf, gate: 50 };
     want(raf.median >= 50, `fps medianos con CPU x4 en 390x844 (canvas): ${raf.median} (${raf.frames} fotogramas en 4,5 s, máx ${raf.max} ms)`);
     await realTaps(page, '390x844');
+    want((report.speechWidth ?? []).length > 0, `[390x844] se midió al menos un bocadillo con frase larga (${(report.speechWidth ?? []).length})`);
     // Móvil/diario también en vertical (en la ruta el paso del diario cae en horizontal tras el giro)
     try {
       await page.evaluate(() => window.__qa.openJournal('goals'));
@@ -476,6 +522,10 @@ try {
     await waitQa(page);
     report.passes.portrait = await playChapter(page, '390x844', { rotations: true });
     await ctx.close();
+  }
+  if (ONLY.has('theme')) {
+    console.log('— Tema del móvil (5★) —');
+    await phoneTheme(browser);
   }
   if (ONLY.has('landscape')) {
     console.log('— Horizontal 844x390 —');

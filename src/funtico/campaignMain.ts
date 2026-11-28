@@ -30,6 +30,7 @@ import { CampaignResultScene, type ResultData } from './campaign/CampaignResultS
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
 import { campaignHook, chapterParam, go, mapUrl } from './campaign/context';
 import { installAudioUnlock } from './audioUnlock';
+import { applyPhoneTheme } from './campaign/phoneTheme';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;
@@ -60,6 +61,8 @@ async function start(): Promise<void> {
   void bridge.startCampaignLevel(`chapter_${chapter}`);
 
   const ctx: CampaignCtx = { chapter, userId, costume: isActive(progress, 'ape_costume'), phoneTheme: isActive(progress, 'phone_theme') };
+  // F3.2c: el desbloqueo de 5 estrellas pinta el móvil de Dex con los colores funtico (hoja de estilo propia)
+  const phoneTheme = applyPhoneTheme(document, ctx.phoneTheme);
   const game = new Phaser.Game({
     ...GAME_CONFIG,
     scene: [BootScene, CampaignEntryScene, PreloadScene, GameScene, UIScene, CampaignResultScene],
@@ -83,7 +86,7 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveMetrics(); });
 
   const hook = campaignHook();
-  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, state: 'playing', audio: audioState });
+  Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, state: 'playing', audio: audioState, phoneTheme });
 
   // Los ganchos: el recolector y, además, el cierre del capítulo que se juega
   const showResult = () => waitIdle(game).then(() => {

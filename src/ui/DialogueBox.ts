@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { charDelayMs } from '@/systems/Settings';
-import { getLayoutProfile, mobileMinFontPx } from '@/platform/LayoutProfile';
+import { getLayoutProfile, mobileMinFontPx, wideSpeechMargin } from '@/platform/LayoutProfile';
 import { TWP, FONT, SPEECH_COLORS } from '@/config/theme';
 import type { SceneData } from '@/types/scene.types';
 import {
-  fitSpeechBlock, fullSpeechWrap, isAnchorOnScreen, placeCaption, speechArea, placeSpeech, speakerKind, speechColor, speechFontSize, speechStroke, speechWrapWidth, TOP_UI_INSET,
+  fitSpeechBlock, fullSpeechWrap, isAnchorOnScreen, placeCaption, placeWideSpeech, speechArea, placeSpeech, speakerKind, speechColor, speechFontSize, speechStroke, speechWrapWidth, TOP_UI_INSET,
   type CaptionRect, type HeadAnchor, type SpeakerKind, type SpeechMode,
 } from './speechLayout';
 
@@ -232,7 +232,9 @@ export class DialogueBox {
 
     // Fuera de pantalla o sin cabeza: arriba-centro (con su ancho de wrap); se vuelve a medir solo si cambia
     const anchor = isAnchorOnScreen(head, vp) ? head : null;
-    const base = speechWrapWidth(vp, anchor ? 'head' : 'top');
+    // F3.2c: con el perfil apilado en vertical, sobre la cabeza a todo el ancho visible (con el clásico, null: lo de siempre)
+    const wideM = wideSpeechMargin(vp.width, vp.height);
+    const base = wideM !== null && anchor ? fullSpeechWrap(vp, wideM) : speechWrapWidth(vp, anchor ? 'head' : 'top');
     const wrap = cur.wide > 0 ? cur.wide : anchor && cur.narrow > 0 ? Math.min(base, cur.narrow) : base;
     if (cur.wrap !== wrap) this.measure(wrap);
     // A2.10: en cinemática el panel está oculto bajo la franja inferior, que es la banda de subtítulos
@@ -243,10 +245,15 @@ export class DialogueBox {
     const nameH = this.speakerText.text ? this.speakerText.height + 4 : 0;
     const place = () => placeSpeech({ head: anchor, vp, textW: cur.w, textH: cur.h, bottomInset: panelH, band, topInset, nameH });
     let p = place();
-    if (p.wantWrap && anchor && p.wantWrap < cur.wrap) {
+    if (wideM === null && p.wantWrap && anchor && p.wantWrap < cur.wrap) {
       cur.narrow = p.wantWrap;
       this.measure(p.wantWrap);
       p = place();
+    }
+    if (wideM !== null && anchor && p.mode === 'head') {
+      const area = speechArea(vp, { bottomInset: panelH, band, topInset, margin: wideM });
+      const w = placeWideSpeech({ head: anchor, area, textW: cur.w, textH: cur.h });
+      p = { mode: 'head', x: w.x, y: w.y, clamped: p.clamped };
     }
     // F3.2b: con el perfil apilado, el bloque entero siempre dentro de la zona visible de la escena (con el clásico no entra)
     if (getLayoutProfile().portraitSceneRatio !== null) {
