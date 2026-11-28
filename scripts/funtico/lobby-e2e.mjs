@@ -163,8 +163,9 @@ async function run(size) {
   await check(p, 'hall of fame global', screenB);
   await shot(p, '3-hof');
   {
-    // Nombres del TOP: uno de ≤ 12 caracteres se pinta entero (en todos los tamaños)
-    const names = await page.evaluate(() => window.__funtico.screen.names());
+    // Nombres del TOP a la vista (las filas fuera de la lista no se colocan): uno de ≤ 12 caracteres se pinta entero
+    // (en todos los tamaños)
+    const names = (await page.evaluate(() => window.__funtico.screen.names())).filter((n) => n.visible);
     const cut = names.filter((n) => n.full.length <= 12 && n.shown !== n.full);
     (names.length && !cut.length ? ok : fail)(`[${size}] hall of fame: nombres de ≤ 12 caracteres enteros${cut.length ? ` (cortados: ${cut.map((n) => `${n.full}→${n.shown}`).join(', ')})` : ''}`);
     if (size === '844x390') {

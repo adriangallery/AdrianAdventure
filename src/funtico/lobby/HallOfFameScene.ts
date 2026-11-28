@@ -26,7 +26,7 @@ class HofRow implements Row {
     this.bg = scene.add.rectangle(0, 0, 10, 10, me ? 0x2a2450 : C.panelN).setOrigin(0, 0).setStrokeStyle(2, me ? C.yellowN : C.borderN);
     this.rank = txt(scene, String(e.rank), MIN_TEXT, C.yellow).setOrigin(0, 0.5);
     this.av = new Avatar(scene, e.displayName, me);
-    this.name = txt(scene, '', MIN_TEXT, C.white).setOrigin(0, 0.5);
+    this.name = txt(scene, e.displayName, MIN_TEXT, C.white).setOrigin(0, 0);
     this.pts = txt(scene, String(e.totalPoints), MIN_TEXT, C.yellow, 'right').setOrigin(1, 0);
     this.date = txt(scene, e.playedAt ? shortDate(Date.parse(e.playedAt)).slice(0, 8) : '', MIN_TEXT, C.lilacDim, 'right').setOrigin(1, 1);
   }
@@ -36,13 +36,14 @@ class HofRow implements Row {
     this.rank.setPosition(x + 10, y + h / 2);
     this.av.place(x + 10 + rw, y + (h - 32) / 2, 32);
     const nx = x + 10 + rw + 42;
-    // El nombre se queda con todo el ancho hasta los puntos/fecha (medido, no estimado) y solo se corta si no cabe.
-    const avail = x + w - 10 - Math.max(this.pts.width, this.date.width) - 10 - nx;
+    // El nombre va en la línea de los puntos (la fecha, debajo a la derecha, no le quita ancho) y se queda con todo el
+    // ancho hasta ellos (medido, no estimado); solo se corta con «..» si no cabe.
+    const avail = x + w - 10 - this.pts.width - 10 - nx;
     const full = this.e.displayName;
     let chars = full.length;
     this.name.setText(full);
     while (chars > 3 && this.name.width > avail) this.name.setText(fitName(full, --chars));
-    this.name.setPosition(nx, y + h / 2);
+    this.name.setPosition(nx, y + 7);
     this.pts.setPosition(x + w - 10, y + 7);
     this.date.setPosition(x + w - 10, y + h - 6);
   }
@@ -50,8 +51,10 @@ class HofRow implements Row {
     for (const o of [this.bg, this.rank, this.name, this.pts, this.date]) o.setVisible(v);
     this.av.setVisible(v);
   }
-  /** Para el e2e: nombre completo y lo que se pinta. */
-  shownName(): { full: string; shown: string } { return { full: this.e.displayName, shown: this.name.text }; }
+  /** Para el e2e: nombre completo, lo que se pinta y si la fila está a la vista (ScrollList solo coloca las visibles). */
+  shownName(): { full: string; shown: string; visible: boolean } {
+    return { full: this.e.displayName, shown: this.name.text, visible: this.bg.visible };
+  }
   bounds(): UiBound[] {
     return [{ id: this.id, kind: 'area', x: this.bg.x, y: this.bg.y, w: this.bg.width, h: this.bg.height },
       textBound(`${this.id}-name`, this.name), textBound(`${this.id}-pts`, this.pts)];
