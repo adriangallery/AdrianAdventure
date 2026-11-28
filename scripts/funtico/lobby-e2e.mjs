@@ -129,6 +129,23 @@ async function run(size) {
   await page.waitForFunction(() => window.__funtico.screen.loaded(), { timeout: 10000 });
   await check(p, 'hall of fame global', screenB);
   await shot(p, '3-hof');
+  {
+    // Nombres del TOP: uno de ≤ 12 caracteres se pinta entero (en todos los tamaños)
+    const names = await page.evaluate(() => window.__funtico.screen.names());
+    const cut = names.filter((n) => n.full.length <= 12 && n.shown !== n.full);
+    (names.length && !cut.length ? ok : fail)(`[${size}] hall of fame: nombres de ≤ 12 caracteres enteros${cut.length ? ` (cortados: ${cut.map((n) => `${n.full}→${n.shown}`).join(', ')})` : ''}`);
+    if (size === '844x390') {
+      // Horizontal: el aviso de YOU no pisa la columna TOP y el contador «N of M» va en la columna TOP
+      const b = await page.evaluate(screenB);
+      const by = (id) => b.find((x) => x.id === id);
+      const st = by('status'), top = by('top-1'), foot = by('foot');
+      if (!top) fail(`[${size}] hall of fame sin fila top-1`);
+      else {
+        if (st) (st.x + st.w <= top.x ? ok : fail)(`[${size}] aviso de YOU (hasta x=${Math.round(st.x + st.w)}) no llega a TOP (x=${Math.round(top.x)})`);
+        if (foot) (foot.x >= top.x - 1 && foot.y + foot.h <= top.y ? ok : fail)(`[${size}] contador «N of M» junto a la lista TOP (${Math.round(foot.x)},${Math.round(foot.y)})`);
+      }
+    }
+  }
   await tap(p, screenB, 'tab-monthly');
   await page.waitForFunction(() => window.__funtico.screen.loaded() && window.__funtico.screen.period() === 'monthly', { timeout: 10000 });
   const rows = await page.evaluate(() => window.__funtico.screen.rows());
