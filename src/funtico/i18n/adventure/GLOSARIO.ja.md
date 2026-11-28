@@ -10,7 +10,10 @@ en todas las cadenas que lo usan (nombre del objeto, sus LOOK, las pistas y el d
 | Dex (jugador, `player`) | forma llana, monólogo seco de detective, pronombre 俺 (y casi siempre sin pronombre); frases cortas; nada de です/ます | 「ランプを押す。揺れた。蛾が三匹、苦情を出した。」 |
 | Narrador | forma llana, neutra (である no; だ/た) | |
 | Penny (recepcionista) | cortés です/ます, amable con retintín | 「少々お待ちください。」 |
-| DOORIS, Ledger, PZ-BOT (máquinas) | estilo de sistema: frases nominales, です/ます seco, katakana técnica | 「PIN認証済み。再入力は二要素認証になりません。」 |
+| DOORIS, Ledger, Drawer (máquinas) | estilo de sistema: frases nominales, です/ます seco, katakana técnica | 「PIN認証済み。再入力しても二要素目にはなりません。」 |
+| PZ-BOT (el villano IA) | voz de robot clásica: okurigana y partículas en katakana, kanji normal | 「ワタシハ ココニイル。チャートヲ見ロ。」 |
+| Pistas (`hint`, voz de Anon) | imperativo llano, trata a Dex de お前 | 「暗証メモをテンキーに使え。」 |
+| Apes del lado poco profundo / del hondo | pijos ingleses (君、〜ですな、ではまた) / colegas cripto (ブロ、相棒) | |
 | B.O.T. (camarero robot) | cortés de servicio です/ます, algo mecánico | |
 | Chad | cripto-bro chulo: 〜だぜ、マジ、ブロ、草 (sin pasarse) | 「ブロ、ガチホ一択だろ。」 |
 | Monos de la piscina (apes) | jerga degen informal | |
@@ -63,6 +66,24 @@ en todas las cadenas que lo usan (nombre del objeto, sus LOOK, las pistas y el d
 | Lobby / Basement / Rooftop / Server Room | ロビー / 地下室 / 屋上 / サーバールーム |
 | Clinic / Treatment Room / Mountain Path | 診療所 / 治療室 / 山道 |
 | CHAPTER N | 第N章 |
+| Patient Zero Rehabilitation Clinic | ペイシェント・ゼロ・リハビリ診療所 |
+| Keypad / Mailbox / Vet Bill / Doormat | テンキー / 郵便受け / 獣医の請求書 / 玄関マット |
+| Weather Vane / Roof Service Hatch / Roof Hatch | 風見鶏 / 屋上のサービスハッチ / 屋根のハッチ |
+| Emergency Switch / Server Terminal | 緊急停止スイッチ / サーバー端末 |
+| Filing Cabinet / Visitor Drop Box | 書類キャビネット / 来訪者投函ボックス |
+| Robot Bartender (B.O.T.) | バーテンロボ (B.O.T.) |
+| Meme Virus Monitor / DO NOT PUSH Button | ミームウイルス監視機 / 押すなボタン |
+| Shallow-End / Deep-End / Diamond-Floatie Ape | 浅瀬のエイプ / 深みのエイプ / ダイヤ浮き輪のエイプ |
+| The Art of the Rug (libro) | 『ラグプルの技法』 |
+| HR / NOW HIRING / The Receptionist | 人事 / 募集中 / 受付係 |
+| Breaking & Entering / Below the Surface / A New Dawn | 押し入り / 水面下 / 新たな夜明け |
+
+Kanji poco frecuentes pasados a kana (DotGothic16 los tiene, pero se leen peor en píxel): うっそう, うなり, かぐ,
+いわく, ゆがみ, しゃれた, にらむ, わいろ, ぜいたく, きしみ, しんちゅう, きちょうめん. Lista de caracteres usados:
+`ja-chars.txt` (la regenera `scripts/funtico/i18n-lotes-ja.mjs merge`).
+
+Textos de pantalla, comandos y rótulos citados (`> exit`, `sudo`, BULL RUN, ACCESS
+DENIED, PENNY'S DESK // CRT 3…) se quedan en latino; se traduce solo la respuesta o la frase alrededor. Excepción: la línea del registro de pacientes es 「PATIENT ZERO — 状態：逃走中」 en la pantalla y en los textos que la citan.
 
 ## Cripto (forma de la comunidad japonesa)
 
