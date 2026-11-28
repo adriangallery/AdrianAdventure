@@ -14,6 +14,8 @@ import { MusicManager } from '@/systems/MusicManager';
 import { SFX_GAIN } from '@/systems/AudioMix';
 import { STINGER_VOLUME, stingerFor, type StingerKind } from '@/systems/Stingers';
 import musicMapJson from '../../../assets/config/music-map.json';
+import { getSettings } from '../settings';
+import { applyVolumes } from '../audioSettings';
 import { RACE_THEME, RELAPSE_THEME, levelName, pushHistory, tracksToPrefetch, type MusicHistoryEntry, type ThemeLevel } from './triageMusic.js';
 
 declare const __BUILD_HASH__: string;
@@ -31,6 +33,11 @@ const THEMES = (musicMapJson as unknown as { themes: Record<string, { levels: st
 
 export function readMuted(): boolean {
   try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+}
+
+/** Guarda el silencio de Funtico (el mismo para SND/OFF de Triage y el de Ajustes). */
+export function writeMuted(m: boolean): void {
+  try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* sin storage */ }
 }
 
 export function voiceUrl(key: string): string {
@@ -92,6 +99,8 @@ export class TriageAudio {
     this.mm = new MusicManager(game);
     game.registry.set('musicManager', this.mm);
     this.mm.setMuted(readMuted());
+    // F1.5: volúmenes guardados en Ajustes (main.ts los sigue aplicando en cada cambio)
+    applyVolumes(this, getSettings());
   }
 
   private now(): number {
@@ -133,15 +142,15 @@ export class TriageAudio {
 
   setMuted(m: boolean): void {
     this.mm.setMuted(m);
-    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* sin storage */ }
+    writeMuted(m);
   }
 
-  /** F1.5: volumen de la música (0–1, sin guardar). */
+  /** F1.5: volumen de la música (0–1; lo guarda settings.ts, no esto). */
   setMusicVolume(v: number): void {
     this.mm.setMusicVolume(Math.max(0, Math.min(1, v)));
   }
 
-  /** F1.5: volumen de efectos y voces (0–1, sin guardar), sobre la ganancia de efectos del juego. */
+  /** F1.5: volumen de efectos y voces (0–1; lo guarda settings.ts), sobre la ganancia de efectos del juego. */
   setSfxVolume(v: number): void {
     this.sfxVolume = Math.max(0, Math.min(1, v));
     this.game.sound.volume = SFX_GAIN * this.sfxVolume;
