@@ -264,13 +264,16 @@ def logo_keyart(var):
 # el recorte central del 1920x1080: los mismos elementos, todos dentro de x 420-1500.
 KEY_X0, KEY_Y0 = 300, 36            # recorte del maestro (la puerta del porche queda en el centro)
 SUELO = 1036
-REPARTO = [  # (sprite, x relativo al centro, k, espejo)
-    ('npcs/chad.png', -400, 5, False),
-    ('npcs/receptionist.png', -200, 5, False),
-    ('player/dex2d/idle_0.png', 0, 5, False),
-    ('player/Ape-Idle-1.png', 200, 5, True),
-    ('npcs/dr_satoshi.png', 400, 5, True),
+# F6.2 (tercera pasada): sin el retrato enmarcado del Dr. Satoshi (solo hay su busto y parecía un cartel pegado). Los
+# sprites de cuerpo entero del juego son estos cuatro (el resto de player/ son variantes de Dex): se reparten centrados
+# en el cuadrado 1080 central con el mismo hueco entre ellos.
+REPARTO = [  # (sprite, k, espejo)
+    ('npcs/chad.png', 5, False),
+    ('npcs/receptionist.png', 5, False),
+    ('player/dex2d/idle_0.png', 5, False),
+    ('player/Ape-Idle-1.png', 5, True),
 ]
+HUECO_REPARTO = 80
 LOGO_KEY = {'A': 12, 'B': 10, 'C': 5}
 
 
@@ -306,18 +309,13 @@ def keyart_1920(logo='A'):
     banda_arriba(c, 420, pasos=(150, 110, 70, 30))                     # el logo se lee sobre el cielo
     banda(c, 760, KH, pasos=(40, 90, 140, 180))                        # el reparto sobre suelo oscuro
     cx = KW // 2
-    for rel, dx, k, flip in REPARTO:
-        im = pc.sprite(rel, k, flip)
-        if rel.endswith('dr_satoshi.png'):
-            # el Dr. Satoshi solo tiene retrato (busto 37x37): va en su marco de pantalla, a la altura de la cara
-            marco = Image.new('RGBA', (im.width + 4 * k, im.height + 4 * k), BG + (255,))
-            ImageDraw.Draw(marco).rectangle((k, k, marco.width - k - 1, marco.height - k - 1), fill=LILAC_DD)
-            marco.alpha_composite(Image.new('RGBA', im.size, PANEL + (255,)), (2 * k, 2 * k))
-            marco.alpha_composite(im, (2 * k, 2 * k))
-            c.alpha_composite(marco, (cx + dx - marco.width // 2, SUELO - 103 * k + 10))
-            continue
-        sombra_pie(c, cx + dx, SUELO, int(im.width * 1.1))
-        c.alpha_composite(im, (cx + dx - im.width // 2, SUELO - im.height))
+    ims = [pc.sprite(rel, k, flip) for rel, k, flip in REPARTO]
+    x = cx - (sum(im.width for im in ims) + HUECO_REPARTO * (len(ims) - 1)) // 2
+    assert x >= SQ0, 'el reparto se sale del cuadrado 1080 central'
+    for im in ims:
+        sombra_pie(c, x + im.width // 2, SUELO, int(im.width * 1.1))
+        c.alpha_composite(im, (x, SUELO - im.height))
+        x += im.width + HUECO_REPARTO
     lg = escala(logo_keyart(logo), LOGO_KEY[logo])
     c.alpha_composite(lg, (cx - lg.width // 2, max(24, (360 - lg.height) // 2 + 20)))
     return c
@@ -490,8 +488,9 @@ CAPTURAS = {
     '01-lobby.png': 'Lobby: tarjetas TRIAGE y CAMPAIGN, PLAY, How to play, Hall of Fame',
     '02-triage-sample.png': 'Triage, estacion SAMPLE (FIND THIS SAMPLE), reloj 3:00',
     '03-triage-relapse.png': 'Triage, RELAPSE (Chad en recovery_pool, elegir la respuesta)',
-    '04-campaign-dialogo.png': 'Campaign, capitulo 1 en outside: Dex habla (texto abierto), verbos e inventario',
-    '05-campaign-resultado.png': 'Campaign, resultado del caso 1 con estrellas y reglas',
+    '04-campaign-dialogo.png': 'Campaign, caso 2 en el lobby de la clinica: Penny habla (linea entera), verbos e inventario',
+    '05-campaign-mapa.png': 'Campaign, mapa CASE FILES con los 5 expedientes (progreso sembrado: 3, 3, 2, 2 y 1 estrellas)',
+    '06-campaign-resultado.png': 'Campaign, resultado del caso 1 con 3 estrellas (ruta de QA sin pistas)',
 }
 
 
