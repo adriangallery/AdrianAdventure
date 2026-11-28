@@ -1,5 +1,6 @@
-# F6.2 (plan FUNTICO_ADVENTURE): las 5 capturas 1920x1080 de la galería de Funtico (lobby, Triage SAMPLE y RELAPSE,
-# Campaign con diálogo y resultado con estrellas) del build funtico real, con scripts/funtico/assets/capturas_pagina.mjs.
+# F6.2 (plan FUNTICO_ADVENTURE): las capturas 1920x1080 de la galería de Funtico (lobby, Triage SAMPLE y RELAPSE,
+# Campaign con diálogo, mapa CASE FILES y resultado 3★) del build funtico real, con scripts/funtico/assets/capturas_pagina.mjs
+# (960x540 con deviceScaleFactor 2).
 # Para cuando el iMac no tiene carril de trabajo pesado. A mano (workflow_dispatch, una vez esté en main) o en las PR que
 # tocan scripts/funtico/assets/. Los PNG salen en el artefacto `funtico-capturas-pagina`.
 name: funtico-capturas
@@ -49,7 +50,6 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4175
           SHOTS: funtico-capturas
-          WORK: funtico-capturas-work
 
       - name: Tamaños
         if: always()
