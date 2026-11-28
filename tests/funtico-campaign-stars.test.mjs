@@ -33,14 +33,11 @@ test('★ terminar; ★★ con hint_max_level ≤ 1; ★★★ sin pistas y bajo
   assert.equal(S.computeStars(1, m({ time_s: 601 })), 2);
 });
 
-test('★★★ por opcionales solo si el capítulo tiene alguno', () => {
-  // cap. 1 no tiene opcionales: pasado el par, sin pistas, se queda en 2
-  assert.equal(S.computeStars(1, m({ time_s: 5000, optional: 0 })), 2);
+test('F3.4: ★★★ ya no sale por opcionales (sin OR en un tier de Funtico): solo sin pistas y bajo el par', () => {
   assert.equal(S.computeStars(1, m({ time_s: 5000, optional: 3 })), 2);
-  // cap. 2: pasado el par pero con todos los opcionales
-  assert.equal(S.computeStars(2, m({ time_s: 5000, optional: S.OPTIONAL_TOTAL[2] })), 3);
-  assert.equal(S.computeStars(2, m({ time_s: 5000, optional: 0 })), 2);
-  assert.equal(S.computeStars(2, m({ time_s: 5000, optional: S.OPTIONAL_TOTAL[2], hints: 1, hint_max_level: 1 })), 2);
+  assert.equal(S.computeStars(2, m({ time_s: 5000, optional: S.OPTIONAL_TOTAL[2] })), 2);
+  assert.equal(S.computeStars(2, m({ time_s: 1200, optional: 0 })), 3);
+  assert.equal(S.computeStars(2, m({ time_s: 1000, optional: S.OPTIONAL_TOTAL[2], hints: 1, hint_max_level: 1 })), 2);
 });
 
 test('las reglas se pintan en texto (inglés, con el par)', () => {
@@ -48,7 +45,7 @@ test('las reglas se pintan en texto (inglés, con el par)', () => {
   assert.equal(l1.length, 3);
   assert.match(l1[2], /10:00/);
   assert.doesNotMatch(l1[2], /EXTRAS/);
-  assert.match(S.starRuleLines(2)[2], /20:00 OR ALL 1 EXTRAS/);
+  assert.equal(S.starRuleLines(2)[2], 'NO HINTS AND UNDER 20:00');
 });
 
 test('formatTime y starString', () => {

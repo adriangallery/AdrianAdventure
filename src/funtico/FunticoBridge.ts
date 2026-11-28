@@ -33,6 +33,10 @@ import type {
   UnfinishedSessionsResponse,
   UserData,
 } from './sdk/FunticoPhaserSDK';
+// F3.4: la copia SIMULADA de los niveles (generada desde docs/funtico/campaign_levels.json) y sus reglas, evaluadas como
+// el servidor. Solo las usa MockPlatform: en live los niveles vienen de `GetCampaignLevels`.
+import { MOCK_CAMPAIGN_FILE } from './campaign/levels.generated.js';
+import { evaluateRules } from './campaign/rules.js';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 
@@ -164,6 +168,10 @@ export interface FunticoPlatform {
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   /** `CompleteCampaignLevel(metrics, attempt)`. */
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<CampaignCompletionResult>;
+  /** F3.4: `GetCampaignLevelConfig(level)` (su `LevelConfigJson`, parseado; lanza si el nivel está bloqueado). */
+  getCampaignLevelConfig(level: CampaignLevelViewModel): unknown;
+  /** F3.4: `AbandonCampaignAttempt()` (local: el siguiente Start lo sustituye). */
+  abandonCampaignAttempt(): void;
 }
 
 /** Lo que ve el juego: lo mismo que la plataforma, pero sin lanzar nunca. */
@@ -189,6 +197,10 @@ export interface FunticoBridge {
   startCampaignLevel(levelId: string): Promise<FunticoResult<CampaignAttemptData>>;
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<FunticoResult<CampaignCompletionResult>>;
+  /** F3.4: datos del nivel (`GetCampaignLevelConfig`); error si está bloqueado o no se puede leer. */
+  getCampaignLevelConfig(level: CampaignLevelViewModel): FunticoResult<unknown>;
+  /** F3.4: el jugador sale sin terminar. Nunca lanza. */
+  abandonCampaignAttempt(): void;
 }
 
 /** Lo que el adaptador live usa del módulo del SDK (el `sdkLoader` de los tests lo falsea). */
@@ -336,14 +348,12 @@ export const MOCK_RIVALS: ReadonlyArray<readonly [string, number]> = [
 ];
 const MOCK_RIVAL_ID_BASE = 900001;
 
-/** Capítulos de la campaña simulada (F3 los sustituye por los niveles que configure Funtico). */
-const MOCK_LEVELS: ReadonlyArray<{ Name: string; parSeconds: number }> = [
-  { Name: 'Breaking & Entering', parSeconds: 900 },
-  { Name: 'The Receptionist', parSeconds: 1500 },
-  { Name: 'Below the Surface', parSeconds: 1500 },
-  { Name: 'The Mountain Path', parSeconds: 1800 },
-  { Name: 'Patient Zero', parSeconds: 2400 },
-];
+/**
+ * Niveles de la campaña simulada: F3.4, los de `docs/funtico/campaign_levels.json` (copia generada), con id
+ * `chapter_<N>`. `MinDurationSeconds` va a 0 en simulado (los e2e de Playwright juegan rápido); en live lo aplica el
+ * servidor con el valor del JSON.
+ */
+const MOCK_LEVELS = MOCK_CAMPAIGN_FILE.Levels;
 const MAX_STARS_PER_LEVEL = 3;
 const MAX_RUNS = 1000;
 
@@ -598,15 +608,7 @@ export class MockPlatform implements FunticoPlatform {
   }
 
   private starRules(index: number): CampaignStarRules {
-    const par = MOCK_LEVELS[index].parSeconds;
-    return {
-      Win: [{ Metric: 'completed', Op: '>=', Value: 1 }],
-      Stars: [
-        { Star: 1, Conditions: [{ Metric: 'completed', Op: '>=', Value: 1 }] },
-        { Star: 2, Conditions: [{ Metric: 'hint_max_level', Op: '<=', Value: 1 }] },
-        { Star: 3, Conditions: [{ Metric: 'hints', Op: '==', Value: 0 }, { Metric: 'time_s', Op: '<=', Value: par }] },
-      ],
-    };
+    return structuredClone(MOCK_LEVELS[index].StarRules);
   }
 
   async getCampaignAvailability(): Promise<CampaignAvailabilityViewModel> {
@@ -624,11 +626,11 @@ export class MockPlatform implements FunticoPlatform {
         Id: id,
         Order: i + 1,
         Name: lvl.Name,
-        Description: null,
+        Description: lvl.Description ?? null,
         Status: status,
         BestStars: done?.BestStars ?? 0,
         BestMetrics: done?.BestMetrics ?? null,
-        LevelConfigJson: unlocked ? JSON.stringify({ chapter: i + 1 }) : null,
+        LevelConfigJson: unlocked ? JSON.stringify(lvl.LevelData) : null,
         StarRules: unlocked ? this.starRules(i) : null,
         MinDurationSeconds: 0, // el simulado no frena: los tests de Playwright juegan rápido
         ConfigVersion: 1,
@@ -687,14 +689,8 @@ export class MockPlatform implements FunticoPlatform {
     const index = MOCK_LEVELS.findIndex((_, i) => this.levelId(i) === active.LevelId);
     if (index < 0) throw new MockCampaignError('AttemptNotFound', 'Campaign attempt not found');
 
-    // Estrellas como las reglas pintadas en `starRules` (en live las calcula el servidor de Funtico).
-    const isWin = (m.completed ?? 0) >= 1;
-    let stars = 0;
-    if (isWin) {
-      stars = 1;
-      if ((m.hint_max_level ?? 0) <= 1) stars = 2;
-      if (stars === 2 && (m.hints ?? 0) === 0 && (m.time_s ?? Infinity) <= MOCK_LEVELS[index].parSeconds) stars = 3;
-    }
+    // F3.4: Win y estrellas con las StarRules del nivel, evaluadas como el servidor (en live las da Funtico).
+    const { isWin, stars } = evaluateRules(MOCK_LEVELS[index].StarRules, m);
 
     const progress = this.progress();
     const prev = progress[active.LevelId];
@@ -722,6 +718,15 @@ export class MockPlatform implements FunticoPlatform {
       RewardsGranted: false,
       ...this.summary(progress),
     };
+  }
+
+  getCampaignLevelConfig(level: CampaignLevelViewModel): unknown {
+    if (level.LevelConfigJson === null) throw new Error(`Campaign level "${level.Name}" has no config to parse - it is still locked.`);
+    return JSON.parse(level.LevelConfigJson);
+  }
+
+  abandonCampaignAttempt(): void {
+    this.store.setJSON('campaign_attempt', null);
   }
 }
 
@@ -881,6 +886,14 @@ export class LivePlatform implements FunticoPlatform {
   async completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<CampaignCompletionResult> {
     return this.s().CompleteCampaignLevel(metrics, attempt);
   }
+
+  getCampaignLevelConfig(level: CampaignLevelViewModel): unknown {
+    return this.s().GetCampaignLevelConfig(level);
+  }
+
+  abandonCampaignAttempt(): void {
+    this.s().AbandonCampaignAttempt();
+  }
 }
 
 // ───────────────────────────── Puente ─────────────────────────────
@@ -1036,6 +1049,15 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     startCampaignLevel: (levelId) => call(() => platform.startCampaignLevel(levelId)),
     getActiveCampaignAttempt: () => quiet(() => platform.getActiveCampaignAttempt(), null),
     completeCampaignLevel: (metrics, attempt) => call(() => platform.completeCampaignLevel(metrics, attempt)),
+    getCampaignLevelConfig: (level) => {
+      if (!ready) return notReady();
+      try {
+        return { ok: true, value: platform.getCampaignLevelConfig(level) };
+      } catch (e) {
+        return { ok: false, error: toError(e, token) };
+      }
+    },
+    abandonCampaignAttempt: () => quiet(() => platform.abandonCampaignAttempt(), undefined),
   };
 }
 
