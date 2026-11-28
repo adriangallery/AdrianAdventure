@@ -10,6 +10,8 @@
 //                          bucle de Phaser cuando la línea está escrita entera y se captura
 //   05-campaign-mapa       mapa CASE FILES con los 5 expedientes y progreso sembrado en localStorage (3,3,2,2,1 ★)
 //   06-campaign-resultado  expediente 1 jugado con la ruta crítica de QA sin llamadas a Anon; solo si da 3 ★
+//   07-hall-of-fame        Hall of Fame (GLOBAL) desde la corona del lobby (F4.1)
+//   c2..c5 (solo con SOLO) demo-chN-1..4: destellos de los capítulos 2..5 para el vídeo de demo (F4.1)
 // Cada captura en su propio contexto; una que falla no para las demás (sale con 1 si falta alguna de 01-05).
 // Requisitos: build funtico servido en BASE_URL (por defecto http://127.0.0.1:4175, como el job funtico-campaign):
 //   npx vite build --mode funtico && cp -r assets dist-funtico/
@@ -196,12 +198,47 @@ async function resultado() {
   await ctx.close();
 }
 
-const jobs = [['01', lobby], ['02', triage], ['04', dialogo], ['05', mapa], ['06', resultado]];
+async function hof() {
+  const { ctx, page } = await newPage();
+  await page.goto(`${BASE}/?mock=1&howto=0`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__funtico?.menu?.uiBounds().some((b) => b.id === 'bar-user'), { timeout: 30_000 });
+  await sleep(300);
+  await tapId(page, menuB, 'bar-hof');
+  await page.waitForFunction(() => window.__funtico?.screen?.name === 'hof' && window.__funtico.screen.loaded(), { timeout: 15_000, polling: 100 });
+  await sleep(800);
+  await shot(page, '07-hall-of-fame');
+  await ctx.close();
+}
+
+// F4.1: destellos de los capítulos 2..5 para el vídeo de demo (solo con SOLO=c2,c3,c4,c5): progreso sembrado con ★ en
+// los anteriores → toque real en CASE N → el expediente arranca en su estado canónico (campaign.html?chapter=N) →
+// 4 capturas seguidas (demo-chN-1..4), cada 600 ms, para que el vídeo no sea una foto fija.
+function capitulo(n) {
+  const f = async () => {
+    const { ctx, page } = await newPage();
+    const prev = {};
+    for (let k = 1; k < n; k++) prev[k] = [3, 400 + k * 100];
+    await seedProgress(page, prev);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 90_000 }), tapId(page, mapB, `case-${n}`)]);
+    await page.waitForFunction(() => !!window.__qa && !!window.__funtico?.metrics, { timeout: 90_000, polling: 250 });
+    await gameStarted(page);
+    await page.evaluate(() => window.__qa.dismissAll());
+    await sleep(1500);
+    say(`  ${page.url()}`);
+    for (let i = 1; i <= 4; i++) { await shot(page, `demo-ch${n}-${i}`); await sleep(600); }
+    await ctx.close();
+  };
+  Object.defineProperty(f, 'name', { value: `capitulo${n}` });
+  return f;
+}
+
+const jobs = [['01', lobby], ['02', triage], ['04', dialogo], ['05', mapa], ['06', resultado], ['07', hof]];
+if (SOLO) for (const n of [2, 3, 4, 5]) jobs.push([`c${n}`, capitulo(n)]);
 let bad = 0;
 for (const [id, fn] of jobs) {
   if (SOLO && !SOLO.includes(id)) continue;
   say(`== ${id} ${fn.name}`);
-  try { await fn(); say(`  ok ${id}`); } catch (e) { if (id !== '06') bad++; say(`  FALLO ${id}: ${String(e.message ?? e).split('\n')[0]}`); }
+  try { await fn(); say(`  ok ${id}`); } catch (e) { if (id !== '06' && !id.startsWith('c')) bad++; say(`  FALLO ${id}: ${String(e.message ?? e).split('\n')[0]}`); }
 }
 await browser.close();
 writeFileSync(path.join(SHOTS, 'capturas.log'), `${log.join('\n')}\n`);

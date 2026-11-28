@@ -102,7 +102,7 @@ def con_borde(im, col=BG, sombra=LILAC_DD, grosor=1, caida=2):
 
 
 # ---------------------------------------------------------------- logos
-# No hay logo oficial en el repo: tres propuestas para que Adrián elija (hoja varios/logos-elegir.png).
+# Logo elegido (Adrián, 28-nov): C. Las propuestas A y B y la hoja varios/logos-elegir.png solo salen con --propuestas.
 #   A  ZERO (dos tonos, x2) + adventure, Press Start 2P a su rejilla de 8 px, contorno #06060c y sombra lila.
 #   B  ZERO / ADVENTURE en mayúsculas, dos líneas justificadas, doble contorno píxel (#06060c + lila).
 #   C  El rótulo de assets/ui/intro.png («ZERO ADVENTURES» sin la S), pixelado a rejilla de 6 px y pasado a la paleta.
@@ -249,7 +249,11 @@ def logo_png(var, forma):
     return cuadrar(base, 1.0 if forma == 'cuadrado' else 0.75)
 
 
-LOGOS = {f'logo-{v}-{f}': (lambda v=v, f=f: logo_png(v, f)) for v in 'ABC' for f in ('horizontal', 'cuadrado', 'vertical')}
+LOGO_ELEGIDO = 'C'
+
+
+def logos(variantes):
+    return {f'logo-{v}-{f}': (lambda v=v, f=f: logo_png(v, f)) for v in variantes for f in ('horizontal', 'cuadrado', 'vertical')}
 
 
 def logo_keyart(var):
@@ -274,7 +278,7 @@ REPARTO = [  # (sprite, k, espejo)
     ('player/Ape-Idle-1.png', 5, True),
 ]
 HUECO_REPARTO = 80
-LOGO_KEY = {'A': 12, 'B': 10, 'C': 5}
+LOGO_KEY = {'A': 12, 'B': 10, 'C': 4}   # C a x4: a x5 el rótulo tapaba las cabezas del reparto
 
 
 def banda(c, y0, y1, pasos=(60, 110, 160, 200)):
@@ -303,7 +307,7 @@ def sombra_pie(c, x, pie, ancho, k=5):
     c.alpha_composite(m, (int(x - m.width / 2), int(pie - m.height / 2)))
 
 
-def keyart_1920(logo='A'):
+def keyart_1920(logo=LOGO_ELEGIDO):
     c = pc.scene('outside').crop((KEY_X0, KEY_Y0, KEY_X0 + KW, KEY_Y0 + KH)).convert('RGBA')
     c.alpha_composite(Image.new('RGBA', c.size, BG + (70,)))           # oscurecido general, lo justo
     banda_arriba(c, 420, pasos=(150, 110, 70, 30))                     # el logo se lee sobre el cielo
@@ -321,7 +325,7 @@ def keyart_1920(logo='A'):
     return c
 
 
-def keyart_1080(logo='A'):
+def keyart_1080(logo=LOGO_ELEGIDO):
     return keyart_1920(logo).crop((SQ0, 0, SQ1, KH))
 
 
@@ -416,9 +420,9 @@ for _m in ('triage', 'campaign'):
         DESCRIPCION[f'howto-{_m}-{_i + 1}'] = ('pagina', f'How to play {_m.capitalize()} paso {_i + 1}/3 (texto igual que HowToPlayScene.ts)')
 
 
-def todo(logo='A'):
+def todo(logo=LOGO_ELEGIDO, propuestas=False):
     t = {'keyart-1920x1080': lambda: keyart_1920(logo), 'keyart-1080x1080': lambda: keyart_1080(logo)}
-    t.update(LOGOS)
+    t.update(logos('ABC' if propuestas else logo))
     t.update(HOWTO)
     return t
 
@@ -491,19 +495,51 @@ CAPTURAS = {
     '04-campaign-dialogo.png': 'Campaign, caso 2 en el lobby de la clinica: Penny habla (linea entera), verbos e inventario',
     '05-campaign-mapa.png': 'Campaign, mapa CASE FILES con los 5 expedientes (progreso sembrado: 3, 3, 2, 2 y 1 estrellas)',
     '06-campaign-resultado.png': 'Campaign, resultado del caso 1 con 3 estrellas (ruta de QA sin pistas)',
+    '07-hall-of-fame.png': 'Hall of Fame (GLOBAL) del modo simulado',
+}
+
+# About this game (ingles). Cifras comprobadas contra el codigo: 5 casos jugables (`PLAYABLE_CASES` en
+# src/funtico/campaign/progress.ts), epilogo dentro del 5, estrellas 1-3 por caso (`stars.ts`), desbloqueos a 3 y 5
+# estrellas (`UNLOCKS`), Triage de 180 s y 9 estaciones (`docs/funtico/VERIFIER.md`), SAMPLE / SYMPTOM / RELAPSE y
+# racha (`HowToPlayScene.ts`). Sin $ZERO, NFT ni web3.
+ABOUT = '''# About this game
+
+ZEROadventure is a pixel-art point-and-click adventure in the old SCUMM style. You play Dex. It starts outside a house at sunset where someone left in a hurry, and the trail leads to Patient Zero, a rehab clinic where Penny runs the front desk, Chad floats in the recovery pool and Dr. Satoshi walks the halls. Tap anything in the scene, pick a verb (look, use, talk, take) and use your items on the world. Campaign is the whole story, and all of it is playable: five case files, with the epilogue at the end of case 5. Each case opens when you close the one before. You get one to three stars per case, 15 in total. Finishing earns one. Keeping hints to a nudge in the right direction earns two. Solving it with no hints under the par time earns three. Stars unlock extras: an ape costume at 3 and a new theme for Dex's phone at 5.
+
+Triage is the arcade mode: one 180-second shift and nine stations. On SAMPLE and SYMPTOM rounds you read the card and tap the right spot in the room, dragging to look around. On RELAPSE rounds a patient is back and you pick the right cure from the options. Correct answers in a row raise your multiplier, and your best scores go to the Hall of Fame.
+'''
+
+
+def media(p):
+    """(ancho, alto, duracion en s) de un MP4 con ffprobe, o None."""
+    import json
+    import subprocess
+    try:
+        o = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                                       'stream=width,height:format=duration', '-of', 'json', p],
+                                      capture_output=True, text=True, check=True).stdout)
+        return o['streams'][0]['width'], o['streams'][0]['height'], float(o['format']['duration'])
+    except Exception:
+        return None
+
+
+VIDEOS = {
+    'demo-funtico.mp4': 'Video de demo (F4.1): Triage en vertical y Campaign (mapa, capitulo 1 jugado, destellos de 2 a 5)',
+    'reel-10s.mp4': 'Reel de 10 s para la ficha de funtico.com (1920x1080, sale del video de demo)',
 }
 
 
 def indice(salida, nombres, logo):
-    L = ['# Entrega Funtico - pagina del juego (F6.2)', '',
+    L = ['# Entrega Funtico - pagina del juego (F6.2 + F4.1)', '',
          'Generado por `scripts/funtico/assets/pagina_juego.py` (Pillow, sin IA; solo arte y fuente del juego). '
-         f'Key art con el logo {logo}. Hoja de contacto: `pagina/contacto-pagina.png`; logos: `varios/logos-elegir.png`.', '',
+         f'Key art con el logo {logo} (el elegido). Hoja de contacto: `pagina/contacto-pagina.png`.', '',
          '| Archivo | Tamano | Que es |', '|---|---|---|']
     for n in nombres:
         sub, txt = DESCRIPCION[n]
         im = Image.open(os.path.join(salida, sub, n + '.png'))
         L.append(f'| `{sub}/{n}.png` | {im.width}x{im.height} | {txt} |')
-    L.append('| `varios/logos-elegir.png` | - | Hoja para elegir logo (A, B, C) |')
+    if os.path.exists(os.path.join(salida, 'varios', 'logos-elegir.png')):
+        L.append('| `varios/logos-elegir.png` | - | Hoja para elegir logo (A, B, C) |')
     cap = os.path.join(salida, 'pagina', 'capturas')
     for f, txt in CAPTURAS.items():
         p = os.path.join(cap, f)
@@ -512,9 +548,21 @@ def indice(salida, nombres, logo):
             L.append(f'| `pagina/capturas/{f}` | {im.width}x{im.height} | Media gallery: {txt} (build funtico real, CI) |')
         else:
             L.append(f'| `pagina/capturas/{f}` | PENDIENTE | Media gallery: {txt} |')
-    L += ['| `pagina/ABOUT.md` | - | About this game (ingles, 2 parrafos) |',
-          '| reel 10 s | PENDIENTE | Portada de funtico.com: sale del video de F4.1, no de esta tarea |', '']
+    L.append('| `pagina/ABOUT.md` | - | About this game (ingles, 2 parrafos; lo escribe este generador) |')
+    V = []
+    for f, txt in VIDEOS.items():
+        m = media(os.path.join(salida, 'varios', f))
+        V.append(f'| `varios/{f}` | {m[0]}x{m[1]}, {m[2]:.2f} s | {txt} |' if m else f'| `varios/{f}` | PENDIENTE | {txt} |')
+    L += V + ['']
     open(os.path.join(salida, 'pagina', 'INDICE.md'), 'w').write('\n'.join(L))
+    W = ['# Entrega Funtico - varios', '', 'Logo PNG (C, el elegido) del generador `scripts/funtico/assets/pagina_juego.py`; '
+         'video y reel de `scripts/funtico/demo-video.sh` (F4.1).', '', '| Archivo | Tamano | Que es |', '|---|---|---|']
+    for n in nombres:
+        if DESCRIPCION[n][0] == 'varios':
+            im = Image.open(os.path.join(salida, 'varios', n + '.png'))
+            W.append(f'| `{n}.png` | {im.width}x{im.height} | {DESCRIPCION[n][1]} |')
+    W += [v.replace('`varios/', '`') for v in V] + ['']
+    open(os.path.join(salida, 'varios', 'INDICE.md'), 'w').write('\n'.join(W))
 
 
 def main():
@@ -522,12 +570,13 @@ def main():
     ap.add_argument('--repo', default='.')
     ap.add_argument('--salida', required=True)
     ap.add_argument('--solo', default='*')
-    ap.add_argument('--logo', default='A', choices=list('ABC'), help='logo del key art (A por defecto)')
+    ap.add_argument('--logo', default=LOGO_ELEGIDO, choices=list('ABC'), help='logo del key art (C, el elegido, por defecto)')
+    ap.add_argument('--propuestas', action='store_true', help='saca tambien los logos A y B y la hoja logos-elegir.png')
     a = ap.parse_args()
     R['repo'] = os.path.abspath(a.repo)
     for sub in ('pagina', 'varios'):
         os.makedirs(os.path.join(a.salida, sub), exist_ok=True)
-    tareas = todo(a.logo)
+    tareas = todo(a.logo, a.propuestas)
     for nombre, fn in tareas.items():
         if not fnmatch.fnmatch(nombre, a.solo):
             continue
@@ -538,13 +587,15 @@ def main():
         img.save(dest)
         print(dest, img.size)
     if a.solo == '*':
-        logos_elegir(a.salida, os.path.join(a.salida, 'varios', 'logos-elegir.png'))
+        open(os.path.join(a.salida, 'pagina', 'ABOUT.md'), 'w').write(ABOUT)
+        if a.propuestas:
+            logos_elegir(a.salida, os.path.join(a.salida, 'varios', 'logos-elegir.png'))
         rels = [f'pagina/{n}.png' for n in tareas if not n.startswith('logo-')]
         rels += [f'pagina/capturas/{f}' for f in CAPTURAS if os.path.exists(os.path.join(a.salida, 'pagina', 'capturas', f))]
-        rels.append('varios/logos-elegir.png')
+        rels += [f'varios/{n}.png' for n in tareas if n.startswith('logo-')] if not a.propuestas else ['varios/logos-elegir.png']
         hoja(a.salida, rels, os.path.join(a.salida, 'pagina', 'contacto-pagina.png'))
         indice(a.salida, list(tareas), a.logo)
-        print('contacto-pagina.png, logos-elegir.png, INDICE.md')
+        print('contacto-pagina.png, ABOUT.md, INDICE.md (pagina y varios)')
 
 
 if __name__ == '__main__':
