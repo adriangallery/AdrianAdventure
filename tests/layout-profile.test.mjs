@@ -32,6 +32,17 @@ test('apilado: escena arriba con el 56 % del alto en vertical; en horizontal, lo
   assert.equal(getLayoutProfile(), CLASSIC_LAYOUT);
 });
 
+test('P1: verbos grandes y tira de inventario solo con el perfil apilado (el clásico, null = panel de siempre)', () => {
+  assert.equal(CLASSIC_LAYOUT.portraitBigVerbs, null);
+  assert.ok(STACKED_PORTRAIT_LAYOUT.portraitBigVerbs.minFontPx >= 20);
+  setLayoutProfile({ portraitSceneRatio: 0.5 });
+  try {
+    assert.equal(getLayoutProfile().portraitBigVerbs, null); // lo que falta, del clásico
+  } finally {
+    setLayoutProfile(null);
+  }
+});
+
 test('LayoutProfile.ts no nombra ninguna plataforma (entra en el bundle normal)', () => {
   const src = readFileSync(new URL('../src/platform/LayoutProfile.ts', import.meta.url), 'utf-8');
   assert.doesNotMatch(src, /funtico/i);

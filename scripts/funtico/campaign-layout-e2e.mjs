@@ -31,6 +31,8 @@ const ONLY = new Set((process.env.ONLY || 'portrait,landscape,desktop').split(',
 const IGNORE = [/AudioContext/i, /autoplay/i, /WalletConnect/i, /ethereum/i, /favicon/i, /Failed to load resource/i];
 const MIN_TOUCH = 44;
 const MIN_FONT = 14;
+/** P1: letra de los verbos del panel vertical (perfil con `portraitBigVerbs`). */
+const MIN_VERB_FONT = 20;
 mkdirSync(OUT, { recursive: true });
 
 const file = JSON.parse(readFileSync('qa/walkthrough.json', 'utf-8'));
@@ -127,6 +129,20 @@ const audit = (page) => page.evaluate(() => {
     if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
     out.html.push({ what: (el.textContent || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height, font: parseFloat(cs.fontSize) });
   }
+  // P1: los verbos (texto, letra, caja del texto y zona de toque) y la tira del inventario del vertical
+  const sui = ui?.scummUI;
+  out.verbs = sui ? [...sui.verbTexts].map(([verb, t]) => {
+    const m = t.getWorldTransformMatrix();
+    const b = t.getBounds();
+    return { verb, text: t.text, px: Math.round(parseFloat(String(t.style.fontSize)) * Math.hypot(m.a, m.b) * 10) / 10,
+      tb: { x: b.x, y: b.y, w: b.width, h: b.height }, hit: rectOf(t, t.input.hitArea) };
+  }) : [];
+  if (sui?.stackedInv && sui.invContainer) {
+    const c = sui.invContainer;
+    const slots = c.list.filter((o) => o.type === 'Rectangle').map((o) => { const b = o.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
+    out.inv = { ...sui.stackedInv, offset: sui.invScrollOffset, slots, items: sui.inventory?.getItems().length ?? 0,
+      arrows: sui.stripArrows ? ['left', 'right'].map((k) => rectOf(sui.stripArrows[k], sui.stripArrows[k].input.hitArea)) : [] };
+  } else out.inv = null;
   const panelH = out.panelH ?? 0;
   out.sceneRatio = Math.round(((H - panelH) / H) * 1000) / 1000;
   if (gs?.player && gs.cameras?.main) {
@@ -155,6 +171,38 @@ function judge(size, where, a, { strictPortrait }) {
     want(pT.length === 0, `[${size}] ${where}: panel con zonas táctiles ≥ ${MIN_TOUCH} px${pT.length ? `: ${pT.join('; ')}` : ''}`);
     want(pF.length === 0, `[${size}] ${where}: panel, diálogos y opciones con letra ≥ ${MIN_FONT} px${pF.length ? `: ${pF.join('; ')}` : ''}`);
     want(a.sceneRatio >= 0.38, `[${size}] ${where}: escena ${Math.round(a.sceneRatio * 100)} % del alto (≥ 38 %)`);
+  }
+  // P1: panel vertical con verbos grandes (perfil STACKED_PORTRAIT_LAYOUT) y, en horizontal, el layout de siempre
+  if (size === '390x844') {
+    const v = a.verbs;
+    const small = v.filter((x) => x.px < MIN_VERB_FONT - 0.05).map((x) => `${x.text} ${x.px}px`);
+    want(v.length === 9 && small.length === 0, `[${size}] ${where}: 9 verbos con letra ≥ ${MIN_VERB_FONT} px${small.length ? `: ${small.join('; ')}` : ` (${v[0]?.px} px)`}`);
+    const labels = v.map((x) => x.text).sort().join(',');
+    want(labels === 'Close,Give,Look,Open,Pull,Push,Take,Talk,Use', `[${size}] ${where}: etiquetas cortas (${labels})`);
+    const low = v.filter((x) => x.hit.h < MIN_TOUCH - 0.5).map((x) => `${x.text} ${Math.round(x.hit.h)}`);
+    want(low.length === 0, `[${size}] ${where}: cada verbo ≥ ${MIN_TOUCH} px de alto${low.length ? `: ${low.join('; ')}` : ` (${Math.round(v[0]?.hit.h)} px)`}`);
+    // El texto dentro de su botón (la celda dibujada es la zona de toque menos 3 px por lado) y en pantalla
+    const inside = (t, r, m) => t.x >= r.x + m - 0.5 && t.y >= r.y + m - 0.5 && t.x + t.w <= r.x + r.w - m + 0.5 && t.y + t.h <= r.y + r.h - m + 0.5;
+    const cut = v.filter((x) => !inside(x.tb, x.hit, 3) || !inVp(x.tb)).map((x) => x.text);
+    want(cut.length === 0, `[${size}] ${where}: ningún verbo recortado (texto dentro de su botón y de la pantalla)${cut.length ? `: ${cut.join(', ')}` : ''}`);
+    const verbsBottom = Math.max(...v.map((x) => x.hit.y + x.hit.h));
+    const verbsW = Math.max(...v.map((x) => x.hit.x + x.hit.w)) - Math.min(...v.map((x) => x.hit.x));
+    want(verbsW >= a.W - 20, `[${size}] ${where}: rejilla de verbos a todo el ancho (${Math.round(verbsW)} de ${a.W} px)`);
+    const inv = a.inv;
+    want(!!inv?.strip, `[${size}] ${where}: inventario en tira de una fila`);
+    if (inv?.strip) {
+      const ys = new Set(inv.slots.map((r) => Math.round(r.y)));
+      const minY = Math.min(...inv.slots.map((r) => r.y), ...inv.arrows.map((r) => r.y));
+      want(ys.size === 1 && minY >= verbsBottom - 0.5, `[${size}] ${where}: inventario en su propia fila debajo de los verbos (y ${Math.round(minY)} ≥ ${Math.round(verbsBottom)})`);
+      want(inv.slot >= MIN_TOUCH && inv.slots.every((r) => Math.min(r.w, r.h) >= MIN_TOUCH - 0.5), `[${size}] ${where}: casillas del inventario ≥ ${MIN_TOUCH} px (${inv.slot} px, ${inv.cols} a la vista)`);
+      const outInv = [...inv.slots, ...inv.arrows].filter((r) => !inVp(r));
+      want(outInv.length === 0 && inv.arrows.every((r) => Math.min(r.w, r.h) >= MIN_TOUCH - 0.5), `[${size}] ${where}: casillas y flechas ◀ ▶ dentro de la pantalla y ≥ ${MIN_TOUCH} px`);
+    }
+    want(a.sceneRatio >= 0.559, `[${size}] ${where}: la escena no pierde alto (${Math.round(a.sceneRatio * 1000) / 10} % ≥ 55,9 %, la de F3.2b)`);
+  }
+  if (size === '844x390') {
+    const labels = a.verbs.map((x) => x.text).sort().join(',');
+    want((a.verbs.length === 0 || labels === 'Close,Give,Look at,Open,Pick up,Pull,Push,Talk to,Use') && !a.inv, `[${size}] ${where}: layout SCUMM de siempre (etiquetas largas, inventario de dos filas)`);
   }
   if (mobile) {
     const restT = smallTouch.filter((r) => !(strictPortrait && r.panel)).map((r) => `${r.what} ${Math.round(r.w)}x${Math.round(r.h)}`);
@@ -397,6 +445,30 @@ try {
       await page.evaluate(() => window.__qa.closeJournal());
     } catch (err) {
       warnings.push(`[390x844] no se pudo abrir el móvil para la captura: ${String(err.message ?? err).split('\n')[0]}`);
+    }
+    // P1: el panel vertical con el inventario vacío y con 7 objetos (la tira se desplaza con ▶)
+    try {
+      await page.evaluate(() => window.__qa.dismissAll());
+      await waitIdle(page);
+      const items0 = await page.evaluate(() => window.__game.scene.getScene('UIScene').scummUI.inventory?.getItems().length ?? 0);
+      if (items0 === 0) await shot(page, '390x844', 'panel-vacio');
+      else warnings.push(`[390x844] el inventario no estaba vacío (${items0}) para la captura del panel vacío`);
+      const ids = ['clinic_note', 'floppy_box', 'code_note', 'note_half_a', 'fence_plank', 'vet_bill', 'pizza_slice'];
+      await page.evaluate((ids) => window.__qa.runScript(ids.map((id) => ({ op: 'addItem', id, name: id.replace(/_/g, ' ') }))), ids);
+      await sleep(600);
+      await shot(page, '390x844', 'panel-lleno');
+      const a = await audit(page);
+      judge('390x844', 'panel con 7 objetos', a, { strictPortrait: true });
+      if (a.inv?.strip) {
+        const r = a.inv.arrows[1];
+        await tapAt(page, r.x + r.w / 2, r.y + r.h / 2);
+        await sleep(300);
+        const off = await page.evaluate(() => window.__game.scene.getScene('UIScene').scummUI.invScrollOffset);
+        want(a.inv.items > a.inv.cols ? off === 1 : off === 0, `[390x844] toque real en ▶: la tira corre una casilla (desplazamiento ${off}, ${a.inv.items} objetos, ${a.inv.cols} a la vista)`);
+        await shot(page, '390x844', 'panel-lleno-desplazado');
+      }
+    } catch (err) {
+      fail(`[390x844] panel con objetos: ${String(err.message ?? err).split('\n')[0]}`);
     }
     // La ruta entera desde el estado canónico: abrir el expediente otra vez (recargar) descarta lo que movieron los
     // toques reales; el `newGame` de la ruta espera a la primera escena y deja correr la apertura

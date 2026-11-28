@@ -18,12 +18,19 @@ export interface LayoutProfile {
   portraitMinFontPx: number;
   /** Vertical apilado: lado mínimo de una zona táctil (px CSS). */
   portraitMinTouchPx: number;
+  /**
+   * P1 — vertical apilado: verbos con etiqueta corta (Take, Look, Talk) y letra grande, con el inventario en una sola
+   * fila desplazable DEBAJO de los verbos. `null` = el panel apilado de F3.2b (verbos de 14 px, inventario de dos filas).
+   * La frase de acción sigue diciendo el verbo completo («Look at lamp»). Solo cuenta en vertical apilado.
+   */
+  portraitBigVerbs: { minFontPx: number; maxFontPx: number } | null;
 }
 
 export const CLASSIC_LAYOUT: Readonly<LayoutProfile> = Object.freeze({
   portraitSceneRatio: null,
   portraitMinFontPx: 11,
   portraitMinTouchPx: 44,
+  portraitBigVerbs: null,
 });
 
 /** Perfil para móviles que se juegan en vertical y en horizontal, con giro en caliente. */
@@ -32,6 +39,8 @@ export const STACKED_PORTRAIT_LAYOUT: Readonly<LayoutProfile> = Object.freeze({
   portraitSceneRatio: 0.56,
   portraitMinFontPx: 14,
   portraitMinTouchPx: 44,
+  // P1: verbos de 20–24 px a todo el ancho y el inventario en su propia fila (tira con flechas ◀ ▶)
+  portraitBigVerbs: { minFontPx: 20, maxFontPx: 24 },
 });
 
 let current: Readonly<LayoutProfile> = CLASSIC_LAYOUT;

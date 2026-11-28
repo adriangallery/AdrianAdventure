@@ -640,3 +640,18 @@ jobs:
         with:
           name: funtico-campaign-layout
           path: campaign-layout-e2e/
+
+      # P1: el sonido de Campaign en móvil (primer toque desbloquea; el silencio guardado se respeta). Sin
+      # --autoplay-policy: la política de serie de Chrome
+      - name: Sonido de Campaign con un toque en 390x844 (P1)
+        if: ${{ !cancelled() }}
+        run: npm run test:funtico:audio-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-campaign-audio
+          if-no-files-found: ignore
+          path: campaign-audio-e2e/
