@@ -1,0 +1,73 @@
+/**
+ * F3.3 (plan FUNTICO_ADVENTURE): estado persistido de una carrera de Triage en curso, para recargar y seguir.
+ *
+ * Lo que se guarda (JSON, en la sesión del puente: `CreateSession_Client`/`UpdateSession_Client`; en simulado el puente
+ * mock la deja en localStorage con prefijo `adrian_adventure_funtico_`):
+ *   - `seed` (la carrera se regenera con `generateRun(seed)`), `runId` del servidor (live) o null (simulado);
+ *   - `startedWallMs`: hora de pared (Date.now) del t = 0 de la carrera. Al reanudar, el reloj sigue según el tiempo
+ *     REAL transcurrido desde ahí: recargar no da tiempo extra (y si ya venció, la carrera está acabada);
+ *   - `taps`: los toques registrados (F1.1 `{t, est, obj, x, y}`); estación, fallos, puntuación y racha salen de
+ *     reproducirlos (nunca se guardan aparte: no se puede «des-resolver» una estación);
+ *   - `events`: el registro de eventos del Verifier (las líneas de RecordEvent_Client) enviado hasta ahora.
+ *
+ * Servidor (save-server/funtico-triage-runs.js): la carrera es de un solo uso y se mide con la hora del servidor; al
+ * reanudar se conserva el mismo `runId` (no se pide otro run/start) y los `t` de los toques son relativos al inicio
+ * local, que es posterior al del servidor, así que nunca quedan «por delante» de su reloj.
+ *
+ * La reproducción de toques (`replayTaps`) está en TriageModel.ts. Puro (sin Phaser ni DOM): tests/funtico-resume.test.mjs.
+ */
+import type { TapEvent } from './triage';
+
+export const TRIAGE_SAVE_VERSION = 1;
+/** `eventId` de CreateSession_Client para Triage (Practice). */
+export const TRIAGE_SESSION_EVENT = 'triage';
+
+export interface TriageSave {
+  v: 1;
+  kind: 'triage';
+  /** Id propio de la sesión guardada (saveSessionId de CreateSession_Client). */
+  sessionId: string;
+  seed: string;
+  runId: string | null;
+  startedWallMs: number;
+  taps: TapEvent[];
+  events: string[];
+}
+
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+function validTap(x: unknown): x is TapEvent {
+  if (!x || typeof x !== 'object') return false;
+  const t = x as Record<string, unknown>;
+  return isNum(t.t) && t.t >= 0 && Number.isInteger(t.est) && typeof t.obj === 'string' && isNum(t.x) && isNum(t.y);
+}
+
+export function serializeTriage(s: Omit<TriageSave, 'v' | 'kind'>): string {
+  const out: TriageSave = { v: 1, kind: 'triage', ...s, taps: s.taps.map((t) => ({ ...t })), events: [...s.events] };
+  return JSON.stringify(out);
+}
+
+/** Lee un estado guardado; null si no es nuestro, es de otra versión o está corrupto. Nunca lanza. */
+export function parseTriage(raw: string | null | undefined): TriageSave | null {
+  if (!raw) return null;
+  let o: unknown;
+  try { o = JSON.parse(raw); } catch { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const r = o as Record<string, unknown>;
+  if (r.v !== TRIAGE_SAVE_VERSION || r.kind !== 'triage') return null;
+  if (typeof r.seed !== 'string' || !r.seed || typeof r.sessionId !== 'string' || !isNum(r.startedWallMs)) return null;
+  if (r.runId !== null && typeof r.runId !== 'string') return null;
+  if (!Array.isArray(r.taps) || !r.taps.every(validTap)) return null;
+  const events = Array.isArray(r.events) ? r.events.filter((e): e is string => typeof e === 'string') : [];
+  return { v: 1, kind: 'triage', sessionId: r.sessionId, seed: r.seed, runId: (r.runId as string | null) ?? null, startedWallMs: r.startedWallMs, taps: r.taps as TapEvent[], events };
+}
+
+/** ms de carrera transcurridos (hora de pared) desde `startedWallMs`; nunca negativo. */
+export function elapsedSince(startedWallMs: number, nowWall: number): number {
+  return Math.max(0, Math.round(nowWall - startedWallMs));
+}
+
+/** Id propio de sesión guardada (no hace falta que sea secreto: solo distingue intentos). */
+export function newSessionId(nowWall: number, rnd: () => number = Math.random): string {
+  return `triage-${nowWall.toString(36)}-${Math.floor(rnd() * 0x7fffffff).toString(36)}`;
+}

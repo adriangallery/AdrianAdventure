@@ -7,7 +7,11 @@
  */
 import Phaser from 'phaser';
 import { IS_FUNTICO, WEB3_ENABLED } from '@/config/platform';
-import { createBridge } from './FunticoBridge';
+import { createBridge, type FunticoBridge } from './FunticoBridge';
+import { parseTriage } from './triage/resume';
+import { generateRun } from './triage/triage.js';
+import type { TriageCatalog } from './triage/triage';
+import catalog from './triage/catalog.json';
 import { LobbyScene } from './lobby/LobbyScene';
 import { HallOfFameScene } from './lobby/HallOfFameScene';
 import { MyResultsScene } from './lobby/MyResultsScene';
@@ -59,12 +63,27 @@ function start(): void {
   game.registry.set('platform', { funtico: IS_FUNTICO, web3: WEB3_ENABLED });
   const bridge = createBridge();
   game.registry.set(REG.bridge, bridge);
-  void bridge.init();
+  // F3.3: si hay una carrera de Triage a medias en la sesión guardada (recarga), se reanuda tal cual
+  void bridge.init().then(() => resumeTriage(game, bridge));
   // Para el smoke y las pruebas de F1: sabe que es el build Funtico y que web3 está apagado. F1.2 añade `menu`,
   // `triage` y `result` (los registra cada escena mientras está activa).
   // P1: el primer gesto reanuda el contexto de audio (iOS) por si la escena no lo hace
   const audio = installAudioUnlock(game, undefined, false); // el silencio de Triage lo lleva TriageAudio (F1.4)
   Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio, masterVolume: () => masterApplied });
+}
+
+/** F3.3: carrera de Triage en curso (sesión guardada del puente) → TriageScene con su estado; si no, nada. */
+async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<void> {
+  const r = await bridge.getSession();
+  const saved = r.ok && r.value ? parseTriage(r.value.json) : null;
+  if (!saved) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
+  const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);
+  const go = () => {
+    for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'TriageScene') game.scene.stop(s.scene.key);
+    game.scene.start('TriageScene', { run, runId: saved.runId, resume: saved });
+  };
+  if (game.isBooted) go();
+  else game.events.once('ready', go);
 }
 
 // La fuente se carga antes de pintar el texto (si no llega en 3 s, arranca con la de reserva)

@@ -17,6 +17,7 @@ import { catalogId } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { EventQueue, endEvent, startEvent, tapEvent } from './triage/verifierEvents';
+import { TRIAGE_SESSION_EVENT, elapsedSince, newSessionId, serializeTriage, type TriageSave } from './triage/resume';
 import { STINGER_CLIPS, TriageAudio, VOICE_START, readMuted, voiceUrl } from './triage/TriageAudio';
 import { musicFor } from './triage/triageMusic.js';
 
@@ -38,7 +39,12 @@ const SWAP_MS = 280;
 const FIT_WHOLE = 0.85;
 
 /** `runId`: el de `run/start` en live (F2.2); null en simulado. */
-export interface TriageSceneData { run: TriageRun; runId?: string | null }
+export interface TriageSceneData {
+  run: TriageRun;
+  runId?: string | null;
+  /** F3.3: carrera en curso recuperada de la sesión guardada (recarga a mitad de carrera). */
+  resume?: TriageSave | null;
+}
 
 type Orientation = 'portrait' | 'landscape';
 
@@ -82,6 +88,15 @@ export class TriageScene extends Phaser.Scene {
   /** Estación que pinta la vista (puede ir SWAP_MS por detrás del modelo). */
   private shown = -1;
   private events4v: EventQueue | null = null;
+  /** F3.3: estado guardado con el que se reanuda (null = carrera nueva). */
+  private resumeData: TriageSave | null = null;
+  /** F3.3: líneas del Verifier ya entregadas (viajan dentro del estado persistido). */
+  private eventLog: string[] = [];
+  /** F3.3: hora de pared del t = 0 de la carrera e id propio de la sesión guardada. */
+  private startedWallMs = 0;
+  private sessionId = '';
+  /** F3.3: la sesión guardada existe (CreateSession o Reconnect hechos); null mientras se crea. */
+  private sessionReady: Promise<boolean> | null = null;
   private locked = false;
   private ending = false;
   private orientation: Orientation = 'portrait';
@@ -110,6 +125,10 @@ export class TriageScene extends Phaser.Scene {
   init(data: TriageSceneData): void {
     this.model = new TriageModel(data.run);
     this.model.runId = data.runId ?? null;
+    this.resumeData = data.resume ?? null;
+    this.sessionReady = null;
+    this.eventLog = [];
+    this.closed = false;
     this.shown = -1;
     this.locked = false;
     this.ending = false;
@@ -163,12 +182,36 @@ export class TriageScene extends Phaser.Scene {
   create(): void {
     // El reloj empieza cuando todo está cargado: se rehace el modelo con la misma carrera
     const runId = this.model.runId;
-    this.model = new TriageModel(this.model.run, () => performance.now() + this.clockSkew);
-    this.model.runId = runId;
-    // F2.4: eventos para el Verifier por RecordEvent_Client (simulado: a memoria), en cola fuera del toque
+    const clock = () => performance.now() + this.clockSkew;
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
-    this.events4v = new EventQueue((line) => bridge?.recordEvent(line));
-    this.events4v.push(startEvent({ runId, catalog: catalogId(catalog as unknown as TriageCatalog), stations: this.model.run.stations.length, durationMs: this.model.run.durationMs }));
+    const resume = this.resumeData;
+    const resumed = resume ? TriageModel.resume(this.model.run, resume.taps, elapsedSince(resume.startedWallMs, Date.now()), clock) : null;
+    if (resume && resumed) {
+      // F3.3: misma carrera, toques y reloj según el tiempo REAL desde su inicio (recargar no da tiempo extra)
+      this.model = resumed;
+      this.startedWallMs = resume.startedWallMs;
+      this.sessionId = resume.sessionId;
+      this.eventLog = [...resume.events];
+      this.sessionReady = Promise.resolve(true); // main.ts ya reconectó la sesión (getSession)
+    } else {
+      this.model = new TriageModel(this.model.run, clock);
+      this.model.runId = runId;
+      this.startedWallMs = Date.now();
+      this.sessionId = newSessionId(this.startedWallMs);
+      this.eventLog = [];
+      this.sessionReady = bridge
+        ? bridge.createSession(this.stateJson(), 'Practice', TRIAGE_SESSION_EVENT, this.sessionId).then((r) => r.ok)
+        : Promise.resolve(false);
+    }
+    this.model.runId = runId;
+    // F2.4: eventos para el Verifier por RecordEvent_Client (simulado: a memoria), en cola fuera del toque. F3.3: cada
+    // entrega se apunta en el registro y se guarda el estado (UpdateSession_Client)
+    this.events4v = new EventQueue((line) => {
+      this.eventLog.push(line);
+      bridge?.recordEvent(line);
+      this.persist();
+    });
+    if (!resumed) this.events4v.push(startEvent({ runId, catalog: catalogId(catalog as unknown as TriageCatalog), stations: this.model.run.stations.length, durationMs: this.model.run.durationMs }));
     this.audio = TriageAudio.for(this.game);
     this.audio.setMuted(readMuted());
     this.sceneCam = this.cameras.main;
@@ -219,10 +262,42 @@ export class TriageScene extends Phaser.Scene {
       if (hook.triage?.scene === this) delete hook.triage;
     });
 
-    this.showStation(0);
+    this.showStation(Math.min(this.model.current, this.model.run.stations.length - 1));
     this.safeLayout(this.scale.width, this.scale.height);
     this.startMusic();
     this.registerHook();
+    // F3.3: reanudada con el reloj vencido o todas cerradas → directa al resultado
+    if (this.model.finished || this.model.tick()) this.finish();
+  }
+
+  /** F3.3: estado persistido de la carrera (seed, runId, inicio de pared, toques y registro del Verifier). */
+  private stateJson(): string {
+    return serializeTriage({
+      sessionId: this.sessionId,
+      seed: this.model.run.seed,
+      runId: this.model.runId,
+      startedWallMs: this.startedWallMs,
+      taps: this.model.taps,
+      events: this.eventLog,
+    });
+  }
+
+  /** F3.3: guarda el estado en la sesión del puente (en simulado, localStorage). Nunca bloquea ni rompe el juego. */
+  private persist(): void {
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    const ready = this.sessionReady;
+    if (!bridge || !ready || this.closed) return;
+    const json = this.stateJson();
+    void ready.then((ok) => { if (ok && !this.closed) void bridge.updateSession(json); });
+  }
+
+  /** F3.3: carrera cerrada → la sesión guardada se cierra (recargar ya no la reanuda: no se repite). */
+  private closed = false;
+  private closeSaved(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    void (this.sessionReady ?? Promise.resolve(false)).then(() => bridge?.closeSession());
   }
 
   // ───────────────────────────── Bucle ─────────────────────────────
@@ -542,6 +617,7 @@ export class TriageScene extends Phaser.Scene {
     const r = this.model.result();
     this.events4v?.push(endEvent({ t: this.model.finishedAt ?? this.model.now(), score: r.score, hits: r.hits, misses: r.misses, completed: r.completed }));
     this.events4v?.flush();
+    this.closeSaved();
     this.time.delayedCall(250, () => this.scene.start('TriageResultScene', { model: this.model }));
   }
 
@@ -805,6 +881,10 @@ export class TriageScene extends Phaser.Scene {
       scene,
       get run() { return scene.model.run; },
       get taps() { return [...scene.model.taps]; },
+      /** F3.3: carrera reanudada, id de sesión guardada y registro del Verifier persistido. */
+      get resumed() { return !!scene.resumeData; },
+      get sessionId() { return scene.sessionId; },
+      get eventLog() { return [...scene.eventLog]; },
       state() {
         const m = scene.model;
         const st = m.station;
@@ -849,6 +929,8 @@ export class TriageScene extends Phaser.Scene {
         const bridge = scene.registry.get(REG.bridge) as FunticoBridge | undefined;
         if (bridge?.mode !== 'mock') return false;
         scene.clockSkew += Math.max(0, ms);
+        scene.startedWallMs -= Math.max(0, ms); // F3.3: el estado guardado ve el mismo reloj
+        scene.persist();
         return true;
       },
     };
