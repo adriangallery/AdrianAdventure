@@ -1,0 +1,64 @@
+# F6.2 (plan FUNTICO_ADVENTURE): las capturas 1920x1080 de la galería de Funtico (lobby, Triage SAMPLE y RELAPSE,
+# Campaign con diálogo, mapa CASE FILES y resultado 3★) del build funtico real, con scripts/funtico/assets/capturas_pagina.mjs
+# (960x540 con deviceScaleFactor 2).
+# Para cuando el iMac no tiene carril de trabajo pesado. A mano (workflow_dispatch, una vez esté en main) o en las PR que
+# tocan scripts/funtico/assets/. Los PNG salen en el artefacto `funtico-capturas-pagina`.
+name: funtico-capturas
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/funtico/assets/**'
+      - '.github/workflows/funtico-capturas.yml'
+
+concurrency:
+  group: funtico-capturas-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Funtico con assets
+        run: |
+          npx vite build --mode funtico
+          cp -r assets dist-funtico/
+          test -f dist-funtico/campaign.html || { echo "::error::falta dist-funtico/campaign.html"; exit 1; }
+
+      - name: Servir el build Funtico
+        run: |
+          npx vite preview --mode funtico --outDir dist-funtico --host 127.0.0.1 --port 4175 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4175/campaign.html >/dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      - name: Capturas de la página del juego (F6.2)
+        run: node scripts/funtico/assets/capturas_pagina.mjs
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          SHOTS: funtico-capturas
+
+      - name: Tamaños
+        if: always()
+        run: |
+          for f in funtico-capturas/*.png; do python3 -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); print(sys.argv[1], *struct.unpack('>II', d[16:24]))" "$f"; done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-capturas-pagina
+          path: funtico-capturas/
+          if-no-files-found: warn
