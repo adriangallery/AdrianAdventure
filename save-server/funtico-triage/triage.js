@@ -35,6 +35,16 @@ export const RULES = Object.freeze({
   cropMaxPx: 384,
 });
 
+/**
+ * Cajas de acierto (28-nov, docs/progreso/TRIAGE_AREAS.md). En píxeles del mundo, aparte de RULES (no viajan en la
+ * carrera: la caja ya va calculada en `st.bounds`).
+ * - minPx: lado mínimo de cualquier caja = 44 px CSS en el layout más apretado (horizontal 844×390 con la franja del
+ *   indicador de inicio: 44 / (357/1152) ≈ 142 px del mundo; vertical 390×844 pide 120). Se amplía centrada.
+ * - SAMPLE: el recorte enseñado ampliado ×sampleScale alrededor de su centro (con tope de lado sampleMaxPx), limitado
+ *   al rectángulo que envuelve objetivo y recorte: hay que tocar donde está ESE trozo, no en cualquier punto del hotspot.
+ */
+export const HIT = Object.freeze({ minPx: 144, sampleScale: 1.5, sampleMaxPx: 400 });
+
 const SPOT_KINDS = ['sample', 'symptom'];
 const r2 = (n) => Math.round(n * 100) / 100;
 const roundTo = (n, step) => Math.round(n / step) * step;
@@ -49,8 +59,53 @@ export function inBounds(x, y, b) {
   return Number.isFinite(x) && Number.isFinite(y) && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 }
 
+/** Caja en % del mundo con cada lado ≥ minPx píxeles del mundo (ampliada centrada, sin salir del mundo). */
+export function ensureMinBox(box, world, minPx = HIT.minPx) {
+  const axis = (start, extent, total) => {
+    const min = Math.min((minPx / total) * 100, 100);
+    if (extent >= min) return [start, extent];
+    const lo = Math.min(Math.max(start + extent / 2 - min / 2, 0), 100 - min);
+    return [r2(lo), r2(min)];
+  };
+  const [x, w] = axis(box.x, box.w, world.width);
+  const [y, h] = axis(box.y, box.h, world.height);
+  return { x, y, w, h };
+}
+
+/**
+ * Caja de acierto de una estación SAMPLE (en % del mundo), derivada solo del recorte, del objetivo y del mundo:
+ * cuadrado del recorte ampliado ×HIT.sampleScale (lado ≤ HIT.sampleMaxPx salvo que el recorte ya sea mayor), recortado
+ * al rectángulo que envuelve objetivo y recorte, y con el mínimo táctil. Siempre contiene el recorte entero.
+ */
+export function sampleHitBox(crop, bounds, world) {
+  const W = world.width;
+  const H = world.height;
+  const cw = (crop.w / 100) * W;
+  const ch = (crop.h / 100) * H;
+  const side = (c) => Math.max(c, Math.min(c * HIT.sampleScale, HIT.sampleMaxPx));
+  const sw = (side(cw) / W) * 100;
+  const sh = (side(ch) / H) * 100;
+  const cx = crop.x + crop.w / 2;
+  const cy = crop.y + crop.h / 2;
+  const hx0 = Math.min(bounds.x, crop.x);
+  const hy0 = Math.min(bounds.y, crop.y);
+  const hx1 = Math.max(bounds.x + bounds.w, crop.x + crop.w);
+  const hy1 = Math.max(bounds.y + bounds.h, crop.y + crop.h);
+  const x0 = Math.max(cx - sw / 2, hx0, 0);
+  const y0 = Math.max(cy - sh / 2, hy0, 0);
+  const x1 = Math.min(cx + sw / 2, hx1, 100);
+  const y1 = Math.min(cy + sh / 2, hy1, 100);
+  // redondeo hacia fuera a centésimas: la caja nunca queda más pequeña que el recorte
+  const fl = (n) => Math.floor(n * 100 + 1e-6) / 100;
+  const ce = (n) => Math.ceil(n * 100 - 1e-6) / 100;
+  const bx = Math.max(0, fl(x0));
+  const by = Math.max(0, fl(y0));
+  const box = { x: bx, y: by, w: r2(Math.min(100, ce(x1)) - bx), h: r2(Math.min(100, ce(y1)) - by) };
+  return ensureMinBox(box, world);
+}
+
 /** Recorte cuadrado (en píxeles) de SAMPLE dentro del hotspot, en % del mundo. */
-function makeCrop(rng, bounds, world, rules) {
+export function makeCrop(rng, bounds, world, rules) {
   const W = world.width;
   const H = world.height;
   const b = { x: (bounds.x / 100) * W, y: (bounds.y / 100) * H, w: (bounds.w / 100) * W, h: (bounds.h / 100) * H };
@@ -107,7 +162,10 @@ export function generateRun(seed, catalog, opts = {}) {
       maxMisses: rules.maxMissesSpot,
     };
     if (kind === 'sample') {
-      st.crop = makeCrop(rng, target.bounds, catalog.scenes[target.scene].world, rules);
+      const world = catalog.scenes[target.scene].world;
+      st.crop = makeCrop(rng, target.bounds, world, rules);
+      // la estación SAMPLE se acierta alrededor del recorte enseñado, no en todo el objetivo
+      st.bounds = sampleHitBox(st.crop, target.bounds, world);
       st.graceMs = rules.graceBaseMs;
     } else {
       st.phrase = target.phrase;

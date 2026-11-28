@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { normalise, loadVoices, speakerFor } from '../voices/extract.mjs';
+import { ensureMinBox } from '../../src/funtico/triage/triage.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, '..', '..');
@@ -49,6 +50,37 @@ export const NEAR_FACTOR = 2;
 export const SIMILAR_RATIO = 1.5;
 /** Un vecino parecido cuenta como encoger el objetivo a este factor de su tamaño (más difícil de distinguir). */
 export const SIMILAR_PENALTY = 0.6;
+
+/**
+ * Cajas de acierto (28-nov, docs/progreso/TRIAGE_AREAS.md): en vertical se ve ~29 % del ancho del mundo y los
+ * hotspots de media pantalla se acertaban tocando casi en cualquier sitio. Tope de SYMPTOM: un toque al azar en la
+ * ventana vertical acierta como mucho 1/5 (scripts/funtico/triage-area-report.mjs y tests/funtico-triage-catalog).
+ *
+ * TRIM: objetivos que pasan del tope → su parte reconocible (en % del mundo, mismas unidades que el scene.json). El
+ * cubo de dificultad se sigue calculando con el hotspot original (no cambia la mezcla de las carreras).
+ */
+export const TRIM = Object.freeze({
+  // el mostrador entero con los 6 monitores (33×42) → el grupo de monitores del centro
+  'lobby:hs_monitor_desk': { x: 10, y: 19, w: 18, h: 30 },
+  // la escalera de subida → el tramo de arriba con la barandilla, sin la pared de alrededor
+  'lobby:hs_stairs_up': { x: 66, y: 3, w: 14, h: 30 },
+  // la antena con su mástil hasta el suelo (9,7×59,5) → la cabeza de la antena y el arranque del mástil
+  'rooftop:hs_antenna_array': { x: 17.8, y: 19.5, w: 9.7, h: 35 },
+  // la parabólica con el pie y el cielo de alrededor (16×62) → el plato
+  'rooftop:hs_satellite_dish': { x: 28.5, y: 1, w: 14, h: 40 },
+  // la veleta con su mástil hasta el pretil (13×55,5) → la ₿, la flecha y la rosa de los vientos
+  'rooftop:hs_weather_vane': { x: 66, y: 6, w: 12, h: 36 },
+});
+
+/**
+ * EXCLUDE: objetivos sin parte reconocible (degradado o textura que llena la pantalla): como SAMPLE el recorte es
+ * igual en cualquier punto y como SYMPTOM se acierta tocando a ciegas.
+ */
+export const EXCLUDE = Object.freeze({
+  'outside:hs_sunset_sky': 'cielo: degradado sin parte reconocible',
+  'lobby:hs_floor_tiles': 'suelo: baldosas iguales a lo ancho de toda la escena',
+  'rooftop:hs_night_sky': 'cielo: degradado sin parte reconocible',
+});
 
 const STOP = new Set(['the', 'and', 'of', 'to', 'a', 'an', 'in', 'on', 'below', 'upper', 'floor', 'main', 'side', 'lobby', 'roof']);
 
@@ -212,6 +244,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
     const cands = [];
     for (const hs of all) {
       const why = (reason) => excluded.push({ id: `${sceneId}:${hs.id}`, reason });
+      if (EXCLUDE[`${sceneId}:${hs.id}`]) { why(`ajuste de áreas: ${EXCLUDE[`${sceneId}:${hs.id}`]}`); continue; }
       if (!visibleAtStart(hs)) { why('no visible al empezar (showWhenFlag/hideWhen)'); continue; }
       const lines = initialLookLines(hs.scripts?.LOOK, voices);
       if (!lines.length) { why('sin frase LOOK de Dex en el estado inicial'); continue; }
@@ -240,7 +273,8 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
         scene: sceneId,
         hotspot: c.hs.id,
         name: c.hs.name,
-        bounds: { x: c.hs.bounds.x, y: c.hs.bounds.y, w: c.hs.bounds.w, h: c.hs.bounds.h },
+        bounds: ensureMinBox({ ...(TRIM[id] ?? c.hs.bounds) }, world),
+        hotspotBounds: { x: c.hs.bounds.x, y: c.hs.bounds.y, w: c.hs.bounds.w, h: c.hs.bounds.h },
         look: c.lines,
         phrase,
         voice: voiceOf(phrase, voiceMap, root),

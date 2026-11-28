@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, serialize, catalogHash, CATALOG_FILE, DEFAULT_SCENES, initialLookLines, visibleAtStart } from '../scripts/funtico/build-triage-catalog.mjs';
-import { BUCKETS, catalogId } from '../src/funtico/triage/triage.js';
+import { buildCatalog, serialize, catalogHash, CATALOG_FILE, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
+import { BUCKETS, HIT, catalogId, ensureMinBox, generateRun, inBounds } from '../src/funtico/triage/triage.js';
+import { layoutView, chanceBound, PORTRAIT, LANDSCAPE, MIN_TOUCH_CSS } from '../scripts/funtico/triage-area-report.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fileText = fs.readFileSync(path.join(ROOT, CATALOG_FILE), 'utf8');
@@ -41,14 +42,15 @@ test('cada escena del MVP tiene al menos 2 objetivos en cada cubo, ids únicos',
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test('objetivos: bounds del scene.json, frase LOOK del estado inicial y voz que existe en disco', () => {
+test('objetivos: hotspotBounds del scene.json, bounds = ajuste (TRIM) con mínimo táctil, frase LOOK del estado inicial y voz que existe en disco', () => {
   const voices = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/voices/voices.json'), 'utf8'));
   for (const t of catalog.targets) {
     const scene = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/scenes', t.scene, 'scene.json'), 'utf8'));
     const hs = scene.regions.hotspots.find((h) => h.id === t.hotspot);
     assert.ok(hs, t.id);
     assert.ok(visibleAtStart(hs), `${t.id} no es visible al empezar`);
-    assert.deepEqual(t.bounds, { x: hs.bounds.x, y: hs.bounds.y, w: hs.bounds.w, h: hs.bounds.h });
+    assert.deepEqual(t.hotspotBounds, { x: hs.bounds.x, y: hs.bounds.y, w: hs.bounds.w, h: hs.bounds.h });
+    assert.deepEqual(t.bounds, ensureMinBox({ ...(TRIM[t.id] ?? hs.bounds) }, catalog.scenes[t.scene].world));
     assert.deepEqual(t.look, initialLookLines(hs.scripts.LOOK, voices));
     assert.ok(t.look.includes(t.phrase), t.id);
     assert.ok(t.voice, `${t.id} sin voz`);
@@ -86,4 +88,60 @@ test('el script admite más escenas (--scenes)', () => {
   const more = buildCatalog({ root: ROOT, scenes: ['outside', 'basement'] });
   assert.deepEqual(Object.keys(more.catalog.scenes), ['outside', 'basement']);
   assert.ok(more.catalog.targets.some((t) => t.scene === 'basement'));
+});
+
+// ── Áreas de acierto (28-nov, docs/progreso/TRIAGE_AREAS.md) ─────────────────────────────────────────────────────
+// Ventana = alto del mundo × ancho visible en 390×844 vertical (layout de TriageScene). «Acierto al azar» = cota
+// exacta: parte de la caja que cabe en la ventana / área de la ventana (scripts/funtico/triage-area-report.mjs).
+
+const views = (world) => [layoutView(PORTRAIT.w, PORTRAIT.h, world), layoutView(LANDSCAPE.w, LANDSCAPE.h, world)];
+const minSideCss = (box, world) => Math.min(...views(world).map((v) => Math.min((box.w / 100) * world.width, (box.h / 100) * world.height) * v.zoom));
+
+test('áreas: el mínimo táctil del código (HIT.minPx) da ≥ 44 px CSS en vertical y en horizontal', () => {
+  for (const { world } of Object.values(catalog.scenes)) {
+    for (const v of views(world)) assert.ok(HIT.minPx * v.zoom >= MIN_TOUCH_CSS, `${HIT.minPx} px del mundo × ${v.zoom}`);
+  }
+});
+
+test('áreas: SYMPTOM ≤ 1/5 al azar en vertical y ningún lado < 44 px CSS; excluidos fuera', () => {
+  for (const t of catalog.targets) {
+    const world = catalog.scenes[t.scene].world;
+    const pv = layoutView(PORTRAIT.w, PORTRAIT.h, world);
+    assert.ok(chanceBound(t.bounds, pv.viewPct) <= 1 / 5, `${t.id}: ${chanceBound(t.bounds, pv.viewPct).toFixed(3)}`);
+    assert.ok(minSideCss(t.bounds, world) >= MIN_TOUCH_CSS - 0.01, `${t.id}: lado ${minSideCss(t.bounds, world).toFixed(1)} px CSS`);
+    assert.ok(t.bounds.x >= 0 && t.bounds.y >= 0 && t.bounds.x + t.bounds.w <= 100.001 && t.bounds.y + t.bounds.h <= 100.001, t.id);
+  }
+  for (const id of Object.keys(EXCLUDE)) {
+    assert.ok(!catalog.targets.some((t) => t.id === id), `${id} debería estar excluido`);
+    assert.ok(built.excluded.some((e) => e.id === id));
+  }
+  assert.ok(catalog.targets.length >= 30, `${catalog.targets.length} objetivos`);
+});
+
+test('áreas: 200 semillas → cada SAMPLE ≤ 1/7 al azar en vertical, caja alrededor del recorte, ≥ 44 px CSS', () => {
+  let worst = 0;
+  for (let n = 0; n < 200; n++) {
+    const run = generateRun(`areas-${n}`, catalog);
+    for (const st of run.stations) {
+      if (st.kind === 'relapse') continue;
+      const world = catalog.scenes[st.scene].world;
+      const pv = layoutView(PORTRAIT.w, PORTRAIT.h, world);
+      const p = chanceBound(st.bounds, pv.viewPct);
+      assert.ok(minSideCss(st.bounds, world) >= MIN_TOUCH_CSS - 0.01, `${st.obj}: caja ${JSON.stringify(st.bounds)}`);
+      const target = catalog.targets.find((t) => t.id === st.obj);
+      if (st.kind === 'symptom') {
+        assert.deepEqual(st.bounds, target.bounds);
+        continue;
+      }
+      worst = Math.max(worst, p);
+      assert.ok(p <= 1 / 7, `semilla ${n} ${st.obj}: ${p.toFixed(3)} > 1/7`);
+      const c = st.crop;
+      assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= 100.001 && c.y + c.h <= 100.001, `recorte fuera del mundo ${JSON.stringify(c)}`);
+      assert.ok(inBounds(c.x + c.w / 2, c.y + c.h / 2, st.bounds), `${st.obj}: la caja no contiene el centro del recorte`);
+      // la caja contiene el recorte entero y no es el objetivo entero cuando éste es mucho mayor que el recorte
+      assert.ok(st.bounds.x <= c.x && st.bounds.y <= c.y && st.bounds.x + st.bounds.w >= c.x + c.w - 0.001 && st.bounds.y + st.bounds.h >= c.y + c.h - 0.001, `${st.obj}: el recorte se sale de la caja`);
+      assert.ok(st.bounds.w * st.bounds.h <= target.bounds.w * target.bounds.h + 1e-9 || minSideCss(target.bounds, world) < 60 || st.bounds.w * st.bounds.h <= (c.w * c.h) * HIT.sampleScale ** 2 + 1, `${st.obj}: caja mayor que el objetivo`);
+    }
+  }
+  assert.ok(worst > 0.05, 'las cajas de SAMPLE no se han quedado diminutas');
 });
