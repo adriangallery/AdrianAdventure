@@ -10,8 +10,10 @@
 //     del viewport; un texto solo falla si el borde lo corta (del todo fuera o en la tarjeta vecina del carrusel, no);
 //   - en ja, DotGothic16 cargada (document.fonts.check) antes de capturar.
 // F5.1e (chapterPlay, ja): con el subconjunto woff2 cargado, ningún carácter del catálogo/UI/plantillas ni de los
-// textos en pantalla cae a otra fuente (se pinta en canvas con "DotGothic16", monospace y con monospace a secas: si
-// salen iguales, DotGothic16 no tiene el glifo). ◀ ▶ no están ni en el TTF completo: caen a Press Start 2P, aceptado.
+// textos en pantalla cae a otra fuente: se pinta en canvas con "DotGothic16", monospace y con "DotGothic16", serif; si
+// el glifo está, los dos bitmaps son idénticos; si cae al respaldo, difieren (comparar con monospace a secas no vale:
+// Chrome desplaza el respaldo según las métricas de la primera fuente). Un control con ✓ (ausente) y あ comprueba que
+// el detector distingue; si monospace y serif del sistema fueran la misma fuente CJK, un kanji ausente no se vería. ◀ ▶ no están ni en el TTF completo: caen a Press Start 2P, aceptado.
 // Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
 // F5.1b: textos de la aventura en campaign.html?chapter=1 (muestra es por el gancho localize; QA sigue en inglés).
 // Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL, STEPS
@@ -432,13 +434,13 @@ async function openChapter(lang, size, extra = '') {
 }
 
 const JA_FALLBACK_OK = new Set([...'◀▶']);
-/** En el navegador: caracteres de `chars` que DotGothic16 no pinta (sale el mismo bitmap que con monospace a secas). */
+/** En el navegador: caracteres de `chars` que DotGothic16 no pinta (con respaldo monospace o serif salen distintos). */
 function fallbackChars(chars) {
   const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40;
   const g = cv.getContext('2d', { willReadFrequently: true });
-  const draw = (font, c) => { g.clearRect(0, 0, 40, 40); g.font = font; g.fillStyle = '#000'; g.textBaseline = 'top'; g.fillText(c, 4, 4); return g.getImageData(0, 0, 40, 40).data; };
+  const draw = (font, c) => { g.clearRect(0, 0, 40, 40); g.font = font; g.fillStyle = '#000'; g.textBaseline = 'alphabetic'; g.fillText(c, 4, 30); return g.getImageData(0, 0, 40, 40).data; };
   const same = (a, b) => { for (let i = 3; i < a.length; i += 4) if (a[i] !== b[i]) return false; return true; };
-  return [...chars].filter((c) => c.trim() && same(draw('24px "DotGothic16", monospace', c), draw('24px monospace', c)));
+  return [...chars].filter((c) => c.trim() && !same(draw('24px "DotGothic16", monospace', c), draw('24px "DotGothic16", serif', c)));
 }
 
 const LOOK_EN = "A rusty mailbox. Something's still wedged at the bottom, under the bills.";
@@ -465,6 +467,8 @@ async function chapterPlay(lang, size) {
     if (!f) { bad++; fail(`${tag}: document.fonts.check('16px DotGothic16') = false`); }
     const want = [...new Set([...Object.values(requiredBySource()).join(''), ...texts.map((t) => t.text).join('')])].filter((c) => !JA_FALLBACK_OK.has(c));
     const fb = await page.evaluate(fallbackChars, want.join(''));
+    const ctl = await page.evaluate(fallbackChars, '✓あ'); // control: ✓ no está en DotGothic16, あ sí
+    if (ctl.join('') !== '✓') { bad++; fail(`${tag}: el detector de glifos no distingue (control ✓あ → ${JSON.stringify(ctl)})`); }
     if (fb.length) { bad++; fail(`${tag}: ${fb.length} caracteres sin glifo en el subconjunto DotGothic16: ${fb.slice(0, 40).join('')}`); }
     else ok(`${tag}: ${want.length} caracteres (catálogo, UI, plantillas y pantalla) con glifo en el subconjunto`);
   }
