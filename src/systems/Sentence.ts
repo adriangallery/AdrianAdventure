@@ -81,14 +81,15 @@ export const resolved = (): Sentence => idle('WALK');
 /**
  * Texto de la línea de acción. `label`: etiqueta del verbo en el panel («Give», «Use», «Look at»…); `itemName` el
  * nombre del objeto elegido; `hovered` lo que hay bajo el ratón (en táctil no hay: «Give X to …»).
+ * `word` (F5.1b) traduce las palabras fijas («with», «to», «Walk to»); por defecto, identidad.
  */
-export function sentenceText(s: Sentence, label: string, itemName: string | null, hovered: string | null): string {
+export function sentenceText(s: Sentence, label: string, itemName: string | null, hovered: string | null, word: (w: string) => string = (w) => w): string {
   if (s.item && isTwoObject(s.verb)) {
-    const prep = TWO_OBJECT_VERBS[s.verb];
+    const prep = word(TWO_OBJECT_VERBS[s.verb]);
     const name = itemName ?? s.item;
     // pasar el ratón por encima del propio objeto no lo convierte en destino
     return hovered && hovered !== name ? `${label} ${name} ${prep} ${hovered}` : `${label} ${name} ${prep}...`;
   }
-  if (s.verb === 'WALK') return hovered ? `Walk to ${hovered}` : '';
+  if (s.verb === 'WALK') return hovered ? `${word('Walk to')} ${hovered}` : '';
   return hovered ? `${label} ${hovered}` : label;
 }

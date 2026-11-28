@@ -9,6 +9,7 @@ import type { GameState } from '@/types/game.types';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import { JOURNAL_CHAPTERS, journalChapter, journalProgress, journalWorld } from '@/systems/JournalData';
 import { emitPlatform } from '@/platform/PlatformHooks';
+import { localize } from '@/platform/Localize';
 import {
   HINT_LEVELS, callAnon, chapterData, findNote, goalsView, markSeen, openPuzzleLevel, syncNotes, unseenIds,
   type AnonCall, type JournalProgress, type JournalWorld,
@@ -429,7 +430,7 @@ export class JournalPanel {
       const box = el('span', 'jr-box');
       if (g.done) box.appendChild(iconEl('check', 10, undefined, '#08080f'));
       const t = el('span', 'jr-text');
-      t.textContent = g.text;
+      t.textContent = localize(g.text, 'journal');
       if (g.done && this.freshIds.has(g.id)) t.appendChild(badge('NEW'));
       row.append(box, t);
       body.appendChild(row);
@@ -465,7 +466,7 @@ export class JournalPanel {
       ch.textContent = `CH ${n.chapter}`;
       if (this.freshIds.has(n.id)) ch.appendChild(badge('NEW'));
       const t = el('div');
-      t.textContent = n.text;
+      t.textContent = localize(n.text, 'journal');
       card.append(ch, t);
       body.appendChild(card);
     }
@@ -510,7 +511,7 @@ export class JournalPanel {
       const bubble = el('div', 'jr-bubble');
       bubble.dataset.puzzle = last.puzzle ?? '';
       bubble.dataset.level = String(last.level);
-      bubble.textContent = last.text;
+      bubble.textContent = localize(last.text, 'hint');
       const click = el('div', 'jr-click');
       click.textContent = '*click*';
       transcript.append(bubble, click);

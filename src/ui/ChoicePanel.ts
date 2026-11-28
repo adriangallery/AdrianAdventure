@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TWP, FONT } from '@/config/theme';
 import { mobileMinFontPx } from '@/platform/LayoutProfile';
 import { layoutChoices, clampScroll, scrollToShow, CHOICE_LINE_SPACING, PREFIX_ENABLED, PREFIX_LOCKED, type ChoiceLayout } from './choiceLayout';
+import { localize } from '@/platform/Localize';
 
 /** A2.6: opción tal como llega de DialogueSystem (`used` = ya elegida: gris, pero se puede volver a elegir) */
 export interface ChoiceOption { text: string; enabled: boolean; used?: boolean }
@@ -94,7 +95,7 @@ export class ChoicePanel {
 
     const { width, height } = this.scene.scale;
     const panelH = (this.scene.registry.get('scummPanelHeight') as number) ?? Math.floor(height * 0.25);
-    const texts = this.options.map((o) => `${o.enabled ? PREFIX_ENABLED : PREFIX_LOCKED}${o.text}`);
+    const texts = this.options.map((o) => `${o.enabled ? PREFIX_ENABLED : PREFIX_LOCKED}${localize(o.text, 'choice')}`);
 
     // Medidor real: un texto de prueba con la misma letra y envoltura
     const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, lineSpacing: CHOICE_LINE_SPACING }).setVisible(false);

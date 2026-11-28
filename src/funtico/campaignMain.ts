@@ -37,6 +37,8 @@ import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
+// F5.1b: textos de la aventura en el idioma activo (gancho neutro src/platform/Localize.ts)
+import { installAdventureLocalize } from './i18n/adventure';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;
@@ -49,6 +51,8 @@ async function start(): Promise<void> {
   const bridge = createBridge();
   // F5.1a: la fuente japonesa (solo si el idioma es ja) a la vez que el puente; nunca falla
   await Promise.all([bridge.init(), Promise.race([ensureLangFont(), new Promise((r) => setTimeout(r, 3000))])]);
+  // F5.1b: traductor de la aventura (catálogo es/ja por import() solo si ese idioma está activo; espera ≤ 3 s)
+  await installAdventureLocalize();
   const u = await bridge.getUser();
   const userId = u.ok ? u.value.UserId : null;
   const progress = loadProgress(localStorage, userId);
