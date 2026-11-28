@@ -80,6 +80,8 @@ export class LobbyScene extends Phaser.Scene {
       uiBounds: () => this.uiBounds(),
       selected: () => MODES[this.selected].id,
       select: (i: number) => this.select(i),
+      /** F5.1 (QA): rectángulos sin recortar de las tarjetas no elegidas del carrusel vertical (asoman a propósito). */
+      neighbourCards: () => (this.portrait ? this.cards.filter((_, i) => i !== this.selected).map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h })) : []),
     };
     // How to play automático la primera vez (`?howto=0` lo apaga para las pruebas)
     let seen = true;

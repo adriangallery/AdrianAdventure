@@ -648,7 +648,9 @@ export class TriageScene extends Phaser.Scene {
 
   private floatText(x: number, y: number, s: string, color: string): void {
     const t = this.uiAdd(txt(this, s, Math.max(16, this.basePx() + 2), color).setOrigin(0.5, 1).setStroke('#000000', 4));
-    t.setPosition(Phaser.Math.Clamp(x, 40, this.W - 40), Phaser.Math.Clamp(y, 40, this.H - 10));
+    // F5.1: el margen es medio ancho del propio texto (un «+2420» ancho se salía 2 px con el margen fijo de 40)
+    const half = Math.max(40, Math.ceil(t.width / 2) + 4);
+    t.setPosition(Phaser.Math.Clamp(x, half, this.W - half), Phaser.Math.Clamp(y, 40, this.H - 10));
     this.tweens.add({ targets: t, y: t.y - 36, alpha: 0, duration: 650, onComplete: () => t.destroy() });
   }
 

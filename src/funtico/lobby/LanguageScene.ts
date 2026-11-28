@@ -41,6 +41,8 @@ export class LanguageScene extends Screen {
     this.go.bg.setStrokeStyle(3, C.yellowN);
     this.setupScreen('language', tIn(this.sel, 'lang.ask.title'));
     this.paint();
+    // F5.1: «日本語» tiene que verse aunque se pregunte en en/es: la fuente japonesa se baja al abrir esta pantalla
+    void ensureLangFont('ja').then(() => { if (this.scene.isActive()) { this.paint(); this.opts.forEach((b) => b.label.updateText()); } });
     Object.assign(funticoHook().screen as Record<string, unknown>, {
       selected: () => this.sel,
       pick: (l: Lang) => this.pick(l),

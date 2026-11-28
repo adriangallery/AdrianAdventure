@@ -253,3 +253,14 @@ test('toda clave literal usada en src/funtico (t(\'…\') / tIn(l, \'…\')) exi
   assert.ok(used > 80, `se esperaban más de 80 usos de t('…'), hay ${used}`);
   assert.deepEqual(missing, []);
 });
+
+test('pixelCaps: en castellano, mayúsculas sin tilde (Press Start 2P las pinta como minúsculas); Ñ, ¿ y minúsculas intactas', () => {
+  assert.equal(I.pixelCaps('es', '¿CÓMO SE JUEGA?'), '¿COMO SE JUEGA?');
+  assert.equal(I.pixelCaps('es', 'SÍNTOMA · RECAÍDA · SALÓN · CAMPAÑA'), 'SINTOMA · RECAIDA · SALON · CAMPAÑA');
+  assert.equal(I.pixelCaps('es', 'Las voces siguen en inglés'), 'Las voces siguen en inglés');
+  assert.equal(I.pixelCaps('en', 'CAFÉ'), 'CAFÉ', 'el inglés no cambia');
+  I.installDicts(D);
+  I.configureI18n({ store: mem(), nav: () => ['es-ES'], query: null });
+  assert.equal(I.t('lobby.howto'), '¿COMO SE JUEGA?');
+  assert.equal(I.tIn('es', 'mode.campaign'), 'CAMPAÑA');
+});

@@ -2,7 +2,8 @@
  * F5.1a: entrada de los idiomas para las escenas del build Funtico (solo lo importa código de src/funtico/**: el juego
  * normal no lo ve). Instala los diccionarios, lee `?lang=` y carga la fuente japonesa cuando hace falta.
  *
- * Fuente: Press Start 2P (la del juego) cubre el latín con ñ, tildes, ¿ y ¡, pero no tiene kana ni kanji. Para `ja`
+ * Fuente: Press Start 2P (la del juego) cubre el latín con ñ, tildes, ¿ y ¡ (las mayúsculas acentuadas se ven como
+ * minúsculas: ver `pixelCaps` en core.ts), pero no tiene kana ni kanji. Para `ja`
  * se carga DotGothic16 (Fontworks, SIL Open Font License 1.1, i18n/fonts/DotGothic16-OFL.txt) con la API FontFace,
  * solo si el idioma es japonés (2 MB: no se baja en EN/ES). Va importada con `?url`: Vite la emite como asset solo en
  * el build funtico (no está en assets/, así que tampoco se copia al dist/ del juego normal).

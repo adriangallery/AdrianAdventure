@@ -6,7 +6,8 @@
 // resultado de Campaign (campaign.html, sembrado con unas métricas) y el mapa con ese progreso. En cada pantalla:
 //   - captura PNG en $SHOTS (<lang>-<tamaño>-<n>-<pantalla>.png);
 //   - todos los textos visibles de las escenas Funtico (recorrido del displayList) dentro del viewport;
-//   - el texto de cada botón de uiBounds() dentro de su botón; uiBounds() dentro del viewport;
+//   - el texto de cada botón de uiBounds() dentro de su botón y sin palabras partidas (salvo ja); uiBounds() dentro
+//     del viewport; un texto solo falla si el borde lo corta (del todo fuera o en la tarjeta vecina del carrusel, no);
 //   - en ja, DotGothic16 cargada (document.fonts.check) antes de capturar.
 // Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
 // Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL.
@@ -72,7 +73,8 @@ function visibleTexts(skip) {
       if (o.type === 'Container') { walk(key, o.list, true); continue; }
       if (o.type === 'Text' && String(o.text).trim()) {
         const b = o.getBounds();
-        if (b.width > 0 && b.height > 0) out.push({ scene: key, text: String(o.text).replace(/\n/g, '⏎').slice(0, 60), x: b.x, y: b.y, w: b.width, h: b.height, masked: !!o.mask || !!o.parentContainer?.mask });
+        const lines = typeof o.getWrappedText === 'function' ? o.getWrappedText().map(String) : [String(o.text)];
+        if (b.width > 0 && b.height > 0) out.push({ scene: key, text: String(o.text).replace(/\n/g, '⏎').slice(0, 60), raw: String(o.text), lines, x: b.x, y: b.y, w: b.width, h: b.height, masked: !!o.mask || !!o.parentContainer?.mask });
       }
     }
   };
@@ -98,9 +100,15 @@ async function check(p, where, getter) {
     if (b.kind === 'area') continue;
     if (b.x < -1 || b.y < -1 || b.x + b.w > width + 1 || b.y + b.h > height + 1) { bad++; fail(`${tag}: «${b.id}» fuera del viewport (${r0(b.x)},${r0(b.y)} ${r0(b.w)}x${r0(b.h)})`); }
   }
+  // Tarjetas vecinas del carrusel vertical del lobby: pueden asomar cortadas a propósito
+  const neighbours = await p.page.evaluate(() => window.__funtico?.menu?.scene?.sys.isActive() ? (window.__funtico.menu.neighbourCards?.() ?? []) : []).catch(() => []);
+  const inRect = (t, r) => { const cx = t.x + t.w / 2, cy = t.y + t.h / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
   for (const t of texts) {
     if (t.masked) continue; // listas con máscara (filas a medias al desplazar)
-    if (t.x < -1 || t.y < -1 || t.x + t.w > width + 1 || t.y + t.h > height + 1) { bad++; fail(`${tag}: texto «${t.text}» (${t.scene}) se sale del viewport (${r0(t.x)},${r0(t.y)} ${r0(t.w)}x${r0(t.h)})`); }
+    // Solo falla lo que el borde corta: un texto del todo fuera no se ve (p. ej. la tarjeta no elegida del carrusel)
+    const outside = t.x + t.w <= 0 || t.y + t.h <= 0 || t.x >= width || t.y >= height;
+    if (outside || neighbours.some((r) => inRect(t, r))) continue;
+    if (t.x < -1 || t.y < -1 || t.x + t.w > width + 1 || t.y + t.h > height + 1) { bad++; fail(`${tag}: texto «${t.text}» (${t.scene}) cortado por el borde del viewport (${r0(t.x)},${r0(t.y)} ${r0(t.w)}x${r0(t.h)})`); }
   }
   for (const b of (list || []).filter((x) => x.kind === 'button')) {
     for (const t of texts) {
@@ -108,6 +116,12 @@ async function check(p, where, getter) {
       if (cx < b.x || cx > b.x + b.w || cy < b.y || cy > b.y + b.h) continue;
       if (t.w * t.h > b.w * b.h) continue; // un texto mayor que el botón no es su etiqueta (fondo, panel)
       if (t.x < b.x - 1 || t.x + t.w > b.x + b.w + 1 || t.y < b.y - 1 || t.y + t.h > b.y + b.h + 1) { bad++; fail(`${tag}: texto «${t.text}» se sale del botón «${b.id}» (${r0(t.w)}x${r0(t.h)} en ${r0(b.w)}x${r0(b.h)})`); }
+      // Ninguna palabra partida por el ajuste de línea (en japonés no hay espacios: cortar entre caracteres es normal)
+      if (p.lang !== 'ja' && t.lines.length > 1) {
+        const words = new Set(t.raw.split(/\s+/).filter(Boolean));
+        const broken = t.lines.flatMap((l) => l.split(/\s+/).filter(Boolean)).filter((w) => !words.has(w));
+        if (broken.length) { bad++; fail(`${tag}: el botón «${b.id}» parte una palabra («${t.lines.map((l) => l.trim()).join('/')}»)`); }
+      }
     }
   }
   if (p.lang === 'ja') {
@@ -248,6 +262,10 @@ async function triage(lang, size) {
   await tap(p, menuB, 'card-triage');
   await sleep(300);
   await tap(p, menuB, 'play');
+  // Inicio de Triage (la escena recién abierta, antes de la primera estación)
+  await page.waitForFunction(() => window.__funtico?.triage?.scene?.sys.isActive?.() ?? !!window.__funtico?.triage, { timeout: 60000, polling: 50 });
+  await sleep(150);
+  await look(p, 'triage-start', triB);
   await page.waitForFunction(() => window.__funtico?.triage?.state()?.ready, { timeout: 60000, polling: 100 });
   const run = await page.evaluate(() => window.__funtico.triage.run);
   const seen = new Set();

@@ -4,7 +4,7 @@
  * activos (i18n/core.ts); al cambiar se guarda, se carga la fuente si es japonés y la pantalla se repinta. Los volúmenes y el silencio mandan sobre el audio de Triage (TriageAudio) si ya
  * existe; si no, lo coge al crearse.
  */
-import { LANGS, ensureLangFont, getLang, langChosen, setLang, t, tIn, type Lang } from '../i18n';
+import { LANGS, ensureLangFont, fontStack, getLang, langChosen, setLang, t, tIn, type Lang } from '../i18n';
 import Phaser from 'phaser';
 import { Button, C, MIN_TEXT, textBound, txt, type UiBound } from '../ui';
 import { getSettings, setMusicVolume, setSfxVolume } from '../settings';
@@ -38,8 +38,11 @@ export class SettingsScene extends Screen {
       const on = l === cur;
       const b = new Button(this, `lang-${l}`, tIn(l, `lang.name.${l}`), () => this.pickLang(l), { fill: on ? 0x2a2450 : C.panel2N, color: on ? C.yellow : C.white });
       if (on) b.bg.setStrokeStyle(3, C.yellowN);
+      // F5.1: «日本語» siempre con su fuente (en en/es se baja al abrir Ajustes y se repinta la etiqueta al llegar)
+      if (l === 'ja') b.label.setFontFamily(fontStack('ja'));
       return b;
     });
+    void ensureLangFont('ja').then(() => { if (this.scene.isActive()) this.langs.forEach((b) => b.label.updateText()); });
     this.saved = txt(this, t('settings.saved'), MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0);
     this.close = new Button(this, 'close', t('settings.close'), () => this.goBack(), { fill: 0x2a2450 });
     this.labels();
