@@ -11,7 +11,8 @@
 //   - en ja, DotGothic16 cargada (document.fonts.check) antes de capturar.
 // Además (en en): elegir ES en Ajustes repinta en caliente Ajustes y el lobby, sin recargar.
 // F5.1b: textos de la aventura en campaign.html?chapter=1 (muestra es por el gancho localize; QA sigue en inglés).
-// Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL.
+// Uso: npm run build:funtico && node scripts/funtico/i18n-e2e.mjs   Variables: SHOTS, ONLY (tamaños), LANGS, BASE_URL, STEPS
+// (pasos: menus,triage,campaignResult,adventureText).
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
@@ -327,13 +328,12 @@ async function adventureText(lang, size) {
   const { ctx, page } = await newPage(lang, size);
   await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await page.waitForFunction(() => window.__game?.scene.isActive('UIScene') && window.__game.scene.getScene('UIScene').dialogueBox, { timeout: 90_000, polling: 250 });
-  const said = async (text) => page.evaluate(async (t) => {
+  const said = async (text) => page.evaluate((t) => {
     const ui = window.__game.scene.getScene('UIScene');
-    ui.events.emit('say', t, undefined, () => {}, false);
-    await new Promise((r) => setTimeout(r, 60));
-    ui.dialogueBox.typewriterTimer?.remove();
+    // directo al DialogueBox y leído en el mismo tic: la cinemática de entrada no puede pisarlo entre medias
     const box = ui.dialogueBox;
-    return { shown: box.fullMessage, qa: ui.getSpeech()?.text ?? box.sourceMessage };
+    void box.say(t);
+    return { shown: box.fullMessage, qa: box.sourceMessage };
   }, text);
   const want = lang === 'es' ? ADV_ES : ADV_EN;
   const a = await said(ADV_EN);
@@ -358,7 +358,7 @@ try {
   for (const lang of LANGS) {
     for (const size of SIZES) {
       console.log(`\n== ${lang} ${size} ==`);
-      for (const f of [menus, triage, campaignResult, adventureText]) {
+      for (const f of [menus, triage, campaignResult, adventureText].filter((x) => !process.env.STEPS || process.env.STEPS.split(',').includes(x.name))) {
         try { await f(lang, size); } catch (e) { fail(`[${lang} ${size}] ${f.name}: excepción ${(e.stack || e.message).slice(0, 400)}`); }
       }
     }
