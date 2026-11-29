@@ -17,6 +17,7 @@ import {
 } from '@/systems/PaperDex';
 import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { parsePlMode, plKey, plWalkKey } from '@/systems/PlDex';
+import { parseV2Mode, v2TalkKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
 
 const IDLE_FRAME_MS = 400;
 
@@ -146,6 +147,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   private paperArmPose: number | null = null;
   // A2.21: prueba del andar «Dex PixelLab» (?dex=pl; src/systems/PlDex.ts). Solo cambia el andar
   private pl = false;
+  // Prueba «Dex v2» (?dex=v2; src/systems/DexV2.ts): andar y hablar nuevos con la cabeza original
+  private v2 = false;
 
   /**
    * A2.2: hacia dónde mira. 'front' = idle animado (Idle-1..4); el resto, un sprite quieto (ver facingTexture).
@@ -183,6 +186,7 @@ export class Player extends Phaser.GameObjects.Sprite {
     // A2.16: prueba de estilo «Dex de papel» (también en producción)
     this.paper = typeof window !== 'undefined' ? parsePaperMode(window.location.search) : null;
     this.pl = typeof window !== 'undefined' && parsePlMode(window.location.search);
+    this.v2 = typeof window !== 'undefined' && parseV2Mode(window.location.search);
     if (this.paper) {
       const spec = PAPER_SPECS[this.paper.intensity];
       const seed = qa ? QA_PAPER_SEED : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
@@ -548,6 +552,7 @@ export class Player extends Phaser.GameObjects.Sprite {
       }
       // A2.21: andar «Dex PixelLab» (8 fotogramas × 4 direcciones); solo Dex sin disfraz y con el rig
       if (this.pl && hasRig(this.spritePrefix, this.has) && this.has(plKey('right', 0))) wp.texture = plWalkKey(dir, this.walkClock);
+      if (this.v2 && hasRig(this.spritePrefix, this.has) && this.has(v2WalkKey('right', 0))) wp.texture = v2WalkFrame(dir, this.walkClock);
       this.applyPose(wp, null);
     }
 
@@ -688,6 +693,12 @@ export class Player extends Phaser.GameObjects.Sprite {
         this.paperArmPose = i;
         this.applyPose({ texture: paperKey(pt.anim, i), angle: 0, lift: 0 }, fallback());
         this.placeJaw(pt.anim, i, pt.jaw, st);
+        return;
+      }
+      // Dex v2: el cuerpo gesticula y la boca sigue a la voz (de espaldas, el rig de siempre)
+      const v2k = this.v2 && !this.posed && hasRig(this.spritePrefix, this.has) ? v2TalkKey(this.facing, this.talkClock, this.voiceLevel) : null;
+      if (v2k && this.has(v2k)) {
+        this.applyPose({ texture: v2k, angle: 0, lift: 0 }, fallback());
         return;
       }
       this.applyPose(talkPose({ prefix: this.spritePrefix, facing: this.facing, tMs: this.talkClock, has: this.has, posed: this.posed }), fallback());
