@@ -1,0 +1,17 @@
+/**
+ * F5.1f: textos del catálogo de Triage (frase del síntoma, FUD de Chad, réplicas de RELAPSE, nombres) en el idioma
+ * actual. Clave = texto inglés de `triage/catalog.json`; si falta, el inglés tal cual. Solo cambia lo PINTADO: el modelo,
+ * la puntuación, la gracia por carácter y el servidor siguen con el texto inglés y los ids (el catálogo y su hash no se
+ * tocan). Los ficheros los siembra `scripts/funtico/triage-i18n.mjs` desde el catálogo de la aventura;
+ * `tests/funtico-triage-i18n.test.mjs` falla si a alguna cadena visible le falta traducción.
+ */
+import es from './triage/es.json';
+import ja from './triage/ja.json';
+import { getLang, pixelCaps, type Lang } from './core';
+
+const TABLES: Partial<Record<Lang, Readonly<Record<string, string>>>> = { es: es.strings, ja: ja.strings };
+
+export function triageText(en: string, l: Lang = getLang()): string {
+  const hit = TABLES[l]?.[en];
+  return pixelCaps(l, typeof hit === 'string' && hit !== '' ? hit : en);
+}

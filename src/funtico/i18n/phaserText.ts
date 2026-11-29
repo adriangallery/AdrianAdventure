@@ -24,7 +24,8 @@ type StyleLike = {
 
 const engineStyles = new WeakMap<object, { applied: string }>();
 
-function jaWrapCallback(this: unknown, text: string, obj: Phaser.GameObjects.Text): string[] {
+/** Ajuste de línea japonés (`wrapJa`) como `wordWrapCallback` de un texto de Phaser (usa su `wordWrapWidth`). */
+export function jaWrapCallback(this: unknown, text: string, obj: Phaser.GameObjects.Text): string[] {
   const w = obj.style.wordWrapWidth ?? 0;
   const ctx = obj.context;
   const ls = obj.letterSpacing || 0;
