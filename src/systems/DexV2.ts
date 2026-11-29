@@ -1,0 +1,73 @@
+/**
+ * Prueba «Dex v2», detrás de `?dex=v2`. Sin el parámetro el juego es el de siempre.
+ *
+ * Cuerpo nuevo animado con PixelLab (esqueleto a mano, 8 fotogramas) y la CABEZA ORIGINAL de Dex pegada píxel a píxel
+ * en cada fotograma (art/dexv2/build.py). Cambia el ANDAR (perfil, hacia la cámara y de espaldas) y el HABLAR (de
+ * frente y de perfil: el cuerpo gesticula y la boca se abre con la voz). Quieto, coger y manías siguen con el rig dex2d.
+ *
+ * Lógica pura, sin Phaser ni imports (tests/dex-v2.test.mjs, en `npm run test:engine`).
+ */
+export type V2Dir = 'left' | 'right' | 'up' | 'down';
+export type V2Facing = 'left' | 'right' | 'front' | 'back';
+export type V2Mouth = 'closed' | 'open' | 'wide' | 'oo';
+export const V2_PREFIX = 'dexv2';
+export const V2_MOUTHS: readonly V2Mouth[] = ['closed', 'open', 'wide', 'oo'];
+export const V2_WALK_FRAMES = 8;
+/** Fotogramas de cuerpo al hablar: de frente 8; de perfil 6 (art/dexv2/build.py descarta 2 de PixelLab) */
+export const V2_TALK_FRAMES = { front: 8, side: 6 } as const;
+/**
+ * De perfil el pie apoyado retrocede ~7,5 px de arte por fotograma (zancada de ~30 px cada 4) y Dex avanza
+ * ~78 px de arte/s (A2.21) → 100 ms por fotograma para que el pie no patine. Arriba/abajo, el mismo ritmo.
+ */
+export const V2_WALK_FRAME_MS = 100;
+/** El cuerpo cambia de gesto cada 160 ms; la boca, cada 90 ms sin voz (con voz, al ritmo del volumen) */
+export const V2_TALK_BODY_MS = 160;
+export const V2_MOUTH_MS = 90;
+/** Sin nivel de voz (texto sin audio): bocas en una secuencia fija que parece habla */
+const MOUTH_SEQ: readonly V2Mouth[] = ['open', 'wide', 'open', 'closed', 'oo', 'open', 'wide', 'closed'];
+
+/** `?dex=v2` → true; cualquier otra cosa, false (el Dex de siempre) */
+export function parseV2Mode(search: string): boolean {
+  return new URLSearchParams(search).get('dex')?.trim().toLowerCase() === 'v2';
+}
+
+const walkAnim = (dir: V2Dir): string => ({ left: 'walk_left', right: 'walk_right', up: 'walk_up', down: 'walk_down' })[dir];
+export const v2WalkKey = (dir: V2Dir, i: number): string => `${V2_PREFIX}_${walkAnim(dir)}_${i}`;
+
+/** Fotograma de andar para el reloj de andar (ms, ya multiplicado por la velocidad como en el rig) */
+export function v2WalkFrame(dir: V2Dir, tMs: number): string {
+  return v2WalkKey(dir, Math.floor(Math.max(0, tMs) / V2_WALK_FRAME_MS) % V2_WALK_FRAMES);
+}
+
+/** Boca según el volumen de la voz (0-1) o, sin voz, según el reloj */
+export function v2Mouth(level: number | null | undefined, tMs: number): V2Mouth {
+  const t = Math.max(0, tMs);
+  if (level === null || level === undefined || Number.isNaN(level)) return MOUTH_SEQ[Math.floor(t / V2_MOUTH_MS) % MOUTH_SEQ.length];
+  if (level < 0.08) return 'closed';
+  if (level < 0.3) return 'open';
+  // vocal larga: de vez en cuando «oo» para que no sea siempre la misma boca abierta
+  return Math.floor(t / 130) % 4 === 3 ? 'oo' : 'wide';
+}
+
+/** Textura al hablar; null si mirando así no hay arte v2 (de espaldas: sigue el rig) */
+export function v2TalkKey(facing: V2Facing, tMs: number, level: number | null | undefined): string | null {
+  if (facing === 'back') return null;
+  const anim = facing === 'front' ? 'talk_front' : facing === 'right' ? 'talk_right' : 'talk_left';
+  const n = facing === 'front' ? V2_TALK_FRAMES.front : V2_TALK_FRAMES.side;
+  const b = Math.floor(Math.max(0, tMs) / V2_TALK_BODY_MS) % n;
+  return `${V2_PREFIX}_${anim}_${b}_${v2Mouth(level, tMs)}`;
+}
+
+/** Ficheros a cargar (solo si se pide `?dex=v2`) */
+export function v2Files(): Array<{ key: string; url: string }> {
+  const out: Array<{ key: string; url: string }> = [];
+  const base = 'assets/sprites/player/dexv2';
+  for (const anim of ['walk_right', 'walk_left', 'walk_up', 'walk_down']) {
+    for (let i = 0; i < V2_WALK_FRAMES; i++) out.push({ key: `${V2_PREFIX}_${anim}_${i}`, url: `${base}/${anim}_${i}.png` });
+  }
+  const talks: Array<[string, number]> = [['talk_front', V2_TALK_FRAMES.front], ['talk_right', V2_TALK_FRAMES.side], ['talk_left', V2_TALK_FRAMES.side]];
+  for (const [anim, n] of talks) {
+    for (let b = 0; b < n; b++) for (const m of V2_MOUTHS) out.push({ key: `${V2_PREFIX}_${anim}_${b}_${m}`, url: `${base}/${anim}_${b}_${m}.png` });
+  }
+  return out;
+}
