@@ -119,9 +119,14 @@ export class TopBar {
     const rx = width - ins.right - m - BAR_BTN;
     this.gear.place(rx, y);
     // Chip del usuario: centrado si cabe entre los botones; si no, pegado a la izquierda del hueco
+    // F1.3: el nombre se mide de verdad (antes 1 carácter ≈ 14 px: «Test Pi..» con hueco de sobra, y en japonés,
+    // con otra fuente, aún más corto); en horizontal el chip llega a 360 px
     const room = rx - 8 - lx;
-    const chars = Math.max(0, Math.floor((Math.min(room, 260) - 32 - 24 - 12) / MIN_TEXT));
-    const shown = this.userName && chars >= 3 ? fitName(this.userName, chars) : '';
+    const avail = Math.min(room, 360) - 32 - 24 - 4;
+    let chars = this.userName.length;
+    this.name.setText(this.userName);
+    while (chars > 3 && this.name.width > avail) this.name.setText(fitName(this.userName, --chars));
+    const shown = this.userName && chars >= 3 && this.name.width <= avail ? this.name.text : '';
     this.name.setText(shown);
     const cw = shown ? 32 + 24 + this.name.width : 0;
     const cx = Math.max(lx, Math.min(width / 2 - cw / 2, rx - 8 - cw));

@@ -807,8 +807,9 @@ export class TriageScene extends Phaser.Scene {
       this.cropFg.setDisplaySize(side, side).setPosition(this.cropImg.x, this.cropImg.y);
       this.cropFrame.setPosition(this.cropImg.x, this.cropImg.y).setSize(side + 6, side + 6);
     } else if (st) {
-      // La frase: la mayor fuente (≥ 14) que quepa en la tarjeta
-      let f = Math.max(MIN_TEXT, px + 2);
+      // La frase: la mayor fuente (≥ 14) que quepa en la tarjeta. F1.3: en vertical la tarjeta es ancha y alta (la
+      // frase a 16 px dejaba media tarjeta vacía): se parte de ~ancho/16 (hasta 24 px)
+      let f = Math.max(MIN_TEXT, px + 2, Math.min(24, Math.round(r.w / 16)));
       for (; f > MIN_TEXT; f--) {
         this.cardText.setFontSize(f).setLineSpacing(Math.round(f * 0.5)).setWordWrapWidth(Math.max(MIN_WRAP, r.w - inner * 2), true);
         if (this.cardText.height <= avail) break;

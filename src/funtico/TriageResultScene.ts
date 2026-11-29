@@ -45,7 +45,12 @@ export class TriageResultScene extends Phaser.Scene {
   private head!: Phaser.GameObjects.Text;
   private big!: Phaser.GameObjects.Text;
   private stats!: Phaser.GameObjects.Text;
+  /** F1.3: desglose en 4 columnas (nº, tipo, resultado, puntos): con espacios de relleno se torcía en japonés (fuente
+   *  proporcional). `breakdown` es la de tipo (la que da el alto). */
   private breakdown!: Phaser.GameObjects.Text;
+  private bNum!: Phaser.GameObjects.Text;
+  private bRes!: Phaser.GameObjects.Text;
+  private bPts!: Phaser.GameObjects.Text;
   private hofTitle!: Phaser.GameObjects.Text;
   private hof!: Phaser.GameObjects.Text;
   private again!: Button;
@@ -87,13 +92,12 @@ export class TriageResultScene extends Phaser.Scene {
       t('result.bonus', { n: r.leftoverBonus }),
       t('result.streak', { n: this.model.bestStreak }),
     ].join('\n'), MIN_TEXT, C.white, 'center').setOrigin(0.5, 0);
-    // F5.1a: el relleno de columnas crece si la traducción es más larga (en inglés queda en 7 y 5, como antes)
-    const kindW = Math.max(7, ...['sample', 'symptom', 'relapse'].map((k) => kindText(k).length));
-    const resW = Math.max(5, t('result.cured').length, t('result.lost').length);
-    this.breakdown = txt(this, r.stations.map((s) => {
-      const res = s.closedAt === null ? '----' : s.hit ? t('result.cured') : t('result.lost');
-      return `${s.i + 1} ${kindText(s.kind).padEnd(kindW)} ${res.padEnd(resW)} ${String(s.points).padStart(5)}`;
-    }).join('\n'), MIN_TEXT, C.lilac, 'left').setOrigin(0.5, 0);
+    const col = (f: (s: (typeof r.stations)[number]) => string, align: 'left' | 'right') =>
+      txt(this, r.stations.map(f).join('\n'), MIN_TEXT, C.lilac, align).setOrigin(0, 0);
+    this.bNum = col((s) => String(s.i + 1), 'right');
+    this.breakdown = col((s) => kindText(s.kind), 'left');
+    this.bRes = col((s) => (s.closedAt === null ? '----' : s.hit ? t('result.cured') : t('result.lost')), 'left');
+    this.bPts = col((s) => String(s.points), 'right');
     this.hofTitle = txt(this, t('hof.title'), MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0);
     this.hof = txt(this, t('result.sending'), MIN_TEXT, C.white, 'left').setOrigin(0.5, 0);
     this.again = new Button(this, 'play-again', t('result.playAgain'), () => {
@@ -228,25 +232,42 @@ export class TriageResultScene extends Phaser.Scene {
     const ay = ins.top;
     const ah = height - ins.top - ins.bottom;
     const portrait = height > width;
-    const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 50), MIN_TEXT, 20);
-    for (const t of [this.head, this.stats, this.breakdown, this.hofTitle, this.hof]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
+    // F1.3: en vertical la fuente crece (hasta 18) mientras el bloque quepa a lo ancho (antes 14 y media pantalla vacía)
+    let base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 50), MIN_TEXT, 20);
+    const setBase = (b: number) => {
+      for (const t of [this.head, this.stats, this.breakdown, this.bNum, this.bRes, this.bPts, this.hof]) t.setFontSize(b).setLineSpacing(Math.round(b * 0.45));
+      this.hofTitle.setFontSize(b + 4).setLineSpacing(Math.round(b * 0.45));
+    };
+    if (portrait) {
+      for (base = 18; base > MIN_TEXT; base--) {
+        setBase(base);
+        if (Math.max(this.stats.width, this.breakdownW(base)) <= aw - 24) break;
+      }
+    }
+    setBase(base);
     // Hall of Fame: el nombre cabe en el ancho disponible (fuente monoespaciada: 1 carácter ≈ 1 px de fuente)
     const hofW = portrait ? aw - 16 : aw * 0.56 - 16;
     this.renderHof(Phaser.Math.Clamp(Math.floor(hofW / base) - 11, 6, 18));
     this.hofTitle.setWordWrapWidth(hofW);
     this.big.setFontSize(Phaser.Math.Clamp(Math.round(Math.min(width, height) / 12), 28, 72));
     const btnW = Math.min(portrait ? (aw - 40) / 2 : 220, 260);
+    // F1.3: el botón del Hall of Fame, ancho para su texto en una línea («SALON DE LA FAMA» iba en dos)
+    const hofBtnW = (cap: number) => Math.min(cap, Math.max(240, t('hof.title').length * base + 40));
     if (portrait) {
       const cx = ax + aw / 2;
-      let y = ay + 14;
+      const by = ay + ah - 12 - 52;
+      // F1.3: el bloque va centrado en el hueco sobre los botones (antes, pegado arriba con media pantalla vacía)
+      const blockH = this.head.height + 8 + this.big.height + 10 + this.stats.height + 14 + this.breakdown.height + 14
+        + this.hofTitle.height + 8 + (this.hofBtn.bg.visible ? 52 : 0);
+      let y = ay + 14 + Math.max(0, Math.round((by - 16 - (ay + 14) - blockH) / 2));
       this.head.setPosition(cx, y); y += this.head.height + 8;
       this.big.setPosition(cx, y); y += this.big.height + 10;
       this.stats.setPosition(cx, y); y += this.stats.height + 14;
-      this.breakdown.setPosition(cx, y); y += this.breakdown.height + 14;
+      this.placeBreakdown(cx, y, base); y += this.breakdown.height + 14;
       this.hofTitle.setPosition(cx, y); y += this.hofTitle.height + 8;
       this.hof.setPosition(cx, y);
-      this.hofBtn.place(cx - 120, y, 240, 44, base);
-      const by = ay + ah - 12 - 52;
+      const hw = hofBtnW(aw - 32);
+      this.hofBtn.place(cx - hw / 2, y, hw, 44, base);
       this.again.place(cx - btnW - 6, by, btnW, 52, base);
       this.menu.place(cx + 6, by, btnW, 52, base);
     } else {
@@ -260,11 +281,22 @@ export class TriageResultScene extends Phaser.Scene {
       this.again.place(lx - btnW / 2, by, btnW, 44, base);
       this.menu.place(lx - btnW / 2, by + 52, btnW, 44, base);
       let ry = ay + 10;
-      this.breakdown.setPosition(rx, ry); ry += this.breakdown.height + 10;
+      this.placeBreakdown(rx, ry, base); ry += this.breakdown.height + 10;
       this.hofTitle.setPosition(rx, ry); ry += this.hofTitle.height + 6;
       this.hof.setPosition(rx, ry);
-      this.hofBtn.place(rx - 120, ry, 240, 44, base);
+      const hw = hofBtnW(aw * 0.5 - 16);
+      this.hofBtn.place(rx - hw / 2, ry, hw, 44, base);
     }
+  }
+
+  private breakdownW(gap: number): number {
+    return this.bNum.width + this.breakdown.width + this.bRes.width + this.bPts.width + gap * 3;
+  }
+
+  /** Las 4 columnas del desglose, centradas en `cx`, separadas `gap` px. */
+  private placeBreakdown(cx: number, y: number, gap: number): void {
+    let x = Math.round(cx - this.breakdownW(gap) / 2);
+    for (const c of [this.bNum, this.breakdown, this.bRes, this.bPts]) { c.setPosition(x, y); x += c.width + gap; }
   }
 
   /** F1.5: el listado va en HallOfFameScene; aquí solo «YOU: #n» y el botón. */
@@ -277,6 +309,13 @@ export class TriageResultScene extends Phaser.Scene {
     if (this.hofBtn.bg.visible) out.push(this.hofBtn.bound());
     for (const [id, t] of [['head', this.head], ['score', this.big], ['stats', this.stats], ['breakdown', this.breakdown], ['hof-title', this.hofTitle], ['hof', this.hof]] as const) {
       if (t.text) out.push(textBound(id, t));
+    }
+    // El desglose ocupa sus 4 columnas
+    const bd = out.find((b) => b.id === 'breakdown');
+    if (bd) {
+      const x0 = this.bNum.getBounds().x;
+      const x1 = this.bPts.getBounds().right;
+      bd.x = x0; bd.w = x1 - x0;
     }
     return out;
   }
