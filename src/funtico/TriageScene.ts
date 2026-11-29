@@ -8,7 +8,9 @@
  * panel; `uiCam` pinta la UI encima en px de pantalla (= px CSS). En vertical la escena llena el ancho con alto
  * generoso y se desplaza arrastrando (con inercia); en horizontal cabe entera a lo ancho en su panel.
  */
-import { fontStack, t } from './i18n';
+import { fontStack, getLang, t } from './i18n';
+import { triageText } from './i18n/triage';
+import { jaWrapCallback } from './i18n/phaserText';
 import Phaser from 'phaser';
 import { TriageModel, type TapOutcome } from './triage/TriageModel';
 import type { RelapseStation, SpotStation, Station, TriageRun } from './triage/triage';
@@ -247,6 +249,8 @@ export class TriageScene extends Phaser.Scene {
     this.stripBack = this.add.rectangle(0, 0, 10, 8, C.panel2N).setOrigin(0, 0);
     this.stripThumb = this.add.rectangle(0, 0, 10, 8, C.yellowN).setOrigin(0, 0);
     for (let i = 0; i < 4; i++) this.options.push(new Button(this, `option-${i}`, '', () => this.onPick(i), { color: C.white }));
+    // F5.1f: frase, FUD y réplicas van traducidas (triageText); en japonés se parten por caracteres con kinsoku
+    if (getLang() === 'ja') for (const o of [this.cardText, ...this.options.map((b) => b.label)]) o.setWordWrapCallback(jaWrapCallback);
 
     // Cada cámara ignora lo de la otra
     this.uiCam.ignore([...this.worldObjs]);
@@ -409,13 +413,13 @@ export class TriageScene extends Phaser.Scene {
       this.cropFg.setData('on', hasFg);
     } else if (st.kind === 'symptom') {
       this.cardTitle.setText(t('triage.patientSays'));
-      this.cardText.setText(t('triage.quote', { text: st.phrase ?? '' }));
+      this.cardText.setText(t('triage.quote', { text: triageText(st.phrase ?? '') }));
       this.playVoice(st.voice ?? null);
     } else {
       const rel = st as RelapseStation;
       this.cardTitle.setText(t('triage.chadSays'));
-      this.cardText.setText(t('triage.quote', { text: rel.fud }));
-      rel.options.forEach((o, k) => this.options[k].setText(o.text).setEnabled(true));
+      this.cardText.setText(t('triage.quote', { text: triageText(rel.fud) }));
+      rel.options.forEach((o, k) => this.options[k].setText(triageText(o.text)).setEnabled(true));
       this.playVoice(rel.fudVoice);
     }
     if (this.W) this.layout(this.W, this.H);

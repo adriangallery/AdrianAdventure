@@ -4,6 +4,7 @@
 // src/funtico/i18n/fonts/DotGothic16-subset.woff2, con los glifos que el build puede pintar en japonés:
 //   - valores de src/funtico/i18n/adventure/ja.json (catálogo de la aventura);
 //   - valores de src/funtico/i18n/locales/ja.json (UI del build funtico);
+//   - valores de src/funtico/i18n/triage/ja.json (textos de la carrera de Triage, F5.1f);
 //   - literales no ASCII de src/funtico/i18n/sentence.ts (plantillas de frase) y jaWrap.ts (kinsoku);
 //   - un conjunto fijo (FIXED): ASCII imprimible, Latin-1 (¿¡, vocales acentuadas), puntuación general, flechas y
 //     símbolos del juego, puntuación japonesa U+3000–303F, hiragana y katakana U+3040–30FF y ancho completo U+FF00–FFEF.
@@ -66,6 +67,7 @@ export function requiredBySource() {
   return {
     'adventure/ja.json': jsonValues(j('adventure/ja.json')).join(''),
     'locales/ja.json': jsonValues(j('locales/ja.json')).join(''),
+    'triage/ja.json': jsonValues(j('triage/ja.json')).join(''),
     'sentence.ts': tsNonAscii(path.join(I18N, 'sentence.ts')),
     'jaWrap.ts': tsNonAscii(path.join(I18N, 'jaWrap.ts')),
   };

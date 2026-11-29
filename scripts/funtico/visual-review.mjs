@@ -182,19 +182,22 @@ async function full(size) {
   await p.ctx.close();
 }
 
-async function lang(l) {
-  console.log(`\n== 390x844 lang=${l} ==`);
-  const p = await open('390x844', `390x844-${l}`, `&howto=0&lang=${l}&seed=${SEED}`);
+// F5.1f: LANG_SIZES=390x844,844x390 (por defecto solo vertical) y LANG_RACE=1 para capturar también inicio, SAMPLE,
+// SYMPTOM, RELAPSE, fallo y acierto en el idioma (frases del catálogo traducidas).
+const LANG_SIZES = (process.env.LANG_SIZES || '390x844').split(',').filter(Boolean);
+async function lang(l, size = '390x844') {
+  console.log(`\n== ${size} lang=${l} ==`);
+  const p = await open(size, `${size}-${l}`, `&howto=0&lang=${l}&seed=${SEED}`);
   await onLobby(p); await sleep(600);
   await shot(p, '02-lobby', menuB);
-  await race(p, false);
+  await race(p, process.env.LANG_RACE === '1');
   await shot(p, '13-result', resB);
   await p.ctx.close();
 }
 
 try {
   for (const s of SIZES) { try { await full(s); } catch (e) { problems.push(`${s}: excepción ${(e.stack || e.message).slice(0, 400)}`); } }
-  for (const l of LANGS) { try { await lang(l); } catch (e) { problems.push(`${l}: excepción ${(e.stack || e.message).slice(0, 400)}`); } }
+  for (const l of LANGS) for (const sz of LANG_SIZES) { try { await lang(l, sz); } catch (e) { problems.push(`${l}: excepción ${(e.stack || e.message).slice(0, 400)}`); } }
 } finally {
   await browser.close();
   server?.close();
