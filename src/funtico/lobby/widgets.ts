@@ -16,7 +16,7 @@ export class IconButton {
   readonly icon: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, readonly id: string, icon: IconId, onTap: () => void) {
-    this.bg = scene.add.rectangle(0, 0, BAR_BTN, BAR_BTN, C.panel2N).setOrigin(0, 0).setStrokeStyle(2, C.borderN).setInteractive({ useHandCursor: true });
+    this.bg = scene.add.rectangle(0, 0, BAR_BTN, BAR_BTN, C.panel2N).setOrigin(0, 0).setStrokeStyle(2, C.borderN).setInteractive({ useHandCursor: true }).setName(id);
     this.icon = scene.add.image(0, 0, iconTexture(scene, icon)).setOrigin(0.5, 0.5);
     this.bg.on('pointerdown', () => this.bg.setFillStyle(C.borderN));
     this.bg.on('pointerout', () => this.bg.setFillStyle(C.panel2N));
@@ -191,7 +191,7 @@ export class Slider {
     this.track = scene.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0.5).setStrokeStyle(2, C.borderN);
     this.fillBar = scene.add.rectangle(0, 0, 10, 10, 0xb8a8f0).setOrigin(0, 0.5);
     this.knob = scene.add.rectangle(0, 0, 24, 28, C.yellowN).setOrigin(0.5, 0.5);
-    this.zone = scene.add.zone(0, 0, 10, 44).setOrigin(0, 0).setInteractive({ useHandCursor: true, draggable: false });
+    this.zone = scene.add.zone(0, 0, 10, 44).setOrigin(0, 0).setInteractive({ useHandCursor: true, draggable: false }).setName(`slider-${id}`);
     const set = (p: Phaser.Input.Pointer) => {
       const v = Phaser.Math.Clamp((p.x - this.r.x) / this.r.w, 0, 1);
       this.value = Math.round(v * 20) / 20;

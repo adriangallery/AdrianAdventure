@@ -14,7 +14,7 @@ import { funticoHook } from '../TriageScene';
 import { startTriage } from '../FunticoMenuScene';
 import { HOWTO_SEEN_KEY } from './HowToPlayScene';
 import { LOBBY } from './Screen';
-import { TriageAudio } from '../triage/TriageAudio';
+import { hoverable } from '../hover';
 import { ART, TopBar, coverImage, preloadArt, type ArtId } from './widgets';
 
 interface Card { id: string; art: ArtId; title: string; sub: string; frame: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; band: Phaser.GameObjects.Rectangle; t1: Phaser.GameObjects.Text; t2: Phaser.GameObjects.Text; x: number; y: number; w: number; h: number }
@@ -48,8 +48,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create(): void {
-    // F1.4: fuera de Triage, sin música (no crea el audio si aún no existe: nada suena antes del primer gesto)
-    TriageAudio.peek(this.game)?.setMusic(null);
+    // F8.3a: la música del menú la pone LobbyMusic.ts (centralizado); aquí nada
     this.selected = lastSelected;
     this.pos = this.selected;
     this.bar = new TopBar(this, { here: LOBBY });
@@ -58,7 +57,7 @@ export class LobbyScene extends Phaser.Scene {
       ...m,
       title: t(m.title),
       sub: t(m.sub),
-      frame: this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0),
+      frame: hoverable(this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0).setName(`card-${m.id}`)),
       img: this.add.image(0, 0, ART[m.art].key),
       band: this.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0),
       t1: txt(this, t(m.title), 18, C.white, 'center').setOrigin(0.5, 0.5),

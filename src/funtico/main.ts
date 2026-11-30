@@ -29,6 +29,8 @@ import { CampaignMapScene } from './campaign/CampaignMapScene';
 import { FONT, REG } from './ui';
 import { ensureLangFont } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
+import { installLobbyMusic } from './lobby/LobbyMusic';
+import { installHover } from './hover';
 
 /** F1.5: pantallas del lobby (Hall of Fame, Mis resultados, How to play, Ajustes). */
 const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene, LanguageScene];
@@ -72,6 +74,9 @@ function start(): void {
   // P1: el primer gesto reanuda el contexto de audio (iOS) por si la escena no lo hace
   const audio = installAudioUnlock(game, undefined, false); // el silencio de Triage lo lleva TriageAudio (F1.4)
   Object.assign(funticoHook(), { game, web3: WEB3_ENABLED, bridgeMode: bridge.mode, audio, masterVolume: () => masterApplied });
+  // F8.3: música iMUSE en el menú (por pantalla) y hover de escritorio en todo lo pulsable, centralizados
+  installLobbyMusic(game);
+  installHover(game);
 }
 
 /** F3.3: carrera de Triage en curso (sesión guardada del puente) → TriageScene con su estado; si no, nada. */

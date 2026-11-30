@@ -156,8 +156,31 @@ async function run(size) {
   await tap(p, menuB, 'card-triage');
   await sleep(300);
 
+  // F8.3b: hover de escritorio (resalte + mano) en lo pulsable; en táctil, nada
+  if (!mobile) {
+    const pb = (await page.evaluate(menuB)).find((b) => b.id === 'play');
+    await page.mouse.move(pb.x + pb.w / 2, pb.y + pb.h / 2);
+    await sleep(150);
+    const h1 = await page.evaluate(() => window.__funtico.hover.state());
+    (h1.enabled && h1.active === 'play' && h1.cursor === 'pointer' && h1.count > 0 ? ok : fail)(`[${size}] hover con ratón en PLAY: activo «${h1.active}», cursor «${h1.cursor}», ${h1.count} hovers`);
+    await page.mouse.move(2, Math.round(parse(size).height / 2));
+    await sleep(150);
+    const h2 = await page.evaluate(() => window.__funtico.hover.state());
+    (h2.active === null && h2.cursor !== 'pointer' ? ok : fail)(`[${size}] hover fuera: sin resalte, cursor «${h2.cursor}»`);
+  } else {
+    const h = await page.evaluate(() => window.__funtico.hover.state());
+    (!h.enabled && h.count === 0 ? ok : fail)(`[${size}] táctil: hover apagado (enabled ${h.enabled}, ${h.count} hovers)`);
+  }
+
+  // F8.3a: música del menú (iMUSE): tras el primer gesto suena el tema de la carrera en CALMA en el lobby
+  const lm0 = await page.evaluate(() => ({ want: window.__funtico.lobbyMusic.want(), gestured: window.__funtico.lobbyMusic.gestured(), audio: window.__funtico.lobbyMusic.audio() }));
+  (lm0.gestured && lm0.want?.level === 0 && lm0.audio?.theme === lm0.want.theme && lm0.audio?.level === 0 ? ok : fail)(`[${size}] música del lobby: ${lm0.audio?.theme}/${lm0.audio?.levelName} (pedido ${JSON.stringify(lm0.want)})`);
+
   // 3. Hall of Fame (GLOBAL / MONTHLY) + giro en caliente en vertical
   await tap(p, menuB, 'bar-hof');
+  await onScreen(p, 'hof');
+  const lm1 = await page.evaluate(() => ({ want: window.__funtico.lobbyMusic.want(), audio: window.__funtico.lobbyMusic.audio() }));
+  (lm1.want?.theme === lm0.want?.theme && lm1.want?.level === 3 && lm1.audio?.level === 3 ? ok : fail)(`[${size}] lobby → Hall of Fame: nivel ${lm0.audio?.levelName} → ${lm1.audio?.levelName} del mismo tema (sin corte)`);
   await onScreen(p, 'hof');
   await page.waitForFunction(() => window.__funtico.screen.loaded(), { timeout: 10000 });
   await check(p, 'hall of fame global', screenB);
