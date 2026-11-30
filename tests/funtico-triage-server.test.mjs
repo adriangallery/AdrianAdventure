@@ -133,7 +133,7 @@ test('run/start: id aleatorio, semilla = HMAC(sal, runId), hora del servidor, ca
   assert.equal(a.body.catalog, catalogId(catalog));
   assert.equal(a.body.catalogHash, catalog.hash);
   assert.equal(a.body.durationS, 180);
-  assert.equal(a.body.v, 1);
+  assert.equal(a.body.v, RUN_VERSION);
   const b = await startRun(relay);
   assert.notEqual(a.body.runId, b.body.runId);
   assert.notEqual(a.body.seed, b.body.seed);
