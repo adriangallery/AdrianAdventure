@@ -95,13 +95,18 @@ async function accents(p) {
     const head = (window.__funtico.screen.uiBounds() ?? []).find((b) => b.id === 'heading');
     const want = window.__funtico.screen.text?.('howto.title') ?? null;
     const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Press Start 2P' && /D3/i.test(f.unicodeRange) && f.status === 'loaded');
+    const hs = window.__funtico.screen.scene.heading?.style;
+    const ascent = hs?.metrics?.ascent ?? 0;
+    const px = parseFloat(String(hs?.fontSize)) || 0;
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '18px "Press Start 2P"';
     const asc = (s) => Math.round(ctx.measureText(s).actualBoundingBoxAscent);
-    return { text: head?.text ?? null, want, face: !!face, check: document.fonts.check('18px "Press Start 2P"', 'ÁÉÍÓÚÜ'), O: asc('O'), Oacute: asc('Ó') };
+    return { text: head?.text ?? null, want, face: !!face, check: document.fonts.check('18px "Press Start 2P"', 'ÁÉÍÓÚÜ'), O: asc('O'), Oacute: asc('Ó'), ascent: Math.round(ascent), px };
   });
   (r.text && r.text === r.want ? ok : fail)(`[${p.tag}] título pintado «${r.text}» = texto del idioma «${r.want}»`);
   if (p.lang === 'es') (r.text?.includes('Ó') ? ok : fail)(`[${p.tag}] el título conserva la «Ó»`);
+  // La línea del título deja sitio a la tilde (sin ella, Phaser recorta la Ó y se ve «COMO»): ascent ≥ 1,3 × tamaño
+  if (p.lang !== 'ja') (r.ascent >= r.px * 1.3 ? ok : fail)(`[${p.tag}] el título deja sitio a la tilde: ascent ${r.ascent} px con fuente de ${r.px} px`);
   (r.face && r.check && r.Oacute >= r.O + 3 ? ok : fail)(`[${p.tag}] mayúsculas acentuadas: cara caps ${r.face ? 'cargada' : 'NO cargada'}, fonts.check ${r.check}, tinta Ó ${r.Oacute} px vs O ${r.O} px`);
 }
 
