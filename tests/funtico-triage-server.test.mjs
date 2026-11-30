@@ -371,21 +371,39 @@ test('antibot: carrera humana normal (la del e2e: ritmo humano y toques desviado
     const run = generateRun(`humano-${n}`, catalog);
     const v = antibotCheck(run, honestTaps(run));
     assert.equal(v.ok, true, `semilla ${n}: ${v.reason}`);
-    assert.deepEqual(v.signals, { fastReactions: 0, centerHits: 0 });
+    assert.deepEqual(v.signals, { fastReactions: 0, quickReactions: 0, centerHits: 0 });
+    assert.deepEqual(v.flags, []);
   }
 });
 
-test('antibot: reacción < 450 ms repetida (≥ 3 estaciones) → bot_fast_reaction; una o dos sueltas pasan', () => {
+test('antibot: reacción < 250 ms repetida (≥ 3 estaciones) → bot_fast_reaction; una o dos sueltas pasan', () => {
   const run = generateRun('rapido', catalog);
-  assert.equal(antibotCheck(run, timedTaps(run, [2300, 420])).ok, true, 'una suelta');
-  assert.equal(antibotCheck(run, timedTaps(run, [2300, 420, 2300, 2300, 440])).ok, true, 'dos sueltas');
-  const v = antibotCheck(run, timedTaps(run, [2300, 420, 2300, 430, 2300, 440]));
+  assert.equal(ANTIBOT.rejectReactionMs, 250);
+  assert.equal(ANTIBOT.fastReactionMin, 3);
+  assert.equal(antibotCheck(run, timedTaps(run, [2300, 220])).ok, true, 'una suelta');
+  assert.equal(antibotCheck(run, timedTaps(run, [2300, 220, 2300, 2300, 240])).ok, true, 'dos sueltas');
+  const v = antibotCheck(run, timedTaps(run, [2300, 220, 2300, 230, 2300, 240]));
   assert.equal(v.ok, false);
   assert.equal(v.reason, 'bot_fast_reaction');
   assert.equal(v.at, 5);
-  assert.equal(ANTIBOT.fastReactionMs, 450);
-  // 450 justos ya es humano (el umbral es estricto)
-  assert.equal(antibotCheck(run, timedTaps(run, [2300, 450, 450, 450, 450])).ok, true);
+  assert.equal(v.detail.thresholdMs, 250);
+});
+
+test('antibot: reacción entre 250 y 450 ms repetida (≥ 3 estaciones) → se acepta con la marca fast_reaction', () => {
+  const run = generateRun('rapido', catalog);
+  assert.equal(ANTIBOT.flagReactionMs, 450);
+  // jugador rápido que ya conoce la escena: no se rechaza, se marca
+  const v = antibotCheck(run, timedTaps(run, [2300, 420, 2300, 430, 2300, 440]));
+  assert.deepEqual([v.ok, v.flags], [true, ['fast_reaction']]);
+  assert.equal(v.signals.quickReactions, 3);
+  // 250 justos ya no rechaza (estricto); cuenta para la marca
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 250, 250, 250, 250])).flags, ['fast_reaction']);
+  // dos rápidas no marcan; 450 justos ya es ritmo normal
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 420, 2300, 2300, 440])).flags, []);
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 450, 450, 450, 450])).flags, []);
+  // mezcla: 2 inhumanas + 1 rápida → no rechaza (hacen falta 3 inhumanas), pero marca
+  const m = antibotCheck(run, timedTaps(run, [2300, 220, 2300, 240, 2300, 400]));
+  assert.deepEqual([m.ok, m.flags], [true, ['fast_reaction']]);
 });
 
 test('antibot: toques al centro exacto de la caja → uno pasa; 3 (o la mayoría) → bot_center_taps', () => {
@@ -425,12 +443,17 @@ test('servidor: antibot → 422 con código y veredicto registrado; perfectas re
   assert.deepEqual(await submit(relay, ANA, { Score: 1, RunId: b.runId, GameEvents: events(botTaps) }), { status: 422, body: { error: 'bot_center_taps' } });
   const last = runLog(dir, b.runId).at(-1);
   assert.deepEqual([last.ev, last.ok, last.reason], ['verdict', false, 'bot_center_taps']);
-  // bot: reacciones de 350 ms
-  const { body: f } = await startRun(relay);
+  // reacciones de 350–420 ms en todas las estaciones: rápidas pero humanas → aceptada con la marca `fast_reaction`
+  // (< 250 ms ya no llega aquí: validateTaps rechaza antes cualquier reacción < minReactionMs con reaction_too_fast)
+  const { body: f } = await startRun(relay, BOB);
   clock.t += 200_000;
   const fast = timedTaps(generateRun(f.seed, catalog), [2300, 350, 360, 370, 380, 390, 400, 410, 420]);
-  assert.deepEqual(await submit(relay, ANA, { Score: 1, RunId: f.runId, GameEvents: events(fast) }), { status: 422, body: { error: 'bot_fast_reaction' } });
-  assert.equal(practice.length, 0);
+  const rf = await submit(relay, BOB, { Score: 1, RunId: f.runId, GameEvents: events(fast) });
+  assert.equal(rf.status, 200, JSON.stringify(rf.body));
+  const lf = runLog(dir, f.runId).at(-1);
+  assert.deepEqual([lf.ev, lf.ok], ['verdict', true]);
+  assert.ok(lf.flags.includes('fast_reaction'), JSON.stringify(lf.flags));
+  assert.equal(practice.length, 1);
   // dos perfectas seguidas de ANA: la primera sin marca, la segunda `repeat_perfect`; las dos aceptadas
   const flagsOf = async () => {
     const { body: s } = await startRun(relay);
@@ -445,5 +468,5 @@ test('servidor: antibot → 422 con código y veredicto registrado; perfectas re
   const second = await flagsOf();
   assert.ok(second.flags.includes('repeat_perfect'));
   assert.equal(second.perfectRuns, 2);
-  assert.equal(practice.length, 2);
+  assert.equal(practice.length, 3);
 }));

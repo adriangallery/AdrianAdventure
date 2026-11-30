@@ -98,12 +98,18 @@ fails above 25 %):
 **Server-side replay checks.** On top of section 4, the server replays the taps against its own copy of the run and
 rejects (HTTP 422, logged with the code and the tap index):
 
-- `bot_fast_reaction`: the first tap of a station arrives less than 450 ms after the station opened (the screen
-  needs ~280 ms to show it, so that leaves < ~170 ms to see, find and tap) in 3 or more stations. One or two such taps
-  can be a finger that was already on its way and are accepted.
+- `bot_fast_reaction`: the first tap of a station arrives less than 250 ms after the station opened in 3 or more
+  stations. The screen needs ~280 ms to show a new station, so such a tap lands before the card can even be read: no
+  human reads and searches like that three times. One or two such taps can be a finger that was already on its way and
+  are accepted. (Section 4 already rejects any single tap faster than its minimum reaction time; this check stays as a
+  second line in case that rule is ever relaxed.)
 - `bot_center_taps`: 3 or more hits (or most hits, with at least 2) land on the exact centre of the hit box or of the
   shown crop (within 0.01 % of the scene, the client's rounding). A human lands there about once in 10,000 taps, so a
   single one is accepted.
+
+**Fast but human runs** are not rejected either: when the first tap of 3 or more stations arrives between 250 and
+450 ms after the station opened (a quick player who already knows the scene can get there), the run is accepted and
+its verdict carries the flag `fast_reaction`.
 
 **Repeated perfect runs** are not rejected: the verdict of a perfect run carries `perfectRuns` (the player's count)
 and, from the second one on, the flag `repeat_perfect`, for manual review together with the other review flags.

@@ -391,7 +391,7 @@ async function playRun(size, { rotate = false, missOnce = false, fps = false, fr
   for (let i = 0; i < run.stations.length; i++) {
     let s = await waitStation(page, i);
     if (!s || s.finished) break;
-    await sleep(650); // ritmo humano: > minReactionMs y por encima del umbral antibot (450 ms, F8.1)
+    await sleep(650); // ritmo humano: > minReactionMs y por encima de los umbrales antibot (rechazo < 250 ms, marca < 450 ms; F8.1)
     const st = run.stations[i];
     if (!shotted.has(st.kind)) {
       shotted.add(st.kind);

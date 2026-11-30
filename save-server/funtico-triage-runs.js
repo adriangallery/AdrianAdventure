@@ -255,7 +255,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       return reject(422, 'time_ahead_of_server');
     }
 
-    // F8.1: antibots del replay (reacción inhumana repetida, toques al centro exacto): rechazo con código propio
+    // F8.1: antibots del replay (reacción inhumana repetida, toques al centro exacto): rechazo con código propio;
+    // reacción rápida repetida pero humana → solo marca `fast_reaction` (abajo, en los flags del veredicto)
     const bot = antibotCheck(run, taps);
     if (!bot.ok) {
       verdict(false, { reason: bot.reason, at: bot.at, ...bot.detail });
@@ -264,7 +265,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     }
 
     const score = scoreRun(run, taps);
-    const flags = botFlags(score);
+    const flags = [...botFlags(score), ...bot.flags];
     // F8.1: perfectas repetidas del mismo jugador → marca (no bloquea), con el recuento en el veredicto
     const player = readPlayer(userId);
     const perfect = flags.includes('perfect_run');
