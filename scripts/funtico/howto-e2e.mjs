@@ -8,6 +8,7 @@
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
 
@@ -88,13 +89,18 @@ async function steps(p, mode) {
     const st = await p.page.evaluate(() => ({ step: window.__funtico.screen.step(), mode: window.__funtico.screen.mode(), demo: window.__funtico.screen.demo(), voice: window.__funtico.screen.voice() }));
     if (st.step !== s || st.mode !== mode) fail(`[${p.tag}] esperaba ${mode} paso ${s + 1}, está en ${st.mode} ${st.step + 1}`);
     if (!st.demo || st.demo.id !== `${mode}.${s + 1}`) fail(`[${p.tag}] ${mode}.${s + 1}: demo ${st.demo?.id ?? 'ninguna'}`);
-    const r = st.demo.rect;
-    const clip = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) };
-    const a = await p.page.screenshot({ clip });
-    await p.page.screenshot({ path: path.join(SHOTS, `${p.lang}-${p.size}-${mode}-${s + 1}.png`) });
-    await sleep(1000);
-    const b = await p.page.screenshot({ clip });
-    (Buffer.compare(a, b) !== 0 ? ok : fail)(`[${p.tag}] ${mode}.${s + 1}: la demo se mueve (dos capturas a 1 s difieren)`);
+    if (st.demo?.rect) {
+      const r = st.demo.rect;
+      const clip = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) };
+      const a = await p.page.screenshot({ clip });
+      await p.page.screenshot({ path: path.join(SHOTS, `${p.lang}-${p.size}-${mode}-${s + 1}.png`) });
+      await sleep(1000);
+      const b = await p.page.screenshot({ clip });
+      (Buffer.compare(a, b) !== 0 ? ok : fail)(`[${p.tag}] ${mode}.${s + 1}: la demo se mueve (dos capturas a 1 s difieren)`);
+    } else {
+      fail(`[${p.tag}] ${mode}.${s + 1}: sin demo (o sin rect), no se puede comprobar que se mueva`);
+      await p.page.screenshot({ path: path.join(SHOTS, `${p.lang}-${p.size}-${mode}-${s + 1}.png`) });
+    }
     await check(p, `${mode}.${s + 1}`);
     const sub = (await p.page.evaluate(screenB)).find((x) => x.id === 'guide-text');
     const want = await p.page.evaluate((k) => window.__funtico.screen.text?.(k) ?? null, `howto.${mode}.${s + 1}.body`);
@@ -183,6 +189,16 @@ try {
 } finally {
   await browser.close();
   server?.close();
+}
+if (process.env.GIF === '1') {
+  const gifDir = path.join(SHOTS, 'gif');
+  const out = path.join(path.dirname(SHOTS), 'howto.gif');
+  if (!existsSync(path.join(gifDir, 'f000.png'))) fail(`GIF: no hay fotogramas en ${gifDir}`);
+  else {
+    const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '10', '-i', path.join(gifDir, 'f%03d.png'), '-vf', 'scale=640:-1:flags=lanczos', out], { stdio: 'inherit' });
+    if (r.error) console.log(`  aviso GIF: sin ffmpeg (${r.error.code}); fotogramas en ${gifDir}`);
+    else (r.status === 0 ? ok : fail)(`GIF montado en ${out} (ffmpeg rc ${r.status})`);
+  }
 }
 console.log(`\n${failures.length ? `FALLOS: ${failures.length}` : 'TODO OK'}`);
 process.exit(failures.length ? 1 : 0);
