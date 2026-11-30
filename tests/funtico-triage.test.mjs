@@ -69,12 +69,11 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálog
     ['symptom', 'clinic_interior:hs_reception_desk', 'hard', 10300, null],
     ['sample', 'clinic_interior:hs_treatment_door', 'easy', 1500, { x: 25.4, y: 50.63, w: 8.2, h: 26.42 }],
     ['symptom', 'basement:hs_wall_notes', 'medium', 5400, null],
-    // la entrada en RELAPSE habla siempre: delante, la primera ronda barajada con voz (i5)
-    ['relapse', 'chad_fud:i5', 2, 6600],
-    ['relapse', 'chad_fud:x02', 1, 7600],
-    ['relapse', 'chad_fud:x03', 2, 7100],
+    // RELAPSE por sorteo puro (la voz de entrada fija la pone TriageScene)
+    ['relapse', 'chad_fud:x02', 2, 7600],
+    ['relapse', 'chad_fud:x03', 3, 7100],
+    ['relapse', 'chad_fud:i5', 1, 6600],
   ]);
-  assert.match(run.stations[6].fudVoice, /^assets\/audio\/voice\/chad_.*\.mp3$/);
   // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
   assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
     { x: 53.3, y: 32.4, w: 4.8, h: 22.99 },
@@ -332,4 +331,21 @@ test('validateTaps sobre carreras generadas: fallos y aciertos con ritmo humano 
     assert.equal(s.hits, 9);
     assert.equal(s.misses, n % 2 ? 6 : 0);
   }
+});
+
+test('F8.1: RELAPSE por sorteo puro — la primera ronda no es siempre una con voz; la entrada fija es una voz ya doblada', () => {
+  let firstVoiced = 0;
+  const N = 50;
+  for (let k = 0; k < N; k++) {
+    const run = generateRun(`relapse-entry-${k}`, catalog);
+    const first = run.stations.find((s) => s.kind === 'relapse');
+    if (first.fudVoice) firstVoiced++;
+  }
+  // con 3 rondas con voz de 24, ~1/8 de las carreras; delante a la fuerza serían todas
+  assert.ok(firstVoiced < N / 2, `la primera ronda de RELAPSE tiene voz en ${firstVoiced}/${N} carreras`);
+  const audioTs = fs.readFileSync(new URL('../src/funtico/triage/TriageAudio.ts', import.meta.url), 'utf8');
+  const key = audioTs.match(/export const VOICE_RELAPSE = '([^']+)'/)?.[1];
+  assert.ok(key, 'falta VOICE_RELAPSE en TriageAudio.ts');
+  const voiceCfg = fs.readFileSync(new URL('../src/config/voice.config.ts', import.meta.url), 'utf8');
+  assert.ok(voiceCfg.includes(`'${key}'`), `${key} no está en voice.config.ts (no doblada)`);
 });

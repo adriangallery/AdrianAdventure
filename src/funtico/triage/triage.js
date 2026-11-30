@@ -189,11 +189,9 @@ export function generateRun(seed, catalog, opts = {}) {
     return st;
   });
 
-  // 3. RELAPSE: rondas del duelo barajadas y respuestas barajadas. La entrada en RELAPSE habla siempre (como antes de
-  //    F8.1): delante va la primera ronda barajada con voz de Chad (las originales); las rondas nuevas van sin voz.
+  // 3. RELAPSE: rondas del duelo barajadas y respuestas barajadas; orden y elección solo por la semilla (nada de poner
+  //    delante las rondas con voz: serían memorizables). La voz de entrada en RELAPSE la pone TriageScene.
   const rounds = rng.shuffle(catalog.relapse.rounds);
-  const voiced = rounds.findIndex((r) => r.fudVoice);
-  if (voiced > 0) rounds.unshift(...rounds.splice(voiced, 1));
   if (rounds.length < relapseCount) throw new Error(`triage: el catálogo solo tiene ${rounds.length} rondas de RELAPSE`);
   const relapse = rounds.slice(0, relapseCount).map((round) => {
     const perm = rng.shuffle(round.options.map((_, k) => k));

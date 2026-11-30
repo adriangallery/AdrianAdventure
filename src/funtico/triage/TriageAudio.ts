@@ -24,8 +24,11 @@ export const MUTE_KEY = 'adrian_adventure_funtico_muted';
 const REG_KEY = 'triageAudio';
 /** Clips de stinger del juego (assets/audio/sfx): también sirven de puente entre temas a MusicManager. */
 export const STINGER_CLIPS = ['stinger_item', 'stinger_fail', 'stinger_puzzle_major', 'stinger_puzzle_minor'];
-/** Voces ya dobladas (assets/audio/voice) para el arranque y el resultado; RELAPSE ya abre con la frase de Chad. */
+/** Voces ya dobladas (assets/audio/voice) para el arranque, la entrada en RELAPSE y el resultado. */
 export const VOICE_START = 'recep_take_your_time_im_logging_all_302d331b';
+/** F8.1: entrada en RELAPSE fija, sin depender de la ronda sorteada («New guy wants to duel? Rules: I FUD, you reply.
+ *  Miss once and I win. Ready, bro?»). Si la primera ronda sorteada tiene voz propia, suena la suya. */
+export const VOICE_RELAPSE = 'chad_new_guy_wants_to_duel_rules_e83fa32d';
 export const VOICE_GOOD = 'player_maybe_thats_the_real_cure_a409a2af';
 export const VOICE_BAD = 'chad_ha_weak_bro_chad_wins_chad_dd2af2b0';
 
