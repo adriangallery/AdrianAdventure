@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, serialize, catalogHash, CATALOG_FILE, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
+import { buildCatalog, serialize, catalogHash, CATALOG_FILE, CATALOG_SCHEMA, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
 import { BUCKETS, HIT, catalogId, ensureMinBox, generateRun, inBounds } from '../src/funtico/triage/triage.js';
 import { layoutView, chanceBound, PORTRAIT, LANDSCAPE, MIN_TOUCH_CSS } from '../scripts/funtico/triage-area-report.mjs';
 
@@ -23,7 +23,9 @@ test('catálogo al día: el versionado es byte a byte lo que genera el script', 
 test('hash del catálogo = sha256 del JSON canónico sin el campo hash', () => {
   assert.match(catalog.hash, /^[0-9a-f]{64}$/);
   assert.equal(catalogHash(catalog), catalog.hash);
-  assert.equal(catalogId(catalog), `1:${catalog.hash.slice(0, 12)}`);
+  // el prefijo es la versión del esquema del catálogo (2 desde F8.1), no un literal
+  assert.equal(catalog.schema, CATALOG_SCHEMA);
+  assert.equal(catalogId(catalog), `${CATALOG_SCHEMA}:${catalog.hash.slice(0, 12)}`);
   // cualquier cambio en un objetivo cambia el hash
   const tampered = structuredClone(catalog);
   tampered.targets[0].bounds.x += 1;
