@@ -127,6 +127,20 @@ async function run(size) {
   page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.some((re) => re.test(m.text()))) fail(`[${size}] console.error: ${m.text().slice(0, 200)}`); });
   page.on('request', (r) => { if (/funtico\.com/i.test(r.url())) fail(`[${size}] petición a Funtico en simulado: ${r.url()}`); });
   await page.setViewport(vp(size, mobile));
+  // F8.3b: Chrome headless no tiene dispositivo apuntador y da `(hover: none)` y `(pointer: none)` también en escritorio.
+  // En los tamaños de escritorio se simula el de un ordenador con ratón (hover + puntero fino) SOLO en esas dos consultas;
+  // en los táctiles no se toca nada (ahí el juego tiene que apagar el hover por sí mismo).
+  if (!mobile) {
+    await page.evaluateOnNewDocument(() => {
+      const real = window.matchMedia.bind(window);
+      const desk = { '(hover: hover)': true, '(any-hover: hover)': true, '(pointer: fine)': true, '(any-pointer: fine)': true };
+      window.matchMedia = (q) => {
+        const m = real(q);
+        const k = String(q).trim().toLowerCase();
+        return k in desk && !m.matches ? { matches: true, media: m.media, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } : m;
+      };
+    });
+  }
   await page.goto(`${BASE}/?mock=1`, { waitUntil: 'load' });
 
   // 1. How to play automático (primera vez): 3 pasos y DONE
@@ -174,7 +188,8 @@ async function run(size) {
     const h1 = await page.evaluate(() => window.__funtico.hover.state());
     (h1.enabled && h1.active === 'play' && h1.cursor === 'pointer' && h1.count > 0 ? ok : fail)(`[${size}] hover con ratón en PLAY: activo «${h1.active}», cursor «${h1.cursor}», ${h1.count} hovers (hover: ${mq.hover}, puntero fino: ${mq.fine})`);
     const during = await page.screenshot({ clip });
-    (!before.equals(during) ? ok : fail)(`[${size}] hover en PLAY: la captura con el ratón encima difiere de la de sin él (resalte visible)`);
+    const differs = !before.equals(during);
+    (differs ? ok : fail)(`[${size}] hover en PLAY: captura con el ratón encima ${differs ? 'distinta de' : 'IGUAL a'} la de sin él (resalte ${differs ? 'visible' : 'invisible'})`);
     await shot(p, '2b-hover-play');
     await page.mouse.move(2, Math.round(parse(size).height / 2));
     await sleep(150);
