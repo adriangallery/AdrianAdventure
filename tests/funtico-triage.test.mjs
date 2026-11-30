@@ -69,10 +69,12 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálog
     ['symptom', 'clinic_interior:hs_reception_desk', 'hard', 10300, null],
     ['sample', 'clinic_interior:hs_treatment_door', 'easy', 1500, { x: 25.4, y: 50.63, w: 8.2, h: 26.42 }],
     ['symptom', 'basement:hs_wall_notes', 'medium', 5400, null],
-    ['relapse', 'chad_fud:x02', 2, 7600],
-    ['relapse', 'chad_fud:x03', 3, 7100],
-    ['relapse', 'chad_fud:i5', 1, 6600],
+    // la entrada en RELAPSE habla siempre: delante, la primera ronda barajada con voz (i5)
+    ['relapse', 'chad_fud:i5', 2, 6600],
+    ['relapse', 'chad_fud:x02', 1, 7600],
+    ['relapse', 'chad_fud:x03', 2, 7100],
   ]);
+  assert.match(run.stations[6].fudVoice, /^assets\/audio\/voice\/chad_.*\.mp3$/);
   // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
   assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
     { x: 53.3, y: 32.4, w: 4.8, h: 22.99 },

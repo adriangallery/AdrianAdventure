@@ -474,7 +474,9 @@ export class TriageScene extends Phaser.Scene {
     this.updateMusic(this.model.now());
     this.time.delayedCall(1500, () => { if (this.sys.isActive()) this.audio.prefetch(this, this.model.run.stations.some((s) => s.kind === 'relapse')); });
     const first = this.model.run.stations[0];
-    if (first?.kind === 'sample') this.time.delayedCall(500, () => { if (this.sys.isActive() && this.shown === 0) this.playVoice(VOICE_START); });
+    // F8.1: un SYMPTOM con redacción nueva (sin voz) tampoco habla → también suena la del arranque
+    const speaks = first?.kind === 'symptom' && !!first.voice;
+    if (first && !speaks) this.time.delayedCall(500, () => { if (this.sys.isActive() && this.shown === 0) this.playVoice(VOICE_START); });
   }
 
   // ───────────────────────────── Entrada ─────────────────────────────
