@@ -116,7 +116,7 @@ export class HowToPlayScene extends Screen {
       mode: () => this.mode,
       noShow: () => this.noShow,
       text: (k: string) => t(k),
-      demo: () => (this.demo ? { id: this.demo.id, cycles: this.demo.cycles(), rect: { ...this.demoRect } } : null),
+      demo: () => (this.demo ? { id: this.demo.id, cycles: this.demo.cycles(), phase: this.demo.phase(), rect: { ...this.demoRect } } : null),
       voice: () => ({ ...this.guide.voice.state, talking: this.guide.isTalking(), muted: this.guide.voice.muted() }),
     });
     this.show();

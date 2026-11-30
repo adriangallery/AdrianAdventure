@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { pixelCaps } from '../src/funtico/i18n/core.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
@@ -57,8 +56,7 @@ test('las réplicas de RELAPSE caben en un botón (no más de un 40 % más larga
   }
 });
 
-test('la traducción pasa por pixelCaps en es (sin tildes en mayúsculas) y en ja no cambia', () => {
-  assert.equal(pixelCaps('es', 'ÁRBOLES'), 'ARBOLES');
-  const ja = TABLES.ja[CATALOG.targets[0].phrase];
-  assert.equal(pixelCaps('ja', ja), ja);
+test('F8.2: triageText ya no quita las tildes de las mayúsculas (las dibuja PressStart2P-caps)', () => {
+  const src = readFileSync(path.join(ROOT, 'src/funtico/i18n/triage.ts'), 'utf8');
+  assert.doesNotMatch(src, /pixelCaps|ÁÉÍÓÚ/);
 });

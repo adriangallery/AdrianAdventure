@@ -264,13 +264,10 @@ test('toda clave literal usada en src/funtico (t(\'…\') / tIn(l, \'…\')) exi
   assert.deepEqual(missing, []);
 });
 
-test('pixelCaps: en castellano, mayúsculas sin tilde (Press Start 2P las pinta como minúsculas); Ñ, ¿ y minúsculas intactas', () => {
-  assert.equal(I.pixelCaps('es', '¿CÓMO SE JUEGA?'), '¿COMO SE JUEGA?');
-  assert.equal(I.pixelCaps('es', 'SÍNTOMA · RECAÍDA · SALÓN · CAMPAÑA'), 'SINTOMA · RECAIDA · SALON · CAMPAÑA');
-  assert.equal(I.pixelCaps('es', 'Las voces siguen en inglés'), 'Las voces siguen en inglés');
-  assert.equal(I.pixelCaps('en', 'CAFÉ'), 'CAFÉ', 'el inglés no cambia');
+test('F8.2: en castellano las mayúsculas conservan la tilde (las dibuja PressStart2P-caps); Ñ y ¿ intactas', () => {
   I.installDicts(D);
   I.configureI18n({ store: mem(), nav: () => ['es-ES'], query: null });
-  assert.equal(I.t('lobby.howto'), '¿COMO SE JUEGA?');
+  assert.equal(I.t('lobby.howto'), '¿CÓMO SE JUEGA?');
+  assert.equal(I.t('howto.title'), 'CÓMO SE JUEGA');
   assert.equal(I.tIn('es', 'mode.campaign'), 'CAMPAÑA');
 });

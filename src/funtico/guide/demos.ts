@@ -55,7 +55,12 @@ function ensureHand(scene: Phaser.Scene): void {
   g.destroy();
 }
 
-export interface DemoHandle { id: DemoId; stop(): void; cycles(): number }
+/**
+ * `phase()`: momento de la vuelta (QA). Cada demo marca su momento clave (`KEY_PHASE`) para que el e2e capture lo que
+ * explica el texto: campaign.1 «picked» (verbos en pantalla con uno elegido), triage.2 «hit», triage.3 «picked».
+ */
+export interface DemoHandle { id: DemoId; stop(): void; cycles(): number; phase(): string }
+export const KEY_PHASE: Partial<Record<DemoId, string>> = { 'campaign.1': 'picked', 'triage.2': 'hit', 'triage.3': 'picked' };
 
 /** Herramientas de una demo: todo lo que se crea pasa por aquí para poder pararlo entero. */
 class Demo {
@@ -67,6 +72,7 @@ class Demo {
   private hls: Highlight[] = [];
   private dead = false;
   n = 0;
+  phase = 'start';
 
   constructor(readonly scene: Phaser.Scene, readonly r: Rect) {
     this.c = scene.add.container(r.x, r.y).setDepth(5);
@@ -86,6 +92,7 @@ class Demo {
     const run = () => {
       this.clearRound();
       this.n++;
+      this.phase = 'start';
       cycle();
     };
     run();
@@ -262,8 +269,9 @@ function triage2(d: Demo): void {
       d.press(hand);
       d.hit(p.x, p.y, '+100');
       card.setStrokeStyle(3, C.greenN);
+      d.phase = 'hit';
     });
-    d.at(5200, () => d.tw({ targets: hand, alpha: 0, duration: 250 }));
+    d.at(5200, () => { d.phase = 'end'; d.tw({ targets: hand, alpha: 0, duration: 250 }); });
   });
 }
 
@@ -300,6 +308,7 @@ function triage3(d: Demo): void {
       o.bg.setFillStyle(0x1f4a2c).setStrokeStyle(3, C.greenN);
       opts.forEach((x, k) => { if (k !== good) x.label.setAlpha(0.35); });
       d.hit(w / 2 + bw * 0.2, o.bg.y + bh / 2);
+      d.phase = 'picked';
     });
     d.at(1900, () => d.tw({ targets: streak, alpha: 1, scale: 1.2, duration: 300, ease: 'Back.easeOut', yoyo: true, hold: 900 }));
     d.at(3900, () => d.tw({ targets: hand, alpha: 0, duration: 250 }));
@@ -327,19 +336,28 @@ function campaign1(d: Demo): void {
     return { bg, label };
   });
   const hand = d.hand();
+  // Vuelta de 4,8 s: el menú de verbos está en pantalla de ~0,7 s a ~4,5 s (≈ 80 %) y LOOK resaltado desde 1,75 s (≈ 55 %)
   d.every(4800, () => {
-    boxes.forEach((b) => { b.bg.setAlpha(0).setFillStyle(C.panelN, 0.95).setStrokeStyle(2, C.borderN); b.label.setAlpha(0); });
-    hand.setPosition(w * 0.15, h * 0.9).setAlpha(1).setScale(1);
-    d.at(300, () => d.tw({ targets: hand, x: px, y: py, duration: 800, ease: 'Sine.easeInOut' }));
-    d.at(1150, () => {
+    boxes.forEach((b) => { b.bg.setAlpha(0).setScale(1).setFillStyle(C.panelN, 0.95).setStrokeStyle(2, C.borderN); b.label.setAlpha(0).setScale(1).setColor(C.yellow); });
+    hand.setPosition(px - w * 0.18, py + h * 0.25).setAlpha(1).setScale(1);
+    d.at(100, () => d.tw({ targets: hand, x: px, y: py, duration: 450, ease: 'Sine.easeInOut' }));
+    d.at(600, () => {
       d.press(hand);
       d.hit(px, py);
-      boxes.forEach((b, i) => d.tw({ targets: [b.bg, b.label], alpha: 1, duration: 200, delay: 120 + i * 70 }));
+      d.phase = 'verbs';
+      boxes.forEach((b, i) => d.tw({ targets: [b.bg, b.label], alpha: 1, duration: 160, delay: 40 + i * 50 }));
     });
     // Elige LOOK (arriba)
-    d.at(2100, () => d.tw({ targets: hand, x: boxes[0].label.x, y: boxes[0].label.y, duration: 500, ease: 'Sine.easeInOut' }));
-    d.at(2700, () => { d.press(hand); boxes[0].bg.setFillStyle(0x2a2450, 1).setStrokeStyle(3, C.yellowN); });
-    d.at(3600, () => boxes.forEach((b) => d.tw({ targets: [b.bg, b.label], alpha: 0, duration: 250 })));
+    d.at(1250, () => d.tw({ targets: hand, x: boxes[0].label.x, y: boxes[0].label.y, duration: 450, ease: 'Sine.easeInOut' }));
+    d.at(1750, () => {
+      d.press(hand);
+      boxes[0].bg.setFillStyle(0x3a2f7a, 1).setStrokeStyle(3, C.yellowN);
+      boxes[0].label.setColor(C.white);
+      boxes.forEach((b, i) => { if (i) { b.bg.setAlpha(0.6); b.label.setAlpha(0.5); } });
+      d.phase = 'picked';
+      d.tw({ targets: boxes[0].label, scale: 1.15, duration: 380, yoyo: true, repeat: 2, ease: 'Sine.easeInOut' });
+    });
+    d.at(4250, () => { d.phase = 'end'; boxes.forEach((b) => d.tw({ targets: [b.bg, b.label], alpha: 0, duration: 250 })); });
   });
 }
 
@@ -440,5 +458,5 @@ export function startDemo(scene: Phaser.Scene, id: DemoId, r: Rect): DemoHandle 
   ensureHand(scene);
   const d = new Demo(scene, { x: Math.round(r.x), y: Math.round(r.y), w: Math.max(40, Math.round(r.w)), h: Math.max(40, Math.round(r.h)) });
   BUILDERS[id](d);
-  return { id, stop: () => d.stop(), cycles: () => d.n };
+  return { id, stop: () => d.stop(), cycles: () => d.n, phase: () => d.phase };
 }

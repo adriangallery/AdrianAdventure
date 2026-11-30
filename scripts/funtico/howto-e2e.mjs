@@ -19,6 +19,9 @@ const SIZES = (process.env.ONLY || '390x844,844x390,1280x720').split(',');
 const LANGS = (process.env.LANGS || 'en,es,ja').split(',');
 const IGNORE = [/AudioContext/i, /autoplay/i, /favicon/i, /play\(\) request/i];
 const HOWTO_SEEN_KEY = 'adrian_adventure_funtico_howto_seen';
+// Momento clave de cada demo (src/funtico/guide/demos.ts KEY_PHASE): la captura espera a que la demo llegue ahí
+const KEY_PHASE = { 'campaign.1': 'picked', 'triage.2': 'hit', 'triage.3': 'picked' };
+const PHASE_TIMEOUT = 8000;
 
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  FAIL ${m}`); };
@@ -82,6 +85,26 @@ async function tap(p, getter, id) {
   await sleep(200);
 }
 
+/**
+ * Tildes en mayúsculas (F8.2): el título pintado es el texto del idioma tal cual (en es «CÓMO SE JUEGA», con la Ó) y la
+ * Ó sale de PressStart2P-caps: cara cargada con unicode-range U+00D3 y, en el canvas, la tinta de «Ó» sube por encima
+ * de la de «O» (la Ó de Press Start 2P cabe en la celda: misma altura que la O).
+ */
+async function accents(p) {
+  const r = await p.page.evaluate(() => {
+    const head = (window.__funtico.screen.uiBounds() ?? []).find((b) => b.id === 'heading');
+    const want = window.__funtico.screen.text?.('howto.title') ?? null;
+    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Press Start 2P' && /D3/i.test(f.unicodeRange) && f.status === 'loaded');
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '18px "Press Start 2P"';
+    const asc = (s) => Math.round(ctx.measureText(s).actualBoundingBoxAscent);
+    return { text: head?.text ?? null, want, face: !!face, check: document.fonts.check('18px "Press Start 2P"', 'ÁÉÍÓÚÜ'), O: asc('O'), Oacute: asc('Ó') };
+  });
+  (r.text && r.text === r.want ? ok : fail)(`[${p.tag}] título pintado «${r.text}» = texto del idioma «${r.want}»`);
+  if (p.lang === 'es') (r.text?.includes('Ó') ? ok : fail)(`[${p.tag}] el título conserva la «Ó»`);
+  (r.face && r.check && r.Oacute >= r.O + 3 ? ok : fail)(`[${p.tag}] mayúsculas acentuadas: cara caps ${r.face ? 'cargada' : 'NO cargada'}, fonts.check ${r.check}, tinta Ó ${r.Oacute} px vs O ${r.O} px`);
+}
+
 /** Recorre los 3 pasos del modo abierto: animación viva, subtítulo y voz servida. */
 async function steps(p, mode) {
   for (let s = 0; s < 3; s++) {
@@ -89,6 +112,13 @@ async function steps(p, mode) {
     const st = await p.page.evaluate(() => ({ step: window.__funtico.screen.step(), mode: window.__funtico.screen.mode(), demo: window.__funtico.screen.demo(), voice: window.__funtico.screen.voice() }));
     if (st.step !== s || st.mode !== mode) fail(`[${p.tag}] esperaba ${mode} paso ${s + 1}, está en ${st.mode} ${st.step + 1}`);
     if (!st.demo || st.demo.id !== `${mode}.${s + 1}`) fail(`[${p.tag}] ${mode}.${s + 1}: demo ${st.demo?.id ?? 'ninguna'}`);
+    const key = KEY_PHASE[`${mode}.${s + 1}`];
+    if (key && st.demo) {
+      const t0 = Date.now();
+      const got = await p.page.waitForFunction((k) => window.__funtico.screen.demo()?.phase === k, { timeout: PHASE_TIMEOUT, polling: 50 }, key).then(() => true, () => false);
+      (got ? ok : fail)(`[${p.tag}] ${mode}.${s + 1}: la demo llega a «${key}» ${got ? `en ${Date.now() - t0} ms` : `(no llega en ${PHASE_TIMEOUT / 1000} s; fase ${(await p.page.evaluate(() => window.__funtico.screen.demo()?.phase))})`}`);
+      if (got) await sleep(150);
+    }
     if (st.demo?.rect) {
       const r = st.demo.rect;
       const clip = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) };
@@ -128,6 +158,7 @@ async function run(size, lang) {
   // 1. Se abre sola la primera vez, con «no volver a mostrar» marcada
   await onScreen(p, 'howto');
   ok(`[${tag}] how to play se abre solo la primera vez`);
+  await accents(p);
   ((await page.evaluate(() => window.__funtico.screen.noShow())) ? ok : fail)(`[${tag}] «no volver a mostrar» marcada al abrirse sola`);
   await steps(p, 'triage');
   await tap(p, screenB, 'done');

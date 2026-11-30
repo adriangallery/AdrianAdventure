@@ -110,23 +110,14 @@ export function onLangChange(fn: Listener): () => void {
   return () => { listeners.delete(fn); };
 }
 
-/**
- * Press Start 2P dibuja las mayúsculas acentuadas dentro de la celda de 8×8 (Ó, Á… se ven como minúsculas: «CóMO»).
- * En castellano se quitan las tildes de las vocales MAYÚSCULAS (como en los rótulos de los juegos de 8 bits); la Ñ, ¿ y
- * ¡ se conservan, y las minúsculas acentuadas (que sí se ven bien) no se tocan. Solo `es`: el inglés no cambia.
- */
-const CAP_PLAIN: Record<string, string> = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U', Ü: 'U' };
-export function pixelCaps(l: Lang, s: string): string {
-  return l === 'es' ? s.replace(/[ÁÉÍÓÚÜ]/g, (c) => CAP_PLAIN[c] ?? c) : s;
-}
-
 export function t(key: string, params?: Params): string {
   const l = getLang();
   const s = dicts[l]?.[key] ?? dicts.en?.[key] ?? key;
-  return pixelCaps(l, format(s, params));
+  // F8.2: las mayúsculas acentuadas se conservan (antes se quitaban); las dibuja PressStart2P-caps (i18n/index.ts)
+  return format(s, params);
 }
 
 /** Texto en un idioma concreto (la pantalla de elegir idioma pinta cada opción en el suyo). */
 export function tIn(l: Lang, key: string, params?: Params): string {
-  return pixelCaps(l, format(dicts[l]?.[key] ?? dicts.en?.[key] ?? key, params));
+  return format(dicts[l]?.[key] ?? dicts.en?.[key] ?? key, params);
 }
