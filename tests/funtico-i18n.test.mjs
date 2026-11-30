@@ -155,9 +155,19 @@ test('los parámetros {x} son los mismos en las tres lenguas', () => {
   }
 });
 
+// F8.2 reescribió a propósito el cuerpo de 4 pasos del How to play en inglés: para estas claves (y solo estas) la
+// referencia es el texto nuevo de F8.2; el resto de BEFORE_EN sigue comprobándose tal cual.
+const F8_2_EN = {
+  "howto.triage.1.body": "Patients come in one by one. Treat each one before the shift clock at the top runs out. Faster answers score more.",
+  "howto.triage.2.body": "Read the card: it shows the SAMPLE or SYMPTOM to find. Drag to look around the room, then tap the right spot.",
+  "howto.triage.3.body": "RELAPSE! A patient is back. Pick the right cure from the options. Streaks score more.",
+  "howto.campaign.2.body": "Slide up the drawer to see your items. Drag one onto the scene to use it.",
+};
+
 test('en: idéntico a los textos de antes de F5.1, carácter a carácter', () => {
   I.configureI18n({ store: mem(), nav: () => ['en-US'], query: null });
-  for (const [k, v] of Object.entries(BEFORE_EN)) assert.equal(D.en[k], v, k);
+  for (const k of Object.keys(F8_2_EN)) assert.ok(k in BEFORE_EN, `F8_2_EN: ${k} no está en BEFORE_EN`);
+  for (const [k, v] of Object.entries({ ...BEFORE_EN, ...F8_2_EN })) assert.equal(D.en[k], v, k);
   assert.equal(I.t('start.refused', { code: '' }), 'THE CLINIC REFUSED THE SHIFT.\nTRY AGAIN LATER.');
   assert.equal(I.t('start.refused', { code: ' (busy)' }), 'THE CLINIC REFUSED THE SHIFT (busy).\nTRY AGAIN LATER.');
   assert.equal(I.t('triage.quote', { text: 'gm' }), '"gm"');
