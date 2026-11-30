@@ -23,6 +23,8 @@ export interface CatalogTarget {
   /** La que usa SYMPTOM (la primera que no dice el nombre; si todas lo dicen, la primera). */
   phrase: string;
   voice: VoiceRef | null;
+  /** F8.1: redacciones de SYMPTOM (la primera = `phrase`); la carrera elige una por la semilla. */
+  phrases?: Array<{ text: string; voice: VoiceRef | null }>;
   nameLeak: boolean;
   size: number;
   effective: number;
@@ -34,8 +36,10 @@ export interface CatalogRelapseRound {
   id: string;
   fud: string;
   fudVoice: VoiceRef | null;
-  options: Array<{ text: string; learn: string; voice: VoiceRef | null }>;
+  options: Array<{ text: string; learn: string | null; voice: VoiceRef | null }>;
   correct: number;
+  /** F8.1: 'chad_fud' = del árbol del juego; 'triage' = escrita para Triage. */
+  source?: 'chad_fud' | 'triage';
 }
 
 export interface TriageCatalog {
@@ -122,6 +126,8 @@ export interface TapEvent { t: number; est: number; obj: string; x: number; y: n
 
 export interface GenerateOptions {
   scenes?: string[];
+  /** Escenas por carrera (por defecto SCENES_PER_RUN, o todas si `scenes` trae menos). */
+  scenesPerRun?: number;
   relapseRounds?: number;
   rules?: Partial<TriageRules>;
 }
@@ -163,6 +169,7 @@ export type ValidateResult = { ok: true; reason: null } | { ok: false; reason: V
 
 export const RUN_VERSION: number;
 export const DEFAULT_SCENES: readonly string[];
+export const SCENES_PER_RUN: number;
 export const BUCKETS: readonly Bucket[];
 export const RULES: Readonly<TriageRules>;
 

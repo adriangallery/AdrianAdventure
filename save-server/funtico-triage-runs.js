@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes } from 'node:crypto';
 import { generateRun, scoreRun, validateTaps, catalogId, RUN_VERSION, RULES } from './funtico-triage/triage.js';
 import { isEnabled } from './funtico.js';
+import { antibotCheck, ANTIBOT } from './funtico-triage-antibot.js';
 
 export const START_ROUTE = 'POST /run/start';
 export const PRACTICE_ROUTE = 'POST /User/complete-practice';
@@ -105,6 +106,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     try {
       mkdirSync(join(baseDir, 'open'), { recursive: true });
       mkdirSync(join(baseDir, 'runs'), { recursive: true });
+      mkdirSync(join(baseDir, 'players'), { recursive: true });
     } catch { log.error('[funtico-triage] no se pudo crear el directorio de datos'); baseDir = null; }
   }
   if (unconfigured || !baseDir) {
@@ -125,6 +127,16 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   const durationMs = RULES.durationMs;
   const openDir = join(baseDir, 'open');
   const runsDir = join(baseDir, 'runs');
+  const playersDir = join(baseDir, 'players');
+  /** F8.1: historial mínimo por jugador (carreras aceptadas y perfectas) para marcar perfectas repetidas. */
+  const playerFile = (userId) => join(playersDir, `${userId}.json`);
+  function readPlayer(userId) {
+    try { const p = JSON.parse(readFileSync(playerFile(userId), 'utf8')); return isObj(p) ? p : {}; } catch { return {}; }
+  }
+  function writePlayer(userId, p) {
+    try { writeFileSync(playerFile(userId), JSON.stringify(p)); }
+    catch { log.error('[funtico-triage] no se pudo guardar el historial de un jugador'); }
+  }
   /** runId → { runId, userId, startedAt, expiresAt, catalog, v } */
   const open = new Map();
   /** userId → [hora de cada run/start de la última hora] (memoria: se pierde al reiniciar) */
@@ -243,12 +255,30 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       return reject(422, 'time_ahead_of_server');
     }
 
+    // F8.1: antibots del replay (reacción inhumana repetida, toques al centro exacto): rechazo con código propio
+    const bot = antibotCheck(run, taps);
+    if (!bot.ok) {
+      verdict(false, { reason: bot.reason, at: bot.at, ...bot.detail });
+      log.warn(`[funtico-triage] carrera rechazada por antibot: ${bot.reason}`);
+      return reject(422, bot.reason);
+    }
+
     const score = scoreRun(run, taps);
     const flags = botFlags(score);
+    // F8.1: perfectas repetidas del mismo jugador → marca (no bloquea), con el recuento en el veredicto
+    const player = readPlayer(userId);
+    const perfect = flags.includes('perfect_run');
+    const prevPerfect = Number.isSafeInteger(player.perfect) ? player.perfect : 0;
+    if (perfect && prevPerfect >= ANTIBOT.repeatPerfectMin) flags.push('repeat_perfect');
+    writePlayer(userId, {
+      accepted: (Number.isSafeInteger(player.accepted) ? player.accepted : 0) + 1,
+      perfect: prevPerfect + (perfect ? 1 : 0),
+      lastPerfectAt: perfect ? new Date(t).toISOString() : player.lastPerfectAt ?? null,
+    });
     verdict(true, {
       score: score.score, raw: score.raw, hits: score.hits, misses: score.misses, completed: score.completed,
       endMs: score.endMs, leftoverBonus: score.leftoverBonus, clientScore: payload.Score,
-      scoreMismatch: payload.Score !== score.score, flags,
+      scoreMismatch: payload.Score !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
     });
     // Lo que se firma y va a Funtico: la puntuación del servidor. `Collected` del cliente no pasa (no lo controla el
     // servidor); GameEvents va tal cual (cabecera + toques ya validados) como rastro en Funtico.

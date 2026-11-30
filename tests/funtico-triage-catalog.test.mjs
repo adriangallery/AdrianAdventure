@@ -32,7 +32,7 @@ test('hash del catálogo = sha256 del JSON canónico sin el campo hash', () => {
 
 test('cada escena del MVP tiene al menos 2 objetivos en cada cubo, ids únicos', () => {
   assert.deepEqual(Object.keys(catalog.scenes), DEFAULT_SCENES);
-  for (const scene of DEFAULT_SCENES) {
+  for (const scene of ['outside', 'lobby', 'rooftop']) {
     for (const bucket of BUCKETS) {
       const n = catalog.targets.filter((t) => t.scene === scene && t.bucket === bucket).length;
       assert.ok(n >= 2, `${scene}/${bucket}: ${n}`);
@@ -66,7 +66,8 @@ test('objetivos: hotspotBounds del scene.json, bounds = ajuste (TRIM) con mínim
 
 test('RELAPSE: rondas de chad_fud con la réplica buena sacada del árbol', () => {
   const tree = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/scenes/recovery_pool/scene.json'), 'utf8')).dialogues.chad_fud;
-  const rounds = catalog.relapse.rounds;
+  // F8.1: las del árbol van primero; detrás, las escritas para Triage (tests/funtico-triage-overlap.test.mjs)
+  const rounds = catalog.relapse.rounds.filter((r) => r.source === 'chad_fud');
   assert.deepEqual(rounds.map((r) => r.id), ['i3', 'i1', 'i5']);
   for (const r of rounds) {
     const node = tree.nodes[r.id];

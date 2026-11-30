@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { generateRun, scoreRun, validateTaps } from '../src/funtico/triage/triage.js';
+import { generateRun, scoreRun, validateTaps, RUN_VERSION } from '../src/funtico/triage/triage.js';
 import { TriageModel } from '../src/funtico/triage/TriageModel.ts';
 
 const catalog = JSON.parse(readFileSync(new URL('../src/funtico/triage/catalog.json', import.meta.url), 'utf-8'));
@@ -66,7 +66,7 @@ test('gameEvents: cabecera {triage, catalog} y toques con solo t, est, obj, x, y
     if (st.kind === 'relapse') m.pickOption(st.correct); else m.tapWorld(...center(st.bounds));
   }
   const ev = V.gameEventsFor(catalogId(catalog), m.taps);
-  assert.deepEqual(JSON.parse(ev[0]), { triage: 1, catalog: catalogId(catalog) });
+  assert.deepEqual(JSON.parse(ev[0]), { triage: RUN_VERSION, catalog: catalogId(catalog) });
   assert.deepEqual(Object.keys(JSON.parse(ev[0])), ['triage', 'catalog']);
   assert.equal(ev.length, m.taps.length + 1);
   ev.slice(1).forEach((s, i) => {

@@ -6,8 +6,10 @@
 import { createRng } from './rng.js';
 
 /** Versión del formato de carrera (sube si cambian reglas, generador o forma del objeto). */
-export const RUN_VERSION = 1;
-export const DEFAULT_SCENES = Object.freeze(['outside', 'lobby', 'rooftop']);
+export const RUN_VERSION = 2;
+/** Bote de escenas por defecto (F8.1): si el catálogo no trae las suyas. Cada carrera usa SCENES_PER_RUN. */
+export const DEFAULT_SCENES = Object.freeze(['outside', 'lobby', 'rooftop', 'basement', 'clinic_exterior', 'clinic_interior', 'memelab', 'mountain', 'server_room', 'treatment_room', 'upstairs']);
+export const SCENES_PER_RUN = 3;
 export const BUCKETS = Object.freeze(['easy', 'medium', 'hard']);
 
 /** Reglas por defecto. Viajan dentro de cada carrera (`run.rules`) y la puntuación usa las de la carrera. */
@@ -123,31 +125,40 @@ export function makeCrop(rng, bounds, world, rules) {
 }
 
 /**
- * Carrera determinista a partir de la semilla. 2 objetivos por escena con cubos distintos (cada cubo sale el mismo
- * número de veces en todas las carreras) y, en cada escena y en cada cubo, uno SAMPLE y uno SYMPTOM; orden de las
- * estaciones barajado; detrás, `relapseRounds` rondas de RELAPSE con rondas y respuestas barajadas.
+ * Carrera determinista a partir de la semilla. F8.1: del bote de escenas (`opts.scenes` o las del catálogo) salen
+ * SCENES_PER_RUN por la semilla; 2 objetivos por escena con cubos distintos (cada cubo sale el mismo número de veces en
+ * todas las carreras) y, en cada escena y en cada cubo, uno SAMPLE y uno SYMPTOM; la frase de SYMPTOM, una de sus
+ * redacciones; orden de las estaciones barajado; detrás, `relapseRounds` rondas de RELAPSE sacadas del bote (todas
+ * las del catálogo) con respuestas barajadas.
  */
 export function generateRun(seed, catalog, opts = {}) {
   if (typeof seed !== 'string' || !seed) throw new Error('triage: la semilla tiene que ser una cadena no vacía');
   if (!catalog || !Array.isArray(catalog.targets) || !catalog.relapse) throw new Error('triage: catálogo no válido');
   const rules = { ...RULES, ...(opts.rules ?? {}) };
-  const scenes = opts.scenes ? [...opts.scenes] : [...DEFAULT_SCENES];
+  const scenes = opts.scenes ? [...opts.scenes] : catalog.scenes ? Object.keys(catalog.scenes) : [...DEFAULT_SCENES];
+  const perRun = Math.min(opts.scenesPerRun ?? SCENES_PER_RUN, scenes.length);
   const relapseCount = opts.relapseRounds ?? 3;
   const rng = createRng(`triage:v${RUN_VERSION}:${seed}`);
 
-  // 1. escenas barajadas: la de la posición i lleva los cubos i y i+1 (módulo 3) → con 3 escenas, cada cubo 2 veces
-  const order = rng.shuffle(scenes);
+  // 1. escenas barajadas: la de la posición i lleva los cubos i y i+1 (módulo 3) → con 3 escenas, cada cubo 2 veces.
+  //    Para la posición i vale la primera escena del orden barajado (aún sin usar) con objetivos en los dos cubos.
+  for (const scene of scenes) if (!catalog.scenes?.[scene]) throw new Error(`triage: la escena ${scene} no está en el catálogo`);
+  const shuffled = rng.shuffle(scenes);
   const flip = rng.int(2);
+  const poolOf = (scene, bucket) => catalog.targets.filter((t) => t.scene === scene && t.bucket === bucket);
+  const order = [];
   const picks = [];
-  order.forEach((scene, i) => {
-    if (!catalog.scenes?.[scene]) throw new Error(`triage: la escena ${scene} no está en el catálogo`);
+  for (let i = 0; i < perRun; i++) {
     const pair = [BUCKETS[i % 3], BUCKETS[(i + 1) % 3]];
+    const left = shuffled.filter((s) => !order.includes(s));
+    const scene = left.find((s) => pair.every((b) => poolOf(s, b).length)) ?? left[0];
+    order.push(scene);
     pair.forEach((bucket, j) => {
-      const pool = catalog.targets.filter((t) => t.scene === scene && t.bucket === bucket);
+      const pool = poolOf(scene, bucket);
       if (!pool.length) throw new Error(`triage: no hay objetivos ${bucket} en ${scene}`);
       picks.push({ target: rng.pick(pool), kind: SPOT_KINDS[(j + flip) % 2] });
     });
-  });
+  }
 
   // 2. estaciones SAMPLE/SYMPTOM en orden barajado
   const spots = rng.shuffle(picks).map(({ target, kind }) => {
@@ -168,9 +179,12 @@ export function generateRun(seed, catalog, opts = {}) {
       st.bounds = sampleHitBox(st.crop, target.bounds, world);
       st.graceMs = rules.graceBaseMs;
     } else {
-      st.phrase = target.phrase;
-      st.voice = target.voice ? target.voice.file : null;
-      st.graceMs = roundTo(rules.graceBaseMs + rules.graceSymptomPerCharMs * target.phrase.length, 100);
+      // redacción elegida por la semilla (F8.1); catálogos sin `phrases`, la única frase
+      const alts = Array.isArray(target.phrases) && target.phrases.length ? target.phrases : [{ text: target.phrase, voice: target.voice }];
+      const ph = rng.pick(alts);
+      st.phrase = ph.text;
+      st.voice = ph.voice ? ph.voice.file : null;
+      st.graceMs = roundTo(rules.graceBaseMs + rules.graceSymptomPerCharMs * ph.text.length, 100);
     }
     return st;
   });

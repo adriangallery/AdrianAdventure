@@ -19,6 +19,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const CATALOG = path.join(ROOT, 'src/funtico/triage/catalog.json');
 const OUT_DIR = path.join(ROOT, 'src/funtico/i18n/triage');
 const LANGS = ['es', 'ja'];
+const EXTRA = path.join(ROOT, 'scripts/funtico/triage-relapse-extra.json');
+const PHRASES = path.join(ROOT, 'scripts/funtico/triage-phrases-extra.json');
 
 /** Copia de `adventureKey` (src/funtico/i18n/adventureCore.ts). */
 function adventureKey(text) {
@@ -39,7 +41,7 @@ function adventureKey(text) {
 export function triageStrings(catalog) {
   const out = [];
   const add = (s) => { if (typeof s === 'string' && s && !out.includes(s)) out.push(s); };
-  for (const tg of catalog.targets) { add(tg.phrase); add(tg.name); }
+  for (const tg of catalog.targets) { add(tg.phrase); for (const ph of tg.phrases ?? []) add(ph.text); add(tg.name); }
   for (const r of catalog.relapse.rounds) { add(r.fud); for (const o of r.options) add(o.text); }
   return out;
 }
@@ -53,6 +55,14 @@ function main() {
     const file = path.join(OUT_DIR, `${l}.json`);
     const prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).strings ?? {} : {};
     const adv = JSON.parse(fs.readFileSync(path.join(ROOT, `src/funtico/i18n/adventure/${l}.json`), 'utf8')).strings ?? {};
+    // F8.1: las rondas de RELAPSE escritas para Triage traen su traducción en su propio fichero
+    const extra = {};
+    if (fs.existsSync(EXTRA)) {
+      for (const r of JSON.parse(fs.readFileSync(EXTRA, 'utf8')).rounds) { extra[r.fud.en] = r.fud[l]; extra[r.comeback.en] = r.comeback[l]; }
+    }
+    if (fs.existsSync(PHRASES)) {
+      for (const list of Object.values(JSON.parse(fs.readFileSync(PHRASES, 'utf8')))) for (const p of list) extra[p.en] = p[l];
+    }
     if (check) {
       const miss = strs.filter((s) => !prev[s]);
       for (const s of miss) console.error(`[${l}] sin traducción: ${s}`);
@@ -62,7 +72,7 @@ function main() {
     }
     const strings = {};
     for (const s of strs) {
-      const v = prev[s] || adv[adventureKey(s)];
+      const v = prev[s] || adv[adventureKey(s)] || extra[s];
       if (v) strings[s] = v; else { console.error(`[${l}] sin traducción en la aventura: ${s}`); bad++; }
     }
     fs.mkdirSync(OUT_DIR, { recursive: true });

@@ -391,7 +391,7 @@ async function playRun(size, { rotate = false, missOnce = false, fps = false, fr
   for (let i = 0; i < run.stations.length; i++) {
     let s = await waitStation(page, i);
     if (!s || s.finished) break;
-    await sleep(380); // > minReactionMs desde que abrió
+    await sleep(650); // ritmo humano: > minReactionMs y por encima del umbral antibot (450 ms, F8.1)
     const st = run.stations[i];
     if (!shotted.has(st.kind)) {
       shotted.add(st.kind);
@@ -494,8 +494,9 @@ async function playRun(size, { rotate = false, missOnce = false, fps = false, fr
       const btn = (await page.evaluate(() => window.__funtico.triage.uiBounds())).find((b) => b.id === `option-${st.correct}`);
       await press(p, btn.x + btn.w / 2, btn.y + btn.h / 2);
     } else {
-      const cx = st.bounds.x + st.bounds.w / 2;
-      const cy = st.bounds.y + st.bounds.h / 2;
+      // F8.1: desviado del centro como un dedo (el servidor rechaza toques repetidos en el centro exacto)
+      const cx = st.bounds.x + st.bounds.w * (0.3 + 0.4 * ((i * 37) % 10) / 10);
+      const cy = st.bounds.y + st.bounds.h * (0.35 + 0.3 * ((i * 53) % 10) / 10);
       if (missOnce && i === 0) {
         // Un fallo a propósito: a la izquierda o derecha, fuera de la caja de acierto de la estación (st.bounds)
         const mx = cx > 50 ? Math.max(0.5, st.bounds.x - 6) : Math.min(99.5, st.bounds.x + st.bounds.w + 6);

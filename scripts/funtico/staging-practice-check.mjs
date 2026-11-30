@@ -27,7 +27,7 @@ const TOKEN = (process.env.FUNTICO_PLAYER_TOKEN || '').trim();
 if (!TOKEN) { console.error('falta FUNTICO_PLAYER_TOKEN en el entorno'); process.exit(2); }
 
 const TRIAGE_DIR = process.env.TRIAGE_DIR ? pathToFileURL(`${process.env.TRIAGE_DIR.replace(/\/$/, '')}/`) : new URL('../../src/funtico/triage/', import.meta.url);
-const { generateRun, scoreRun, validateTaps, catalogId } = await import(new URL('triage.js', TRIAGE_DIR).href);
+const { generateRun, scoreRun, validateTaps, catalogId, RUN_VERSION } = await import(new URL('triage.js', TRIAGE_DIR).href);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const secrets = [TOKEN];
@@ -155,7 +155,7 @@ const local = scoreRun(run, taps);
 console.log(`  carrera: ${run.stations.length} estaciones en ${taps.at(-1).t} ms; validateTaps ${v.ok ? 'ok' : v.reason}; scoreRun ${local.score} (${local.hits} aciertos)`);
 
 // 5. CompletePractice, cifrado con el relleno como el SDK
-const gameEvents = [JSON.stringify({ triage: 1, catalog: myCat }), ...taps.map((e) => JSON.stringify({ t: e.t, est: e.est, obj: e.obj, x: e.x, y: e.y }))];
+const gameEvents = [JSON.stringify({ triage: RUN_VERSION, catalog: myCat }), ...taps.map((e) => JSON.stringify({ t: e.t, est: e.est, obj: e.obj, x: e.x, y: e.y }))];
 const plain = JSON.stringify({ Score: local.score, RunId: ticket.runId, GameEvents: gameEvents });
 const Data = encrypt(plain, practiceKey(user.UserId, PAD));
 const Hash = hmacSha256(Data, signKey(PAD));

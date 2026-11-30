@@ -40,12 +40,12 @@ by the client.
 An array of strings. The first one is a header; then one string per tap, in order:
 
 ```json
-["{\"triage\":1,\"catalog\":\"1:b57a5e29d8fa\"}",
+["{\"triage\":2,\"catalog\":\"2:41911987988b\"}",
  "{\"t\":1840,\"est\":0,\"obj\":\"<target id>\",\"x\":41.27,\"y\":63.5}",
  "..."]
 ```
 
-- Header: exactly the keys `triage` (format version, `1`) and `catalog` (content version the run was built with).
+- Header: exactly the keys `triage` (format version, `2` since 30-Nov; runs of version `1` are rejected) and `catalog` (content version the run was built with).
 - Taps: exactly the keys `t`, `est`, `obj`, `x`, `y` (same meaning as in section 2; no `ok`). Any other key, a
   missing header or too many taps makes the server reject the submission.
 - `RunId` must be the `runId` returned by `run/start`.
@@ -68,9 +68,43 @@ Before forwarding a result, the relay:
 - **Review flags:** runs with suspicious patterns are flagged in our logs for manual review; flags do not reject a run.
 
 Rejections answer with a stable error code (for example `run_closed`, `run_expired`, `bad_events`,
-`hit_out_of_bounds`, `taps_too_fast`) and never reach Funtico.
+`hit_out_of_bounds`, `taps_too_fast`, `bot_fast_reaction`, `bot_center_taps`) and never reach Funtico.
 
 ## 5. Practice (simulated) mode
 
 With `?mock=1`, or without a Funtico token, the game runs fully offline: local seed, results and events kept in
 memory and local storage, and no request to Funtico or to our relay.
+
+## 6. Anti-memorisation and anti-bot checks (format version 2, 30-Nov)
+
+**Selection by seed.** The run seed is HMAC(server secret, runId), so neither the client nor the player can pick it.
+From that seed, client and server build the same run (same code, same content, same content hash):
+
+- 3 scenes out of a pool of 11, then 2 targets per scene (one easy/medium/hard mix: each difficulty appears exactly
+  twice per run, one "find the crop" and one "find the description" per difficulty).
+- Each "find the description" station shows one of 2–3 phrasings of that target (chosen by the seed).
+- 3 RELAPSE rounds out of 24, with the four answers shuffled.
+
+Content size: 101 targets (19 easy, 45 medium, 37 hard) over 11 scenes, 24 RELAPSE rounds, 302 phrasings.
+
+**Measured overlap** (`scripts/funtico/triage-overlap.mjs`, 50 seeds, mean over all 1,225 pairs of runs; a test
+fails above 25 %):
+
+| | before (v1) | now (v2) |
+|---|---|---|
+| targets shared between two runs | 25.8 % | 9.8 % |
+| RELAPSE rounds shared between two runs | 100 % | 13.5 % |
+
+**Server-side replay checks.** On top of section 4, the server replays the taps against its own copy of the run and
+rejects (HTTP 422, logged with the code and the tap index):
+
+- `bot_fast_reaction`: the first tap of a station arrives less than 450 ms after the station opened (the screen
+  needs ~280 ms to show it, so that leaves < ~170 ms to see, find and tap) in 3 or more stations. One or two such taps
+  can be a finger that was already on its way and are accepted.
+- `bot_center_taps`: 3 or more hits (or most hits, with at least 2) land on the exact centre of the hit box or of the
+  shown crop (within 0.01 % of the scene, the client's rounding). A human lands there about once in 10,000 taps, so a
+  single one is accepted.
+
+**Repeated perfect runs** are not rejected: the verdict of a perfect run carries `perfectRuns` (the player's count)
+and, from the second one on, the flag `repeat_perfect`, for manual review together with the other review flags.
+

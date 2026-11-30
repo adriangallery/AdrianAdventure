@@ -25,7 +25,7 @@ import { STINGER_CLIPS, TriageAudio, VOICE_START, readMuted, voiceUrl } from './
 import { musicFor } from './triage/triageMusic.js';
 
 /** Escenas con primer plano (foreground@*.webp) en assets/scenes/<id>/. */
-const FOREGROUND = new Set(['outside', 'lobby']);
+const FOREGROUND = new Set(['outside', 'lobby', 'clinic_exterior', 'mountain', 'upstairs']);
 const RELAPSE_SCENE = 'recovery_pool';
 /** Variante de la que salen los recortes de SAMPLE (la ligera @1280 deja el recorte en bloques borrosos). */
 const CROP_VARIANT = '@2048';

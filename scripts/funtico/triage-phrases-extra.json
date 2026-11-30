@@ -1,0 +1,308 @@
+{
+"outside:hs_front_door":[
+{"en":"Solid wood, a keypad on one side and a little speaker. The way in, if it likes you.","es":"Madera maciza, un teclado a un lado y un altavocito. La forma de entrar, si le caes bien.","ja":"頑丈な木、横にテンキーと小さなスピーカー。気に入られれば、そこから入れる。"},
+{"en":"The way into Adrian's house. It has a speaker grille and, I suspect, opinions.","es":"La entrada a casa de Adrian. Tiene rejilla de altavoz y, sospecho, opiniones.","ja":"エイドリアンの家の入口。スピーカー格子つきで、たぶん意見も持ってる。"}],
+"outside:hs_porch_light":[
+{"en":"A bulb on a bracket by the entrance, burning for three weeks straight. Something's stuck behind it.","es":"Una bombilla en un soporte junto a la entrada, tres semanas encendida. Hay algo metido detrás.","ja":"入口脇の金具についた電球。三週間ずっと点きっぱなし。裏に何か挟まってる。"},
+{"en":"The bulb by the entrance. Three weeks on, nobody's switched it off. Not my job.","es":"La bombilla de la entrada. Tres semanas encendida y nadie la apaga. No es cosa mía.","ja":"入口の電球。三週間点けっぱなしで誰も消さない。俺の仕事じゃない。"}],
+"outside:hs_main_window":[
+{"en":"The big pane at the front, warm inside, monitors glowing. Someone left code running.","es":"El cristal grande de delante, cálido por dentro, con pantallas encendidas. Alguien dejó código corriendo.","ja":"正面の大きなガラス。中は暖かく、モニターが光ってる。誰かがコードを回しっぱなし。"},
+{"en":"Big glass on the ground floor. I can see screens glowing through it. Nobody's watching them.","es":"Cristal grande en la planta baja. Se ven pantallas brillando detrás. Nadie las mira.","ja":"一階の大きなガラス。向こうで画面が光ってる。誰も見てないのに。"}],
+"outside:hs_left_window":[
+{"en":"A little orange glow off to the side. Either a fireplace or a problem.","es":"Un pequeño resplandor naranja a un lado. O es una chimenea o es un problema.","ja":"脇にある小さなオレンジの光。暖炉か、トラブルか。"},
+{"en":"The small pane glowing orange. Cosy, or on fire. I'll stay out here and guess.","es":"El cristal pequeño que brilla naranja. Acogedor o en llamas. Yo lo adivino desde fuera.","ja":"オレンジに光る小さなガラス。居心地がいいのか、燃えてるのか。外から推理しておく。"}],
+"outside:hs_chimney":[
+{"en":"Way up top, where the magpies live. Anything shiny goes up there and never comes back.","es":"Allá arriba, donde viven las urracas. Todo lo brillante sube ahí y no vuelve.","ja":"ずっと上、カササギの住処。光る物はあそこへ行って二度と戻らない。"},
+{"en":"Birds have moved in on the highest point of the house. Thieves with feathers, out of my reach.","es":"Unos pájaros se han instalado en lo más alto de la casa. Ladrones con plumas, fuera de mi alcance.","ja":"家のいちばん高い所に鳥が住み着いた。羽のある泥棒ども、手が届かない。"}],
+"outside:hs_mailbox":[
+{"en":"Rusty, stuffed with unopened letters. Mostly electric bills, by the look of them.","es":"Oxidado y a reventar de cartas sin abrir. Facturas de la luz, casi todas.","ja":"錆びてて、未開封の手紙でぱんぱん。ほとんど電気代の請求書らしい。"},
+{"en":"Where the post goes to be ignored. Weeks of electric bills, spilling out of rusty metal.","es":"Donde el correo viene a que lo ignoren. Semanas de facturas asomando del metal oxidado.","ja":"郵便が無視されに来る場所。何週間分もの請求書が錆びた箱からはみ出てる。"}],
+"outside:hs_bushes":[
+{"en":"A green tangle nobody's trimmed in ages. Same response time as Adrian's inbox.","es":"Una maraña verde que nadie poda desde hace siglos. Igual que Adrian con su correo.","ja":"何年も誰も刈ってない緑のもじゃもじゃ。エイドリアンの返信速度と同じ。"},
+{"en":"Shrubbery gone wild by the house. If there's a gardener, he's on holiday.","es":"Arbustos desmadrados junto a la casa. Si hay jardinero, está de vacaciones.","ja":"家の脇で野生化した植え込み。庭師がいるなら休暇中だ。"}],
+"outside:hs_doormat":[
+{"en":"Four letters of financial advice where you wipe your feet. Glued down, and lumpy.","es":"Cuatro letras de consejo financiero donde te limpias los pies. Pegado y con bulto.","ja":"足を拭く場所に四文字の投資アドバイス。接着済みで、ゴツゴツしてる。"},
+{"en":"The thing you wipe your shoes on. It won't budge, and something underneath makes a bump.","es":"Eso donde te limpias los zapatos. No se mueve, y algo debajo hace bulto.","ja":"靴を拭くやつ。びくともしないし、下に何かあって膨らんでる。"}],
+"outside:hs_path":[
+{"en":"Twenty paces of concrete from the street to the entrance. Yes, I counted.","es":"Veinte pasos de hormigón de la calle a la entrada. Sí, los conté.","ja":"通りから入口までコンクリート二十歩。そう、数えた。"},
+{"en":"The grey strip leading up to the house. Twenty steps, I counted. Old habits.","es":"La franja gris que lleva hasta la casa. Veinte pasos, los conté. Manías.","ja":"家まで続く灰色の帯。二十歩、数えた。昔からの癖だ。"}],
+"outside:hs_power_pole":[
+{"en":"A tall wooden post humming with wires. Somebody pays for all that juice. Not Adrian.","es":"Un poste alto de madera que zumba lleno de cables. Alguien paga esa luz. Adrian no.","ja":"電線がうなる背の高い木の柱。誰かがあの電気代を払ってる。エイドリアンじゃない。"},
+{"en":"The thing out by the street that hums. All those cables feed Adrian's electric habit.","es":"Eso de la calle que zumba. Todos esos cables alimentan el vicio eléctrico de Adrian.","ja":"通りでブーンと鳴ってるやつ。あの電線全部がエイドリアンの電気癖を支えてる。"}],
+"outside:hs_trees":[
+{"en":"Dark trunks and darker gaps between them. Great for hiding, if anyone were.","es":"Troncos oscuros y huecos más oscuros entre ellos. Ideal para esconderse, si alguien lo hiciera.","ja":"暗い幹、その間はもっと暗い。隠れるには最高だ。誰か隠れてるならな。"},
+{"en":"Thick leafy cover around the house. Very dark in there. I'm not checking.","es":"Una espesura de hojas alrededor de la casa. Muy oscuro ahí dentro. No pienso mirar.","ja":"家を囲む葉の茂み。中は真っ暗。確かめる気はない。"}],
+"outside:hs_roof":[
+{"en":"Red-brown tiles up top with gaps like missing teeth. This house has lived.","es":"Tejas rojizas arriba con huecos como dientes caídos. Esta casa ha vivido.","ja":"上の赤茶色の瓦、抜けた歯みたいに隙間がある。この家は色々見てきた。"},
+{"en":"The tiled top of the house. A few tiles gone. It smiles like a boxer.","es":"La parte de arriba de la casa, de tejas. Le faltan unas cuantas. Sonríe como un boxeador.","ja":"家のてっぺんの瓦。何枚か欠けてる。ボクサーみたいな笑顔だ。"}],
+"outside:hs_carport":[
+{"en":"A covered spot with no car in it, just three-week-old oil stains. Someone left fast.","es":"Un hueco cubierto sin coche, solo manchas de aceite de hace tres semanas. Alguien se fue con prisa.","ja":"車のない屋根付きスペース。三週間前の油染みだけ。誰かが急いで出ていった。"},
+{"en":"Where a car should be parked. Only oil stains now. Three weeks of empty.","es":"Donde debería haber un coche aparcado. Ahora solo manchas de aceite. Tres semanas vacío.","ja":"車が停まってるはずの場所。今は油染みだけ。三週間空っぽ。"}],
+"outside:hs_keypad":[
+{"en":"Number buttons, a speaker grille and three red LEDs next to the entrance. Overkill.","es":"Botones numéricos, una rejilla de altavoz y tres LEDs rojos junto a la entrada. Exagerado.","ja":"入口横の数字ボタン、スピーカー格子、赤いLED三つ。やりすぎだ。"},
+{"en":"The little panel you punch a code into. Three red dots, all saying no.","es":"El panelito donde tecleas el código. Tres puntitos rojos, todos diciendo que no.","ja":"暗証番号を打ち込む小さなパネル。赤い点が三つ、全部ノーと言ってる。"}],
+"outside:hs_fence":[
+{"en":"Weathered planks along the edge of the yard. One hangs from a single nail, begging.","es":"Tablas curtidas por el borde del jardín. Una cuelga de un solo clavo, suplicando.","ja":"庭の端に並ぶ風化した板。一枚が釘一本でぶら下がって、せがんでる。"},
+{"en":"Old boards keeping the yard in. One plank is hanging on by one nail. Tempting.","es":"Tablones viejos cercando el jardín. Uno aguanta con un solo clavo. Tentador.","ja":"庭を囲う古い板。一枚が釘一本で持ちこたえてる。そそられる。"}],
+"outside:hs_upper_windows":[
+{"en":"Four glowing panes on the top storey. Monitors behind every one. Long nights up there.","es":"Cuatro cristales iluminados en lo alto. Pantallas detrás de cada uno. Noches largas ahí arriba.","ja":"上の階に光るガラスが四枚。どれも奥にモニター。あそこは長い夜だ。"},
+{"en":"Up top, four squares of light. Screens glowing for three weeks. Someone's not sleeping.","es":"Arriba, cuatro cuadrados de luz. Pantallas encendidas tres semanas. Alguien no duerme.","ja":"上に四つの光る四角。三週間光りっぱなしの画面。誰かが寝てない。"}],
+"lobby:hs_stairs_up":[
+{"en":"Steps going up, each one with its own tiny light. Adrian doesn't do halfway.","es":"Escalones hacia arriba, cada uno con su lucecita. Adrian no hace nada a medias.","ja":"上へ続く段、一段ごとに小さな明かり。エイドリアンは中途半端をしない。"},
+{"en":"The lit-up way to the next floor. Every step glows. Cosy, or showing off.","es":"El camino iluminado al piso de arriba. Cada peldaño brilla. Acogedor, o fanfarrón.","ja":"上の階へ続く光る道。段ごとに光ってる。居心地いいのか、見せびらかしか。"}],
+"lobby:hs_plant":[
+{"en":"Tall, green, in a ceramic pot, and very thirsty. Someone forgot to water it.","es":"Alta, verde, en una maceta de cerámica, y con mucha sed. Alguien se olvidó de regarla.","ja":"背が高くて緑、陶器の鉢入り、ひどく喉が渇いてる。誰かが水やりを忘れた。"},
+{"en":"Leafy thing in a ceramic pot, drooping. It has a name, and a drought.","es":"Una cosa con hojas en una maceta de cerámica, mustia. Tiene nombre, y sequía.","ja":"陶器の鉢でしおれてる葉っぱのやつ。名前があって、干ばつもある。"}],
+"lobby:hs_frontdoor":[
+{"en":"The way out to the street. DOORIS is quieter on this side. Still listening, I bet.","es":"La salida a la calle. DOORIS habla menos por este lado. Seguro que sigue escuchando.","ja":"通りへの出口。こっち側のDOORISは静かだ。きっとまだ聞いてる。"},
+{"en":"The way I came in, seen from inside. The talking lock behaves better here.","es":"Por donde entré, visto desde dentro. La cerradura parlante se porta mejor aquí.","ja":"入ってきた所を内側から。しゃべる錠もこっちでは大人しい。"}],
+"lobby:hs_coat":[
+{"en":"Adrian's woolly garment on the rack. A card-shaped bulge in the breast pocket.","es":"La prenda de lana de Adrian en el perchero. Un bulto con forma de tarjeta en el bolsillo del pecho.","ja":"ラックに掛かったエイドリアンのウールの上着。胸ポケットにカード型のふくらみ。"},
+{"en":"Hanging on the rack, it's Adrian's. The breast pocket is hiding something card-sized.","es":"Colgado en el perchero, es de Adrian. El bolsillo del pecho esconde algo del tamaño de una tarjeta.","ja":"ラックに掛かってる、エイドリアンのだ。胸ポケットにカードくらいの何かを隠してる。"}],
+"lobby:hs_monitor_desk":[
+{"en":"Five CRT screens and a rubber stamp that only says 'NO'. The receptionist's kingdom.","es":"Cinco pantallas CRT y un sello de goma que solo dice «NO». El reino de la recepcionista.","ja":"CRT画面5台と「NO」しか押せないゴム印。受付係の王国だ。"},
+{"en":"A workstation with five old screens. The stamp there has exactly one word.","es":"Un puesto de trabajo con cinco pantallas viejas. El sello de ahí tiene exactamente una palabra.","ja":"古い画面が5台ある作業場。そこのゴム印には言葉がひとつだけ。"}],
+"lobby:hs_ceiling_light":[
+{"en":"A vintage pendant lamp overhead, flickering every few seconds. It's not a message. I checked.","es":"Una lámpara colgante vintage arriba, parpadeando cada pocos segundos. No es un mensaje. Lo comprobé.","ja":"頭上のヴィンテージのペンダントランプ。数秒ごとにちらつく。メッセージじゃない。確認済み。"},
+{"en":"That old lamp hanging overhead keeps flickering. Morse code, maybe. Probably just bad wiring.","es":"Esa lámpara vieja que cuelga de arriba no para de parpadear. Morse, quizá. Mal cableado, seguramente.","ja":"上に吊るされた古いランプがちらつき続ける。モールス信号かも。たぶんただの配線不良。"}],
+"lobby:hs_poster":[
+{"en":"Something torn and sad stuck up there. Hook up a wallet and it might remember itself.","es":"Algo roto y triste pegado ahí. Conecta un wallet y a lo mejor recuerda quién era.","ja":"あそこに貼られた破れた悲しいもの。ウォレットをつなげば自分を思い出すかも。"},
+{"en":"A ripped print hanging there, faded and forgotten. It needs a wallet to come back.","es":"Una lámina rasgada ahí colgada, descolorida y olvidada. Necesita un wallet para volver.","ja":"そこに掛かった破れた印刷物、色あせて忘れられてる。戻るにはウォレットが要る。"}],
+"rooftop:hs_satellite_dish":[
+{"en":"A huge bowl full of rainwater pointed at the sky. Best-funded birdbath in town.","es":"Un cuenco enorme lleno de lluvia apuntando al cielo. El bebedero de pájaros mejor financiado de la ciudad.","ja":"空を向いた巨大なお椀、雨水でいっぱい。街一番の資金力の鳥の水浴び場。"},
+{"en":"Three metres of curved metal running a whole node from space. Also, birds bathe in it.","es":"Tres metros de metal curvo que corren un nodo entero desde el espacio. Y los pájaros se bañan en él.","ja":"宇宙経由でノードを丸ごと動かす3メートルの曲面金属。ついでに鳥の風呂。"}],
+"rooftop:hs_antenna_array":[
+{"en":"A bunch of metal spikes bolted up there. One of them wobbles like it's had a few.","es":"Un montón de varillas metálicas atornilladas ahí. Una se tambalea como si llevara unas copas.","ja":"ボルト留めされた金属の棒の束。一本だけ酔っ払いみたいにぐらぐらしてる。"},
+{"en":"A forest of thin metal rods on the roof. Most are tight. One is loose.","es":"Un bosque de varillas finas en la azotea. Casi todas firmes. Una, suelta.","ja":"屋上の細い金属棒の林。ほとんどはしっかり固定。一本だけ緩い。"}],
+"rooftop:hs_weather_vane":[
+{"en":"It should point where the wind blows. Rusted solid. It needs a bucket of grease.","es":"Debería señalar hacia donde sopla el viento. Oxidada del todo. Necesita un cubo de grasa.","ja":"風の向きを指すはずのもの。錆びて固まってる。グリスがバケツ一杯要る。"},
+{"en":"A rusty spinner shaped like a coin logo, with a cable running down to the hatch.","es":"Un giratorio oxidado con forma de logo de moneda, y un cable que baja a la trampilla.","ja":"コインのロゴの形をした錆びた回転物。根元からハッチへケーブルが延びてる。"}],
+"rooftop:hs_basement_light":[
+{"en":"Down past the edge, something keeps pulsing in a steady rhythm. A server heartbeat, I'd say.","es":"Allá abajo, más allá del borde, algo late con ritmo constante. El corazón de un servidor, diría yo.","ja":"縁の向こうの下の方で、何かが一定のリズムで脈打ってる。サーバーの鼓動だな。"},
+{"en":"A rhythmic glow from deep under the building. Whatever's in the cellar never got switched off.","es":"Un brillo rítmico desde lo más hondo del edificio. Lo que hay en el sótano nunca se apagó.","ja":"建物の奥深くからリズミカルな光。地下室の何かは一度も消されてない。"}],
+"rooftop:hs_city_skyline":[
+{"en":"Thousands of distant lights out there. Most belong to people who forgot the bathroom.","es":"Miles de luces a lo lejos. La mayoría, de gente que se dejó la del baño.","ja":"遠くに何千もの明かり。ほとんどはトイレの電気を消し忘れた人たちだ。"},
+{"en":"The whole town glittering in the distance, buildings all the way to the horizon.","es":"Toda la ciudad brillando a lo lejos, edificios hasta el horizonte.","ja":"遠くできらめく街全体。地平線までビルが続く。"}],
+"rooftop:hs_roof_access_panel":[
+{"en":"A metal lid with a card reader, a keyhole and something mechanical. All three shut.","es":"Una tapa metálica con lector de tarjetas, cerradura y algo mecánico. Las tres cerradas.","ja":"カードリーダー、鍵穴、何か機械仕掛け。三つともついた金属のフタ。全部閉まってる。"},
+{"en":"The way down, guarded three times over. Adrian doesn't trust anyone. Including himself.","es":"El camino hacia abajo, vigilado por triplicado. Adrian no se fía de nadie. Ni de sí mismo.","ja":"下への道、三重の守り。エイドリアンは誰も信用しない。自分自身もな。"}],
+"rooftop:hs_parapet":[
+{"en":"A low concrete edge around the top. Good for leaning, good for not falling.","es":"Un borde bajo de hormigón por todo el contorno. Bueno para apoyarse, y para no caerse.","ja":"屋上を囲む低いコンクリートの縁。寄りかかるのにいい、落ちないのにもいい。"},
+{"en":"Concrete at waist height, keeping detectives up here. Mostly.","es":"Hormigón a la altura de la cintura, que mantiene a los detectives aquí arriba. Casi siempre.","ja":"腰の高さのコンクリート。探偵をここに留めておく。だいたいは。"}],
+"rooftop:hs_roof_door":[
+{"en":"The way back inside to the trading floor. Warm light leaks out under it. Tempting.","es":"La vuelta al parqué de dentro. Se escapa luz cálida por debajo. Tentador.","ja":"トレーディングフロアへ戻る道。下から暖かい光が漏れてる。そそられる。"},
+{"en":"Warm light seeping out from below. Behind it, the trading floor and no wind.","es":"Luz cálida colándose por abajo. Detrás, el parqué y nada de viento.","ja":"下から暖かい光がにじむ。その奥はトレーディングフロア、風もない。"}],
+"rooftop:hs_lobbyhatch":[
+{"en":"A glass panel in the roof. Look down and there's the dim, empty entrance hall.","es":"Un panel de cristal en la azotea. Miras abajo y ahí está el vestíbulo, oscuro y vacío.","ja":"屋上のガラス板。見下ろすと薄暗くて空っぽの玄関ホール。"},
+{"en":"Glass underfoot with a ladder on the other side, dropping down into the dark hall.","es":"Cristal bajo los pies con una escalera de mano al otro lado, bajando al vestíbulo oscuro.","ja":"足元のガラス、向こう側にはしご。暗いホールへと下りてる。"}],
+"basement:hs_main_computer":[
+{"en":"An ancient tube screen, dark. The plug hangs a metre short of the socket.","es":"Una pantalla de tubo antiquísima, apagada. El enchufe se queda a un metro de la toma.","ja":"古いブラウン管の画面、真っ暗。プラグはコンセントに1メートル届かない。"},
+{"en":"Old boxy screen, dead. Its cable just can't reach the wall. Last-mile problem.","es":"Pantalla vieja y cuadrada, muerta. Su cable no llega a la pared. Problema de última milla.","ja":"古い箱型の画面、死んでる。ケーブルが壁まで届かない。ラストワンマイル問題。"}],
+"basement:hs_hanging_light":[
+{"en":"A naked bulb swinging on a wire. Shadows everywhere. Very noir. I approve.","es":"Una bombilla desnuda balanceándose de un cable. Sombras por todas partes. Muy noir. Lo apruebo.","ja":"電線で揺れる裸電球。影だらけ。いかにもノワール。気に入った。"},
+{"en":"Swinging bulb on a cord. Makes the room look like a detective film. Finally.","es":"Bombilla oscilando de un cable. Deja la sala como en una peli de detectives. Por fin.","ja":"コードで揺れる電球。部屋が探偵映画みたいになる。やっとだ。"}],
+"basement:hs_equipment":[
+{"en":"Speakers, an old amp and stacked gear. Garage band or servers. Could be both.","es":"Altavoces, un ampli viejo y aparatos apilados. Grupo de garaje o servidores. Quizá las dos cosas.","ja":"スピーカー、古いアンプ、積まれた機材。ガレージバンドかサーバーか。両方かも。"},
+{"en":"Stacked boxes of audio gear and blinking hardware. Adrian's rock-star phase, or his server phase.","es":"Cajas apiladas de audio y cacharros con lucecitas. La fase rockera de Adrian, o la de servidores.","ja":"積まれたオーディオ機材と光るハード。エイドリアンのロック期か、サーバー期か。"}],
+"basement:hs_armchair":[
+{"en":"Worn leather seat with a dent exactly my shape. I've never sat there. Probably.","es":"Asiento de cuero gastado con una marca de mi forma exacta. Nunca me he sentado ahí. Creo.","ja":"すり切れた革の椅子に俺の形のへこみ。座ったことはない。たぶん。"},
+{"en":"A tired leather seat in the corner. Somebody spent a lot of hours in it.","es":"Un sillón de cuero cansado en la esquina. Alguien pasó muchas horas ahí.","ja":"隅のくたびれた革の椅子。誰かがそこで長い時間を過ごした。"}],
+"basement:hs_floor":[
+{"en":"Checkered squares underfoot, a few cracked. Something heavy fell here more than once.","es":"Cuadros a cuadros bajo los pies, algunos rotos. Algo pesado cayó aquí más de una vez.","ja":"足元の市松模様、いくつか割れてる。重い物が何度もここに落ちた。"},
+{"en":"Black and white checks under my feet, cracked in spots. Someone kept dropping things.","es":"Cuadros blancos y negros bajo mis pies, agrietados aquí y allá. Alguien no paraba de dejar caer cosas.","ja":"足の下の白黒チェック、ところどころひび割れ。誰かが物を落とし続けた。"}],
+"basement:hs_wall_notes":[
+{"en":"Diagrams and arrows stuck to the wall. One says 'TRUST NO ONE' in red marker.","es":"Diagramas y flechas pegados a la pared. Uno dice «NO TE FÍES DE NADIE» en rotulador rojo.","ja":"壁に留められた図と矢印。一枚は赤マーカーで「誰も信じるな」。"},
+{"en":"Scraps of paper all over the wall, full of arrows. Classic conspiracy decor.","es":"Papelitos por toda la pared, llenos de flechas. Decoración conspiranoica de manual.","ja":"壁一面の紙切れ、矢印だらけ。典型的な陰謀論インテリア。"}],
+"basement:hs_ceiling_pipes":[
+{"en":"Rusty tubes overhead, dripping in rhythm. Drip, drip, buy. ...I need sleep.","es":"Tubos oxidados arriba, goteando con ritmo. Gota, gota, compra. ...Necesito dormir.","ja":"頭上の錆びた管、リズムよく滴る。ポタ、ポタ、買い。…寝不足だ。"},
+{"en":"Overhead plumbing, rusted and leaking. They drip like a metronome.","es":"Fontanería por arriba, oxidada y con fugas. Gotean como un metrónomo.","ja":"頭上の配管、錆びて漏れてる。メトロノームみたいに滴る。"}],
+"basement:hs_stone_walls":[
+{"en":"Rough, cold blocks of rock all around. Older than Adrian's entire company.","es":"Bloques de roca ásperos y fríos por todas partes. Más viejos que toda la empresa de Adrian.","ja":"周りを囲む荒くて冷たい岩のブロック。エイドリアンの会社より古い。"},
+{"en":"What holds this cellar up: rough rock, old and freezing to the touch.","es":"Lo que sostiene este sótano: roca áspera, vieja y helada al tacto.","ja":"この地下室を支えてるもの。荒い岩、古くて触ると冷たい。"}],
+"clinic_exterior:hs_clinic_sign":[
+{"en":"Big letters out front: 'PATIENT ZERO REHABILITATION'. Open since Block 0, apparently.","es":"Letras grandes delante: «REHABILITACIÓN PATIENT ZERO». Abierto desde el bloque 0, al parecer.","ja":"正面の大きな文字。「ペイシェント・ゼロ・リハビリ」。ブロック0から営業中らしい。"},
+{"en":"The name of the place, in big letters. Small print: your wallet is your referral.","es":"El nombre del sitio, en letras grandes. Letra pequeña: tu wallet es tu volante.","ja":"大きな文字で施設名。小さな字で「ウォレットが紹介状です」。"}],
+"clinic_exterior:hs_main_entrance":[
+{"en":"Heavy reinforced doors with a buzzer beside them. 'PATIENTS ONLY. NO REFUNDS.' Charming.","es":"Puertas pesadas reforzadas con interfono. «SOLO PACIENTES. SIN REEMBOLSOS». Encantador.","ja":"インターホン付きの重い補強扉。「患者のみ。返金なし」。素敵だ。"},
+{"en":"The way in, if you're a patient. There's a buzzer and a very strict notice.","es":"La forma de entrar, si eres paciente. Hay un timbre y un aviso muy estricto.","ja":"患者なら入れる場所。ブザーと、とても厳しい張り紙がある。"}],
+"clinic_exterior:hs_visitor_box":[
+{"en":"A weathered container marked 'VISITOR SIGN-IN', with a clipboard inside and a newer slot underneath.","es":"Una caja curtida que pone «REGISTRO DE VISITAS», con una tablilla dentro y una ranura nueva debajo.","ja":"「来訪者記入」と書かれた風化した箱。中にクリップボード、下に新しい投入口。"},
+{"en":"A slot labelled 'PROOF OF SYMPTOMS. SCANNED AND RETURNED.' Paperwork, the mountain way.","es":"Una ranura que pone «PRUEBA DE SÍNTOMAS. ESCANEADA Y DEVUELTA». Papeleo de montaña.","ja":"「症状の証明。スキャン後返却」と書かれた投入口。山流のお役所仕事だ。"}],
+"clinic_exterior:hs_security_camera":[
+{"en":"Something on the wall follows me around with a steady red blink. Rude.","es":"Algo en la pared me sigue con un parpadeo rojo constante. Qué maleducado.","ja":"壁の何かが、一定の赤い点滅で俺を追ってくる。失礼なやつ。"},
+{"en":"A lens with a red LED, tracking my every step. Nobody blinks that steadily. Except Penny.","es":"Una lente con un LED rojo que sigue cada paso que doy. Nadie parpadea tan regular. Salvo Penny.","ja":"赤いLEDつきのレンズが俺の一歩一歩を追う。あんなに規則正しく瞬くのはペニーくらいだ。"}],
+"clinic_exterior:hs_bench":[
+{"en":"A seat for visitors. Carved in the armrest: WAGMI, then NGMI, then just question marks.","es":"Un asiento para visitas. Grabado en el reposabrazos: WAGMI, luego NGMI, luego solo interrogaciones.","ja":"来訪者用の座る所。肘掛けに彫られた文字。WAGMI、次にNGMI、最後は疑問符だけ。"},
+{"en":"Somewhere to sit outside. The armrest graffiti tells a whole market cycle.","es":"Un sitio para sentarse fuera. Lo grabado en el reposabrazos cuenta un ciclo de mercado entero.","ja":"外で座れる場所。肘掛けの落書きが相場の一サイクルを丸ごと語ってる。"}],
+"clinic_exterior:hs_posters":[
+{"en":"Printed sheets on the outside wall: a serenity prayer for traders and twelve steps.","es":"Hojas impresas en la pared de fuera: una oración de la serenidad para traders y doce pasos.","ja":"外壁に貼られた紙。トレーダー用の平安の祈りと十二のステップ。"},
+{"en":"Paper on the wall promising recovery one block at a time. Twelve steps included.","es":"Papeles en la pared que prometen recuperarse bloque a bloque. Doce pasos incluidos.","ja":"一ブロックずつ回復を約束する壁の紙。十二のステップ付き。"}],
+"clinic_exterior:hs_trash_can":[
+{"en":"Metal bin, overflowing: crumpled papers, empty tins and a shredded whitepaper.","es":"Cubo de metal a rebosar: papeles arrugados, latas vacías y un whitepaper hecho trizas.","ja":"あふれた金属の容器。丸めた紙、空き缶、破られたホワイトペーパー。"},
+{"en":"Where the empty tins and failed whitepapers end up. It's overflowing. Fitting.","es":"Donde acaban las latas vacías y los whitepapers fallidos. Está a rebosar. Muy apropiado.","ja":"空き缶と失敗したホワイトペーパーの行き着く先。あふれてる。お似合いだ。"}],
+"clinic_exterior:hs_graffiti_gwei":[
+{"en":"Spray paint on the bricks: 'Gwei' and 'Degen'. Nurse Gwei must be thrilled.","es":"Espray en los ladrillos: «Gwei» y «Degen». La enfermera Gwei estará encantada.","ja":"レンガにスプレー。「Gwei」と「Degen」。グウェイ看護師はさぞお喜びだろう。"},
+{"en":"Two words sprayed on the outside, one of them a nurse's name. Somebody's a fan.","es":"Dos palabras pintadas con espray fuera, una es el nombre de una enfermera. Alguien es fan.","ja":"外にスプレーで二語、ひとつは看護師の名前。誰かファンがいるな。"}],
+"clinic_exterior:hs_pathway":[
+{"en":"Cracked concrete leading to the entrance, weeds pushing through. Even the weeds want in.","es":"Hormigón agrietado hasta la entrada, con hierbajos asomando. Hasta los hierbajos quieren entrar.","ja":"入口へ続くひび割れたコンクリート、雑草が突き出てる。雑草まで入りたがってる。"},
+{"en":"The broken walk up to the entrance. Weeds through every crack.","es":"El paseo roto hasta la entrada. Hierbajos en cada grieta.","ja":"入口までの割れた道。どの隙間にも雑草。"}],
+"clinic_interior:hs_reception_desk":[
+{"en":"White counter with a sign-in sheet. 'Ser Rug M.', 'Diamond H.'... these people need help.","es":"Mostrador blanco con hoja de registro. «Ser Rug M.», «Diamond H.»... esta gente necesita ayuda.","ja":"受付名簿の載った白いカウンター。「ラグ・M卿」「ダイヤモンド・H」…助けが要る人たちだ。"},
+{"en":"The sterile white counter where patients sign in. The names on that sheet are a cry for help.","es":"El mostrador blanco y estéril donde firman los pacientes. Los nombres de esa hoja piden auxilio.","ja":"患者が記帳する無菌っぽい白いカウンター。名簿の名前が助けを求めてる。"}],
+"clinic_interior:hs_posters":[
+{"en":"Framed slogans: 'ONE DAY AT A BLOCK', plus a serenity prayer rewritten for traders.","es":"Lemas enmarcados: «UN BLOQUE CADA VEZ», más una oración de la serenidad reescrita para traders.","ja":"額入りのスローガン。「一日一ブロック」と、トレーダー向けに書き換えた平安の祈り。"},
+{"en":"Uplifting prints on the wall for people who sold the bottom. Powerful stuff.","es":"Láminas edificantes en la pared para gente que vendió en el suelo. Muy potente.","ja":"底で売った人たち向けの、励ましの壁の印刷物。強烈だ。"}],
+"clinic_interior:hs_waiting_chairs":[
+{"en":"Plastic seats built to discourage hope, plus a 2022 magazine saying everything is fine.","es":"Asientos de plástico diseñados para quitar la esperanza, y una revista de 2022 diciendo que todo va bien.","ja":"希望を削ぐ設計のプラスチックの座席。それと「すべて順調」と書いた2022年の雑誌。"},
+{"en":"A row of hard plastic seats with old magazines. Uncomfortable by design.","es":"Una fila de asientos de plástico duro con revistas viejas. Incómodos a propósito.","ja":"固いプラスチックの座席の列と古い雑誌。わざと座り心地が悪い。"}],
+"clinic_interior:hs_filing_cabinet":[
+{"en":"Tall, metal, locked, and marked 'PATIENT RECORDS - CONFIDENTIAL'. Everything I want is in there.","es":"Alto, metálico, cerrado con llave y con la etiqueta «HISTORIALES - CONFIDENCIAL». Todo lo que busco está ahí.","ja":"背が高くて金属製、施錠済み、「患者記録・極秘」のラベル。欲しいものは全部あの中だ。"},
+{"en":"Locked metal drawers full of confidential records. Patient Zero's story is in there somewhere.","es":"Cajones de metal cerrados llenos de historiales confidenciales. La historia de Patient Zero está ahí dentro.","ja":"極秘記録の詰まった施錠済みの金属の引き出し。ペイシェント・ゼロの話はどこかにある。"}],
+"clinic_interior:hs_treatment_door":[
+{"en":"'AUTHORIZED PERSONNEL ONLY', with a card reader blinking red beside it. Visitors not wanted.","es":"«SOLO PERSONAL AUTORIZADO», con un lector de tarjetas parpadeando en rojo al lado. No quieren visitas.","ja":"「関係者以外立入禁止」、横でカードリーダーが赤く点滅。客はお断り。"},
+{"en":"The heavy way through to where they do the curing. A red card reader says not yet.","es":"El paso pesado hacia donde hacen las curas. Un lector de tarjetas rojo dice que aún no.","ja":"治療をする場所へ通じる重い扉。赤いカードリーダーが「まだだ」と言ってる。"}],
+"clinic_interior:hs_water_dispenser":[
+{"en":"A bubbling cooler with a taped note: one cup per patient, and they're counting.","es":"Una fuente que borbotea con una nota pegada: un vaso por paciente, y lo están contando.","ja":"ゴボゴボ鳴るクーラーに貼り紙。「患者一人一杯。数えてます」。"},
+{"en":"Bubbling jug on a stand. Management is counting the cups. Of course they are.","es":"Garrafa borboteando en su soporte. La dirección cuenta los vasos. Cómo no.","ja":"台の上でゴボゴボ鳴るボトル。経営陣はコップを数えてる。そりゃそうだ。"}],
+"clinic_interior:hs_clinic_photo":[
+{"en":"A faded ribbon-cutting picture from opening day. One face has been scratched out.","es":"Una foto descolorida del corte de cinta del día de la inauguración. Una cara está rayada.","ja":"開業日のテープカットの色あせた写真。一人の顔が削られてる。"},
+{"en":"A group shot from Block Genesis, faded. Someone took a key to one of the faces.","es":"Una foto de grupo del bloque génesis, descolorida. Alguien rayó una de las caras.","ja":"ジェネシス・ブロックの色あせた集合写真。誰かが顔の一つを引っかいた。"}],
+"clinic_interior:hs_dr_coat":[
+{"en":"Spotless white and neatly hung. The doctor takes the role very seriously.","es":"Blanca inmaculada y bien colgada. El doctor se toma el papel muy en serio.","ja":"真っ白でシミひとつなく、きちんと掛けてある。先生は役になりきってる。"},
+{"en":"The pristine white garment of the man in charge. Not a single stain. Suspicious.","es":"La prenda blanca impecable del que manda aquí. Ni una mancha. Sospechoso.","ja":"ここのボスの真っ白な一着。シミひとつない。怪しい。"}],
+"clinic_interior:hs_fluorescent_lights":[
+{"en":"Buzzing tubes overhead that make everyone look ill. Very on-brand for this place.","es":"Tubos zumbando en el techo que hacen que todos parezcan enfermos. Muy acorde con el sitio.","ja":"頭上でブーンと鳴る管。みんな病人に見える。この場所らしい。"},
+{"en":"Flickering strips on the ceiling. One hums. The glow is pure hospital.","es":"Tiras parpadeantes en el techo. Una zumba. El brillo es puro hospital.","ja":"天井でちらつく細長い照明。一本がうなってる。光が完全に病院だ。"}],
+"clinic_interior:hs_lightbulb_poster":[
+{"en":"'BRIGHT IDEAS START WITH UNPLUGGING', next to a bulb that is very much plugged in.","es":"«LAS IDEAS BRILLANTES EMPIEZAN AL DESENCHUFARSE», junto a una bombilla bien enchufada.","ja":"「ひらめきはプラグを抜くことから」。その横の電球はがっつり挿さってる。"},
+{"en":"The lit-up bulb picture preaching disconnection. Plugged in, of course.","es":"La lámina de la bombilla luminosa que predica desconectar. Enchufada, claro.","ja":"切断を説く光る電球の絵。もちろんコンセントに挿さってる。"}],
+"clinic_interior:hs_reception_computer":[
+{"en":"An old tube screen at the counter showing a green line going up. Even the screensaver is bullish.","es":"Una vieja pantalla de tubo en el mostrador con una línea verde subiendo. Hasta el salvapantallas es alcista.","ja":"カウンターの古いブラウン管に上向きの緑の線。スクリーンセーバーまで強気だ。"},
+{"en":"The eternal hopium machine behind the counter. Green line, always up.","es":"La eterna máquina de hopium tras el mostrador. Línea verde, siempre hacia arriba.","ja":"カウンター奥の永遠のホピウム製造機。緑の線、いつも右肩上がり。"}],
+"memelab:hs_meme_virus_screen":[
+{"en":"A glowing display flickering numbers. 99-something percent. The red-blue haze eats the rest.","es":"Una pantalla brillante con números parpadeando. Noventa y nueve y pico por ciento. La neblina roja y azul se come el resto.","ja":"数字がちらつく光る画面。99何パーセント。残りは赤青のもやに消えた。"},
+{"en":"Numbers flicker on a display: 99 percent of something. I can't read past the blur.","es":"Números parpadeando en una pantalla: el 99 por ciento de algo. No leo más allá del borrón.","ja":"画面にちらつく数字。何かの99パーセント。ぼやけてそれ以上読めない。"}],
+"memelab:hs_rarity_index":[
+{"en":"Charts or faces, doubled and shifted. The 3D blur makes it unreadable.","es":"Gráficas o caras, duplicadas y desplazadas. El borrón en 3D lo hace ilegible.","ja":"グラフか顔か、二重にずれてる。3Dのぼやけで読めない。"},
+{"en":"A big panel covered in faces and graphs. Red-blue double vision. No idea what it says.","es":"Un panel grande lleno de caras y gráficas. Visión doble roja y azul. Ni idea de qué pone.","ja":"顔とグラフで埋まった大きなパネル。赤青の二重視。何が書いてあるかさっぱり。"}],
+"memelab:hs_chemicals":[
+{"en":"Blurry glass shapes with something green inside. Lab gear or modern art.","es":"Formas de cristal borrosas con algo verde dentro. Material de laboratorio o arte moderno.","ja":"中に緑の何かが入ったぼやけたガラスの形。実験器具か現代アートか。"},
+{"en":"Flasks, I think, full of green stuff. Through these glasses it could be a sculpture.","es":"Matraces, creo, llenos de algo verde. Con estas gafas podría ser una escultura.","ja":"たぶんフラスコ、緑の中身入り。このメガネ越しだと彫刻にも見える。"}],
+"memelab:hs_do_not_push":[
+{"en":"Something red and round that I can feel daring me. The label's unreadable.","es":"Algo rojo y redondo que noto que me reta. La etiqueta no se lee.","ja":"挑発してくる赤くて丸いもの。ラベルは読めない。"},
+{"en":"A red thing with a warning I can't read. Every instinct says press it.","es":"Una cosa roja con un aviso que no puedo leer. Todos mis instintos dicen que la apriete.","ja":"読めない警告のついた赤いもの。本能が全部「押せ」と言ってる。"}],
+"memelab:hs_slime":[
+{"en":"Gooey stuff dripping from above. Its colour depends on which eye I close.","es":"Algo viscoso goteando desde arriba. Su color depende del ojo que cierre.","ja":"上から垂れるネバネバ。色はどっちの目を閉じるかで変わる。"},
+{"en":"A sticky drip coming down from the ceiling. Red, blue, something. My head hurts.","es":"Un goteo pegajoso que baja del techo. Rojo, azul, algo. Me duele la cabeza.","ja":"天井から垂れてくるベタベタ。赤か青か何か。頭が痛い。"}],
+"memelab:hs_pepememe":[
+{"en":"A smudge on the desk that might be a frog. Doubled in red and blue.","es":"Un borrón en la mesa que podría ser una rana. Duplicado en rojo y azul.","ja":"机の上の、カエルかもしれないしみ。赤と青で二重。"},
+{"en":"A little frog-ish blob on the desk. Collectors would kill for it, if it's real.","es":"Una manchita con pinta de rana en la mesa. Los coleccionistas matarían por ella, si es auténtica.","ja":"机の上のカエルっぽい小さな塊。本物ならコレクターが血眼になる。"}],
+"memelab:hs_exit_door":[
+{"en":"The way back to the apes. From in here, they look almost relaxing.","es":"La vuelta con los simios. Desde aquí dentro, casi parecen relajantes.","ja":"猿たちのところへ戻る道。ここから見ると、ほとんど癒やし系だ。"},
+{"en":"My way out of this blurry lab, back where the apes are splashing.","es":"Mi salida de este laboratorio borroso, de vuelta a donde chapotean los simios.","ja":"このぼやけたラボからの出口。猿がバシャバシャやってる所へ戻る。"}],
+"memelab:hs_equipment_rack":[
+{"en":"Boxy machines with blinking lights. Through the red-blue haze, abstract art.","es":"Máquinas cuadradas con lucecitas parpadeando. A través de la neblina roja y azul, arte abstracto.","ja":"光が点滅する箱型の機械。赤青のもや越しだと抽象画だ。"},
+{"en":"Stacked boxes blinking away. Something scientific, probably. I can't focus on it.","es":"Cajas apiladas parpadeando. Algo científico, seguramente. No consigo enfocarlo.","ja":"積まれた箱がピカピカしてる。たぶん何か科学的なもの。ピントが合わない。"}],
+"mountain:hs_sign":[
+{"en":"Painted letters naming the place at the top: 'Patient Zero Rehabilitation'. Remote on purpose.","es":"Letras pintadas con el nombre del sitio de arriba: «Rehabilitación Patient Zero». Aislado a propósito.","ja":"上にある施設の名前を書いた文字。「ペイシェント・ゼロ・リハビリ」。わざと辺鄙。"},
+{"en":"The board pointing up the hill. Nobody builds rehab up here unless they want privacy.","es":"El cartel que apunta cuesta arriba. Nadie monta una rehabilitación aquí arriba sin querer intimidad.","ja":"坂の上を指す板。人目を避けたくなきゃ、こんな所にリハビリ施設は建てない。"}],
+"mountain:hs_winding_path":[
+{"en":"A long zigzag trail up the hill. My calves have already filed a complaint.","es":"Un largo sendero en zigzag cuesta arriba. Mis gemelos ya han puesto una queja.","ja":"坂を上る長いジグザグの道。ふくらはぎがもう苦情を出した。"},
+{"en":"The trail snaking up toward the cabin. Every bend adds another blister.","es":"El sendero serpenteando hacia la cabaña. Cada curva, una ampolla más.","ja":"小屋へとくねくね上る道。曲がるたびにマメが増える。"}],
+"mountain:hs_sky":[
+{"en":"Pink clouds drifting over the peaks. Suspiciously pretty, like a brochure.","es":"Nubes rosas sobre las cumbres. Sospechosamente bonito, como un folleto.","ja":"峰の上を流れるピンクの雲。パンフレットみたいに怪しくきれい。"},
+{"en":"Up above the peaks: soft pink clouds. Too pretty to be free.","es":"Por encima de las cumbres: nubes rosas y suaves. Demasiado bonito para ser gratis.","ja":"峰の上、柔らかいピンクの雲。タダにしてはきれいすぎる。"}],
+"mountain:hs_trees":[
+{"en":"Dark pines along the slope. Something moved in there. Squirrel. Probably.","es":"Pinos oscuros por la ladera. Algo se movió ahí. Una ardilla. Seguramente.","ja":"斜面に並ぶ暗い松。中で何か動いた。リスだ。たぶん。"},
+{"en":"A wall of pines. Ideal cover for squirrels, or spies. I'm going with squirrels.","es":"Un muro de pinos. Escondite ideal para ardillas, o espías. Me quedo con las ardillas.","ja":"松の壁。リスかスパイには絶好の隠れ場所。リスってことにしておく。"}],
+"mountain:hs_spring":[
+{"en":"Crystal-clear water trickling out of the rocks. Cleanest thing I've seen all week.","es":"Agua cristalina brotando de las rocas. Lo más limpio que he visto en toda la semana.","ja":"岩から湧き出る澄んだ水。今週見た中で一番きれいなもの。"},
+{"en":"A trickle out of the rocks, clear as glass. Cleaner than me, for sure.","es":"Un hilillo saliendo de las rocas, transparente como el cristal. Más limpio que yo, seguro.","ja":"岩からちょろちょろ、ガラスみたいに透明。俺よりは確実にきれい。"}],
+"mountain:hs_building":[
+{"en":"Wooden house on the hillside with smoke from the chimney. Someone's always home.","es":"Casa de madera en la ladera con humo en la chimenea. Siempre hay alguien en casa.","ja":"斜面の木の家、煙突から煙。いつも誰かが家にいる。"},
+{"en":"Warm light in the window, smoke curling up. Where the rehab actually lives.","es":"Luz cálida en la ventana, humo subiendo. Donde vive de verdad la rehabilitación.","ja":"窓に暖かい明かり、煙が立ちのぼる。リハビリ施設の本体はここだ。"}],
+"mountain:hs_warning_signs":[
+{"en":"Boards along the trail: 'TURN BACK', 'NO, REALLY', 'LAST CHANCE TO TAKE PROFIT'.","es":"Carteles por el sendero: «DA LA VUELTA», «NO, EN SERIO», «ÚLTIMA OPORTUNIDAD DE RECOGER BENEFICIOS».","ja":"道沿いの板。「引き返せ」「いや本当に」「利確のラストチャンス」。"},
+{"en":"A string of notices telling me to go home. The last one offers taking profit.","es":"Una ristra de avisos diciéndome que me vuelva. El último me propone recoger beneficios.","ja":"帰れと言う張り紙の列。最後のは利確を勧めてくる。"}],
+"mountain:hs_boulders":[
+{"en":"Huge mossy rocks that were here before money. They look like they're waiting.","es":"Rocas enormes y musgosas que estaban aquí antes que el dinero. Parecen estar esperando.","ja":"お金より前からある、苔むした巨大な岩。誰かを待ってるみたいだ。"},
+{"en":"Giant green-furred stones by the trail. Patient. More patient than me.","es":"Piedras gigantes cubiertas de musgo junto al sendero. Pacientes. Más que yo.","ja":"道端の苔に覆われた巨大な石。辛抱強い。俺よりずっと。"}],
+"mountain:hs_mountain_range":[
+{"en":"Violet peaks against the sunset. They look like a price chart. ...No, just peaks.","es":"Cumbres violetas contra el atardecer. Parecen un gráfico de precios. ...No, solo cumbres.","ja":"夕日に映える紫の峰。値動きのチャートに見える。…いや、ただの峰だ。"},
+{"en":"Jagged violet ridges far off. Up, down, up. I'm trying not to read them.","es":"Crestas moradas y dentadas a lo lejos. Arriba, abajo, arriba. Intento no leerlas.","ja":"遠くのギザギザした紫の尾根。上、下、上。読み解かないようにしてる。"}],
+"mountain:hs_wildflowers":[
+{"en":"Gold and white blooms growing wild up the slope. Fernando would be jealous.","es":"Flores doradas y blancas creciendo silvestres por la ladera. Fernando se moriría de envidia.","ja":"斜面に自生する金色と白の花。フェルナンドが嫉妬するぞ。"},
+{"en":"Little gold and white petals thriving with no care at all. Unlike a certain potted plant.","es":"Pétalos dorados y blancos que prosperan sin ningún cuidado. No como cierta planta en maceta.","ja":"何の世話もなく元気な金と白の小さな花びら。どこかの鉢植えとは大違い。"}],
+"server_room:hs_server_rack_b":[
+{"en":"A cabinet labelled 'AdrianAuctions'. No lights, no hum, just a big burn mark.","es":"Un armario con la etiqueta «AdrianAuctions». Sin luces, sin zumbido, solo una gran quemadura.","ja":"「AdrianAuctions」と書かれたキャビネット。光も音もなく、大きな焦げ跡だけ。"},
+{"en":"Cooked in the middle of a bidding war. Scorched, silent, and labelled 'AdrianAuctions'.","es":"Achicharrado en plena guerra de pujas. Quemado, mudo y con la etiqueta «AdrianAuctions».","ja":"入札合戦の最中に焼けた。焦げて沈黙、「AdrianAuctions」のラベル付き。"}],
+"server_room:hs_cooling_system":[
+{"en":"A big industrial unit rattling against the wall, dripping from a pipe joint.","es":"Una unidad industrial grande traqueteando contra la pared, goteando por una junta.","ja":"壁際でガタガタ鳴る大きな業務用ユニット。配管の継ぎ目から水が滴ってる。"},
+{"en":"The rattling machine that keeps all this from melting. It leaks onto the basement ceiling.","es":"La máquina traqueteante que evita que todo esto se derrita. Gotea hasta el techo del sótano.","ja":"ここ全部が溶けないようにしてるガタガタの機械。地下室の天井に漏れてる。"}],
+"server_room:hs_emergency_switch":[
+{"en":"A big red lever behind glass. A sticker says PZ-BOT disabled it. Of course.","es":"Una gran palanca roja tras un cristal. Una pegatina dice que PZ-BOT la desactivó. Cómo no.","ja":"ガラスの奥の大きな赤いレバー。ステッカーには「PZ-BOTが無効化」。だろうな。"},
+{"en":"The big red off control, under glass. Disabled, because shutdown means missed opportunities.","es":"El gran control rojo de apagado, bajo cristal. Desactivado, porque apagar es perder oportunidades.","ja":"ガラスの下の大きな赤い停止装置。止める＝機会損失だから無効化済み。"}],
+"server_room:hs_cable_conduit":[
+{"en":"A fat bundle of wires dropping from the ceiling. One of them glows blue. I won't ask.","es":"Un mazo gordo de cables bajando del techo. Uno brilla en azul. No pienso preguntar.","ja":"天井から垂れる太い線の束。一本が青く光ってる。聞かないでおく。"},
+{"en":"Fibre and copper coming down from above in one thick trunk, plus a mysterious blue one.","es":"Fibra y cobre bajando de arriba en un tronco gordo, más uno azul misterioso.","ja":"上から一本の太い幹になって下りてくる光ファイバーと銅線。それと謎の青いやつ。"}],
+"server_room:hs_raised_floor":[
+{"en":"Perforated panels underfoot for airflow. Beneath them, more wiring than a DeFi protocol has dependencies.","es":"Paneles perforados bajo los pies para la ventilación. Debajo, más cableado que dependencias tiene un protocolo DeFi.","ja":"足元の通気用の穴あきパネル。その下はDeFiプロトコルの依存関係より多い配線。"},
+{"en":"The holey squares I'm standing on. Air comes up, wires live underneath.","es":"Los cuadrados agujereados que piso. Sube aire, y debajo viven los cables.","ja":"俺が立ってる穴だらけの四角。空気が上がってきて、下には配線が住んでる。"}],
+"server_room:hs_wall_schematics":[
+{"en":"Faded network drawings titled 'ADRIAN INFRASTRUCTURE v0.1'. Everything starts as a doodle.","es":"Dibujos de red descoloridos titulados «ADRIAN INFRASTRUCTURE v0.1». Todo empieza como un garabato.","ja":"「ADRIAN INFRASTRUCTURE v0.1」と題された色あせたネットワーク図。何事も落書きから始まる。"},
+{"en":"Version zero point one of Adrian's empire, sketched in lines and boxes. Faded.","es":"La versión cero punto uno del imperio de Adrian, dibujada con líneas y cajas. Descolorida.","ja":"線と箱で描かれたエイドリアン帝国のバージョン0.1。色あせてる。"}],
+"server_room:hs_graffiti":[
+{"en":"'HxT WAS HERE!' in spray paint. Surprisingly artistic for a vandal.","es":"«¡HxT ESTUVO AQUÍ!» con espray. Sorprendentemente artístico para un vándalo.","ja":"スプレーで「HxT参上！」。破壊者にしては妙に芸術的。"},
+{"en":"Somebody tagged the wall, and the lettering looks professional. HxT, apparently.","es":"Alguien firmó la pared, y las letras parecen de profesional. HxT, al parecer.","ja":"誰かが壁にタグを描いた。文字がプロっぽい。HxTらしい。"}],
+"treatment_room:hs_chair":[
+{"en":"Reclined and facing the screen, with straps on the armrests. 'Optional', says the sign. Sure.","es":"Reclinado y mirando a la pantalla, con correas en los reposabrazos. «Opcional», dice el cartel. Ya.","ja":"画面向きにリクライニング、肘掛けにベルト。「任意」と札にある。そうかい。"},
+{"en":"The recliner with straps. Where they sit you down to watch the screen.","es":"El reclinable con correas. Donde te sientan a mirar la pantalla.","ja":"ベルト付きのリクライナー。画面を見せるために座らされる所。"}],
+"treatment_room:hs_monitor":[
+{"en":"The bossy screen. It wants a disk and wants me sitting down. Demanding.","es":"La pantalla mandona. Quiere un disco y que me siente. Exigente.","ja":"偉そうな画面。ディスクを要求し、俺に座れと言う。注文が多い。"},
+{"en":"A screen facing the recliner, waiting for a disk. It's the boss of this room.","es":"Una pantalla frente al reclinable, esperando un disco. Es la jefa de este cuarto.","ja":"リクライナーの向かいの画面、ディスク待ち。この部屋のボスだ。"}],
+"treatment_room:hs_charts":[
+{"en":"Graphs nailed everywhere: 'THIS IS THE BOTTOM', seven times, at seven prices.","es":"Gráficas clavadas por todas partes: «ESTO ES EL SUELO», siete veces, a siete precios.","ja":"そこらじゅうに打ちつけたグラフ。「ここが底」が七回、七つの値段で。"},
+{"en":"Seven different bottoms called, all in my handwriting. Pinned up for everyone to see.","es":"Siete suelos distintos anunciados, todos con mi letra. Clavados para que los vea todo el mundo.","ja":"七つの違う「底」の予言、全部俺の字。みんなに見えるように貼ってある。"}],
+"treatment_room:hs_exit_door":[
+{"en":"The way back to reception. Plain, no PIN, no voice. Almost rude.","es":"La vuelta a recepción. Sencilla, sin PIN, sin voz. Casi maleducada.","ja":"受付へ戻る道。地味で暗証番号も声もない。ほとんど無礼。"},
+{"en":"A quiet, ordinary way out. After DOORIS, the silence is unsettling.","es":"Una salida tranquila y corriente. Después de DOORIS, el silencio inquieta.","ja":"静かで普通の出口。DOORISの後だと、この沈黙が落ち着かない。"}],
+"treatment_room:hs_adrian_note":[
+{"en":"Papers lying on a small surface by the wall. The screen comes first, though.","es":"Papeles sobre una superficie pequeña junto a la pared. Aunque primero va la pantalla.","ja":"壁際の小さな台の上の紙。でもまずは画面だ。"},
+{"en":"A few loose sheets of paper waiting on a little stand. Later. Screen first.","es":"Unas hojas sueltas esperando en un mueblecito. Luego. Primero la pantalla.","ja":"小さな台で待ってる数枚の紙。後でいい。まず画面。"}],
+"treatment_room:hs_dark_floor":[
+{"en":"Scuff marks everywhere, someone pacing from the recliner to the exit. My stride, exactly.","es":"Marcas de arrastre por todas partes, alguien paseando del reclinable a la salida. Mi zancada, exacta.","ja":"一面の擦り跡。誰かがリクライナーから出口まで往復した。歩幅は俺と同じ。"},
+{"en":"Down at my feet, days of pacing worn into the ground. The steps match mine.","es":"A mis pies, días de ir y venir gastados en el suelo. Las pisadas coinciden con las mías.","ja":"足元に、何日も歩き回った跡がすり込まれてる。歩幅が俺と一致。"}],
+"treatment_room:hs_ceiling_pipes":[
+{"en":"A tangle overhead, patched with duct tape. One sneeze from a flood.","es":"Una maraña ahí arriba, remendada con cinta americana. A un estornudo de la inundación.","ja":"頭上のごちゃごちゃ、ダクトテープで補修。くしゃみ一つで洪水だ。"},
+{"en":"Tubes and wiring snaking across the ceiling, held together with tape and hope.","es":"Tubos y cableado serpenteando por el techo, sujetos con cinta y esperanza.","ja":"天井を這う管と配線。テープと希望でつながってる。"}],
+"treatment_room:hs_side_table":[
+{"en":"Cold steel with a half-empty glass still sweating. Someone left mid-sip.","es":"Acero frío con un vaso medio vacío que aún suda. Alguien se fue a mitad de trago.","ja":"冷たい鋼の上、まだ汗をかいた飲みかけのグラス。誰かが一口の途中で去った。"},
+{"en":"A small steel stand by the recliner. The glass on it is still cold.","es":"Un mueblecito de acero junto al reclinable. El vaso de encima sigue frío.","ja":"リクライナー横の小さな鋼の台。上のグラスはまだ冷たい。"}],
+"treatment_room:hs_floor_cables":[
+{"en":"Thick wires running from the recliner into holes in the ground. I'd rather not know.","es":"Cables gruesos que van del reclinable a unos agujeros en el suelo. Prefiero no saberlo.","ja":"リクライナーから地面の穴へ続く太い線。知りたくない。"},
+{"en":"Heavy lines snaking out from under the straps into the ground. Data, and something else.","es":"Líneas gruesas que salen de debajo de las correas y se meten en el suelo. Datos, y algo más.","ja":"ベルトの下から地面へ這っていく太い線。データと、何か別のもの。"}],
+"treatment_room:hs_wall_decay":[
+{"en":"Peeling paint and dark marks that could be rust. I'm calling it rust.","es":"Pintura desconchada y marcas oscuras que podrían ser óxido. Yo digo que es óxido.","ja":"はがれた塗装と、錆かもしれない黒い跡。錆ってことにする。"},
+{"en":"Water damage creeping across the plaster. Dark patches I refuse to investigate.","es":"Humedades extendiéndose por el yeso. Manchas oscuras que me niego a investigar.","ja":"漆喰に広がる水濡れの跡。調べる気になれない黒いしみ。"}],
+"upstairs:hs_boxes":[
+{"en":"Cardboard labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. Optimism in storage.","es":"Cartón etiquetado «Moon Mission», «Diamond Hands», «Lambo Dreams». Optimismo en el trastero.","ja":"「Moon Mission」「Diamond Hands」「Lambo Dreams」と書かれた段ボール。保管中の楽観。"},
+{"en":"Stacked cartons, all taped shut, all labelled with big dreams. None unpacked.","es":"Cajas de cartón apiladas, todas precintadas, todas con sueños enormes. Ninguna abierta.","ja":"積まれた段ボール、全部テープで封、全部でかい夢のラベル。一つも開いてない。"}],
+"upstairs:hs_computer":[
+{"en":"A hot machine with more fans than I've ever had. It judges me quietly.","es":"Una máquina ardiendo con más ventiladores que fans he tenido yo. Me juzga en silencio.","ja":"俺のファンより多いファンを積んだ熱い機械。静かに俺を裁いてる。"},
+{"en":"Rows of whirring fans and graphics cards, running hot. Adrian's electric bill, explained.","es":"Filas de ventiladores zumbando y tarjetas gráficas, a toda temperatura. La factura de la luz de Adrian, explicada.","ja":"うなるファンとグラボの列、熱々で稼働中。エイドリアンの電気代の謎が解けた。"}],
+"upstairs:hs_armchair":[
+{"en":"A massage seat aimed at the screens, with a dent exactly my shape.","es":"Un asiento de masaje apuntando a las pantallas, con una marca justo de mi forma.","ja":"画面に向いたマッサージ椅子。ちょうど俺の形のへこみ付き。"},
+{"en":"The fancy massage seat facing the monitors. Lots of people are my shape.","es":"El asiento de masaje de lujo mirando a los monitores. Mucha gente tiene mi forma.","ja":"モニターに向いた高級マッサージ椅子。俺の体型の人は多い。"}],
+"upstairs:hs_desk_lamp":[
+{"en":"An articulated arm with a bulb, the only light in this cave. Moth headquarters.","es":"Un brazo articulado con bombilla, la única luz de esta cueva. Cuartel general de polillas.","ja":"電球つきの関節アーム、この洞窟で唯一の明かり。蛾の本部だ。"},
+{"en":"The bendy little thing keeping this room from total darkness. The moths love it.","es":"El cacharro flexible que evita que este cuarto quede a oscuras. A las polillas les encanta.","ja":"この部屋を真っ暗から救ってる曲がる小さなやつ。蛾に大人気。"}],
+"upstairs:hs_pizza_box":[
+{"en":"Two fossilised slices on the floor. Forty percent cheese, sixty percent lubricant.","es":"Dos porciones fosilizadas en el suelo. Cuarenta por ciento queso, sesenta lubricante.","ja":"床の化石化した二切れ。チーズ40%、潤滑油60%。"},
+{"en":"Open cardboard on the floor with ancient slices inside. Industrial grade cheese.","es":"Un cartón abierto en el suelo con porciones antiquísimas. Queso de grado industrial.","ja":"床の開いた段ボールに太古の二切れ。工業用グレードのチーズ。"}],
+"upstairs:hs_energy_drink":[
+{"en":"A half-empty can: 'BULL RUN: 500mg Caffeine'. Adrian's blood type, apparently.","es":"Una lata medio vacía: «BULL RUN: 500 mg de cafeína». El grupo sanguíneo de Adrian, al parecer.","ja":"飲みかけの缶。「BULL RUN：カフェイン500mg」。エイドリアンの血液型らしい。"},
+{"en":"Five hundred milligrams of caffeine in a can, half gone. That explains the code.","es":"Quinientos miligramos de cafeína en lata, a medias. Eso explica el código.","ja":"カフェイン500ミリグラムの缶、半分空。コードの出来に納得。"}],
+"upstairs:hs_alphapack":[
+{"en":"A sleek bag tucked under the desk, zipper half open, something furry poking out.","es":"Una bolsa elegante metida bajo la mesa, cremallera medio abierta, algo peludo asomando.","ja":"机の下に押し込まれたスマートなバッグ。ジッパー半開きで、毛むくじゃらの何かがはみ出てる。"},
+{"en":"Something you'd carry on your shoulders, under the desk. Something hairy wants out.","es":"Algo que se lleva a la espalda, bajo la mesa. Algo peludo quiere salir.","ja":"背負うタイプのやつが机の下に。毛深い何かが出たがってる。"}]
+}
