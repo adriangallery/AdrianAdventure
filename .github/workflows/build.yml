@@ -8,6 +8,8 @@
 # (sustituye a los jobs `demo-v6` y `demo-a1-3`).
 # A9.5 (plan SCUMM): job `webkit` (Playwright WebKit con emulación de iPhone, 390x844 y 844x390): smoke y capítulo 1 de
 # la ruta crítica. No es obligatorio todavía (ver docs/progreso/A9.5.md).
+# TERCEROS: repo público — los PR de forks corren con `pull_request` (token de solo lectura, sin secretos) en runners
+# ubuntu-latest de GitHub; nada de esto toca máquinas propias ni despliega.
 name: build
 
 on:
@@ -149,7 +151,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -161,6 +163,7 @@ jobs:
       - run: npm ci
 
       - name: Build Funtico con assets
+        id: build-funtico
         run: npm run build:funtico
 
       - name: Lobby e2e (F1.5)
@@ -173,6 +176,24 @@ jobs:
         with:
           name: funtico-lobby-shots
           path: funtico-lobby-shots/
+
+      - name: How to play e2e (F8.2)
+        # Corre aunque falle el lobby e2e, pero no si no hay build
+        if: ${{ !cancelled() && steps.build-funtico.outcome == 'success' }}
+        run: npm run test:funtico:howto-e2e
+        env:
+          SHOTS: funtico-howto-shots
+          GIF: '1'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-howto-shots
+          # el script deja el GIF junto a la carpeta de capturas (dirname de SHOTS)
+          path: |
+            funtico-howto-shots/
+            howto.gif
+          if-no-files-found: warn
 
   funtico-i18n:
     # F5.1: puerta visual de los idiomas (es, ja y en de control) en 390x844 y 844x390: textos dentro del viewport y
