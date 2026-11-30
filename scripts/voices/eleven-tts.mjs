@@ -118,7 +118,7 @@ function writeDone(file, done) {
   fs.renameSync(file + '.tmp', file);
 }
 
-function apiKey() {
+export function apiKey() {
   if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY.trim();
   const f = path.join(os.homedir(), '.secrets/elevenlabs.key');
   if (!fs.existsSync(f)) throw new Error('no hay clave: ELEVENLABS_API_KEY o ~/.secrets/elevenlabs.key');
@@ -127,7 +127,7 @@ function apiKey() {
 
 const nowCET = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 16);
 
-async function tts(key, t) {
+export async function tts(key, t) {
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${t.cfg.voice_id}?output_format=${t.cfg.output_format}`;
   for (let attempt = 1; ; attempt++) {
     const r = await fetch(url, {
@@ -143,7 +143,7 @@ async function tts(key, t) {
 }
 
 /** mp3 de la API → mp3 mono 24 kHz como los Kokoro, con el volumen a loudness_lufs y el filtro del papel. */
-function postprocess(raw, out, cfg) {
+export function postprocess(raw, out, cfg) {
   const meas = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', raw, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
   const m = [...(meas.stderr ?? '').matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
   const I = m ? Number(m[1]) : NaN;

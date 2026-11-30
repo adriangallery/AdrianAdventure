@@ -87,7 +87,7 @@ export class LobbyScene extends Phaser.Scene {
     let seen = true;
     try { seen = !!localStorage.getItem(HOWTO_SEEN_KEY); } catch { /* sin almacén */ }
     if (!seen && new URLSearchParams(location.search).get('howto') !== '0') {
-      this.time.delayedCall(50, () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: 'triage' }));
+      this.time.delayedCall(50, () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: 'triage', auto: true }));
     }
   }
 
