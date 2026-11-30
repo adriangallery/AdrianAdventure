@@ -143,6 +143,10 @@ export function onSceneCreate(game: Phaser.Game, fn: (scene: Phaser.Scene) => vo
       if (s.sys.isActive() && s.sys.settings.status === 5 /* RUNNING: create ya pasó */) fn(s);
     }
   };
-  if (game.isBooted) hook();
+  // OJO: `game.isBooted` se pone a true en boot(), ANTES de que el SceneManager cree las escenas (bootQueue, en el
+  // evento READY, tras cargar las texturas por defecto, que es asíncrono): con él, `game.scene.scenes` aún está vacío y
+  // no se engancha nada. Lo que vale es que el SceneManager ya haya arrancado; si no, READY (su bootQueue va antes:
+  // se registró en su constructor).
+  if ((game.scene as unknown as { isBooted?: boolean }).isBooted) hook();
   else game.events.once('ready', hook);
 }

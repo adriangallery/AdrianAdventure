@@ -134,7 +134,14 @@ async function run(size) {
   ok(`[${size}] how to play se abre solo la primera vez`);
   await check(p, 'how to play 1', screenB);
   await shot(p, '1-howto');
+  // F8.3a: sin sonido hasta el primer gesto (ni audio de Triage creado ni música pedida a MusicManager)
+  const lmPre = await page.evaluate(() => ({ gestured: window.__funtico.lobbyMusic.gestured(), audio: window.__funtico.lobbyMusic.audio(), want: window.__funtico.lobbyMusic.want() }));
+  (!lmPre.gestured && lmPre.audio === null && lmPre.want?.level === 0 ? ok : fail)(`[${size}] antes del primer gesto: sin audio (gesto ${lmPre.gestured}, audio ${JSON.stringify(lmPre.audio?.theme ?? null)}, pedido ${JSON.stringify(lmPre.want)})`);
   await tap(p, screenB, 'next');
+  {
+    const g = await page.evaluate(() => ({ gestured: window.__funtico.lobbyMusic.gestured(), ctx: window.__funtico.game.sound.context?.state ?? null, audio: window.__funtico.lobbyMusic.audio() }));
+    (g.gestured && g.ctx === 'running' && g.audio?.level === 0 ? ok : fail)(`[${size}] tras el primer gesto: AudioContext «${g.ctx}», música ${g.audio?.theme}/${g.audio?.levelName}`);
+  }
   await tap(p, screenB, 'next');
   const step = await page.evaluate(() => window.__funtico.screen.step());
   (step === 2 ? ok : fail)(`[${size}] how to play en el paso ${step + 1} de 3`);
@@ -159,17 +166,24 @@ async function run(size) {
   // F8.3b: hover de escritorio (resalte + mano) en lo pulsable; en táctil, nada
   if (!mobile) {
     const pb = (await page.evaluate(menuB)).find((b) => b.id === 'play');
+    const clip = { x: Math.max(0, pb.x - 8), y: Math.max(0, pb.y - 8), width: pb.w + 16, height: pb.h + 16 };
+    const mq = await page.evaluate(() => ({ hover: matchMedia('(hover: hover)').matches, fine: matchMedia('(pointer: fine)').matches }));
+    const before = await page.screenshot({ clip });
     await page.mouse.move(pb.x + pb.w / 2, pb.y + pb.h / 2);
     await sleep(150);
     const h1 = await page.evaluate(() => window.__funtico.hover.state());
-    (h1.enabled && h1.active === 'play' && h1.cursor === 'pointer' && h1.count > 0 ? ok : fail)(`[${size}] hover con ratón en PLAY: activo «${h1.active}», cursor «${h1.cursor}», ${h1.count} hovers`);
+    (h1.enabled && h1.active === 'play' && h1.cursor === 'pointer' && h1.count > 0 ? ok : fail)(`[${size}] hover con ratón en PLAY: activo «${h1.active}», cursor «${h1.cursor}», ${h1.count} hovers (hover: ${mq.hover}, puntero fino: ${mq.fine})`);
+    const during = await page.screenshot({ clip });
+    (!before.equals(during) ? ok : fail)(`[${size}] hover en PLAY: la captura con el ratón encima difiere de la de sin él (resalte visible)`);
+    await shot(p, '2b-hover-play');
     await page.mouse.move(2, Math.round(parse(size).height / 2));
     await sleep(150);
     const h2 = await page.evaluate(() => window.__funtico.hover.state());
     (h2.active === null && h2.cursor !== 'pointer' ? ok : fail)(`[${size}] hover fuera: sin resalte, cursor «${h2.cursor}»`);
   } else {
+    // Ya se han tocado tarjetas y botones: ni un resalte, ni mano
     const h = await page.evaluate(() => window.__funtico.hover.state());
-    (!h.enabled && h.count === 0 ? ok : fail)(`[${size}] táctil: hover apagado (enabled ${h.enabled}, ${h.count} hovers)`);
+    (!h.enabled && h.count === 0 && h.active === null ? ok : fail)(`[${size}] táctil: hover apagado (enabled ${h.enabled}, ${h.count} hovers, activo «${h.active}»)`);
   }
 
   // F8.3a: música del menú (iMUSE): tras el primer gesto suena el tema de la carrera en CALMA en el lobby
@@ -225,6 +239,10 @@ async function run(size) {
   await tap(p, menuB, 'bar-results');
   await onScreen(p, 'results');
   await sleep(300);
+  {
+    const lm2 = await page.evaluate(() => ({ want: window.__funtico.lobbyMusic.want(), audio: window.__funtico.lobbyMusic.audio() }));
+    (lm2.audio?.theme === lm0.want?.theme && lm2.want?.level === 1 && lm2.audio?.level === 1 ? ok : fail)(`[${size}] Hall of Fame → lobby → Mis resultados: música ${lm2.audio?.theme}/${lm2.audio?.levelName} (mismo tema, ACTIVO)`);
+  }
   await check(p, 'mis resultados triage', screenB);
   await tap(p, screenB, 'tab-campaign');
   await sleep(200);
@@ -244,7 +262,8 @@ async function run(size) {
   await sleep(200);
   const v1 = await page.evaluate(() => window.__funtico.screen.values().sfx);
   (Math.abs(v1 - 0.25) <= 0.06 ? ok : fail)(`[${size}] volumen de sonido tras tocar al 25 %: ${v1}`);
-  // Sin audio de Triage aún: solo el maestro de efectos de Phaser, con la ganancia de efectos del juego (SFX_GAIN = 2)
+  // El maestro de efectos de Phaser, con la ganancia de efectos del juego (SFX_GAIN = 2); desde F8.3 el audio de Triage
+  // ya existe aquí (música del menú tras el primer gesto) y fija lo mismo
   checkMaster(size, `sonido al ${v1} en el lobby (${SFX_GAIN} × ${v1})`, await masterVolume(page, SFX_GAIN * v1), SFX_GAIN * v1);
   await shot(p, '5-settings');
   await page.reload({ waitUntil: 'load' });
@@ -268,6 +287,19 @@ async function run(size) {
     const m = window.__funtico.game.scene;
     return m.isActive('TriageStartScene') || m.isActive('TriageScene');
   }, { timeout: 20000, polling: 100 }).then(() => ok(`[${size}] PLAY con TRIAGE arranca Triage`), () => fail(`[${size}] PLAY no arranca Triage`));
+  {
+    // F8.3a: al entrar en Triage la música del menú no se dobla con la de la carrera: sigue el mismo tema (la carrera
+    // arranca en él) en la única MusicManager del juego (la del registro es la de TriageAudio), con a lo sumo una pista
+    // de ese tema saliendo en el fundido de nivel
+    const a = await page.evaluate(() => {
+      const mm = window.__funtico.game.registry.get('musicManager');
+      const q = mm?.qaState?.();
+      return { audio: window.__funtico.lobbyMusic.audio(), fading: q?.music?.fading?.key ?? null, key: q?.music?.key ?? null, pending: q?.music?.pending ?? null };
+    });
+    const th = lm0.want?.theme ?? '?';
+    const same = (k) => k === null || k.startsWith(`${th}-`);
+    (a.audio?.theme === th && same(a.key) && same(a.fading) && same(a.pending) ? ok : fail)(`[${size}] lobby → Triage sin doblar música: ${a.audio?.theme}/${a.audio?.levelName}, sonando «${a.key}», saliendo «${a.fading}», pendiente «${a.pending}»`);
+  }
 
   // 7. Ajustes → audio de Triage (F1.4). En simulado, TriageScene crea el audio con los volúmenes guardados; luego se
   // abre Ajustes (atajo del e2e: scene.start, la carrera no tiene botón a Ajustes) y los deslizadores y el silencio
