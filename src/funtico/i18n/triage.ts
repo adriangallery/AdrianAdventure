@@ -7,11 +7,11 @@
  */
 import es from './triage/es.json';
 import ja from './triage/ja.json';
-import { getLang, pixelCaps, type Lang } from './core';
+import { getLang, type Lang } from './core';
 
 const TABLES: Partial<Record<Lang, Readonly<Record<string, string>>>> = { es: es.strings, ja: ja.strings };
 
 export function triageText(en: string, l: Lang = getLang()): string {
   const hit = TABLES[l]?.[en];
-  return pixelCaps(l, typeof hit === 'string' && hit !== '' ? hit : en);
+  return typeof hit === 'string' && hit !== '' ? hit : en;
 }

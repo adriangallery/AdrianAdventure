@@ -51,9 +51,15 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** Un elemento de UI para `uiBounds()`: texto (con tamaño de fuente) o interactivo. */
 export interface UiBound extends Rect { id: string; kind: 'text' | 'button' | 'area'; fontPx?: number; text?: string }
 
+/**
+ * F8.2: Phaser mide la altura de la línea con `testString`, y el suyo por defecto llega mal codificado («|MÃ‰qgy»): la
+ * tilde de Á É Í Ó Ú Ü (PressStart2P-caps, por encima de la celda) quedaba recortada. Con una É de verdad cabe.
+ */
+const TEST_STRING = '|MÉÁÜqgy';
+
 /** Texto con la fuente del juego (F5.1a: en japonés, DotGothic16 delante; ver i18n/index.ts). */
 export function txt(scene: Phaser.Scene, s: string, px: number, color: string = C.white, align: 'left' | 'center' | 'right' = 'left'): Phaser.GameObjects.Text {
-  const o = scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${langPx(px)}px`, color, align, lineSpacing: langGap(px) });
+  const o = scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${langPx(px)}px`, color, align, lineSpacing: langGap(px), testString: TEST_STRING });
   if (getLang() === 'ja') {
     // DotGothic16 tiene el ojo mucho más pequeño que Press Start 2P: todo tamaño pedido después también se sube
     const setSize = o.setFontSize.bind(o);
