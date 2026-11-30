@@ -10,7 +10,8 @@ import { randomBytes, createHmac } from 'node:crypto';
 import { createFunticoRelay, DEFAULT_CLIENT_PAD_KEY } from '../save-server/funtico.js';
 import { createTriageRuns, loadServerCatalog, LIMITS } from '../save-server/funtico-triage-runs.js';
 import { encrypt, decrypt, hmacSha256, practiceKey, signKey } from '../save-server/funtico-crypto.js';
-import { generateRun, scoreRun, catalogId } from '../save-server/funtico-triage/triage.js';
+import { generateRun, scoreRun, catalogId, RUN_VERSION } from '../save-server/funtico-triage/triage.js';
+import { antibotCheck, antibotSignals, ANTIBOT } from '../save-server/funtico-triage-antibot.js';
 import { compareCopies, FILES } from '../scripts/funtico/sync-triage-server.mjs';
 
 // Claves y sal de PRUEBA construidas por código en cada ejecución (nunca una real ni una constante).
@@ -71,13 +72,19 @@ const submit = async (relay, auth, payload) => {
   const r = await relay({ method: 'POST', path: '/User/complete-practice', headers: { authorization: auth }, bodyText: practiceBody(USERS[auth], payload) });
   return { status: r.status, body: JSON.parse(r.body) };
 };
-const events = (taps, cat = catalogId(catalog)) => [JSON.stringify({ triage: 1, catalog: cat }), ...taps.map((e) => JSON.stringify(e))];
+const events = (taps, cat = catalogId(catalog)) => [JSON.stringify({ triage: RUN_VERSION, catalog: cat }), ...taps.map((e) => JSON.stringify(e))];
 
 const center = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+/** Punto humano dentro de la caja: desviado del centro (F8.1: el centro exacto repetido es de bot), a centésimas. */
+const human = (b, i) => {
+  const fx = [0.31, 0.62, 0.44, 0.71, 0.27, 0.58][i % 6];
+  const fy = [0.57, 0.36, 0.68, 0.42, 0.33, 0.61][i % 6];
+  return { x: Math.round((b.x + b.w * fx) * 100) / 100, y: Math.round((b.y + b.h * fy) * 100) / 100 };
+};
 /** Carrera honrada: acierta cada estación `gap` ms después de abrirse. */
 function honestTaps(run, gap = 2300) {
   return run.stations.map((st, i) => {
-    const p = st.kind === 'relapse' ? { x: st.correct, y: 0 } : center(st.bounds);
+    const p = st.kind === 'relapse' ? { x: st.correct, y: 0 } : human(st.bounds, i);
     return { t: (i + 1) * gap + (i % 3) * 170, est: i, obj: st.obj, x: p.x, y: p.y };
   });
 }
@@ -126,7 +133,7 @@ test('run/start: id aleatorio, semilla = HMAC(sal, runId), hora del servidor, ca
   assert.equal(a.body.catalog, catalogId(catalog));
   assert.equal(a.body.catalogHash, catalog.hash);
   assert.equal(a.body.durationS, 180);
-  assert.equal(a.body.v, 1);
+  assert.equal(a.body.v, RUN_VERSION);
   const b = await startRun(relay);
   assert.notEqual(a.body.runId, b.body.runId);
   assert.notEqual(a.body.seed, b.body.seed);
@@ -349,4 +356,117 @@ test('persistencia: una carrera abierta sobrevive a un reinicio (nueva instancia
   assert.equal((await startRun(third.relay)).status, 200);
   const fourth = boot(dir, { salt, clock, limits: { maxOpenPerUser: 1 } });
   assert.deepEqual(await startRun(fourth.relay), { status: 429, body: { error: 'too_many_open_runs' } });
+}));
+
+// ─── F8.1: antibots del replay ───
+
+/** Carrera honrada con la reacción de cada estación en `reactions[i]` ms (por defecto 2300). */
+function timedTaps(run, reactions = []) {
+  let t = 0;
+  return honestTaps(run).map((e, i) => { t += reactions[i] ?? 2300; return { ...e, t }; });
+}
+
+test('antibot: carrera humana normal (la del e2e: ritmo humano y toques desviados del centro) pasa sin señales', () => {
+  for (let n = 0; n < 40; n++) {
+    const run = generateRun(`humano-${n}`, catalog);
+    const v = antibotCheck(run, honestTaps(run));
+    assert.equal(v.ok, true, `semilla ${n}: ${v.reason}`);
+    assert.deepEqual(v.signals, { fastReactions: 0, quickReactions: 0, centerHits: 0 });
+    assert.deepEqual(v.flags, []);
+  }
+});
+
+test('antibot: reacción < 250 ms repetida (≥ 3 estaciones) → bot_fast_reaction; una o dos sueltas pasan', () => {
+  const run = generateRun('rapido', catalog);
+  assert.equal(ANTIBOT.rejectReactionMs, 250);
+  assert.equal(ANTIBOT.fastReactionMin, 3);
+  assert.equal(antibotCheck(run, timedTaps(run, [2300, 220])).ok, true, 'una suelta');
+  assert.equal(antibotCheck(run, timedTaps(run, [2300, 220, 2300, 2300, 240])).ok, true, 'dos sueltas');
+  const v = antibotCheck(run, timedTaps(run, [2300, 220, 2300, 230, 2300, 240]));
+  assert.equal(v.ok, false);
+  assert.equal(v.reason, 'bot_fast_reaction');
+  assert.equal(v.at, 5);
+  assert.equal(v.detail.thresholdMs, 250);
+});
+
+test('antibot: reacción entre 250 y 450 ms repetida (≥ 3 estaciones) → se acepta con la marca fast_reaction', () => {
+  const run = generateRun('rapido', catalog);
+  assert.equal(ANTIBOT.flagReactionMs, 450);
+  // jugador rápido que ya conoce la escena: no se rechaza, se marca
+  const v = antibotCheck(run, timedTaps(run, [2300, 420, 2300, 430, 2300, 440]));
+  assert.deepEqual([v.ok, v.flags], [true, ['fast_reaction']]);
+  assert.equal(v.signals.quickReactions, 3);
+  // 250 justos ya no rechaza (estricto); cuenta para la marca
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 250, 250, 250, 250])).flags, ['fast_reaction']);
+  // dos rápidas no marcan; 450 justos ya es ritmo normal
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 420, 2300, 2300, 440])).flags, []);
+  assert.deepEqual(antibotCheck(run, timedTaps(run, [2300, 450, 450, 450, 450])).flags, []);
+  // mezcla: 2 inhumanas + 1 rápida → no rechaza (hacen falta 3 inhumanas), pero marca
+  const m = antibotCheck(run, timedTaps(run, [2300, 220, 2300, 240, 2300, 400]));
+  assert.deepEqual([m.ok, m.flags], [true, ['fast_reaction']]);
+});
+
+test('antibot: toques al centro exacto de la caja → uno pasa; 3 (o la mayoría) → bot_center_taps', () => {
+  const run = generateRun('centro', catalog);
+  const atCenter = (taps, idx) => taps.map((e, i) => {
+    const st = run.stations[e.est];
+    if (!idx.includes(i) || st.kind === 'relapse') return e;
+    const c = center(st.bounds);
+    return { ...e, x: Math.round(c.x * 100) / 100, y: Math.round(c.y * 100) / 100 };
+  });
+  const spots = run.stations.filter((s) => s.kind !== 'relapse').map((s) => s.i);
+  assert.equal(antibotCheck(run, atCenter(honestTaps(run), spots.slice(0, 1))).ok, true, 'uno suelto es casualidad');
+  assert.equal(antibotCheck(run, atCenter(honestTaps(run), spots.slice(0, 2))).ok, true, 'dos de seis tampoco');
+  const v = antibotCheck(run, atCenter(honestTaps(run), spots.slice(0, 3)));
+  assert.deepEqual([v.ok, v.reason], [false, 'bot_center_taps']);
+  // también el centro del recorte de SAMPLE
+  const sample = run.stations.filter((s) => s.kind === 'sample');
+  const taps = honestTaps(run).map((e) => {
+    const st = run.stations[e.est];
+    return st.kind === 'sample' ? { ...e, x: st.crop.x + st.crop.w / 2, y: st.crop.y + st.crop.h / 2 } : e;
+  });
+  assert.equal(antibotSignals(run, taps).centerHits.length, sample.length);
+  assert.equal(antibotCheck(run, taps).reason, 'bot_center_taps');
+});
+
+test('servidor: antibot → 422 con código y veredicto registrado; perfectas repetidas del mismo jugador se marcan sin bloquear', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, practice } = boot(dir, { salt: testSalt(), clock });
+  // bot: centro exacto en todas las estaciones
+  const { body: b } = await startRun(relay);
+  const runB = generateRun(b.seed, catalog);
+  const botTaps = honestTaps(runB).map((e) => {
+    const st = runB.stations[e.est];
+    return st.kind === 'relapse' ? e : { ...e, ...center(st.bounds) };
+  });
+  clock.t += 200_000;
+  assert.deepEqual(await submit(relay, ANA, { Score: 1, RunId: b.runId, GameEvents: events(botTaps) }), { status: 422, body: { error: 'bot_center_taps' } });
+  const last = runLog(dir, b.runId).at(-1);
+  assert.deepEqual([last.ev, last.ok, last.reason], ['verdict', false, 'bot_center_taps']);
+  // reacciones de 350–420 ms en todas las estaciones: rápidas pero humanas → aceptada con la marca `fast_reaction`
+  // (< 250 ms ya no llega aquí: validateTaps rechaza antes cualquier reacción < minReactionMs con reaction_too_fast)
+  const { body: f } = await startRun(relay, BOB);
+  clock.t += 200_000;
+  const fast = timedTaps(generateRun(f.seed, catalog), [2300, 350, 360, 370, 380, 390, 400, 410, 420]);
+  const rf = await submit(relay, BOB, { Score: 1, RunId: f.runId, GameEvents: events(fast) });
+  assert.equal(rf.status, 200, JSON.stringify(rf.body));
+  const lf = runLog(dir, f.runId).at(-1);
+  assert.deepEqual([lf.ev, lf.ok], ['verdict', true]);
+  assert.ok(lf.flags.includes('fast_reaction'), JSON.stringify(lf.flags));
+  assert.equal(practice.length, 1);
+  // dos perfectas seguidas de ANA: la primera sin marca, la segunda `repeat_perfect`; las dos aceptadas
+  const flagsOf = async () => {
+    const { body: s } = await startRun(relay);
+    clock.t += 200_000;
+    const r = await submit(relay, ANA, { Score: 1, RunId: s.runId, GameEvents: events(honestTaps(generateRun(s.seed, catalog))) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return runLog(dir, s.runId).at(-1);
+  };
+  const first = await flagsOf();
+  assert.ok(first.flags.includes('perfect_run') && !first.flags.includes('repeat_perfect'));
+  assert.equal(first.perfectRuns, 1);
+  const second = await flagsOf();
+  assert.ok(second.flags.includes('repeat_perfect'));
+  assert.equal(second.perfectRuns, 2);
+  assert.equal(practice.length, 3);
 }));

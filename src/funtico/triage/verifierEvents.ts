@@ -3,7 +3,7 @@
  *
  * Dos cosas distintas (ver docs/funtico/VERIFIER.md):
  *  - `gameEvents` de `CompletePractice`: el contrato EXACTO que valida el save-server (F2.2): cabecera
- *    `{triage:1, catalog}` y un toque por cadena con solo `{t, est, obj, x, y}`. Cualquier clave de más → 400.
+ *    `{triage:<RUN_VERSION>, catalog}` y un toque por cadena con solo `{t, est, obj, x, y}`. Cualquier clave de más → 400.
  *  - Eventos de `RecordEvent_Client` (F2.4, para el Verifier de Funtico): compactos, uno por cadena:
  *      inicio  `{ev:'start', v, run, cat, n, dur}`
  *      toque   `{t, est, obj, x, y, ok}`   (ok = 1 acierto / 0 fallo, según el cliente)
@@ -11,6 +11,7 @@
  *    Se encolan y se entregan fuera del camino del toque (`EventQueue`).
  */
 import type { TapEvent } from './triage';
+import { RUN_VERSION } from './triage.js';
 
 /** Versión del formato de eventos de RecordEvent_Client. */
 export const VERIFIER_EVENTS_VERSION = 1;
@@ -18,7 +19,7 @@ export const VERIFIER_EVENTS_VERSION = 1;
 /** `GameEvents` de CompletePractice tal y como los valida el servidor (F2.2). */
 export function gameEventsFor(catalog: string, taps: readonly TapEvent[]): string[] {
   return [
-    JSON.stringify({ triage: 1, catalog }),
+    JSON.stringify({ triage: RUN_VERSION, catalog }),
     ...taps.map((e) => JSON.stringify({ t: e.t, est: e.est, obj: e.obj, x: e.x, y: e.y })),
   ];
 }

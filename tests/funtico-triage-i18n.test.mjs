@@ -14,7 +14,11 @@ const TABLES = { es: read('src/funtico/i18n/triage/es.json').strings, ja: read('
 /** Todo lo que la carrera puede pintar del catálogo: síntomas, nombres, FUD de Chad y réplicas de RELAPSE. */
 function visible() {
   const out = new Map();
-  for (const tg of CATALOG.targets) { out.set(tg.phrase, `síntoma ${tg.id}`); out.set(tg.name, `nombre ${tg.id}`); }
+  for (const tg of CATALOG.targets) {
+    out.set(tg.phrase, `síntoma ${tg.id}`);
+    for (const ph of tg.phrases ?? []) out.set(ph.text, `síntoma ${tg.id} (redacción)`);
+    out.set(tg.name, `nombre ${tg.id}`);
+  }
   for (const r of CATALOG.relapse.rounds) {
     out.set(r.fud, `FUD ${r.id}`);
     r.options.forEach((o, k) => out.set(o.text, `réplica ${r.id}#${k}`));

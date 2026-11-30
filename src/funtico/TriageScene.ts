@@ -21,11 +21,11 @@ import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { EventQueue, endEvent, startEvent, tapEvent } from './triage/verifierEvents';
 import { TRIAGE_SESSION_EVENT, elapsedSince, newSessionId, serializeTriage, sessionSaver, type SessionSaver, type TriageSave } from './triage/resume';
-import { STINGER_CLIPS, TriageAudio, VOICE_START, readMuted, voiceUrl } from './triage/TriageAudio';
+import { STINGER_CLIPS, TriageAudio, VOICE_RELAPSE, VOICE_START, readMuted, voiceUrl } from './triage/TriageAudio';
 import { musicFor } from './triage/triageMusic.js';
 
 /** Escenas con primer plano (foreground@*.webp) en assets/scenes/<id>/. */
-const FOREGROUND = new Set(['outside', 'lobby']);
+const FOREGROUND = new Set(['outside', 'lobby', 'clinic_exterior', 'mountain', 'upstairs']);
 const RELAPSE_SCENE = 'recovery_pool';
 /** Variante de la que salen los recortes de SAMPLE (la ligera @1280 deja el recorte en bloques borrosos). */
 const CROP_VARIANT = '@2048';
@@ -175,6 +175,7 @@ export class TriageScene extends Phaser.Scene {
     if (!readMuted()) {
       for (const k of STINGER_CLIPS) if (!this.cache.audio.exists(k)) this.load.audio(k, `assets/audio/sfx/${k}.mp3`);
       if (!this.cache.audio.exists(VOICE_START)) this.load.audio(VOICE_START, voiceUrl(VOICE_START));
+      if (run.stations.some((s) => s.kind === 'relapse') && !this.cache.audio.exists(VOICE_RELAPSE)) this.load.audio(VOICE_RELAPSE, voiceUrl(VOICE_RELAPSE));
     }
     const w = this.scale.gameSize.width;
     const h = this.scale.gameSize.height;
@@ -420,7 +421,9 @@ export class TriageScene extends Phaser.Scene {
       this.cardTitle.setText(t('triage.chadSays'));
       this.cardText.setText(t('triage.quote', { text: triageText(rel.fud) }));
       rel.options.forEach((o, k) => this.options[k].setText(triageText(o.text)).setEnabled(true));
-      this.playVoice(rel.fudVoice);
+      // F8.1: la entrada en RELAPSE habla siempre: la voz de la ronda si la tiene; si no, la entrada fija de Chad
+      const entry = this.model.run.stations.findIndex((s) => s.kind === 'relapse') === i;
+      this.playVoice(rel.fudVoice ?? (entry ? VOICE_RELAPSE : null));
     }
     if (this.W) this.layout(this.W, this.H);
   }
@@ -474,7 +477,9 @@ export class TriageScene extends Phaser.Scene {
     this.updateMusic(this.model.now());
     this.time.delayedCall(1500, () => { if (this.sys.isActive()) this.audio.prefetch(this, this.model.run.stations.some((s) => s.kind === 'relapse')); });
     const first = this.model.run.stations[0];
-    if (first?.kind === 'sample') this.time.delayedCall(500, () => { if (this.sys.isActive() && this.shown === 0) this.playVoice(VOICE_START); });
+    // F8.1: un SYMPTOM con redacción nueva (sin voz) tampoco habla → también suena la del arranque
+    const speaks = first?.kind === 'symptom' && !!first.voice;
+    if (first && !speaks) this.time.delayedCall(500, () => { if (this.sys.isActive() && this.shown === 0) this.playVoice(VOICE_START); });
   }
 
   // ───────────────────────────── Entrada ─────────────────────────────

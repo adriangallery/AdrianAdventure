@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "units": "percent-of-world",
   "scenes": {
     "outside": {
@@ -22,6 +22,62 @@
         "height": 1152
       },
       "background": "assets/scenes/rooftop/background.png"
+    },
+    "basement": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/basement/background.png"
+    },
+    "clinic_exterior": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/clinic_exterior/background.png"
+    },
+    "clinic_interior": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/clinic_interior/background.png"
+    },
+    "memelab": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/memelab/background.webp"
+    },
+    "mountain": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/mountain/background.png"
+    },
+    "server_room": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/server_room/background.png"
+    },
+    "treatment_room": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/treatment_room/background.png"
+    },
+    "upstairs": {
+      "world": {
+        "width": 3712,
+        "height": 1152
+      },
+      "background": "assets/scenes/upstairs/background.png"
     }
   },
   "targets": [
@@ -50,6 +106,23 @@
         "key": "player_a_solid_wooden_door_with_a_31db5660",
         "file": "assets/audio/voice/player_a_solid_wooden_door_with_a_31db5660.mp3"
       },
+      "phrases": [
+        {
+          "text": "A solid wooden door with a keypad and a tiny speaker grille. Somebody put a lot of trust in that grille.",
+          "voice": {
+            "key": "player_a_solid_wooden_door_with_a_31db5660",
+            "file": "assets/audio/voice/player_a_solid_wooden_door_with_a_31db5660.mp3"
+          }
+        },
+        {
+          "text": "Solid wood, a keypad on one side and a little speaker. The way in, if it likes you.",
+          "voice": null
+        },
+        {
+          "text": "The way into Adrian's house. It has a speaker grille and, I suspect, opinions.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.2055,
       "effective": 0.1233,
@@ -83,6 +156,23 @@
         "key": "player_somethings_wedged_behind_the_bracket_the_19bb162d",
         "file": "assets/audio/voice/player_somethings_wedged_behind_the_bracket_the_19bb162d.mp3"
       },
+      "phrases": [
+        {
+          "text": "Something's wedged behind the bracket. The bulb's been on for three weeks. I'm not touching that.",
+          "voice": {
+            "key": "player_somethings_wedged_behind_the_bracket_the_19bb162d",
+            "file": "assets/audio/voice/player_somethings_wedged_behind_the_bracket_the_19bb162d.mp3"
+          }
+        },
+        {
+          "text": "A bulb on a bracket by the entrance, burning for three weeks straight. Something's stuck behind it.",
+          "voice": null
+        },
+        {
+          "text": "The bulb by the entrance. Three weeks on, nobody's switched it off. Not my job.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.0879,
       "effective": 0.0879,
@@ -114,6 +204,23 @@
         "key": "player_warm_light_inside_i_can_cf640fec",
         "file": "assets/audio/voice/player_warm_light_inside_i_can_cf640fec.mp3"
       },
+      "phrases": [
+        {
+          "text": "Warm light inside. I can see monitor screens glowing — someone's been running code.",
+          "voice": {
+            "key": "player_warm_light_inside_i_can_cf640fec",
+            "file": "assets/audio/voice/player_warm_light_inside_i_can_cf640fec.mp3"
+          }
+        },
+        {
+          "text": "The big pane at the front, warm inside, monitors glowing. Someone left code running.",
+          "voice": null
+        },
+        {
+          "text": "Big glass on the ground floor. I can see screens glowing through it. Nobody's watching them.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.1401,
       "effective": 0.084,
@@ -148,6 +255,23 @@
         "key": "player_a_small_window_glowing_orange_bd614b81",
         "file": "assets/audio/voice/player_a_small_window_glowing_orange_bd614b81.mp3"
       },
+      "phrases": [
+        {
+          "text": "A small window glowing orange. Cozy inside... or maybe something's on fire.",
+          "voice": {
+            "key": "player_a_small_window_glowing_orange_bd614b81",
+            "file": "assets/audio/voice/player_a_small_window_glowing_orange_bd614b81.mp3"
+          }
+        },
+        {
+          "text": "A little orange glow off to the side. Either a fireplace or a problem.",
+          "voice": null
+        },
+        {
+          "text": "The small pane glowing orange. Cosy, or on fire. I'll stay out here and guess.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.1238,
       "effective": 0.0743,
@@ -182,6 +306,23 @@
         "key": "player_magpies_nesting_in_the_drainpipe_way_0a58d83c",
         "file": "assets/audio/voice/player_magpies_nesting_in_the_drainpipe_way_0a58d83c.mp3"
       },
+      "phrases": [
+        {
+          "text": "Magpies nesting in the drainpipe, way too high to reach. They steal anything shiny.",
+          "voice": {
+            "key": "player_magpies_nesting_in_the_drainpipe_way_0a58d83c",
+            "file": "assets/audio/voice/player_magpies_nesting_in_the_drainpipe_way_0a58d83c.mp3"
+          }
+        },
+        {
+          "text": "Way up top, where the magpies live. Anything shiny goes up there and never comes back.",
+          "voice": null
+        },
+        {
+          "text": "Birds have moved in on the highest point of the house. Thieves with feathers, out of my reach.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.2406,
       "effective": 0.1444,
@@ -215,6 +356,23 @@
         "key": "player_a_rusty_mailbox_overflowing_with_letters_e3c46fe0",
         "file": "assets/audio/voice/player_a_rusty_mailbox_overflowing_with_letters_e3c46fe0.mp3"
       },
+      "phrases": [
+        {
+          "text": "A rusty mailbox overflowing with letters. Electric bills, mostly. Nobody's opened it in weeks.",
+          "voice": {
+            "key": "player_a_rusty_mailbox_overflowing_with_letters_e3c46fe0",
+            "file": "assets/audio/voice/player_a_rusty_mailbox_overflowing_with_letters_e3c46fe0.mp3"
+          }
+        },
+        {
+          "text": "Rusty, stuffed with unopened letters. Mostly electric bills, by the look of them.",
+          "voice": null
+        },
+        {
+          "text": "Where the post goes to be ignored. Weeks of electric bills, spilling out of rusty metal.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.1161,
       "effective": 0.1161,
@@ -246,6 +404,23 @@
         "key": "player_overgrown_bushes_adrian_gardens_like_he_f06e5d8b",
         "file": "assets/audio/voice/player_overgrown_bushes_adrian_gardens_like_he_f06e5d8b.mp3"
       },
+      "phrases": [
+        {
+          "text": "Overgrown bushes. Adrian gardens like he answers email.",
+          "voice": {
+            "key": "player_overgrown_bushes_adrian_gardens_like_he_f06e5d8b",
+            "file": "assets/audio/voice/player_overgrown_bushes_adrian_gardens_like_he_f06e5d8b.mp3"
+          }
+        },
+        {
+          "text": "A green tangle nobody's trimmed in ages. Same response time as Adrian's inbox.",
+          "voice": null
+        },
+        {
+          "text": "Shrubbery gone wild by the house. If there's a gardener, he's on holiday.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.2899,
       "effective": 0.2899,
@@ -277,6 +452,23 @@
         "key": "player_hodl_glued_down_something_lumpy_underneath_a2eeb43c",
         "file": "assets/audio/voice/player_hodl_glued_down_something_lumpy_underneath_a2eeb43c.mp3"
       },
+      "phrases": [
+        {
+          "text": "HODL. Glued down. Something lumpy underneath.",
+          "voice": {
+            "key": "player_hodl_glued_down_something_lumpy_underneath_a2eeb43c",
+            "file": "assets/audio/voice/player_hodl_glued_down_something_lumpy_underneath_a2eeb43c.mp3"
+          }
+        },
+        {
+          "text": "Four letters of financial advice where you wipe your feet. Glued down, and lumpy.",
+          "voice": null
+        },
+        {
+          "text": "The thing you wipe your shoes on. It won't budge, and something underneath makes a bump.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.1147,
       "effective": 0.0688,
@@ -310,6 +502,23 @@
         "key": "player_concrete_path_to_the_door_twenty_d5fce06f",
         "file": "assets/audio/voice/player_concrete_path_to_the_door_twenty_d5fce06f.mp3"
       },
+      "phrases": [
+        {
+          "text": "Concrete path to the door. Twenty paces. I counted. Detective habit.",
+          "voice": {
+            "key": "player_concrete_path_to_the_door_twenty_d5fce06f",
+            "file": "assets/audio/voice/player_concrete_path_to_the_door_twenty_d5fce06f.mp3"
+          }
+        },
+        {
+          "text": "Twenty paces of concrete from the street to the entrance. Yes, I counted.",
+          "voice": null
+        },
+        {
+          "text": "The grey strip leading up to the house. Twenty steps, I counted. Old habits.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.1237,
       "effective": 0.0742,
@@ -343,6 +552,23 @@
         "key": "player_a_power_pole_humming_somebodys_paying_ddacad6c",
         "file": "assets/audio/voice/player_a_power_pole_humming_somebodys_paying_ddacad6c.mp3"
       },
+      "phrases": [
+        {
+          "text": "A power pole, humming. Somebody's paying Adrian's electric bill. Not Adrian.",
+          "voice": {
+            "key": "player_a_power_pole_humming_somebodys_paying_ddacad6c",
+            "file": "assets/audio/voice/player_a_power_pole_humming_somebodys_paying_ddacad6c.mp3"
+          }
+        },
+        {
+          "text": "A tall wooden post humming with wires. Somebody pays for all that juice. Not Adrian.",
+          "voice": null
+        },
+        {
+          "text": "The thing out by the street that hums. All those cables feed Adrian's electric habit.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.2408,
       "effective": 0.2408,
@@ -374,6 +600,23 @@
         "key": "player_dense_trees_very_dark_between_them_f673a9ad",
         "file": "assets/audio/voice/player_dense_trees_very_dark_between_them_f673a9ad.mp3"
       },
+      "phrases": [
+        {
+          "text": "Dense trees. Very dark between them. Good place to hide. ...If you were hiding.",
+          "voice": {
+            "key": "player_dense_trees_very_dark_between_them_f673a9ad",
+            "file": "assets/audio/voice/player_dense_trees_very_dark_between_them_f673a9ad.mp3"
+          }
+        },
+        {
+          "text": "Dark trunks and darker gaps between them. Great for hiding, if anyone were.",
+          "voice": null
+        },
+        {
+          "text": "Thick leafy cover around the house. Very dark in there. I'm not checking.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.3812,
       "effective": 0.3812,
@@ -405,6 +648,23 @@
         "key": "player_redbrown_tiles_a_few_missing_like_c8e801d9",
         "file": "assets/audio/voice/player_redbrown_tiles_a_few_missing_like_c8e801d9.mp3"
       },
+      "phrases": [
+        {
+          "text": "Red-brown tiles. A few missing, like teeth. This house has seen things.",
+          "voice": {
+            "key": "player_redbrown_tiles_a_few_missing_like_c8e801d9",
+            "file": "assets/audio/voice/player_redbrown_tiles_a_few_missing_like_c8e801d9.mp3"
+          }
+        },
+        {
+          "text": "Red-brown tiles up top with gaps like missing teeth. This house has lived.",
+          "voice": null
+        },
+        {
+          "text": "The tiled top of the house. A few tiles gone. It smiles like a boxer.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.1565,
       "effective": 0.1565,
@@ -436,6 +696,23 @@
         "key": "player_empty_carport_the_oil_stains_are_5a9640a2",
         "file": "assets/audio/voice/player_empty_carport_the_oil_stains_are_5a9640a2.mp3"
       },
+      "phrases": [
+        {
+          "text": "Empty carport. The oil stains are three weeks old. So is the hurry.",
+          "voice": {
+            "key": "player_empty_carport_the_oil_stains_are_5a9640a2",
+            "file": "assets/audio/voice/player_empty_carport_the_oil_stains_are_5a9640a2.mp3"
+          }
+        },
+        {
+          "text": "A covered spot with no car in it, just three-week-old oil stains. Someone left fast.",
+          "voice": null
+        },
+        {
+          "text": "Where a car should be parked. Only oil stains now. Three weeks of empty.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.3808,
       "effective": 0.3808,
@@ -467,6 +744,23 @@
         "key": "player_a_keypad_a_speaker_grille_and_2d12790e",
         "file": "assets/audio/voice/player_a_keypad_a_speaker_grille_and_2d12790e.mp3"
       },
+      "phrases": [
+        {
+          "text": "A keypad, a speaker grille and three tiny LEDs. All red. That's two more LEDs than a door needs.",
+          "voice": {
+            "key": "player_a_keypad_a_speaker_grille_and_2d12790e",
+            "file": "assets/audio/voice/player_a_keypad_a_speaker_grille_and_2d12790e.mp3"
+          }
+        },
+        {
+          "text": "Number buttons, a speaker grille and three red LEDs next to the entrance. Overkill.",
+          "voice": null
+        },
+        {
+          "text": "The little panel you punch a code into. Three red dots, all saying no.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.0742,
       "effective": 0.0742,
@@ -498,6 +792,23 @@
         "key": "player_a_weathered_wooden_fence_one_plank_9c8e8c16",
         "file": "assets/audio/voice/player_a_weathered_wooden_fence_one_plank_9c8e8c16.mp3"
       },
+      "phrases": [
+        {
+          "text": "A weathered wooden fence. One plank hangs on by a single nail. It's basically asking.",
+          "voice": {
+            "key": "player_a_weathered_wooden_fence_one_plank_9c8e8c16",
+            "file": "assets/audio/voice/player_a_weathered_wooden_fence_one_plank_9c8e8c16.mp3"
+          }
+        },
+        {
+          "text": "Weathered planks along the edge of the yard. One hangs from a single nail, begging.",
+          "voice": null
+        },
+        {
+          "text": "Old boards keeping the yard in. One plank is hanging on by one nail. Tempting.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.2198,
       "effective": 0.2198,
@@ -529,6 +840,23 @@
         "key": "player_four_windows_glow_upstairs_monitors_lots_f9a2c31c",
         "file": "assets/audio/voice/player_four_windows_glow_upstairs_monitors_lots_f9a2c31c.mp3"
       },
+      "phrases": [
+        {
+          "text": "Four windows glow upstairs. Monitors, lots of them. Somebody worked late. For three weeks.",
+          "voice": {
+            "key": "player_four_windows_glow_upstairs_monitors_lots_f9a2c31c",
+            "file": "assets/audio/voice/player_four_windows_glow_upstairs_monitors_lots_f9a2c31c.mp3"
+          }
+        },
+        {
+          "text": "Four glowing panes on the top storey. Monitors behind every one. Long nights up there.",
+          "voice": null
+        },
+        {
+          "text": "Up top, four squares of light. Screens glowing for three weeks. Someone's not sleeping.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.3406,
       "effective": 0.2044,
@@ -563,6 +891,23 @@
         "key": "player_stairs_to_the_upper_floor_every_797bcc38",
         "file": "assets/audio/voice/player_stairs_to_the_upper_floor_every_797bcc38.mp3"
       },
+      "phrases": [
+        {
+          "text": "Stairs to the upper floor. Every step has its own little light. Adrian never did anything halfway.",
+          "voice": {
+            "key": "player_stairs_to_the_upper_floor_every_797bcc38",
+            "file": "assets/audio/voice/player_stairs_to_the_upper_floor_every_797bcc38.mp3"
+          }
+        },
+        {
+          "text": "Steps going up, each one with its own tiny light. Adrian doesn't do halfway.",
+          "voice": null
+        },
+        {
+          "text": "The lit-up way to the next floor. Every step glows. Cosy, or showing off.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.4611,
       "effective": 0.4611,
@@ -594,6 +939,23 @@
         "key": "player_a_tall_plant_in_a_174573a1",
         "file": "assets/audio/voice/player_a_tall_plant_in_a_174573a1.mp3"
       },
+      "phrases": [
+        {
+          "text": "A tall plant in a ceramic pot. It looks thirsty. Really thirsty.",
+          "voice": {
+            "key": "player_a_tall_plant_in_a_174573a1",
+            "file": "assets/audio/voice/player_a_tall_plant_in_a_174573a1.mp3"
+          }
+        },
+        {
+          "text": "Tall, green, in a ceramic pot, and very thirsty. Someone forgot to water it.",
+          "voice": null
+        },
+        {
+          "text": "Leafy thing in a ceramic pot, drooping. It has a name, and a drought.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.1795,
       "effective": 0.1077,
@@ -627,6 +989,23 @@
         "key": "player_the_front_door_from_the_inside_7dba4815",
         "file": "assets/audio/voice/player_the_front_door_from_the_inside_7dba4815.mp3"
       },
+      "phrases": [
+        {
+          "text": "The front door, from the inside. DOORIS is quieter on this side. Probably still listening.",
+          "voice": {
+            "key": "player_the_front_door_from_the_inside_7dba4815",
+            "file": "assets/audio/voice/player_the_front_door_from_the_inside_7dba4815.mp3"
+          }
+        },
+        {
+          "text": "The way out to the street. DOORIS is quieter on this side. Still listening, I bet.",
+          "voice": null
+        },
+        {
+          "text": "The way I came in, seen from inside. The talking lock behaves better here.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.3691,
       "effective": 0.3691,
@@ -658,6 +1037,23 @@
         "key": "player_adrians_wool_coat_on_the_rack_e9e09323",
         "file": "assets/audio/voice/player_adrians_wool_coat_on_the_rack_e9e09323.mp3"
       },
+      "phrases": [
+        {
+          "text": "Adrian's wool coat, on the rack. Something card-shaped in the breast pocket.",
+          "voice": {
+            "key": "player_adrians_wool_coat_on_the_rack_e9e09323",
+            "file": "assets/audio/voice/player_adrians_wool_coat_on_the_rack_e9e09323.mp3"
+          }
+        },
+        {
+          "text": "Adrian's woolly garment on the rack. A card-shaped bulge in the breast pocket.",
+          "voice": null
+        },
+        {
+          "text": "Hanging on the rack, it's Adrian's. The breast pocket is hiding something card-sized.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.2363,
       "effective": 0.2363,
@@ -689,6 +1085,23 @@
         "key": "player_pennys_desk_five_crt_monitors_a_102c0fc5",
         "file": "assets/audio/voice/player_pennys_desk_five_crt_monitors_a_102c0fc5.mp3"
       },
+      "phrases": [
+        {
+          "text": "Penny's desk. Five CRT monitors, a keyboard and a rubber stamp that just says 'NO'.",
+          "voice": {
+            "key": "player_pennys_desk_five_crt_monitors_a_102c0fc5",
+            "file": "assets/audio/voice/player_pennys_desk_five_crt_monitors_a_102c0fc5.mp3"
+          }
+        },
+        {
+          "text": "Five CRT screens and a rubber stamp that only says 'NO'. The receptionist's kingdom.",
+          "voice": null
+        },
+        {
+          "text": "A workstation with five old screens. The stamp there has exactly one word.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.6683,
       "effective": 0.6683,
@@ -720,6 +1133,23 @@
         "key": "player_a_vintage_pendant_lamp_it_flickers_7b1b0061",
         "file": "assets/audio/voice/player_a_vintage_pendant_lamp_it_flickers_7b1b0061.mp3"
       },
+      "phrases": [
+        {
+          "text": "A vintage pendant lamp. It flickers every few seconds, like it's trying to tell me something. It isn't.",
+          "voice": {
+            "key": "player_a_vintage_pendant_lamp_it_flickers_7b1b0061",
+            "file": "assets/audio/voice/player_a_vintage_pendant_lamp_it_flickers_7b1b0061.mp3"
+          }
+        },
+        {
+          "text": "A vintage pendant lamp overhead, flickering every few seconds. It's not a message. I checked.",
+          "voice": null
+        },
+        {
+          "text": "That old lamp hanging overhead keeps flickering. Morse code, maybe. Probably just bad wiring.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.1703,
       "effective": 0.1703,
@@ -751,6 +1181,23 @@
         "key": "player_a_sad_torn_poster_connect_a_1f2405d6",
         "file": "assets/audio/voice/player_a_sad_torn_poster_connect_a_1f2405d6.mp3"
       },
+      "phrases": [
+        {
+          "text": "A sad, torn poster. Connect a wallet and maybe it remembers what it used to be.",
+          "voice": {
+            "key": "player_a_sad_torn_poster_connect_a_1f2405d6",
+            "file": "assets/audio/voice/player_a_sad_torn_poster_connect_a_1f2405d6.mp3"
+          }
+        },
+        {
+          "text": "Something torn and sad stuck up there. Hook up a wallet and it might remember itself.",
+          "voice": null
+        },
+        {
+          "text": "A ripped print hanging there, faded and forgotten. It needs a wallet to come back.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.1685,
       "effective": 0.1011,
@@ -785,6 +1232,23 @@
         "key": "player_a_threemetre_bowl_of_rainwater_the_06857275",
         "file": "assets/audio/voice/player_a_threemetre_bowl_of_rainwater_the_06857275.mp3"
       },
+      "phrases": [
+        {
+          "text": "A three-metre bowl of rainwater. The best-funded birdbath in the city.",
+          "voice": {
+            "key": "player_a_threemetre_bowl_of_rainwater_the_06857275",
+            "file": "assets/audio/voice/player_a_threemetre_bowl_of_rainwater_the_06857275.mp3"
+          }
+        },
+        {
+          "text": "A huge bowl full of rainwater pointed at the sky. Best-funded birdbath in town.",
+          "voice": null
+        },
+        {
+          "text": "Three metres of curved metal running a whole node from space. Also, birds bathe in it.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.5654,
       "effective": 0.3392,
@@ -818,6 +1282,23 @@
         "key": "player_a_cluster_of_antennas_most_are_f2b9c4e4",
         "file": "assets/audio/voice/player_a_cluster_of_antennas_most_are_f2b9c4e4.mp3"
       },
+      "phrases": [
+        {
+          "text": "A cluster of antennas. Most are bolted tight, but one looks loose. It wobbles like it's had a few.",
+          "voice": {
+            "key": "player_a_cluster_of_antennas_most_are_f2b9c4e4",
+            "file": "assets/audio/voice/player_a_cluster_of_antennas_most_are_f2b9c4e4.mp3"
+          }
+        },
+        {
+          "text": "A bunch of metal spikes bolted up there. One of them wobbles like it's had a few.",
+          "voice": null
+        },
+        {
+          "text": "A forest of thin metal rods on the roof. Most are tight. One is loose.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.4312,
       "effective": 0.4312,
@@ -850,6 +1331,23 @@
         "key": "player_rusted_solid_it_needs_grease_a_a7ac08e3",
         "file": "assets/audio/voice/player_rusted_solid_it_needs_grease_a_a7ac08e3.mp3"
       },
+      "phrases": [
+        {
+          "text": "Rusted solid. It needs grease. A lot of grease.",
+          "voice": {
+            "key": "player_rusted_solid_it_needs_grease_a_a7ac08e3",
+            "file": "assets/audio/voice/player_rusted_solid_it_needs_grease_a_a7ac08e3.mp3"
+          }
+        },
+        {
+          "text": "It should point where the wind blows. Rusted solid. It needs a bucket of grease.",
+          "voice": null
+        },
+        {
+          "text": "A rusty spinner shaped like a coin logo, with a cable running down to the hatch.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.4822,
       "effective": 0.2893,
@@ -884,6 +1382,23 @@
         "key": "player_a_light_blinks_rhythmically_from_85f74610",
         "file": "assets/audio/voice/player_a_light_blinks_rhythmically_from_85f74610.mp3"
       },
+      "phrases": [
+        {
+          "text": "A light blinks rhythmically from below the building. The basement. Something is still running down there. It seems connected to the weather vane's circuit.",
+          "voice": {
+            "key": "player_a_light_blinks_rhythmically_from_85f74610",
+            "file": "assets/audio/voice/player_a_light_blinks_rhythmically_from_85f74610.mp3"
+          }
+        },
+        {
+          "text": "Down past the edge, something keeps pulsing in a steady rhythm. A server heartbeat, I'd say.",
+          "voice": null
+        },
+        {
+          "text": "A rhythmic glow from deep under the building. Whatever's in the cellar never got switched off.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.0958,
       "effective": 0.0958,
@@ -915,6 +1430,23 @@
         "key": "player_the_city_glimmers_below_thousands_of_12f035cb",
         "file": "assets/audio/voice/player_the_city_glimmers_below_thousands_of_12f035cb.mp3"
       },
+      "phrases": [
+        {
+          "text": "The city glimmers below. Thousands of lights. Most of them are people who forgot the bathroom.",
+          "voice": {
+            "key": "player_the_city_glimmers_below_thousands_of_12f035cb",
+            "file": "assets/audio/voice/player_the_city_glimmers_below_thousands_of_12f035cb.mp3"
+          }
+        },
+        {
+          "text": "Thousands of distant lights out there. Most belong to people who forgot the bathroom.",
+          "voice": null
+        },
+        {
+          "text": "The whole town glittering in the distance, buildings all the way to the horizon.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.281,
       "effective": 0.1686,
@@ -949,6 +1481,26 @@
         "key": "player_three_locks_a_card_reader_a_05abc130",
         "file": "assets/audio/voice/player_three_locks_a_card_reader_a_05abc130.mp3"
       },
+      "phrases": [
+        {
+          "text": "Three locks: a card reader, a keyhole, and something mechanical underneath. Adrian trusts nobody.",
+          "voice": {
+            "key": "player_three_locks_a_card_reader_a_05abc130",
+            "file": "assets/audio/voice/player_three_locks_a_card_reader_a_05abc130.mp3"
+          }
+        },
+        {
+          "text": "All three are shut. Obviously.",
+          "voice": {
+            "key": "player_all_three_are_shut_obviously_c458470f",
+            "file": "assets/audio/voice/player_all_three_are_shut_obviously_c458470f.mp3"
+          }
+        },
+        {
+          "text": "A metal lid with a card reader, a keyhole and something mechanical. All three shut.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.3226,
       "effective": 0.1936,
@@ -982,6 +1534,23 @@
         "key": "player_a_concrete_parapet_low_enough_to_72c3e711",
         "file": "assets/audio/voice/player_a_concrete_parapet_low_enough_to_72c3e711.mp3"
       },
+      "phrases": [
+        {
+          "text": "A concrete parapet. Low enough to lean on. High enough to keep detectives on the roof. Mostly.",
+          "voice": {
+            "key": "player_a_concrete_parapet_low_enough_to_72c3e711",
+            "file": "assets/audio/voice/player_a_concrete_parapet_low_enough_to_72c3e711.mp3"
+          }
+        },
+        {
+          "text": "A low concrete edge around the top. Good for leaning, good for not falling.",
+          "voice": null
+        },
+        {
+          "text": "Concrete at waist height, keeping detectives up here. Mostly.",
+          "voice": null
+        }
+      ],
       "nameLeak": false,
       "size": 0.2427,
       "effective": 0.2427,
@@ -1013,6 +1582,23 @@
         "key": "player_the_door_back_to_the_trading_bd03e5f5",
         "file": "assets/audio/voice/player_the_door_back_to_the_trading_bd03e5f5.mp3"
       },
+      "phrases": [
+        {
+          "text": "The door back to the trading floor. Warm light leaks out underneath. Inside sounds nice right now.",
+          "voice": {
+            "key": "player_the_door_back_to_the_trading_bd03e5f5",
+            "file": "assets/audio/voice/player_the_door_back_to_the_trading_bd03e5f5.mp3"
+          }
+        },
+        {
+          "text": "The way back inside to the trading floor. Warm light leaks out under it. Tempting.",
+          "voice": null
+        },
+        {
+          "text": "Warm light seeping out from below. Behind it, the trading floor and no wind.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.3485,
       "effective": 0.3485,
@@ -1044,6 +1630,23 @@
         "key": "player_a_glass_hatch_in_the_roof_19b2df76",
         "file": "assets/audio/voice/player_a_glass_hatch_in_the_roof_19b2df76.mp3"
       },
+      "phrases": [
+        {
+          "text": "A glass hatch in the roof. Below: the lobby, dim and empty. A ladder runs down the inside.",
+          "voice": {
+            "key": "player_a_glass_hatch_in_the_roof_19b2df76",
+            "file": "assets/audio/voice/player_a_glass_hatch_in_the_roof_19b2df76.mp3"
+          }
+        },
+        {
+          "text": "A glass panel in the roof. Look down and there's the dim, empty entrance hall.",
+          "voice": null
+        },
+        {
+          "text": "Glass underfoot with a ladder on the other side, dropping down into the dark hall.",
+          "voice": null
+        }
+      ],
       "nameLeak": true,
       "size": 0.307,
       "effective": 0.1842,
@@ -1052,6 +1655,3411 @@
         "rooftop:hs_roof_access_panel"
       ],
       "bucket": "medium"
+    },
+    {
+      "id": "basement:hs_main_computer",
+      "scene": "basement",
+      "hotspot": "hs_main_computer",
+      "name": "CRT Computer",
+      "bounds": {
+        "x": 52.6,
+        "y": 30.7,
+        "w": 9,
+        "h": 16.7
+      },
+      "hotspotBounds": {
+        "x": 52.6,
+        "y": 30.7,
+        "w": 9,
+        "h": 16.7
+      },
+      "look": [
+        "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem."
+      ],
+      "phrase": "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem.",
+      "voice": {
+        "key": "player_an_ancient_crt_monitor_dark_its_e3e6bacc",
+        "file": "assets/audio/voice/player_an_ancient_crt_monitor_dark_its_e3e6bacc.mp3"
+      },
+      "phrases": [
+        {
+          "text": "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem.",
+          "voice": {
+            "key": "player_an_ancient_crt_monitor_dark_its_e3e6bacc",
+            "file": "assets/audio/voice/player_an_ancient_crt_monitor_dark_its_e3e6bacc.mp3"
+          }
+        },
+        {
+          "text": "An ancient tube screen, dark. The plug hangs a metre short of the socket.",
+          "voice": null
+        },
+        {
+          "text": "Old boxy screen, dead. Its cable just can't reach the wall. Last-mile problem.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2201,
+      "effective": 0.2201,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "basement:hs_hanging_light",
+      "scene": "basement",
+      "hotspot": "hs_hanging_light",
+      "name": "Hanging Light",
+      "bounds": {
+        "x": 29.3,
+        "y": 23.2,
+        "w": 5,
+        "h": 15
+      },
+      "hotspotBounds": {
+        "x": 29.3,
+        "y": 23.2,
+        "w": 5,
+        "h": 15
+      },
+      "look": [
+        "A bare bulb on a wire, swinging. Shadows everywhere. Finally, a room that suits a detective."
+      ],
+      "phrase": "A bare bulb on a wire, swinging. Shadows everywhere. Finally, a room that suits a detective.",
+      "voice": {
+        "key": "player_a_bare_bulb_on_a_wire_d5470135",
+        "file": "assets/audio/voice/player_a_bare_bulb_on_a_wire_d5470135.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A bare bulb on a wire, swinging. Shadows everywhere. Finally, a room that suits a detective.",
+          "voice": {
+            "key": "player_a_bare_bulb_on_a_wire_d5470135",
+            "file": "assets/audio/voice/player_a_bare_bulb_on_a_wire_d5470135.mp3"
+          }
+        },
+        {
+          "text": "A naked bulb swinging on a wire. Shadows everywhere. Very noir. I approve.",
+          "voice": null
+        },
+        {
+          "text": "Swinging bulb on a cord. Makes the room look like a detective film. Finally.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1555,
+      "effective": 0.1555,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "basement:hs_equipment",
+      "scene": "basement",
+      "hotspot": "hs_equipment",
+      "name": "Equipment Rack",
+      "bounds": {
+        "x": 75.6,
+        "y": 24.5,
+        "w": 8.4,
+        "h": 51
+      },
+      "hotspotBounds": {
+        "x": 75.6,
+        "y": 24.5,
+        "w": 8.4,
+        "h": 51
+      },
+      "look": [
+        "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell."
+      ],
+      "phrase": "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell.",
+      "voice": {
+        "key": "player_speakers_an_old_amp_and_a_93119f1d",
+        "file": "assets/audio/voice/player_speakers_an_old_amp_and_a_93119f1d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell.",
+          "voice": {
+            "key": "player_speakers_an_old_amp_and_a_93119f1d",
+            "file": "assets/audio/voice/player_speakers_an_old_amp_and_a_93119f1d.mp3"
+          }
+        },
+        {
+          "text": "Speakers, an old amp and stacked gear. Garage band or servers. Could be both.",
+          "voice": null
+        },
+        {
+          "text": "Stacked boxes of audio gear and blinking hardware. Adrian's rock-star phase, or his server phase.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3715,
+      "effective": 0.2229,
+      "similar": [
+        "basement:hs_stone_walls"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "basement:hs_armchair",
+      "scene": "basement",
+      "hotspot": "hs_armchair",
+      "name": "Old Armchair",
+      "bounds": {
+        "x": 39.61,
+        "y": 48.6,
+        "w": 3.88,
+        "h": 19
+      },
+      "hotspotBounds": {
+        "x": 39.7,
+        "y": 48.6,
+        "w": 3.7,
+        "h": 19
+      },
+      "look": [
+        "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably."
+      ],
+      "phrase": "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably.",
+      "voice": {
+        "key": "player_a_worn_leather_armchair_it_has_e4a6b40e",
+        "file": "assets/audio/voice/player_a_worn_leather_armchair_it_has_e4a6b40e.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably.",
+          "voice": {
+            "key": "player_a_worn_leather_armchair_it_has_e4a6b40e",
+            "file": "assets/audio/voice/player_a_worn_leather_armchair_it_has_e4a6b40e.mp3"
+          }
+        },
+        {
+          "text": "Worn leather seat with a dent exactly my shape. I've never sat there. Probably.",
+          "voice": null
+        },
+        {
+          "text": "A tired leather seat in the corner. Somebody spent a lot of hours in it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1505,
+      "effective": 0.1505,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "basement:hs_floor",
+      "scene": "basement",
+      "hotspot": "hs_floor",
+      "name": "Tiled Floor",
+      "bounds": {
+        "x": 69.8,
+        "y": 78.75,
+        "w": 25,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 69.8,
+        "y": 80,
+        "w": 25,
+        "h": 10
+      },
+      "look": [
+        "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once."
+      ],
+      "phrase": "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once.",
+      "voice": {
+        "key": "player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9",
+        "file": "assets/audio/voice/player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once.",
+          "voice": {
+            "key": "player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9",
+            "file": "assets/audio/voice/player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9.mp3"
+          }
+        },
+        {
+          "text": "Checkered squares underfoot, a few cracked. Something heavy fell here more than once.",
+          "voice": null
+        },
+        {
+          "text": "Black and white checks under my feet, cracked in spots. Someone kept dropping things.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2838,
+      "effective": 0.2838,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "basement:hs_wall_notes",
+      "scene": "basement",
+      "hotspot": "hs_wall_notes",
+      "name": "Pinned Notes",
+      "bounds": {
+        "x": 86,
+        "y": 25,
+        "w": 5,
+        "h": 18
+      },
+      "hotspotBounds": {
+        "x": 86,
+        "y": 25,
+        "w": 5,
+        "h": 18
+      },
+      "look": [
+        "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?"
+      ],
+      "phrase": "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?",
+      "voice": {
+        "key": "player_notes_pinned_to_the_wall_diagrams_158d15ba",
+        "file": "assets/audio/voice/player_notes_pinned_to_the_wall_diagrams_158d15ba.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?",
+          "voice": {
+            "key": "player_notes_pinned_to_the_wall_diagrams_158d15ba",
+            "file": "assets/audio/voice/player_notes_pinned_to_the_wall_diagrams_158d15ba.mp3"
+          }
+        },
+        {
+          "text": "Diagrams and arrows stuck to the wall. One says 'TRUST NO ONE' in red marker.",
+          "voice": null
+        },
+        {
+          "text": "Scraps of paper all over the wall, full of arrows. Classic conspiracy decor.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1703,
+      "effective": 0.1703,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "basement:hs_stone_walls",
+      "scene": "basement",
+      "hotspot": "hs_stone_walls",
+      "name": "Stone Walls",
+      "bounds": {
+        "x": 92,
+        "y": 10,
+        "w": 8,
+        "h": 70
+      },
+      "hotspotBounds": {
+        "x": 92,
+        "y": 10,
+        "w": 8,
+        "h": 70
+      },
+      "look": [
+        "Rough stone walls. Old and cold. This basement is older than Adrian's whole company."
+      ],
+      "phrase": "Rough stone walls. Old and cold. This basement is older than Adrian's whole company.",
+      "voice": {
+        "key": "player_rough_stone_walls_old_and_cold_04fa33dc",
+        "file": "assets/audio/voice/player_rough_stone_walls_old_and_cold_04fa33dc.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Rough stone walls. Old and cold. This basement is older than Adrian's whole company.",
+          "voice": {
+            "key": "player_rough_stone_walls_old_and_cold_04fa33dc",
+            "file": "assets/audio/voice/player_rough_stone_walls_old_and_cold_04fa33dc.mp3"
+          }
+        },
+        {
+          "text": "Rough, cold blocks of rock all around. Older than Adrian's entire company.",
+          "voice": null
+        },
+        {
+          "text": "What holds this cellar up: rough rock, old and freezing to the touch.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4248,
+      "effective": 0.2549,
+      "similar": [
+        "basement:hs_equipment"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_exterior:hs_clinic_sign",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_clinic_sign",
+      "name": "Clinic Sign",
+      "bounds": {
+        "x": 41.9,
+        "y": 22.25,
+        "w": 15.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 41.9,
+        "y": 22.5,
+        "w": 15.9,
+        "h": 12
+      },
+      "look": [
+        "\"PATIENT ZERO REHABILITATION CLINIC\"",
+        "\"Treating On-Chain Addiction Since Block 0\"",
+        "Below, in smaller print: 'Accepting patients 24/7. No appointment needed. Your wallet is your referral.'"
+      ],
+      "phrase": "\"Treating On-Chain Addiction Since Block 0\"",
+      "voice": {
+        "key": "player_treating_onchain_addiction_since_block_93f805b6",
+        "file": "assets/audio/voice/player_treating_onchain_addiction_since_block_93f805b6.mp3"
+      },
+      "phrases": [
+        {
+          "text": "\"Treating On-Chain Addiction Since Block 0\"",
+          "voice": {
+            "key": "player_treating_onchain_addiction_since_block_93f805b6",
+            "file": "assets/audio/voice/player_treating_onchain_addiction_since_block_93f805b6.mp3"
+          }
+        },
+        {
+          "text": "Below, in smaller print: 'Accepting patients 24/7. No appointment needed. Your wallet is your referral.'",
+          "voice": {
+            "key": "player_below_in_smaller_print_accepting_134cc6a7",
+            "file": "assets/audio/voice/player_below_in_smaller_print_accepting_134cc6a7.mp3"
+          }
+        },
+        {
+          "text": "Big letters out front: 'PATIENT ZERO REHABILITATION'. Open since Block 0, apparently.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.248,
+      "effective": 0.1488,
+      "similar": [
+        "clinic_exterior:hs_main_entrance",
+        "clinic_exterior:hs_building",
+        "clinic_exterior:hs_pathway"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_exterior:hs_main_entrance",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_main_entrance",
+      "name": "Clinic Entrance & Intercom",
+      "bounds": {
+        "x": 44.8,
+        "y": 43.9,
+        "w": 9.4,
+        "h": 37.4
+      },
+      "hotspotBounds": {
+        "x": 44.8,
+        "y": 43.9,
+        "w": 9.4,
+        "h": 37.4
+      },
+      "look": [
+        "Heavy reinforced doors, an intercom and a small sign: 'PATIENTS ONLY. NO EXCEPTIONS. NO REFUNDS.'"
+      ],
+      "phrase": "Heavy reinforced doors, an intercom and a small sign: 'PATIENTS ONLY. NO EXCEPTIONS. NO REFUNDS.'",
+      "voice": {
+        "key": "player_heavy_reinforced_doors_an_intercom_and_022f6566",
+        "file": "assets/audio/voice/player_heavy_reinforced_doors_an_intercom_and_022f6566.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Heavy reinforced doors, an intercom and a small sign: 'PATIENTS ONLY. NO EXCEPTIONS. NO REFUNDS.'",
+          "voice": {
+            "key": "player_heavy_reinforced_doors_an_intercom_and_022f6566",
+            "file": "assets/audio/voice/player_heavy_reinforced_doors_an_intercom_and_022f6566.mp3"
+          }
+        },
+        {
+          "text": "Heavy reinforced doors with a buzzer beside them. 'PATIENTS ONLY. NO REFUNDS.' Charming.",
+          "voice": null
+        },
+        {
+          "text": "The way in, if you're a patient. There's a buzzer and a very strict notice.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3366,
+      "effective": 0.2019,
+      "similar": [
+        "clinic_exterior:hs_clinic_sign",
+        "clinic_exterior:hs_building",
+        "clinic_exterior:hs_pathway"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_exterior:hs_visitor_box",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_visitor_box",
+      "name": "Visitor Drop Box",
+      "bounds": {
+        "x": 71.8,
+        "y": 69.6,
+        "w": 5.2,
+        "h": 15
+      },
+      "hotspotBounds": {
+        "x": 71.8,
+        "y": 69.6,
+        "w": 5.2,
+        "h": 15
+      },
+      "look": [
+        "A weathered drop box labeled 'VISITOR SIGN-IN'. A newer slot underneath: 'PROOF OF SYMPTOMS. SCANNED AND RETURNED.'",
+        "There's a clipboard inside."
+      ],
+      "phrase": "There's a clipboard inside.",
+      "voice": {
+        "key": "player_theres_a_clipboard_inside_84ef65b6",
+        "file": "assets/audio/voice/player_theres_a_clipboard_inside_84ef65b6.mp3"
+      },
+      "phrases": [
+        {
+          "text": "There's a clipboard inside.",
+          "voice": {
+            "key": "player_theres_a_clipboard_inside_84ef65b6",
+            "file": "assets/audio/voice/player_theres_a_clipboard_inside_84ef65b6.mp3"
+          }
+        },
+        {
+          "text": "A slot labelled 'PROOF OF SYMPTOMS. SCANNED AND RETURNED.' Paperwork, the mountain way.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1585,
+      "effective": 0.1585,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_exterior:hs_security_camera",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_security_camera",
+      "name": "Security Camera",
+      "bounds": {
+        "x": 65.1,
+        "y": 13.35,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 65.1,
+        "y": 15.6,
+        "w": 5,
+        "h": 8
+      },
+      "look": [
+        "A camera tracks my movement. Red LED blinks steadily. Someone is watching.",
+        "Or something. Nobody blinks that steadily. Except cameras. And Penny."
+      ],
+      "phrase": "A camera tracks my movement. Red LED blinks steadily. Someone is watching.",
+      "voice": {
+        "key": "player_a_camera_tracks_my_movement_8ccf5e7c",
+        "file": "assets/audio/voice/player_a_camera_tracks_my_movement_8ccf5e7c.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A camera tracks my movement. Red LED blinks steadily. Someone is watching.",
+          "voice": {
+            "key": "player_a_camera_tracks_my_movement_8ccf5e7c",
+            "file": "assets/audio/voice/player_a_camera_tracks_my_movement_8ccf5e7c.mp3"
+          }
+        },
+        {
+          "text": "Something on the wall follows me around with a steady red blink. Rude.",
+          "voice": null
+        },
+        {
+          "text": "A lens with a red LED, tracking my every step. Nobody blinks that steadily. Except Penny.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1135,
+      "effective": 0.1135,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_exterior:hs_bench",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_bench",
+      "name": "Waiting Bench",
+      "bounds": {
+        "x": 59.7,
+        "y": 74.65,
+        "w": 10,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 59.7,
+        "y": 75.9,
+        "w": 10,
+        "h": 10
+      },
+      "look": [
+        "A bench for visitors. Carved into the armrest: 'WAGMI' crossed out, replaced with 'NGMI', crossed out, replaced with '???'."
+      ],
+      "phrase": "A bench for visitors. Carved into the armrest: 'WAGMI' crossed out, replaced with 'NGMI', crossed out, replaced with '???'.",
+      "voice": {
+        "key": "player_a_bench_for_visitors_carved_f8afbcc0",
+        "file": "assets/audio/voice/player_a_bench_for_visitors_carved_f8afbcc0.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A bench for visitors. Carved into the armrest: 'WAGMI' crossed out, replaced with 'NGMI', crossed out, replaced with '???'.",
+          "voice": {
+            "key": "player_a_bench_for_visitors_carved_f8afbcc0",
+            "file": "assets/audio/voice/player_a_bench_for_visitors_carved_f8afbcc0.mp3"
+          }
+        },
+        {
+          "text": "A seat for visitors. Carved in the armrest: WAGMI, then NGMI, then just question marks.",
+          "voice": null
+        },
+        {
+          "text": "Somewhere to sit outside. The armrest graffiti tells a whole market cycle.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1795,
+      "effective": 0.1795,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_exterior:hs_posters",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_posters",
+      "name": "Rehabilitation Posters",
+      "bounds": {
+        "x": 63.2,
+        "y": 45.4,
+        "w": 10,
+        "h": 20
+      },
+      "hotspotBounds": {
+        "x": 63.2,
+        "y": 45.4,
+        "w": 10,
+        "h": 20
+      },
+      "look": [
+        "Posters on the clinic wall:",
+        "\"ONE DAY AT A BLOCK\"",
+        "\"SERENITY PRAYER: Grant me serenity to accept trades I cannot reverse, courage to HODL the ones I can, and wisdom to know the difference.\"",
+        "\"12 STEPS TO RECOVERY: Step 1 — Disconnect your wallet. Steps 2-12 — See Step 1.\""
+      ],
+      "phrase": "\"ONE DAY AT A BLOCK\"",
+      "voice": {
+        "key": "player_one_day_at_a_block_9e5f4a56",
+        "file": "assets/audio/voice/player_one_day_at_a_block_9e5f4a56.mp3"
+      },
+      "phrases": [
+        {
+          "text": "\"ONE DAY AT A BLOCK\"",
+          "voice": {
+            "key": "player_one_day_at_a_block_9e5f4a56",
+            "file": "assets/audio/voice/player_one_day_at_a_block_9e5f4a56.mp3"
+          }
+        },
+        {
+          "text": "\"SERENITY PRAYER: Grant me serenity to accept trades I cannot reverse, courage to HODL the ones I can, and wisdom to know the difference.\"",
+          "voice": {
+            "key": "player_serenity_prayer_grant_me_serenity_0db62c05",
+            "file": "assets/audio/voice/player_serenity_prayer_grant_me_serenity_0db62c05.mp3"
+          }
+        },
+        {
+          "text": "\"12 STEPS TO RECOVERY: Step 1 — Disconnect your wallet. Steps 2-12 — See Step 1.\"",
+          "voice": {
+            "key": "player_12_steps_to_recovery_step_8cb31971",
+            "file": "assets/audio/voice/player_12_steps_to_recovery_step_8cb31971.mp3"
+          }
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2539,
+      "effective": 0.2539,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_exterior:hs_trash_can",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_trash_can",
+      "name": "Trash Can",
+      "bounds": {
+        "x": 29.51,
+        "y": 67,
+        "w": 3.88,
+        "h": 14
+      },
+      "hotspotBounds": {
+        "x": 29.7,
+        "y": 67,
+        "w": 3.5,
+        "h": 14
+      },
+      "look": [
+        "A metal trash can. Overflowing with crumpled papers, empty energy drink cans, and what appears to be a torn-up whitepaper titled 'SafeMoon v3.'"
+      ],
+      "phrase": "A metal trash can. Overflowing with crumpled papers, empty energy drink cans, and what appears to be a torn-up whitepaper titled 'SafeMoon v3.'",
+      "voice": {
+        "key": "player_a_metal_trash_can_overflowing_77cc8f72",
+        "file": "assets/audio/voice/player_a_metal_trash_can_overflowing_77cc8f72.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A metal trash can. Overflowing with crumpled papers, empty energy drink cans, and what appears to be a torn-up whitepaper titled 'SafeMoon v3.'",
+          "voice": {
+            "key": "player_a_metal_trash_can_overflowing_77cc8f72",
+            "file": "assets/audio/voice/player_a_metal_trash_can_overflowing_77cc8f72.mp3"
+          }
+        },
+        {
+          "text": "Metal bin, overflowing: crumpled papers, empty tins and a shredded whitepaper.",
+          "voice": null
+        },
+        {
+          "text": "Where the empty tins and failed whitepapers end up. It's overflowing. Fitting.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1257,
+      "effective": 0.1257,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_exterior:hs_graffiti_gwei",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_graffiti_gwei",
+      "name": "Wall Graffiti",
+      "bounds": {
+        "x": 39.4,
+        "y": 65.25,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 39.4,
+        "y": 68.5,
+        "w": 5,
+        "h": 6
+      },
+      "look": [
+        "'Gwei' and 'Degen', spray-painted. Nurse Gwei must love that."
+      ],
+      "phrase": "'Gwei' and 'Degen', spray-painted. Nurse Gwei must love that.",
+      "voice": {
+        "key": "player_gwei_and_degen_spraypainted_nurse_gwei_c39c488c",
+        "file": "assets/audio/voice/player_gwei_and_degen_spraypainted_nurse_gwei_c39c488c.mp3"
+      },
+      "phrases": [
+        {
+          "text": "'Gwei' and 'Degen', spray-painted. Nurse Gwei must love that.",
+          "voice": {
+            "key": "player_gwei_and_degen_spraypainted_nurse_gwei_c39c488c",
+            "file": "assets/audio/voice/player_gwei_and_degen_spraypainted_nurse_gwei_c39c488c.mp3"
+          }
+        },
+        {
+          "text": "Spray paint on the bricks: 'Gwei' and 'Degen'. Nurse Gwei must be thrilled.",
+          "voice": null
+        },
+        {
+          "text": "Two words sprayed on the outside, one of them a nurse's name. Somebody's a fan.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.0983,
+      "effective": 0.0983,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_exterior:hs_pathway",
+      "scene": "clinic_exterior",
+      "hotspot": "hs_pathway",
+      "name": "Clinic Pathway",
+      "bounds": {
+        "x": 10.6,
+        "y": 65.7,
+        "w": 7.1,
+        "h": 13.8
+      },
+      "hotspotBounds": {
+        "x": 10.6,
+        "y": 65.7,
+        "w": 7.1,
+        "h": 13.8
+      },
+      "look": [
+        "A cracked walkway to the entrance. Weeds push through. Even the weeds want in."
+      ],
+      "phrase": "A cracked walkway to the entrance. Weeds push through. Even the weeds want in.",
+      "voice": {
+        "key": "player_a_cracked_walkway_to_the_entrance_aa21c0c6",
+        "file": "assets/audio/voice/player_a_cracked_walkway_to_the_entrance_aa21c0c6.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A cracked walkway to the entrance. Weeds push through. Even the weeds want in.",
+          "voice": {
+            "key": "player_a_cracked_walkway_to_the_entrance_aa21c0c6",
+            "file": "assets/audio/voice/player_a_cracked_walkway_to_the_entrance_aa21c0c6.mp3"
+          }
+        },
+        {
+          "text": "Cracked concrete leading to the entrance, weeds pushing through. Even the weeds want in.",
+          "voice": null
+        },
+        {
+          "text": "The broken walk up to the entrance. Weeds through every crack.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1777,
+      "effective": 0.1066,
+      "similar": [
+        "clinic_exterior:hs_clinic_sign",
+        "clinic_exterior:hs_main_entrance",
+        "clinic_exterior:hs_building"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_interior:hs_reception_desk",
+      "scene": "clinic_interior",
+      "hotspot": "hs_reception_desk",
+      "name": "Reception Desk",
+      "bounds": {
+        "x": 72.4,
+        "y": 75,
+        "w": 18.1,
+        "h": 13.5
+      },
+      "hotspotBounds": {
+        "x": 72.4,
+        "y": 75,
+        "w": 18.1,
+        "h": 13.5
+      },
+      "look": [
+        "A sterile white reception desk. A sign-in sheet sits on the counter. The names... 'Ser Rug M.', 'HODLer Anonymous', 'Diamond H.', 'Ser Liquidated III'. These people need help."
+      ],
+      "phrase": "A sterile white reception desk. A sign-in sheet sits on the counter. The names... 'Ser Rug M.', 'HODLer Anonymous', 'Diamond H.', 'Ser Liquidated III'. These people need help.",
+      "voice": {
+        "key": "player_a_sterile_white_reception_desk_a644650d",
+        "file": "assets/audio/voice/player_a_sterile_white_reception_desk_a644650d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A sterile white reception desk. A sign-in sheet sits on the counter. The names... 'Ser Rug M.', 'HODLer Anonymous', 'Diamond H.', 'Ser Liquidated III'. These people need help.",
+          "voice": {
+            "key": "player_a_sterile_white_reception_desk_a644650d",
+            "file": "assets/audio/voice/player_a_sterile_white_reception_desk_a644650d.mp3"
+          }
+        },
+        {
+          "text": "White counter with a sign-in sheet. 'Ser Rug M.', 'Diamond H.'... these people need help.",
+          "voice": null
+        },
+        {
+          "text": "The sterile white counter where patients sign in. The names on that sheet are a cry for help.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2806,
+      "effective": 0.1684,
+      "similar": [
+        "clinic_interior:hs_posters",
+        "clinic_interior:hs_reception_computer"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_interior:hs_posters",
+      "scene": "clinic_interior",
+      "hotspot": "hs_posters",
+      "name": "Motivational Posters",
+      "bounds": {
+        "x": 45.4,
+        "y": 36.7,
+        "w": 20,
+        "h": 15
+      },
+      "hotspotBounds": {
+        "x": 45.4,
+        "y": 36.7,
+        "w": 20,
+        "h": 15
+      },
+      "look": [
+        "Motivational posters. 'ONE DAY AT A BLOCK.' And the serenity prayer, edited for traders. Powerful stuff."
+      ],
+      "phrase": "Motivational posters. 'ONE DAY AT A BLOCK.' And the serenity prayer, edited for traders. Powerful stuff.",
+      "voice": {
+        "key": "player_motivational_posters_one_day_at_a_73a7f228",
+        "file": "assets/audio/voice/player_motivational_posters_one_day_at_a_73a7f228.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Motivational posters. 'ONE DAY AT A BLOCK.' And the serenity prayer, edited for traders. Powerful stuff.",
+          "voice": {
+            "key": "player_motivational_posters_one_day_at_a_73a7f228",
+            "file": "assets/audio/voice/player_motivational_posters_one_day_at_a_73a7f228.mp3"
+          }
+        },
+        {
+          "text": "Framed slogans: 'ONE DAY AT A BLOCK', plus a serenity prayer rewritten for traders.",
+          "voice": null
+        },
+        {
+          "text": "Uplifting prints on the wall for people who sold the bottom. Powerful stuff.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3109,
+      "effective": 0.1865,
+      "similar": [
+        "clinic_interior:hs_reception_desk",
+        "clinic_interior:hs_lightbulb_poster"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_interior:hs_waiting_chairs",
+      "scene": "clinic_interior",
+      "hotspot": "hs_waiting_chairs",
+      "name": "Waiting Chairs",
+      "bounds": {
+        "x": 50.2,
+        "y": 65.1,
+        "w": 12.3,
+        "h": 20
+      },
+      "hotspotBounds": {
+        "x": 50.2,
+        "y": 65.1,
+        "w": 12.3,
+        "h": 20
+      },
+      "look": [
+        "Plastic chairs, built to discourage hope. Magazines: 'CoinDesk, March 2022: Everything is Fine.' It was not fine."
+      ],
+      "phrase": "Plastic chairs, built to discourage hope. Magazines: 'CoinDesk, March 2022: Everything is Fine.' It was not fine.",
+      "voice": {
+        "key": "player_plastic_chairs_built_to_discourage_hope_f08c059e",
+        "file": "assets/audio/voice/player_plastic_chairs_built_to_discourage_hope_f08c059e.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Plastic chairs, built to discourage hope. Magazines: 'CoinDesk, March 2022: Everything is Fine.' It was not fine.",
+          "voice": {
+            "key": "player_plastic_chairs_built_to_discourage_hope_f08c059e",
+            "file": "assets/audio/voice/player_plastic_chairs_built_to_discourage_hope_f08c059e.mp3"
+          }
+        },
+        {
+          "text": "Plastic seats built to discourage hope, plus a 2022 magazine saying everything is fine.",
+          "voice": null
+        },
+        {
+          "text": "A row of hard plastic seats with old magazines. Uncomfortable by design.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2815,
+      "effective": 0.2815,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_interior:hs_filing_cabinet",
+      "scene": "clinic_interior",
+      "hotspot": "hs_filing_cabinet",
+      "name": "Filing Cabinet",
+      "bounds": {
+        "x": 68.4,
+        "y": 38.3,
+        "w": 8,
+        "h": 30
+      },
+      "hotspotBounds": {
+        "x": 68.4,
+        "y": 38.3,
+        "w": 8,
+        "h": 30
+      },
+      "look": [
+        "A tall metal filing cabinet. A lock keeps it sealed. The label reads 'PATIENT RECORDS - CONFIDENTIAL'. The files inside could explain everything about Patient Zero."
+      ],
+      "phrase": "A tall metal filing cabinet. A lock keeps it sealed. The label reads 'PATIENT RECORDS - CONFIDENTIAL'. The files inside could explain everything about Patient Zero.",
+      "voice": {
+        "key": "player_a_tall_metal_filing_cabinet_68caebd7",
+        "file": "assets/audio/voice/player_a_tall_metal_filing_cabinet_68caebd7.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A tall metal filing cabinet. A lock keeps it sealed. The label reads 'PATIENT RECORDS - CONFIDENTIAL'. The files inside could explain everything about Patient Zero.",
+          "voice": {
+            "key": "player_a_tall_metal_filing_cabinet_68caebd7",
+            "file": "assets/audio/voice/player_a_tall_metal_filing_cabinet_68caebd7.mp3"
+          }
+        },
+        {
+          "text": "Tall, metal, locked, and marked 'PATIENT RECORDS - CONFIDENTIAL'. Everything I want is in there.",
+          "voice": null
+        },
+        {
+          "text": "Locked metal drawers full of confidential records. Patient Zero's story is in there somewhere.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2781,
+      "effective": 0.2781,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_interior:hs_treatment_door",
+      "scene": "clinic_interior",
+      "hotspot": "hs_treatment_door",
+      "name": "Treatment Room Door",
+      "bounds": {
+        "x": 25.4,
+        "y": 37.2,
+        "w": 8.2,
+        "h": 48.5
+      },
+      "hotspotBounds": {
+        "x": 25.4,
+        "y": 37.2,
+        "w": 8.2,
+        "h": 48.5
+      },
+      "look": [
+        "A heavy door labeled 'TREATMENT ROOM - AUTHORIZED PERSONNEL ONLY'. A card reader blinks red beside it. Whatever's inside, they don't want visitors."
+      ],
+      "phrase": "A heavy door labeled 'TREATMENT ROOM - AUTHORIZED PERSONNEL ONLY'. A card reader blinks red beside it. Whatever's inside, they don't want visitors.",
+      "voice": {
+        "key": "player_a_heavy_door_labeled_treatment_1def5b24",
+        "file": "assets/audio/voice/player_a_heavy_door_labeled_treatment_1def5b24.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A heavy door labeled 'TREATMENT ROOM - AUTHORIZED PERSONNEL ONLY'. A card reader blinks red beside it. Whatever's inside, they don't want visitors.",
+          "voice": {
+            "key": "player_a_heavy_door_labeled_treatment_1def5b24",
+            "file": "assets/audio/voice/player_a_heavy_door_labeled_treatment_1def5b24.mp3"
+          }
+        },
+        {
+          "text": "'AUTHORIZED PERSONNEL ONLY', with a card reader blinking red beside it. Visitors not wanted.",
+          "voice": null
+        },
+        {
+          "text": "The heavy way through to where they do the curing. A red card reader says not yet.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.358,
+      "effective": 0.358,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "clinic_interior:hs_water_dispenser",
+      "scene": "clinic_interior",
+      "hotspot": "hs_water_dispenser",
+      "name": "Water Dispenser",
+      "bounds": {
+        "x": 13.3,
+        "y": 40.6,
+        "w": 6,
+        "h": 43.2
+      },
+      "hotspotBounds": {
+        "x": 13.3,
+        "y": 40.6,
+        "w": 6,
+        "h": 43.2
+      },
+      "look": [
+        "The water cooler bubbles. A taped sign: 'One cup per patient. We are counting. — Management.'"
+      ],
+      "phrase": "The water cooler bubbles. A taped sign: 'One cup per patient. We are counting. — Management.'",
+      "voice": {
+        "key": "player_the_water_cooler_bubbles_a_taped_1d342c2a",
+        "file": "assets/audio/voice/player_the_water_cooler_bubbles_a_taped_1d342c2a.mp3"
+      },
+      "phrases": [
+        {
+          "text": "The water cooler bubbles. A taped sign: 'One cup per patient. We are counting. — Management.'",
+          "voice": {
+            "key": "player_the_water_cooler_bubbles_a_taped_1d342c2a",
+            "file": "assets/audio/voice/player_the_water_cooler_bubbles_a_taped_1d342c2a.mp3"
+          }
+        },
+        {
+          "text": "A bubbling cooler with a taped note: one cup per patient, and they're counting.",
+          "voice": null
+        },
+        {
+          "text": "Bubbling jug on a stand. Management is counting the cups. Of course they are.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.289,
+      "effective": 0.289,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_interior:hs_clinic_photo",
+      "scene": "clinic_interior",
+      "hotspot": "hs_clinic_photo",
+      "name": "Old Photograph",
+      "bounds": {
+        "x": 45.96,
+        "y": 72.3,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 46.5,
+        "y": 73.6,
+        "w": 2.8,
+        "h": 9.9
+      },
+      "look": [
+        "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out."
+      ],
+      "phrase": "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out.",
+      "voice": {
+        "key": "player_a_faded_photograph_a_group_91b78ec8",
+        "file": "assets/audio/voice/player_a_faded_photograph_a_group_91b78ec8.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out.",
+          "voice": {
+            "key": "player_a_faded_photograph_a_group_91b78ec8",
+            "file": "assets/audio/voice/player_a_faded_photograph_a_group_91b78ec8.mp3"
+          }
+        },
+        {
+          "text": "A faded ribbon-cutting picture from opening day. One face has been scratched out.",
+          "voice": null
+        },
+        {
+          "text": "A group shot from Block Genesis, faded. Someone took a key to one of the faces.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.0945,
+      "effective": 0.0945,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_interior:hs_dr_coat",
+      "scene": "clinic_interior",
+      "hotspot": "hs_dr_coat",
+      "name": "Dr. Satoshi's Coat",
+      "bounds": {
+        "x": 77.3,
+        "y": 58.5,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 77.3,
+        "y": 61.3,
+        "w": 5,
+        "h": 6.9
+      },
+      "look": [
+        "A pristine white coat. Dr. Satoshi takes his role seriously."
+      ],
+      "phrase": "A pristine white coat. Dr. Satoshi takes his role seriously.",
+      "voice": {
+        "key": "player_a_pristine_white_coat_dr_186876d6",
+        "file": "assets/audio/voice/player_a_pristine_white_coat_dr_186876d6.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A pristine white coat. Dr. Satoshi takes his role seriously.",
+          "voice": {
+            "key": "player_a_pristine_white_coat_dr_186876d6",
+            "file": "assets/audio/voice/player_a_pristine_white_coat_dr_186876d6.mp3"
+          }
+        },
+        {
+          "text": "Spotless white and neatly hung. The doctor takes the role very seriously.",
+          "voice": null
+        },
+        {
+          "text": "The pristine white garment of the man in charge. Not a single stain. Suspicious.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1054,
+      "effective": 0.1054,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_interior:hs_fluorescent_lights",
+      "scene": "clinic_interior",
+      "hotspot": "hs_fluorescent_lights",
+      "name": "Fluorescent Lights",
+      "bounds": {
+        "x": 30,
+        "y": 22.25,
+        "w": 35,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 30,
+        "y": 25,
+        "w": 35,
+        "h": 7
+      },
+      "look": [
+        "Flickering fluorescent tubes. One buzzes. The light makes everyone look ill. On-brand for a clinic."
+      ],
+      "phrase": "Flickering fluorescent tubes. One buzzes. The light makes everyone look ill. On-brand for a clinic.",
+      "voice": {
+        "key": "player_flickering_fluorescent_tubes_one_buzzes_the_be4484fd",
+        "file": "assets/audio/voice/player_flickering_fluorescent_tubes_one_buzzes_the_be4484fd.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Flickering fluorescent tubes. One buzzes. The light makes everyone look ill. On-brand for a clinic.",
+          "voice": {
+            "key": "player_flickering_fluorescent_tubes_one_buzzes_the_be4484fd",
+            "file": "assets/audio/voice/player_flickering_fluorescent_tubes_one_buzzes_the_be4484fd.mp3"
+          }
+        },
+        {
+          "text": "Buzzing tubes overhead that make everyone look ill. Very on-brand for this place.",
+          "voice": null
+        },
+        {
+          "text": "Flickering strips on the ceiling. One hums. The glow is pure hospital.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.281,
+      "effective": 0.281,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "clinic_interior:hs_lightbulb_poster",
+      "scene": "clinic_interior",
+      "hotspot": "hs_lightbulb_poster",
+      "name": "Red Glowing Poster",
+      "bounds": {
+        "x": 33.5,
+        "y": 43,
+        "w": 5.5,
+        "h": 14
+      },
+      "hotspotBounds": {
+        "x": 33.5,
+        "y": 43,
+        "w": 5.5,
+        "h": 14
+      },
+      "look": [
+        "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in."
+      ],
+      "phrase": "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in.",
+      "voice": {
+        "key": "player_a_red_glowing_lightbulb_poster_bright_f22e965a",
+        "file": "assets/audio/voice/player_a_red_glowing_lightbulb_poster_bright_f22e965a.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in.",
+          "voice": {
+            "key": "player_a_red_glowing_lightbulb_poster_bright_f22e965a",
+            "file": "assets/audio/voice/player_a_red_glowing_lightbulb_poster_bright_f22e965a.mp3"
+          }
+        },
+        {
+          "text": "'BRIGHT IDEAS START WITH UNPLUGGING', next to a bulb that is very much plugged in.",
+          "voice": null
+        },
+        {
+          "text": "The lit-up bulb picture preaching disconnection. Plugged in, of course.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1575,
+      "effective": 0.0945,
+      "similar": [
+        "clinic_interior:hs_posters"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "clinic_interior:hs_reception_computer",
+      "scene": "clinic_interior",
+      "hotspot": "hs_reception_computer",
+      "name": "Reception Computer",
+      "bounds": {
+        "x": 82,
+        "y": 53,
+        "w": 8,
+        "h": 15
+      },
+      "hotspotBounds": {
+        "x": 82,
+        "y": 53,
+        "w": 8,
+        "h": 15
+      },
+      "look": [
+        "An old CRT monitor showing a green line chart trending upward. The eternal hopium machine. Even the clinic's screensaver is bullish."
+      ],
+      "phrase": "An old CRT monitor showing a green line chart trending upward. The eternal hopium machine. Even the clinic's screensaver is bullish.",
+      "voice": {
+        "key": "player_an_old_crt_monitor_showing_65f5d814",
+        "file": "assets/audio/voice/player_an_old_crt_monitor_showing_65f5d814.mp3"
+      },
+      "phrases": [
+        {
+          "text": "An old CRT monitor showing a green line chart trending upward. The eternal hopium machine. Even the clinic's screensaver is bullish.",
+          "voice": {
+            "key": "player_an_old_crt_monitor_showing_65f5d814",
+            "file": "assets/audio/voice/player_an_old_crt_monitor_showing_65f5d814.mp3"
+          }
+        },
+        {
+          "text": "An old tube screen at the counter showing a green line going up. Even the screensaver is bullish.",
+          "voice": null
+        },
+        {
+          "text": "The eternal hopium machine behind the counter. Green line, always up.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1966,
+      "effective": 0.118,
+      "similar": [
+        "clinic_interior:hs_reception_desk"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "memelab:hs_meme_virus_screen",
+      "scene": "memelab",
+      "hotspot": "hs_meme_virus_screen",
+      "name": "Meme Virus Monitor",
+      "bounds": {
+        "x": 21.4,
+        "y": 43.8,
+        "w": 8.1,
+        "h": 20.1
+      },
+      "hotspotBounds": {
+        "x": 21.4,
+        "y": 43.8,
+        "w": 8.1,
+        "h": 20.1
+      },
+      "look": [
+        "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest."
+      ],
+      "phrase": "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest.",
+      "voice": {
+        "key": "player_i_squint_through_the_redblue_haze_3a3fcdc4",
+        "file": "assets/audio/voice/player_i_squint_through_the_redblue_haze_3a3fcdc4.mp3"
+      },
+      "phrases": [
+        {
+          "text": "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest.",
+          "voice": {
+            "key": "player_i_squint_through_the_redblue_haze_3a3fcdc4",
+            "file": "assets/audio/voice/player_i_squint_through_the_redblue_haze_3a3fcdc4.mp3"
+          }
+        },
+        {
+          "text": "A glowing display flickering numbers. 99-something percent. The red-blue haze eats the rest.",
+          "voice": null
+        },
+        {
+          "text": "Numbers flicker on a display: 99 percent of something. I can't read past the blur.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.229,
+      "effective": 0.229,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "memelab:hs_rarity_index",
+      "scene": "memelab",
+      "hotspot": "hs_rarity_index",
+      "name": "Rarity Index Board",
+      "bounds": {
+        "x": 63.1,
+        "y": 26.3,
+        "w": 16.9,
+        "h": 31.7
+      },
+      "hotspotBounds": {
+        "x": 63.1,
+        "y": 26.3,
+        "w": 16.9,
+        "h": 31.7
+      },
+      "look": [
+        "A board with... charts? Faces? Everything is doubled and shifted. The anaglyph makes it impossible to read."
+      ],
+      "phrase": "A board with... charts? Faces? Everything is doubled and shifted. The anaglyph makes it impossible to read.",
+      "voice": {
+        "key": "player_a_board_with_charts_faces_everything_ee27ffb5",
+        "file": "assets/audio/voice/player_a_board_with_charts_faces_everything_ee27ffb5.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A board with... charts? Faces? Everything is doubled and shifted. The anaglyph makes it impossible to read.",
+          "voice": {
+            "key": "player_a_board_with_charts_faces_everything_ee27ffb5",
+            "file": "assets/audio/voice/player_a_board_with_charts_faces_everything_ee27ffb5.mp3"
+          }
+        },
+        {
+          "text": "Charts or faces, doubled and shifted. The 3D blur makes it unreadable.",
+          "voice": null
+        },
+        {
+          "text": "A big panel covered in faces and graphs. Red-blue double vision. No idea what it says.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4155,
+      "effective": 0.4155,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "memelab:hs_chemicals",
+      "scene": "memelab",
+      "hotspot": "hs_chemicals",
+      "name": "Chemical Station",
+      "bounds": {
+        "x": 32.2,
+        "y": 34.4,
+        "w": 8.1,
+        "h": 51.3
+      },
+      "hotspotBounds": {
+        "x": 32.2,
+        "y": 34.4,
+        "w": 8.1,
+        "h": 51.3
+      },
+      "look": [
+        "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph."
+      ],
+      "phrase": "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph.",
+      "voice": {
+        "key": "player_blurry_glass_shapes_something_green_could_68e5f55d",
+        "file": "assets/audio/voice/player_blurry_glass_shapes_something_green_could_68e5f55d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph.",
+          "voice": {
+            "key": "player_blurry_glass_shapes_something_green_could_68e5f55d",
+            "file": "assets/audio/voice/player_blurry_glass_shapes_something_green_could_68e5f55d.mp3"
+          }
+        },
+        {
+          "text": "Blurry glass shapes with something green inside. Lab gear or modern art.",
+          "voice": null
+        },
+        {
+          "text": "Flasks, I think, full of green stuff. Through these glasses it could be a sculpture.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3659,
+      "effective": 0.3659,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "memelab:hs_do_not_push",
+      "scene": "memelab",
+      "hotspot": "hs_do_not_push",
+      "name": "DO NOT PUSH Button",
+      "bounds": {
+        "x": 89.3,
+        "y": 34.3,
+        "w": 8,
+        "h": 43.6
+      },
+      "hotspotBounds": {
+        "x": 89.3,
+        "y": 34.3,
+        "w": 8,
+        "h": 43.6
+      },
+      "look": [
+        "Something red. A button? The label is unreadable through the distortion but I can feel it daring me."
+      ],
+      "phrase": "Something red. A button? The label is unreadable through the distortion but I can feel it daring me.",
+      "voice": {
+        "key": "player_something_red_a_button_the_label_e407ed8d",
+        "file": "assets/audio/voice/player_something_red_a_button_the_label_e407ed8d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Something red. A button? The label is unreadable through the distortion but I can feel it daring me.",
+          "voice": {
+            "key": "player_something_red_a_button_the_label_e407ed8d",
+            "file": "assets/audio/voice/player_something_red_a_button_the_label_e407ed8d.mp3"
+          }
+        },
+        {
+          "text": "Something red and round that I can feel daring me. The label's unreadable.",
+          "voice": null
+        },
+        {
+          "text": "A red thing with a warning I can't read. Every instinct says press it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3352,
+      "effective": 0.3352,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "memelab:hs_slime",
+      "scene": "memelab",
+      "hotspot": "hs_slime",
+      "name": "Green Slime",
+      "bounds": {
+        "x": 12.4,
+        "y": 0,
+        "w": 24.4,
+        "h": 20.7
+      },
+      "hotspotBounds": {
+        "x": 12.4,
+        "y": 0,
+        "w": 24.4,
+        "h": 20.7
+      },
+      "look": [
+        "Something drips from above. Green? Red? Blue? All of the above? This anaglyph is giving me a headache."
+      ],
+      "phrase": "Something drips from above. Green? Red? Blue? All of the above? This anaglyph is giving me a headache.",
+      "voice": {
+        "key": "player_something_drips_from_above_green_red_970d068d",
+        "file": "assets/audio/voice/player_something_drips_from_above_green_red_970d068d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Something drips from above. Green? Red? Blue? All of the above? This anaglyph is giving me a headache.",
+          "voice": {
+            "key": "player_something_drips_from_above_green_red_970d068d",
+            "file": "assets/audio/voice/player_something_drips_from_above_green_red_970d068d.mp3"
+          }
+        },
+        {
+          "text": "Gooey stuff dripping from above. Its colour depends on which eye I close.",
+          "voice": null
+        },
+        {
+          "text": "A sticky drip coming down from the ceiling. Red, blue, something. My head hurts.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4034,
+      "effective": 0.4034,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "memelab:hs_pepememe",
+      "scene": "memelab",
+      "hotspot": "hs_pepememe",
+      "name": "Rare Pepe",
+      "bounds": {
+        "x": 77.1,
+        "y": 55.3,
+        "w": 5.6,
+        "h": 14.1
+      },
+      "hotspotBounds": {
+        "x": 77.1,
+        "y": 55.3,
+        "w": 5.6,
+        "h": 14.1
+      },
+      "look": [
+        "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache."
+      ],
+      "phrase": "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache.",
+      "voice": {
+        "key": "player_a_green_smudge_on_the_desk_b9b77803",
+        "file": "assets/audio/voice/player_a_green_smudge_on_the_desk_b9b77803.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache.",
+          "voice": {
+            "key": "player_a_green_smudge_on_the_desk_b9b77803",
+            "file": "assets/audio/voice/player_a_green_smudge_on_the_desk_b9b77803.mp3"
+          }
+        },
+        {
+          "text": "A smudge on the desk that might be a frog. Doubled in red and blue.",
+          "voice": null
+        },
+        {
+          "text": "A little frog-ish blob on the desk. Collectors would kill for it, if it's real.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1595,
+      "effective": 0.1595,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "memelab:hs_exit_door",
+      "scene": "memelab",
+      "hotspot": "hs_exit_door",
+      "name": "Door to Liquidity Pool",
+      "bounds": {
+        "x": 6,
+        "y": 29,
+        "w": 5.4,
+        "h": 60.6
+      },
+      "hotspotBounds": {
+        "x": 6,
+        "y": 29,
+        "w": 5.4,
+        "h": 60.6
+      },
+      "look": [
+        "The door back to the pool. From this side, the apes look almost relaxing."
+      ],
+      "phrase": "The door back to the pool. From this side, the apes look almost relaxing.",
+      "voice": {
+        "key": "player_the_door_back_to_the_pool_e2b7bf84",
+        "file": "assets/audio/voice/player_the_door_back_to_the_pool_e2b7bf84.mp3"
+      },
+      "phrases": [
+        {
+          "text": "The door back to the pool. From this side, the apes look almost relaxing.",
+          "voice": {
+            "key": "player_the_door_back_to_the_pool_e2b7bf84",
+            "file": "assets/audio/voice/player_the_door_back_to_the_pool_e2b7bf84.mp3"
+          }
+        },
+        {
+          "text": "The way back to the apes. From in here, they look almost relaxing.",
+          "voice": null
+        },
+        {
+          "text": "My way out of this blurry lab, back where the apes are splashing.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3247,
+      "effective": 0.3247,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "memelab:hs_equipment_rack",
+      "scene": "memelab",
+      "hotspot": "hs_equipment_rack",
+      "name": "Analysis Equipment",
+      "bounds": {
+        "x": 85.01,
+        "y": 35.3,
+        "w": 3.88,
+        "h": 35.2
+      },
+      "hotspotBounds": {
+        "x": 85.2,
+        "y": 35.3,
+        "w": 3.5,
+        "h": 35.2
+      },
+      "look": [
+        "Boxy shapes with blinking lights. Equipment of some kind. The anaglyph makes everything look like abstract art."
+      ],
+      "phrase": "Boxy shapes with blinking lights. Equipment of some kind. The anaglyph makes everything look like abstract art.",
+      "voice": {
+        "key": "player_boxy_shapes_with_blinking_lights_equipment_e5578a50",
+        "file": "assets/audio/voice/player_boxy_shapes_with_blinking_lights_equipment_e5578a50.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Boxy shapes with blinking lights. Equipment of some kind. The anaglyph makes everything look like abstract art.",
+          "voice": {
+            "key": "player_boxy_shapes_with_blinking_lights_equipment_e5578a50",
+            "file": "assets/audio/voice/player_boxy_shapes_with_blinking_lights_equipment_e5578a50.mp3"
+          }
+        },
+        {
+          "text": "Boxy machines with blinking lights. Through the red-blue haze, abstract art.",
+          "voice": null
+        },
+        {
+          "text": "Stacked boxes blinking away. Something scientific, probably. I can't focus on it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1992,
+      "effective": 0.1992,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_sign",
+      "scene": "mountain",
+      "hotspot": "hs_sign",
+      "name": "Clinic Sign",
+      "bounds": {
+        "x": 35.7,
+        "y": 49.5,
+        "w": 10.1,
+        "h": 15.1
+      },
+      "hotspotBounds": {
+        "x": 35.7,
+        "y": 49.5,
+        "w": 10.1,
+        "h": 15.1
+      },
+      "look": [
+        "'Patient Zero Rehabilitation Clinic'. Up a mountain. Nobody builds a clinic up a mountain unless they don't want visitors."
+      ],
+      "phrase": "'Patient Zero Rehabilitation Clinic'. Up a mountain. Nobody builds a clinic up a mountain unless they don't want visitors.",
+      "voice": {
+        "key": "player_patient_zero_rehabilitation_clinic_up_a_1cc0bb99",
+        "file": "assets/audio/voice/player_patient_zero_rehabilitation_clinic_up_a_1cc0bb99.mp3"
+      },
+      "phrases": [
+        {
+          "text": "'Patient Zero Rehabilitation Clinic'. Up a mountain. Nobody builds a clinic up a mountain unless they don't want visitors.",
+          "voice": {
+            "key": "player_patient_zero_rehabilitation_clinic_up_a_1cc0bb99",
+            "file": "assets/audio/voice/player_patient_zero_rehabilitation_clinic_up_a_1cc0bb99.mp3"
+          }
+        },
+        {
+          "text": "Painted letters naming the place at the top: 'Patient Zero Rehabilitation'. Remote on purpose.",
+          "voice": null
+        },
+        {
+          "text": "The board pointing up the hill. Nobody builds rehab up here unless they want privacy.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2217,
+      "effective": 0.133,
+      "similar": [
+        "mountain:hs_spring",
+        "mountain:hs_building",
+        "mountain:hs_warning_signs"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "mountain:hs_winding_path",
+      "scene": "mountain",
+      "hotspot": "hs_winding_path",
+      "name": "Winding Path",
+      "bounds": {
+        "x": 64.6,
+        "y": 45.2,
+        "w": 10.1,
+        "h": 37.6
+      },
+      "hotspotBounds": {
+        "x": 64.6,
+        "y": 45.2,
+        "w": 10.1,
+        "h": 37.6
+      },
+      "look": [
+        "A long winding path up to the clinic. My calves have already filed a complaint."
+      ],
+      "phrase": "A long winding path up to the clinic. My calves have already filed a complaint.",
+      "voice": {
+        "key": "player_a_long_winding_path_up_to_0e6c33f4",
+        "file": "assets/audio/voice/player_a_long_winding_path_up_to_0e6c33f4.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A long winding path up to the clinic. My calves have already filed a complaint.",
+          "voice": {
+            "key": "player_a_long_winding_path_up_to_0e6c33f4",
+            "file": "assets/audio/voice/player_a_long_winding_path_up_to_0e6c33f4.mp3"
+          }
+        },
+        {
+          "text": "A long zigzag trail up the hill. My calves have already filed a complaint.",
+          "voice": null
+        },
+        {
+          "text": "The trail snaking up toward the cabin. Every bend adds another blister.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3498,
+      "effective": 0.3498,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "mountain:hs_sky",
+      "scene": "mountain",
+      "hotspot": "hs_sky",
+      "name": "Mountain Sky",
+      "bounds": {
+        "x": 30,
+        "y": 2.4,
+        "w": 44.1,
+        "h": 14.2
+      },
+      "hotspotBounds": {
+        "x": 30,
+        "y": 2.4,
+        "w": 44.1,
+        "h": 14.2
+      },
+      "look": [
+        "Pink clouds drifting over the peaks. Pretty. Suspiciously pretty. Clinic brochures look like this."
+      ],
+      "phrase": "Pink clouds drifting over the peaks. Pretty. Suspiciously pretty. Clinic brochures look like this.",
+      "voice": {
+        "key": "player_pink_clouds_drifting_over_the_peaks_c7f199eb",
+        "file": "assets/audio/voice/player_pink_clouds_drifting_over_the_peaks_c7f199eb.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Pink clouds drifting over the peaks. Pretty. Suspiciously pretty. Clinic brochures look like this.",
+          "voice": {
+            "key": "player_pink_clouds_drifting_over_the_peaks_c7f199eb",
+            "file": "assets/audio/voice/player_pink_clouds_drifting_over_the_peaks_c7f199eb.mp3"
+          }
+        },
+        {
+          "text": "Pink clouds drifting over the peaks. Suspiciously pretty, like a brochure.",
+          "voice": null
+        },
+        {
+          "text": "Up above the peaks: soft pink clouds. Too pretty to be free.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4492,
+      "effective": 0.2695,
+      "similar": [
+        "mountain:hs_spring",
+        "mountain:hs_mountain_range",
+        "mountain:hs_wildflowers"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_trees",
+      "scene": "mountain",
+      "hotspot": "hs_trees",
+      "name": "Tree Line",
+      "bounds": {
+        "x": 30.2,
+        "y": 17.2,
+        "w": 19.5,
+        "h": 19.2
+      },
+      "hotspotBounds": {
+        "x": 30.2,
+        "y": 17.2,
+        "w": 19.5,
+        "h": 19.2
+      },
+      "look": [
+        "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably."
+      ],
+      "phrase": "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably.",
+      "voice": {
+        "key": "player_something_moves_in_the_pines_a_7617e5ca",
+        "file": "assets/audio/voice/player_something_moves_in_the_pines_a_7617e5ca.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably.",
+          "voice": {
+            "key": "player_something_moves_in_the_pines_a_7617e5ca",
+            "file": "assets/audio/voice/player_something_moves_in_the_pines_a_7617e5ca.mp3"
+          }
+        },
+        {
+          "text": "Dark pines along the slope. Something moved in there. Squirrel. Probably.",
+          "voice": null
+        },
+        {
+          "text": "A wall of pines. Ideal cover for squirrels, or spies. I'm going with squirrels.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3473,
+      "effective": 0.2084,
+      "similar": [
+        "mountain:hs_building",
+        "mountain:hs_mountain_range"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_spring",
+      "scene": "mountain",
+      "hotspot": "hs_spring",
+      "name": "Mountain Spring",
+      "bounds": {
+        "x": 16.1,
+        "y": 19.7,
+        "w": 12,
+        "h": 15
+      },
+      "hotspotBounds": {
+        "x": 16.1,
+        "y": 19.7,
+        "w": 12,
+        "h": 15
+      },
+      "look": [
+        "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me."
+      ],
+      "phrase": "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me.",
+      "voice": {
+        "key": "player_crystalclear_water_trickling_out_of_the_80e52024",
+        "file": "assets/audio/voice/player_crystalclear_water_trickling_out_of_the_80e52024.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me.",
+          "voice": {
+            "key": "player_crystalclear_water_trickling_out_of_the_80e52024",
+            "file": "assets/audio/voice/player_crystalclear_water_trickling_out_of_the_80e52024.mp3"
+          }
+        },
+        {
+          "text": "Crystal-clear water trickling out of the rocks. Cleanest thing I've seen all week.",
+          "voice": null
+        },
+        {
+          "text": "A trickle out of the rocks, clear as glass. Cleaner than me, for sure.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2408,
+      "effective": 0.1445,
+      "similar": [
+        "mountain:hs_sign",
+        "mountain:hs_sky",
+        "mountain:hs_mountain_range",
+        "mountain:hs_wildflowers"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "mountain:hs_building",
+      "scene": "mountain",
+      "hotspot": "hs_building",
+      "name": "Clinic Cabin",
+      "bounds": {
+        "x": 70.8,
+        "y": 15,
+        "w": 16,
+        "h": 20
+      },
+      "hotspotBounds": {
+        "x": 70.8,
+        "y": 15,
+        "w": 16,
+        "h": 20
+      },
+      "look": [
+        "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories."
+      ],
+      "phrase": "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories.",
+      "voice": {
+        "key": "player_a_cabin_on_the_hillside_warm_f1ed5bbe",
+        "file": "assets/audio/voice/player_a_cabin_on_the_hillside_warm_f1ed5bbe.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories.",
+          "voice": {
+            "key": "player_a_cabin_on_the_hillside_warm_f1ed5bbe",
+            "file": "assets/audio/voice/player_a_cabin_on_the_hillside_warm_f1ed5bbe.mp3"
+          }
+        },
+        {
+          "text": "Wooden house on the hillside with smoke from the chimney. Someone's always home.",
+          "voice": null
+        },
+        {
+          "text": "Warm light in the window, smoke curling up. Where the rehab actually lives.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3211,
+      "effective": 0.1927,
+      "similar": [
+        "mountain:hs_sign",
+        "mountain:hs_trees",
+        "mountain:hs_boulders"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_warning_signs",
+      "scene": "mountain",
+      "hotspot": "hs_warning_signs",
+      "name": "Warning Signs",
+      "bounds": {
+        "x": 31.26,
+        "y": 52.9,
+        "w": 3.88,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 31.5,
+        "y": 52.9,
+        "w": 3.4,
+        "h": 12.7
+      },
+      "look": [
+        "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients."
+      ],
+      "phrase": "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients.",
+      "voice": {
+        "key": "player_signs_along_the_path_turn_back_5db708da",
+        "file": "assets/audio/voice/player_signs_along_the_path_turn_back_5db708da.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients.",
+          "voice": {
+            "key": "player_signs_along_the_path_turn_back_5db708da",
+            "file": "assets/audio/voice/player_signs_along_the_path_turn_back_5db708da.mp3"
+          }
+        },
+        {
+          "text": "Boards along the trail: 'TURN BACK', 'NO, REALLY', 'LAST CHANCE TO TAKE PROFIT'.",
+          "voice": null
+        },
+        {
+          "text": "A string of notices telling me to go home. The last one offers taking profit.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.118,
+      "effective": 0.0708,
+      "similar": [
+        "mountain:hs_sign"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "mountain:hs_boulders",
+      "scene": "mountain",
+      "hotspot": "hs_boulders",
+      "name": "Boulders",
+      "bounds": {
+        "x": 82,
+        "y": 55,
+        "w": 14,
+        "h": 25
+      },
+      "hotspotBounds": {
+        "x": 82,
+        "y": 55,
+        "w": 14,
+        "h": 25
+      },
+      "look": [
+        "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone."
+      ],
+      "phrase": "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone.",
+      "voice": {
+        "key": "player_huge_mossy_boulders_theyve_been_here_1b4e6c54",
+        "file": "assets/audio/voice/player_huge_mossy_boulders_theyve_been_here_1b4e6c54.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone.",
+          "voice": {
+            "key": "player_huge_mossy_boulders_theyve_been_here_1b4e6c54",
+            "file": "assets/audio/voice/player_huge_mossy_boulders_theyve_been_here_1b4e6c54.mp3"
+          }
+        },
+        {
+          "text": "Huge mossy rocks that were here before money. They look like they're waiting.",
+          "voice": null
+        },
+        {
+          "text": "Giant green-furred stones by the trail. Patient. More patient than me.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3358,
+      "effective": 0.2015,
+      "similar": [
+        "mountain:hs_building"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_mountain_range",
+      "scene": "mountain",
+      "hotspot": "hs_mountain_range",
+      "name": "Purple Mountains",
+      "bounds": {
+        "x": 0,
+        "y": 8,
+        "w": 15,
+        "h": 18
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 8,
+        "w": 15,
+        "h": 18
+      },
+      "look": [
+        "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it."
+      ],
+      "phrase": "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it.",
+      "voice": {
+        "key": "player_purple_peaks_against_the_sunset_they_eb1b0b0a",
+        "file": "assets/audio/voice/player_purple_peaks_against_the_sunset_they_eb1b0b0a.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it.",
+          "voice": {
+            "key": "player_purple_peaks_against_the_sunset_they_eb1b0b0a",
+            "file": "assets/audio/voice/player_purple_peaks_against_the_sunset_they_eb1b0b0a.mp3"
+          }
+        },
+        {
+          "text": "Violet peaks against the sunset. They look like a price chart. ...No, just peaks.",
+          "voice": null
+        },
+        {
+          "text": "Jagged violet ridges far off. Up, down, up. I'm trying not to read them.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.295,
+      "effective": 0.177,
+      "similar": [
+        "mountain:hs_sky",
+        "mountain:hs_trees",
+        "mountain:hs_spring",
+        "mountain:hs_wildflowers"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "mountain:hs_wildflowers",
+      "scene": "mountain",
+      "hotspot": "hs_wildflowers",
+      "name": "Mountain Wildflowers",
+      "bounds": {
+        "x": 0,
+        "y": 77.75,
+        "w": 9.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 78,
+        "w": 9.9,
+        "h": 12
+      },
+      "look": [
+        "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous."
+      ],
+      "phrase": "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous.",
+      "voice": {
+        "key": "player_wildflowers_gold_and_white_growing_up_6ca18e4c",
+        "file": "assets/audio/voice/player_wildflowers_gold_and_white_growing_up_6ca18e4c.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous.",
+          "voice": {
+            "key": "player_wildflowers_gold_and_white_growing_up_6ca18e4c",
+            "file": "assets/audio/voice/player_wildflowers_gold_and_white_growing_up_6ca18e4c.mp3"
+          }
+        },
+        {
+          "text": "Gold and white blooms growing wild up the slope. Fernando would be jealous.",
+          "voice": null
+        },
+        {
+          "text": "Little gold and white petals thriving with no care at all. Unlike a certain potted plant.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1957,
+      "effective": 0.1174,
+      "similar": [
+        "mountain:hs_sky",
+        "mountain:hs_spring",
+        "mountain:hs_mountain_range"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "server_room:hs_server_rack_b",
+      "scene": "server_room",
+      "hotspot": "hs_server_rack_b",
+      "name": "Dead Server Rack",
+      "bounds": {
+        "x": 33.1,
+        "y": 30.3,
+        "w": 8.8,
+        "h": 48.1
+      },
+      "hotspotBounds": {
+        "x": 33.1,
+        "y": 30.3,
+        "w": 8.8,
+        "h": 48.1
+      },
+      "look": [
+        "A dead rack labelled 'AdrianAuctions'. No lights, no hum, one big burn mark. Cooked mid-bidding war."
+      ],
+      "phrase": "A dead rack labelled 'AdrianAuctions'. No lights, no hum, one big burn mark. Cooked mid-bidding war.",
+      "voice": {
+        "key": "player_a_dead_rack_labelled_adrianauctions_no_43405d3e",
+        "file": "assets/audio/voice/player_a_dead_rack_labelled_adrianauctions_no_43405d3e.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A dead rack labelled 'AdrianAuctions'. No lights, no hum, one big burn mark. Cooked mid-bidding war.",
+          "voice": {
+            "key": "player_a_dead_rack_labelled_adrianauctions_no_43405d3e",
+            "file": "assets/audio/voice/player_a_dead_rack_labelled_adrianauctions_no_43405d3e.mp3"
+          }
+        },
+        {
+          "text": "A cabinet labelled 'AdrianAuctions'. No lights, no hum, just a big burn mark.",
+          "voice": null
+        },
+        {
+          "text": "Cooked in the middle of a bidding war. Scorched, silent, and labelled 'AdrianAuctions'.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3693,
+      "effective": 0.2216,
+      "similar": [
+        "server_room:hs_server_rack_a"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "server_room:hs_cooling_system",
+      "scene": "server_room",
+      "hotspot": "hs_cooling_system",
+      "name": "Cooling System",
+      "bounds": {
+        "x": 62.8,
+        "y": 35.7,
+        "w": 10.7,
+        "h": 41.8
+      },
+      "hotspotBounds": {
+        "x": 62.8,
+        "y": 35.7,
+        "w": 10.7,
+        "h": 41.8
+      },
+      "look": [
+        "An industrial cooling unit rattling against the wall. Water drips from a pipe joint. This must be the source of the stains on the basement ceiling upstairs."
+      ],
+      "phrase": "An industrial cooling unit rattling against the wall. Water drips from a pipe joint. This must be the source of the stains on the basement ceiling upstairs.",
+      "voice": {
+        "key": "player_an_industrial_cooling_unit_rattling_against_cbfb5dc1",
+        "file": "assets/audio/voice/player_an_industrial_cooling_unit_rattling_against_cbfb5dc1.mp3"
+      },
+      "phrases": [
+        {
+          "text": "An industrial cooling unit rattling against the wall. Water drips from a pipe joint. This must be the source of the stains on the basement ceiling upstairs.",
+          "voice": {
+            "key": "player_an_industrial_cooling_unit_rattling_against_cbfb5dc1",
+            "file": "assets/audio/voice/player_an_industrial_cooling_unit_rattling_against_cbfb5dc1.mp3"
+          }
+        },
+        {
+          "text": "A big industrial unit rattling against the wall, dripping from a pipe joint.",
+          "voice": null
+        },
+        {
+          "text": "The rattling machine that keeps all this from melting. It leaks onto the basement ceiling.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3796,
+      "effective": 0.3796,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "server_room:hs_emergency_switch",
+      "scene": "server_room",
+      "hotspot": "hs_emergency_switch",
+      "name": "Emergency Switch",
+      "bounds": {
+        "x": 81.3,
+        "y": 50,
+        "w": 6.6,
+        "h": 32.3
+      },
+      "hotspotBounds": {
+        "x": 81.3,
+        "y": 50,
+        "w": 6.6,
+        "h": 32.3
+      },
+      "look": [
+        "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'"
+      ],
+      "phrase": "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'",
+      "voice": {
+        "key": "player_a_big_red_switch_behind_glass_f87fe1a8",
+        "file": "assets/audio/voice/player_a_big_red_switch_behind_glass_f87fe1a8.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'",
+          "voice": {
+            "key": "player_a_big_red_switch_behind_glass_f87fe1a8",
+            "file": "assets/audio/voice/player_a_big_red_switch_behind_glass_f87fe1a8.mp3"
+          }
+        },
+        {
+          "text": "A big red lever behind glass. A sticker says PZ-BOT disabled it. Of course.",
+          "voice": null
+        },
+        {
+          "text": "The big red off control, under glass. Disabled, because shutdown means missed opportunities.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2621,
+      "effective": 0.2621,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "server_room:hs_cable_conduit",
+      "scene": "server_room",
+      "hotspot": "hs_cable_conduit",
+      "name": "Cable Conduit",
+      "bounds": {
+        "x": 20,
+        "y": 15.4,
+        "w": 52.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 20,
+        "y": 18.1,
+        "w": 52.2,
+        "h": 7.1
+      },
+      "look": [
+        "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one."
+      ],
+      "phrase": "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one.",
+      "voice": {
+        "key": "player_a_fat_bundle_of_cables_drops_1d855604",
+        "file": "assets/audio/voice/player_a_fat_bundle_of_cables_drops_1d855604.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one.",
+          "voice": {
+            "key": "player_a_fat_bundle_of_cables_drops_1d855604",
+            "file": "assets/audio/voice/player_a_fat_bundle_of_cables_drops_1d855604.mp3"
+          }
+        },
+        {
+          "text": "A fat bundle of wires dropping from the ceiling. One of them glows blue. I won't ask.",
+          "voice": null
+        },
+        {
+          "text": "Fibre and copper coming down from above in one thick trunk, plus a mysterious blue one.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3456,
+      "effective": 0.3456,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "server_room:hs_raised_floor",
+      "scene": "server_room",
+      "hotspot": "hs_raised_floor",
+      "name": "Raised Floor Tiles",
+      "bounds": {
+        "x": 26.5,
+        "y": 84.3,
+        "w": 15,
+        "h": 15.7
+      },
+      "hotspotBounds": {
+        "x": 26.5,
+        "y": 84.3,
+        "w": 15,
+        "h": 15.7
+      },
+      "look": [
+        "Standard raised server room floor. Perforated tiles for airflow. Under them: more cables than a DeFi protocol has dependencies."
+      ],
+      "phrase": "Standard raised server room floor. Perforated tiles for airflow. Under them: more cables than a DeFi protocol has dependencies.",
+      "voice": {
+        "key": "player_standard_raised_server_room_floor_perforated_88e13c9a",
+        "file": "assets/audio/voice/player_standard_raised_server_room_floor_perforated_88e13c9a.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Standard raised server room floor. Perforated tiles for airflow. Under them: more cables than a DeFi protocol has dependencies.",
+          "voice": {
+            "key": "player_standard_raised_server_room_floor_perforated_88e13c9a",
+            "file": "assets/audio/voice/player_standard_raised_server_room_floor_perforated_88e13c9a.mp3"
+          }
+        },
+        {
+          "text": "Perforated panels underfoot for airflow. Beneath them, more wiring than a DeFi protocol has dependencies.",
+          "voice": null
+        },
+        {
+          "text": "The holey squares I'm standing on. Air comes up, wires live underneath.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2755,
+      "effective": 0.2755,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "server_room:hs_wall_schematics",
+      "scene": "server_room",
+      "hotspot": "hs_wall_schematics",
+      "name": "Wall Schematics",
+      "bounds": {
+        "x": 41.9,
+        "y": 28.4,
+        "w": 6.6,
+        "h": 17.1
+      },
+      "hotspotBounds": {
+        "x": 41.9,
+        "y": 28.4,
+        "w": 6.6,
+        "h": 17.1
+      },
+      "look": [
+        "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle."
+      ],
+      "phrase": "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle.",
+      "voice": {
+        "key": "player_faded_network_diagrams_on_the_wall_9accd3a5",
+        "file": "assets/audio/voice/player_faded_network_diagrams_on_the_wall_9accd3a5.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle.",
+          "voice": {
+            "key": "player_faded_network_diagrams_on_the_wall_9accd3a5",
+            "file": "assets/audio/voice/player_faded_network_diagrams_on_the_wall_9accd3a5.mp3"
+          }
+        },
+        {
+          "text": "Faded network drawings titled 'ADRIAN INFRASTRUCTURE v0.1'. Everything starts as a doodle.",
+          "voice": null
+        },
+        {
+          "text": "Version zero point one of Adrian's empire, sketched in lines and boxes. Faded.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1907,
+      "effective": 0.1907,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "server_room:hs_graffiti",
+      "scene": "server_room",
+      "hotspot": "hs_graffiti",
+      "name": "Graffiti",
+      "bounds": {
+        "x": 88,
+        "y": 20,
+        "w": 10,
+        "h": 25
+      },
+      "hotspotBounds": {
+        "x": 88,
+        "y": 20,
+        "w": 10,
+        "h": 25
+      },
+      "look": [
+        "'HxT WAS HERE!' Someone spray-painted this on the wall. The handwriting is... surprisingly artistic for a vandal. Almost like a professional artist did it."
+      ],
+      "phrase": "'HxT WAS HERE!' Someone spray-painted this on the wall. The handwriting is... surprisingly artistic for a vandal. Almost like a professional artist did it.",
+      "voice": {
+        "key": "player_hxt_was_here_someone_spraypainted_this_a105cc40",
+        "file": "assets/audio/voice/player_hxt_was_here_someone_spraypainted_this_a105cc40.mp3"
+      },
+      "phrases": [
+        {
+          "text": "'HxT WAS HERE!' Someone spray-painted this on the wall. The handwriting is... surprisingly artistic for a vandal. Almost like a professional artist did it.",
+          "voice": {
+            "key": "player_hxt_was_here_someone_spraypainted_this_a105cc40",
+            "file": "assets/audio/voice/player_hxt_was_here_someone_spraypainted_this_a105cc40.mp3"
+          }
+        },
+        {
+          "text": "'HxT WAS HERE!' in spray paint. Surprisingly artistic for a vandal.",
+          "voice": null
+        },
+        {
+          "text": "Somebody tagged the wall, and the lettering looks professional. HxT, apparently.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2838,
+      "effective": 0.2838,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_chair",
+      "scene": "treatment_room",
+      "hotspot": "hs_chair",
+      "name": "The Chair",
+      "bounds": {
+        "x": 37.5,
+        "y": 54,
+        "w": 16.2,
+        "h": 32.6
+      },
+      "hotspotBounds": {
+        "x": 37.5,
+        "y": 54,
+        "w": 16.2,
+        "h": 32.6
+      },
+      "look": [
+        "A reclining chair facing the monitor. Straps on the armrests. 'Optional,' says a little sign. Sure."
+      ],
+      "phrase": "A reclining chair facing the monitor. Straps on the armrests. 'Optional,' says a little sign. Sure.",
+      "voice": {
+        "key": "player_a_reclining_chair_facing_the_monitor_8eae4d1a",
+        "file": "assets/audio/voice/player_a_reclining_chair_facing_the_monitor_8eae4d1a.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A reclining chair facing the monitor. Straps on the armrests. 'Optional,' says a little sign. Sure.",
+          "voice": {
+            "key": "player_a_reclining_chair_facing_the_monitor_8eae4d1a",
+            "file": "assets/audio/voice/player_a_reclining_chair_facing_the_monitor_8eae4d1a.mp3"
+          }
+        },
+        {
+          "text": "Reclined and facing the screen, with straps on the armrests. 'Optional', says the sign. Sure.",
+          "voice": null
+        },
+        {
+          "text": "The recliner with straps. Where they sit you down to watch the screen.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4125,
+      "effective": 0.2475,
+      "similar": [
+        "treatment_room:hs_charts"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_monitor",
+      "scene": "treatment_room",
+      "hotspot": "hs_monitor",
+      "name": "The Monitor",
+      "bounds": {
+        "x": 62.9,
+        "y": 25.7,
+        "w": 9.3,
+        "h": 25.3
+      },
+      "hotspotBounds": {
+        "x": 62.9,
+        "y": 25.7,
+        "w": 9.3,
+        "h": 25.3
+      },
+      "look": [
+        "It wants a disk and my backside. Bossy screen."
+      ],
+      "phrase": "It wants a disk and my backside. Bossy screen.",
+      "voice": {
+        "key": "player_it_wants_a_disk_and_my_7371d359",
+        "file": "assets/audio/voice/player_it_wants_a_disk_and_my_7371d359.mp3"
+      },
+      "phrases": [
+        {
+          "text": "It wants a disk and my backside. Bossy screen.",
+          "voice": {
+            "key": "player_it_wants_a_disk_and_my_7371d359",
+            "file": "assets/audio/voice/player_it_wants_a_disk_and_my_7371d359.mp3"
+          }
+        },
+        {
+          "text": "The bossy screen. It wants a disk and wants me sitting down. Demanding.",
+          "voice": null
+        },
+        {
+          "text": "A screen facing the recliner, waiting for a disk. It's the boss of this room.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2753,
+      "effective": 0.2753,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_charts",
+      "scene": "treatment_room",
+      "hotspot": "hs_charts",
+      "name": "Wall Charts",
+      "bounds": {
+        "x": 40.1,
+        "y": 21.8,
+        "w": 16.4,
+        "h": 26.6
+      },
+      "hotspotBounds": {
+        "x": 40.1,
+        "y": 21.8,
+        "w": 16.4,
+        "h": 26.6
+      },
+      "look": [
+        "Charts nailed to every inch of wall. 'THIS IS THE BOTTOM', seven times, at seven prices. The handwriting is mine."
+      ],
+      "phrase": "Charts nailed to every inch of wall. 'THIS IS THE BOTTOM', seven times, at seven prices. The handwriting is mine.",
+      "voice": {
+        "key": "player_charts_nailed_to_every_inch_of_9da03586",
+        "file": "assets/audio/voice/player_charts_nailed_to_every_inch_of_9da03586.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Charts nailed to every inch of wall. 'THIS IS THE BOTTOM', seven times, at seven prices. The handwriting is mine.",
+          "voice": {
+            "key": "player_charts_nailed_to_every_inch_of_9da03586",
+            "file": "assets/audio/voice/player_charts_nailed_to_every_inch_of_9da03586.mp3"
+          }
+        },
+        {
+          "text": "Graphs nailed everywhere: 'THIS IS THE BOTTOM', seven times, at seven prices.",
+          "voice": null
+        },
+        {
+          "text": "Seven different bottoms called, all in my handwriting. Pinned up for everyone to see.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3749,
+      "effective": 0.225,
+      "similar": [
+        "treatment_room:hs_chair",
+        "treatment_room:hs_floor_cables",
+        "treatment_room:hs_wall_decay"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_exit_door",
+      "scene": "treatment_room",
+      "hotspot": "hs_exit_door",
+      "name": "Exit Door",
+      "bounds": {
+        "x": 87.6,
+        "y": 23.5,
+        "w": 7.8,
+        "h": 65.6
+      },
+      "hotspotBounds": {
+        "x": 87.6,
+        "y": 23.5,
+        "w": 7.8,
+        "h": 65.6
+      },
+      "look": [
+        "The door back to reception. Plain, quiet, no PIN, no voice. After DOORIS, it feels almost rude."
+      ],
+      "phrase": "The door back to reception. Plain, quiet, no PIN, no voice. After DOORIS, it feels almost rude.",
+      "voice": {
+        "key": "player_the_door_back_to_reception_plain_8f638a15",
+        "file": "assets/audio/voice/player_the_door_back_to_reception_plain_8f638a15.mp3"
+      },
+      "phrases": [
+        {
+          "text": "The door back to reception. Plain, quiet, no PIN, no voice. After DOORIS, it feels almost rude.",
+          "voice": {
+            "key": "player_the_door_back_to_reception_plain_8f638a15",
+            "file": "assets/audio/voice/player_the_door_back_to_reception_plain_8f638a15.mp3"
+          }
+        },
+        {
+          "text": "The way back to reception. Plain, no PIN, no voice. Almost rude.",
+          "voice": null
+        },
+        {
+          "text": "A quiet, ordinary way out. After DOORIS, the silence is unsettling.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.406,
+      "effective": 0.406,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "treatment_room:hs_adrian_note",
+      "scene": "treatment_room",
+      "hotspot": "hs_adrian_note",
+      "name": "Note on Table",
+      "bounds": {
+        "x": 64,
+        "y": 59.5,
+        "w": 4.8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 64,
+        "y": 61.5,
+        "w": 4.8,
+        "h": 8.5
+      },
+      "look": [
+        "A small table with papers. I should look at the monitor first."
+      ],
+      "phrase": "A small table with papers. I should look at the monitor first.",
+      "voice": {
+        "key": "player_a_small_table_with_papers_b231dcf1",
+        "file": "assets/audio/voice/player_a_small_table_with_papers_b231dcf1.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A small table with papers. I should look at the monitor first.",
+          "voice": {
+            "key": "player_a_small_table_with_papers_b231dcf1",
+            "file": "assets/audio/voice/player_a_small_table_with_papers_b231dcf1.mp3"
+          }
+        },
+        {
+          "text": "Papers lying on a small surface by the wall. The screen comes first, though.",
+          "voice": null
+        },
+        {
+          "text": "A few loose sheets of paper waiting on a little stand. Later. Screen first.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1147,
+      "effective": 0.0688,
+      "similar": [
+        "treatment_room:hs_side_table"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "treatment_room:hs_dark_floor",
+      "scene": "treatment_room",
+      "hotspot": "hs_dark_floor",
+      "name": "Treatment Room Floor",
+      "bounds": {
+        "x": 37.1,
+        "y": 87.5,
+        "w": 39.7,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 37.1,
+        "y": 93.5,
+        "w": 39.7,
+        "h": 6.5
+      },
+      "look": [
+        "Scuff marks everywhere, like someone paced for days. From the chair to the door and back. My stride, exactly."
+      ],
+      "phrase": "Scuff marks everywhere, like someone paced for days. From the chair to the door and back. My stride, exactly.",
+      "voice": {
+        "key": "player_scuff_marks_everywhere_like_someone_paced_0217a218",
+        "file": "assets/audio/voice/player_scuff_marks_everywhere_like_someone_paced_0217a218.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Scuff marks everywhere, like someone paced for days. From the chair to the door and back. My stride, exactly.",
+          "voice": {
+            "key": "player_scuff_marks_everywhere_like_someone_paced_0217a218",
+            "file": "assets/audio/voice/player_scuff_marks_everywhere_like_someone_paced_0217a218.mp3"
+          }
+        },
+        {
+          "text": "Scuff marks everywhere, someone pacing from the recliner to the exit. My stride, exactly.",
+          "voice": null
+        },
+        {
+          "text": "Down at my feet, days of pacing worn into the ground. The steps match mine.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2884,
+      "effective": 0.2884,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_ceiling_pipes",
+      "scene": "treatment_room",
+      "hotspot": "hs_ceiling_pipes",
+      "name": "Exposed Pipes and Cables",
+      "bounds": {
+        "x": 17.8,
+        "y": 0,
+        "w": 70,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 17.8,
+        "y": 0,
+        "w": 70,
+        "h": 7.1
+      },
+      "look": [
+        "Pipes and cables tangled across the ceiling, patched with duct tape. The whole clinic is one sneeze from a flood."
+      ],
+      "phrase": "Pipes and cables tangled across the ceiling, patched with duct tape. The whole clinic is one sneeze from a flood.",
+      "voice": {
+        "key": "player_pipes_and_cables_tangled_across_the_1ec7074c",
+        "file": "assets/audio/voice/player_pipes_and_cables_tangled_across_the_1ec7074c.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Pipes and cables tangled across the ceiling, patched with duct tape. The whole clinic is one sneeze from a flood.",
+          "voice": {
+            "key": "player_pipes_and_cables_tangled_across_the_1ec7074c",
+            "file": "assets/audio/voice/player_pipes_and_cables_tangled_across_the_1ec7074c.mp3"
+          }
+        },
+        {
+          "text": "A tangle overhead, patched with duct tape. One sneeze from a flood.",
+          "voice": null
+        },
+        {
+          "text": "Tubes and wiring snaking across the ceiling, held together with tape and hope.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4002,
+      "effective": 0.2401,
+      "similar": [
+        "treatment_room:hs_floor_cables"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_side_table",
+      "scene": "treatment_room",
+      "hotspot": "hs_side_table",
+      "name": "Metal Side Table",
+      "bounds": {
+        "x": 59.8,
+        "y": 67.8,
+        "w": 8.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 59.8,
+        "y": 69.7,
+        "w": 8.5,
+        "h": 8.7
+      },
+      "look": [
+        "A cold metal side table with a half-empty glass, still sweating. Whoever was here last left mid-sip."
+      ],
+      "phrase": "A cold metal side table with a half-empty glass, still sweating. Whoever was here last left mid-sip.",
+      "voice": {
+        "key": "player_a_cold_metal_side_table_with_025f6834",
+        "file": "assets/audio/voice/player_a_cold_metal_side_table_with_025f6834.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A cold metal side table with a half-empty glass, still sweating. Whoever was here last left mid-sip.",
+          "voice": {
+            "key": "player_a_cold_metal_side_table_with_025f6834",
+            "file": "assets/audio/voice/player_a_cold_metal_side_table_with_025f6834.mp3"
+          }
+        },
+        {
+          "text": "Cold steel with a half-empty glass still sweating. Someone left mid-sip.",
+          "voice": null
+        },
+        {
+          "text": "A small steel stand by the recliner. The glass on it is still cold.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1544,
+      "effective": 0.0926,
+      "similar": [
+        "treatment_room:hs_adrian_note"
+      ],
+      "bucket": "hard"
+    },
+    {
+      "id": "treatment_room:hs_floor_cables",
+      "scene": "treatment_room",
+      "hotspot": "hs_floor_cables",
+      "name": "Floor Cables",
+      "bounds": {
+        "x": 20.8,
+        "y": 81.9,
+        "w": 16.2,
+        "h": 18.1
+      },
+      "hotspotBounds": {
+        "x": 20.8,
+        "y": 81.9,
+        "w": 16.2,
+        "h": 18.1
+      },
+      "look": [
+        "Thick cables run from the chair into holes in the floor. Some carry data. Some carry... I'd rather not know."
+      ],
+      "phrase": "Thick cables run from the chair into holes in the floor. Some carry data. Some carry... I'd rather not know.",
+      "voice": {
+        "key": "player_thick_cables_run_from_the_chair_7cdd7775",
+        "file": "assets/audio/voice/player_thick_cables_run_from_the_chair_7cdd7775.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Thick cables run from the chair into holes in the floor. Some carry data. Some carry... I'd rather not know.",
+          "voice": {
+            "key": "player_thick_cables_run_from_the_chair_7cdd7775",
+            "file": "assets/audio/voice/player_thick_cables_run_from_the_chair_7cdd7775.mp3"
+          }
+        },
+        {
+          "text": "Thick wires running from the recliner into holes in the ground. I'd rather not know.",
+          "voice": null
+        },
+        {
+          "text": "Heavy lines snaking out from under the straps into the ground. Data, and something else.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3074,
+      "effective": 0.1844,
+      "similar": [
+        "treatment_room:hs_charts",
+        "treatment_room:hs_ceiling_pipes"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "treatment_room:hs_wall_decay",
+      "scene": "treatment_room",
+      "hotspot": "hs_wall_decay",
+      "name": "Stained Wall",
+      "bounds": {
+        "x": 78,
+        "y": 20,
+        "w": 10,
+        "h": 52
+      },
+      "hotspotBounds": {
+        "x": 78,
+        "y": 20,
+        "w": 10,
+        "h": 52
+      },
+      "look": [
+        "Peeling paint, water damage, dark stains that could be rust or... I'm going to say rust."
+      ],
+      "phrase": "Peeling paint, water damage, dark stains that could be rust or... I'm going to say rust.",
+      "voice": {
+        "key": "player_peeling_paint_water_damage_dark_stains_e1cd4793",
+        "file": "assets/audio/voice/player_peeling_paint_water_damage_dark_stains_e1cd4793.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Peeling paint, water damage, dark stains that could be rust or... I'm going to say rust.",
+          "voice": {
+            "key": "player_peeling_paint_water_damage_dark_stains_e1cd4793",
+            "file": "assets/audio/voice/player_peeling_paint_water_damage_dark_stains_e1cd4793.mp3"
+          }
+        },
+        {
+          "text": "Peeling paint and dark marks that could be rust. I'm calling it rust.",
+          "voice": null
+        },
+        {
+          "text": "Water damage creeping across the plaster. Dark patches I refuse to investigate.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4093,
+      "effective": 0.2456,
+      "similar": [
+        "treatment_room:hs_charts"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "upstairs:hs_boxes",
+      "scene": "upstairs",
+      "hotspot": "hs_boxes",
+      "name": "Success Boxes",
+      "bounds": {
+        "x": 89.3,
+        "y": 61.4,
+        "w": 8.2,
+        "h": 33.8
+      },
+      "hotspotBounds": {
+        "x": 89.3,
+        "y": 61.4,
+        "w": 8.2,
+        "h": 33.8
+      },
+      "look": [
+        "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage."
+      ],
+      "phrase": "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage.",
+      "voice": {
+        "key": "player_boxes_labelled_moon_mission_diamond_hands_33db5b33",
+        "file": "assets/audio/voice/player_boxes_labelled_moon_mission_diamond_hands_33db5b33.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage.",
+          "voice": {
+            "key": "player_boxes_labelled_moon_mission_diamond_hands_33db5b33",
+            "file": "assets/audio/voice/player_boxes_labelled_moon_mission_diamond_hands_33db5b33.mp3"
+          }
+        },
+        {
+          "text": "Cardboard labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. Optimism in storage.",
+          "voice": null
+        },
+        {
+          "text": "Stacked cartons, all taped shut, all labelled with big dreams. None unpacked.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.2988,
+      "effective": 0.2988,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "upstairs:hs_computer",
+      "scene": "upstairs",
+      "hotspot": "hs_computer",
+      "name": "Mining Rig",
+      "bounds": {
+        "x": 10.6,
+        "y": 31.6,
+        "w": 12,
+        "h": 45
+      },
+      "hotspotBounds": {
+        "x": 10.6,
+        "y": 31.6,
+        "w": 12,
+        "h": 45
+      },
+      "look": [
+        "A mining rig with more fans than I've ever had. It runs hot and judges quietly."
+      ],
+      "phrase": "A mining rig with more fans than I've ever had. It runs hot and judges quietly.",
+      "voice": {
+        "key": "player_a_mining_rig_with_more_fans_4e339a48",
+        "file": "assets/audio/voice/player_a_mining_rig_with_more_fans_4e339a48.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A mining rig with more fans than I've ever had. It runs hot and judges quietly.",
+          "voice": {
+            "key": "player_a_mining_rig_with_more_fans_4e339a48",
+            "file": "assets/audio/voice/player_a_mining_rig_with_more_fans_4e339a48.mp3"
+          }
+        },
+        {
+          "text": "A hot machine with more fans than I've ever had. It judges me quietly.",
+          "voice": null
+        },
+        {
+          "text": "Rows of whirring fans and graphics cards, running hot. Adrian's electric bill, explained.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.4171,
+      "effective": 0.2503,
+      "similar": [
+        "upstairs:hs_roof_hatch"
+      ],
+      "bucket": "medium"
+    },
+    {
+      "id": "upstairs:hs_armchair",
+      "scene": "upstairs",
+      "hotspot": "hs_armchair",
+      "name": "Premium Armchair",
+      "bounds": {
+        "x": 77,
+        "y": 49.7,
+        "w": 12,
+        "h": 39
+      },
+      "hotspotBounds": {
+        "x": 77,
+        "y": 49.7,
+        "w": 12,
+        "h": 39
+      },
+      "look": [
+        "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape."
+      ],
+      "phrase": "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape.",
+      "voice": {
+        "key": "player_a_massage_armchair_aimed_at_the_5c9eabc5",
+        "file": "assets/audio/voice/player_a_massage_armchair_aimed_at_the_5c9eabc5.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape.",
+          "voice": {
+            "key": "player_a_massage_armchair_aimed_at_the_5c9eabc5",
+            "file": "assets/audio/voice/player_a_massage_armchair_aimed_at_the_5c9eabc5.mp3"
+          }
+        },
+        {
+          "text": "A massage seat aimed at the screens, with a dent exactly my shape.",
+          "voice": null
+        },
+        {
+          "text": "The fancy massage seat facing the monitors. Lots of people are my shape.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.3883,
+      "effective": 0.3883,
+      "similar": [],
+      "bucket": "easy"
+    },
+    {
+      "id": "upstairs:hs_desk_lamp",
+      "scene": "upstairs",
+      "hotspot": "hs_desk_lamp",
+      "name": "Desk Lamp",
+      "bounds": {
+        "x": 43.6,
+        "y": 25.2,
+        "w": 5.8,
+        "h": 15.6
+      },
+      "hotspotBounds": {
+        "x": 43.6,
+        "y": 25.2,
+        "w": 5.8,
+        "h": 15.6
+      },
+      "look": [
+        "An articulated desk lamp, the only light in this cave. The moths followed me in."
+      ],
+      "phrase": "An articulated desk lamp, the only light in this cave. The moths followed me in.",
+      "voice": {
+        "key": "player_an_articulated_desk_lamp_the_only_5ed522fa",
+        "file": "assets/audio/voice/player_an_articulated_desk_lamp_the_only_5ed522fa.mp3"
+      },
+      "phrases": [
+        {
+          "text": "An articulated desk lamp, the only light in this cave. The moths followed me in.",
+          "voice": {
+            "key": "player_an_articulated_desk_lamp_the_only_5ed522fa",
+            "file": "assets/audio/voice/player_an_articulated_desk_lamp_the_only_5ed522fa.mp3"
+          }
+        },
+        {
+          "text": "An articulated arm with a bulb, the only light in this cave. Moth headquarters.",
+          "voice": null
+        },
+        {
+          "text": "The bendy little thing keeping this room from total darkness. The moths love it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1707,
+      "effective": 0.1707,
+      "similar": [],
+      "bucket": "medium"
+    },
+    {
+      "id": "upstairs:hs_pizza_box",
+      "scene": "upstairs",
+      "hotspot": "hs_pizza_box",
+      "name": "Pizza Box",
+      "bounds": {
+        "x": 34.8,
+        "y": 85.65,
+        "w": 8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 34.8,
+        "y": 87.9,
+        "w": 8,
+        "h": 8
+      },
+      "look": [
+        "An open pizza box on the floor, fossilised.",
+        "Two slices. Forty percent cheese, sixty percent industrial lubricant."
+      ],
+      "phrase": "Two slices. Forty percent cheese, sixty percent industrial lubricant.",
+      "voice": {
+        "key": "player_two_slices_forty_percent_cheese_sixty_4c163b5d",
+        "file": "assets/audio/voice/player_two_slices_forty_percent_cheese_sixty_4c163b5d.mp3"
+      },
+      "phrases": [
+        {
+          "text": "Two slices. Forty percent cheese, sixty percent industrial lubricant.",
+          "voice": {
+            "key": "player_two_slices_forty_percent_cheese_sixty_4c163b5d",
+            "file": "assets/audio/voice/player_two_slices_forty_percent_cheese_sixty_4c163b5d.mp3"
+          }
+        },
+        {
+          "text": "Two fossilised slices on the floor. Forty percent cheese, sixty percent lubricant.",
+          "voice": null
+        },
+        {
+          "text": "Open cardboard on the floor with ancient slices inside. Industrial grade cheese.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1436,
+      "effective": 0.1436,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "upstairs:hs_energy_drink",
+      "scene": "upstairs",
+      "hotspot": "hs_energy_drink",
+      "name": "Energy Drink",
+      "bounds": {
+        "x": 43.86,
+        "y": 83.5,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 44.3,
+        "y": 85.1,
+        "w": 3,
+        "h": 9.3
+      },
+      "look": [
+        "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently."
+      ],
+      "phrase": "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently.",
+      "voice": {
+        "key": "player_a_halfempty_energy_drink_bull_run_ab2fffe4",
+        "file": "assets/audio/voice/player_a_halfempty_energy_drink_bull_run_ab2fffe4.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently.",
+          "voice": {
+            "key": "player_a_halfempty_energy_drink_bull_run_ab2fffe4",
+            "file": "assets/audio/voice/player_a_halfempty_energy_drink_bull_run_ab2fffe4.mp3"
+          }
+        },
+        {
+          "text": "A half-empty can: 'BULL RUN: 500mg Caffeine'. Adrian's blood type, apparently.",
+          "voice": null
+        },
+        {
+          "text": "Five hundred milligrams of caffeine in a can, half gone. That explains the code.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.0948,
+      "effective": 0.0948,
+      "similar": [],
+      "bucket": "hard"
+    },
+    {
+      "id": "upstairs:hs_alphapack",
+      "scene": "upstairs",
+      "hotspot": "hs_alphapack",
+      "name": "Alpha Pack",
+      "bounds": {
+        "x": 66.9,
+        "y": 53,
+        "w": 5.7,
+        "h": 12.8
+      },
+      "hotspotBounds": {
+        "x": 66.9,
+        "y": 53,
+        "w": 5.7,
+        "h": 12.8
+      },
+      "look": [
+        "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out."
+      ],
+      "phrase": "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out.",
+      "voice": {
+        "key": "player_a_sleek_backpack_tucked_under_the_53823d6b",
+        "file": "assets/audio/voice/player_a_sleek_backpack_tucked_under_the_53823d6b.mp3"
+      },
+      "phrases": [
+        {
+          "text": "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out.",
+          "voice": {
+            "key": "player_a_sleek_backpack_tucked_under_the_53823d6b",
+            "file": "assets/audio/voice/player_a_sleek_backpack_tucked_under_the_53823d6b.mp3"
+          }
+        },
+        {
+          "text": "A sleek bag tucked under the desk, zipper half open, something furry poking out.",
+          "voice": null
+        },
+        {
+          "text": "Something you'd carry on your shoulders, under the desk. Something hairy wants out.",
+          "voice": null
+        }
+      ],
+      "nameLeak": true,
+      "size": 0.1533,
+      "effective": 0.1533,
+      "similar": [],
+      "bucket": "hard"
     }
   ],
   "relapse": {
@@ -1096,7 +5104,8 @@
             }
           }
         ],
-        "correct": 3
+        "correct": 3,
+        "source": "chad_fud"
       },
       {
         "id": "i1",
@@ -1136,7 +5145,8 @@
             }
           }
         ],
-        "correct": 2
+        "correct": 2,
+        "source": "chad_fud"
       },
       {
         "id": "i5",
@@ -1173,9 +5183,619 @@
             "voice": null
           }
         ],
-        "correct": 0
+        "correct": 0,
+        "source": "chad_fud"
+      },
+      {
+        "id": "x01",
+        "fud": "You buy every dip like it's an all-you-can-eat buffet.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It'll meet yours in group therapy. They mostly talk about you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x02",
+        "fud": "Your chart looks like a staircase, and it only goes down.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x03",
+        "fud": "You hodl so long, your seed phrase grew into a tree.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sell so fast, you ate the seeds.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x04",
+        "fud": "Your whitepaper is so vague, the sunscreen bottle has more instructions.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I got somewhere. Your tank's been empty since breakfast.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still tougher than your paper hands, which dissolved in the pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x05",
+        "fud": "You paid more in gas than the whole party spent on snacks.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Smart move. Your savings froze long before mine did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I got somewhere. Your tank's been empty since breakfast.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x06",
+        "fud": "Your last airdrop was so small, it landed in a thimble.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you're still on the diving board, testing the water with a toe.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x07",
+        "fud": "You got rugged so often, the carpet store sends you flowers.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then grab your goggles. That's where you keep your savings.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x08",
+        "fud": "Your candles are so red, the fire department keeps calling you.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still more detail than your exit plan.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Better than yours, which couldn't even light a birthday cake.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x09",
+        "fud": "Your moon mission never left the inflatable flamingo.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Better than yours, which couldn't even light a birthday cake.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x10",
+        "fud": "You check your portfolio more than the nurses check your pulse.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you're still on the diving board, testing the water with a toe.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x11",
+        "fud": "You've been 'early' for so long, you're now officially late.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sell so fast, you ate the seeds.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you're still on the diving board, testing the water with a toe.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It'll meet yours in group therapy. They mostly talk about you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x12",
+        "fud": "You trade with so much leverage, your swim ring got a margin call.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x13",
+        "fud": "Your diamond hands are plastic, straight out of a cereal box.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still tougher than your paper hands, which dissolved in the pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x14",
+        "fud": "You draw so many lines on charts, the kids want your coloring book.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That turtle also overtook your career, and it was napping.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still more detail than your exit plan.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x15",
+        "fud": "Your stop-loss is so low, it's touching the bottom of the pool.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then grab your goggles. That's where you keep your savings.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x16",
+        "fud": "You keep your private key on a sticky note in the freezer.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Smart move. Your savings froze long before mine did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x17",
+        "fud": "You follow so many signal groups, your phone signed up for therapy.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It'll meet yours in group therapy. They mostly talk about you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sell so fast, you ate the seeds.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That turtle also overtook your career, and it was napping.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x18",
+        "fud": "You bridge so slowly, the pool turtle overtook your transaction.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I got somewhere. Your tank's been empty since breakfast.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That turtle also overtook your career, and it was napping.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x19",
+        "fud": "Your staking rewards are smaller than the umbrella in my cocktail.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Still enough shade to cover your entire profit.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Smart move. Your savings froze long before mine did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x20",
+        "fud": "You FOMO'd in so fast, you jumped into the empty pool.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you're still on the diving board, testing the water with a toe.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x21",
+        "fud": "Your trading strategy is a dartboard, and you keep missing the wall.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Then grab your goggles. That's where you keep your savings.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
       }
     ]
   },
-  "hash": "d93febf969b306774014bda6a9cbe4c18cf8b5238b0f3fb290ffb5260a2ba3c0"
+  "hash": "41911987988bac2459641b24a77ae44e347df7748c2ace5231e44ebdf1e74e2f"
 }

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, serialize, catalogHash, CATALOG_FILE, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
+import { buildCatalog, serialize, catalogHash, CATALOG_FILE, CATALOG_SCHEMA, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
 import { BUCKETS, HIT, catalogId, ensureMinBox, generateRun, inBounds } from '../src/funtico/triage/triage.js';
 import { layoutView, chanceBound, PORTRAIT, LANDSCAPE, MIN_TOUCH_CSS } from '../scripts/funtico/triage-area-report.mjs';
 
@@ -23,7 +23,9 @@ test('catálogo al día: el versionado es byte a byte lo que genera el script', 
 test('hash del catálogo = sha256 del JSON canónico sin el campo hash', () => {
   assert.match(catalog.hash, /^[0-9a-f]{64}$/);
   assert.equal(catalogHash(catalog), catalog.hash);
-  assert.equal(catalogId(catalog), `1:${catalog.hash.slice(0, 12)}`);
+  // el prefijo es la versión del esquema del catálogo (2 desde F8.1), no un literal
+  assert.equal(catalog.schema, CATALOG_SCHEMA);
+  assert.equal(catalogId(catalog), `${CATALOG_SCHEMA}:${catalog.hash.slice(0, 12)}`);
   // cualquier cambio en un objetivo cambia el hash
   const tampered = structuredClone(catalog);
   tampered.targets[0].bounds.x += 1;
@@ -32,7 +34,7 @@ test('hash del catálogo = sha256 del JSON canónico sin el campo hash', () => {
 
 test('cada escena del MVP tiene al menos 2 objetivos en cada cubo, ids únicos', () => {
   assert.deepEqual(Object.keys(catalog.scenes), DEFAULT_SCENES);
-  for (const scene of DEFAULT_SCENES) {
+  for (const scene of ['outside', 'lobby', 'rooftop']) {
     for (const bucket of BUCKETS) {
       const n = catalog.targets.filter((t) => t.scene === scene && t.bucket === bucket).length;
       assert.ok(n >= 2, `${scene}/${bucket}: ${n}`);
@@ -66,7 +68,8 @@ test('objetivos: hotspotBounds del scene.json, bounds = ajuste (TRIM) con mínim
 
 test('RELAPSE: rondas de chad_fud con la réplica buena sacada del árbol', () => {
   const tree = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/scenes/recovery_pool/scene.json'), 'utf8')).dialogues.chad_fud;
-  const rounds = catalog.relapse.rounds;
+  // F8.1: las del árbol van primero; detrás, las escritas para Triage (tests/funtico-triage-overlap.test.mjs)
+  const rounds = catalog.relapse.rounds.filter((r) => r.source === 'chad_fud');
   assert.deepEqual(rounds.map((r) => r.id), ['i3', 'i1', 'i5']);
   for (const r of rounds) {
     const node = tree.nodes[r.id];

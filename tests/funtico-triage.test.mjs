@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRng, hashSeed } from '../src/funtico/triage/rng.js';
 import {
-  RULES, RUN_VERSION, BUCKETS, DEFAULT_SCENES, generateRun, scoreRun, validateTaps, speedPoints, streakPermille,
+  RULES, RUN_VERSION, BUCKETS, DEFAULT_SCENES, SCENES_PER_RUN, generateRun, scoreRun, validateTaps, speedPoints, streakPermille,
   inBounds, catalogId, maxEvents,
 } from '../src/funtico/triage/triage.js';
 
@@ -54,35 +54,41 @@ test('misma semilla → misma carrera (deep equal) y serializable en JSON', () =
   assert.equal(a.durationMs, 180000);
   assert.equal(a.stations.length, 9);
   assert.deepEqual(a.stations.map((s) => s.i), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(Object.keys(a.scenes).sort(), [...DEFAULT_SCENES].sort());
+  // F8.1: 3 escenas del bote, elegidas por la semilla
+  assert.equal(Object.keys(a.scenes).length, SCENES_PER_RUN);
+  for (const sc of Object.keys(a.scenes)) assert.ok(DEFAULT_SCENES.includes(sc), sc);
 });
 
-test('golden: la semilla «golden-f1.1» da siempre esta carrera', () => {
+test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálogo v2, bote de escenas y rondas)', () => {
   const run = generateRun('golden-f1.1', catalog);
   const sig = run.stations.map((s) => (s.kind === 'relapse' ? [s.kind, s.obj, s.correct, s.graceMs] : [s.kind, s.obj, s.bucket, s.graceMs, s.crop ?? null]));
   assert.deepEqual(sig, [
+    ['sample', 'lobby:hs_coat', 'medium', 1500, { x: 53.3, y: 36.05, w: 4.8, h: 15.47 }],
+    ['sample', 'basement:hs_hanging_light', 'hard', 1500, { x: 29.4, y: 23.2, w: 4.66, h: 15 }],
     ['symptom', 'lobby:hs_stairs_up', 'easy', 6400, null],
-    ['sample', 'rooftop:hs_city_skyline', 'hard', 1500, { x: 11.35, y: 42, w: 4.34, h: 14 }],
-    ['symptom', 'rooftop:hs_roof_access_panel', 'medium', 6400, null],
-    ['sample', 'outside:hs_trees', 'easy', 1500, { x: 91.6, y: 26.07, w: 8.2, h: 26.42 }],
-    ['sample', 'lobby:hs_coat', 'medium', 1500, { x: 53.3, y: 47.14, w: 4.8, h: 15.47 }],
-    ['symptom', 'outside:hs_chimney', 'hard', 5700, null],
-    ['relapse', 'chad_fud:i5', 0, 6600],
-    ['relapse', 'chad_fud:i1', 0, 6300],
-    ['relapse', 'chad_fud:i3', 3, 6900],
+    ['symptom', 'clinic_interior:hs_reception_desk', 'hard', 10300, null],
+    ['sample', 'clinic_interior:hs_treatment_door', 'easy', 1500, { x: 25.4, y: 50.63, w: 8.2, h: 26.42 }],
+    ['symptom', 'basement:hs_wall_notes', 'medium', 5400, null],
+    // RELAPSE por sorteo puro (la voz de entrada fija la pone TriageScene)
+    ['relapse', 'chad_fud:x02', 2, 7600],
+    ['relapse', 'chad_fud:x03', 3, 7100],
+    ['relapse', 'chad_fud:i5', 1, 6600],
   ]);
   // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
   assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
+    { x: 53.3, y: 32.4, w: 4.8, h: 22.99 },
+    { x: 29.3, y: 23.2, w: 5, h: 15 },
     { x: 66, y: 3, w: 14, h: 30 },
-    { x: 10.26, y: 42, w: 6.52, h: 14 },
-    { x: 56.8, y: 63, w: 19, h: 17 },
-    { x: 91.6, y: 21.91, w: 8.2, h: 34.74 },
-    { x: 53.3, y: 43.27, w: 4.8, h: 23.21 },
-    { x: 41.9, y: 0.2, w: 5.3, h: 33.9 },
+    { x: 72.4, y: 75, w: 18.1, h: 13.5 },
+    { x: 25.4, y: 46.47, w: 8.2, h: 34.74 },
+    { x: 86, y: 25, w: 5, h: 18 },
   ]);
-  const panel = run.stations[2];
-  assert.equal(panel.phrase, 'Three locks: a card reader, a keyhole, and something mechanical underneath. Adrian trusts nobody.');
-  assert.match(panel.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
+  const stairs = run.stations[2];
+  assert.equal(stairs.phrase, 'Stairs to the upper floor. Every step has its own little light. Adrian never did anything halfway.');
+  assert.match(stairs.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
+  // redacción escrita para Triage (F8.1): sin voz
+  assert.equal(run.stations[5].phrase, "Diagrams and arrows stuck to the wall. One says 'TRUST NO ONE' in red marker.");
+  assert.equal(run.stations[5].voice, null);
 });
 
 test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos; RELAPSE barajado distinto', () => {
@@ -103,8 +109,9 @@ test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos
       assert.equal(inB.length, 2, `semilla ${n}, cubo ${b}`);
       assert.deepEqual(inB.map((s) => s.kind).sort(), ['sample', 'symptom']);
     }
-    // escenas: 2 por escena, con cubos distintos y un objetivo de cada tipo
-    for (const sc of DEFAULT_SCENES) {
+    // escenas: 3 del bote, 2 por escena, con cubos distintos y un objetivo de cada tipo
+    assert.equal(Object.keys(run.scenes).length, SCENES_PER_RUN);
+    for (const sc of Object.keys(run.scenes)) {
       const inS = spots.filter((s) => s.scene === sc);
       assert.equal(inS.length, 2, `semilla ${n}, escena ${sc}`);
       assert.notEqual(inS[0].bucket, inS[1].bucket);
@@ -130,7 +137,8 @@ test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos
         assert.ok(ix > 0 && iy > 0, `${st.obj}: el recorte no toca el objetivo`);
         assert.equal(st.graceMs, RULES.graceBaseMs);
       } else {
-        assert.ok(st.phrase && st.voice);
+        // F8.1: las redacciones escritas para Triage no tienen voz
+        assert.ok(st.phrase && (st.voice === null || typeof st.voice === 'string'));
         assert.ok(st.graceMs > RULES.graceBaseMs);
       }
     }
@@ -139,14 +147,16 @@ test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos
   }
   assert.ok(relapseSigs.size >= 100, `solo ${relapseSigs.size} RELAPSE distintos en 200 semillas`);
   assert.deepEqual([...correctAt].sort(), [0, 1, 2, 3], 'la buena cae en todas las posiciones');
-  assert.equal(used.size, catalog.targets.length, 'en 200 carreras sale todo el catálogo');
+  assert.equal([...used].length, catalog.targets.length, 'en 200 carreras sale todo el catálogo');
   assert.ok(firstObj.size >= 20, 'la primera estación varía');
 });
 
 test('generador: errores claros (semilla vacía, escena sin catálogo, rondas insuficientes) y otras escenas', () => {
   assert.throws(() => generateRun('', catalog), /semilla/);
-  assert.throws(() => generateRun('x', catalog, { scenes: ['outside', 'lobby', 'basement'] }), /basement/);
-  assert.throws(() => generateRun('x', catalog, { relapseRounds: 4 }), /RELAPSE/);
+  assert.throws(() => generateRun('x', catalog, { scenes: ['outside', 'lobby', 'nowhere'] }), /nowhere/);
+  assert.throws(() => generateRun('x', catalog, { relapseRounds: catalog.relapse.rounds.length + 1 }), /RELAPSE/);
+  const fixed = generateRun('x', catalog, { scenes: ['outside', 'lobby', 'rooftop'] });
+  assert.deepEqual(Object.keys(fixed.scenes).sort(), ['lobby', 'outside', 'rooftop']);
   const two = generateRun('x', catalog, { relapseRounds: 2 });
   assert.equal(two.stations.length, 8);
 });
@@ -321,4 +331,21 @@ test('validateTaps sobre carreras generadas: fallos y aciertos con ritmo humano 
     assert.equal(s.hits, 9);
     assert.equal(s.misses, n % 2 ? 6 : 0);
   }
+});
+
+test('F8.1: RELAPSE por sorteo puro — la primera ronda no es siempre una con voz; la entrada fija es una voz ya doblada', () => {
+  let firstVoiced = 0;
+  const N = 50;
+  for (let k = 0; k < N; k++) {
+    const run = generateRun(`relapse-entry-${k}`, catalog);
+    const first = run.stations.find((s) => s.kind === 'relapse');
+    if (first.fudVoice) firstVoiced++;
+  }
+  // con 3 rondas con voz de 24, ~1/8 de las carreras; delante a la fuerza serían todas
+  assert.ok(firstVoiced < N / 2, `la primera ronda de RELAPSE tiene voz en ${firstVoiced}/${N} carreras`);
+  const audioTs = fs.readFileSync(new URL('../src/funtico/triage/TriageAudio.ts', import.meta.url), 'utf8');
+  const key = audioTs.match(/export const VOICE_RELAPSE = '([^']+)'/)?.[1];
+  assert.ok(key, 'falta VOICE_RELAPSE en TriageAudio.ts');
+  const voiceCfg = fs.readFileSync(new URL('../src/config/voice.config.ts', import.meta.url), 'utf8');
+  assert.ok(voiceCfg.includes(`'${key}'`), `${key} no está en voice.config.ts (no doblada)`);
 });

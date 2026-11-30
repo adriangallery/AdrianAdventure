@@ -21,12 +21,27 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { normalise, loadVoices, speakerFor } from '../voices/extract.mjs';
 import { ensureMinBox } from '../../src/funtico/triage/triage.js';
+import { layoutView, chanceBound, PORTRAIT } from './triage-area-report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, '..', '..');
 export const CATALOG_FILE = 'src/funtico/triage/catalog.json';
-export const CATALOG_SCHEMA = 1;
-export const DEFAULT_SCENES = ['outside', 'lobby', 'rooftop'];
+export const CATALOG_SCHEMA = 2;
+/**
+ * F8.1 (anti-memorización): todas las escenas del juego con el mismo mundo (3712×1152) entran en el bote; cada carrera
+ * saca 3 por la semilla (generateRun). epilogue_outside (otro mundo, final del juego) y recovery_pool (RELAPSE) no.
+ */
+export const DEFAULT_SCENES = ['outside', 'lobby', 'rooftop', 'basement', 'clinic_exterior', 'clinic_interior', 'memelab', 'mountain', 'server_room', 'treatment_room', 'upstairs'];
+/** Rondas de RELAPSE escritas para Triage (en/es/ja), además de las 3 del árbol chad_fud. */
+const RELAPSE_EXTRA = 'scripts/funtico/triage-relapse-extra.json';
+/** Redacciones de SYMPTOM escritas para Triage (en/es/ja, sin voz), por id de objetivo. */
+const PHRASES_EXTRA = 'scripts/funtico/triage-phrases-extra.json';
+/** Opciones por ronda de RELAPSE (como el duelo: 1 buena + 3 réplicas de otras rondas). */
+export const RELAPSE_OPTIONS = 4;
+/** Redacciones de SYMPTOM por objetivo (frases LOOK del estado inicial que no dicen el nombre). */
+export const MAX_PHRASES = 3;
+/** Tope de acierto al azar de SYMPTOM en vertical (el mismo del test de áreas): por encima, fuera del catálogo. */
+export const SYMPTOM_CHANCE_MAX = 1 / 5;
 const VOICE_CONFIG = 'src/config/voice.config.ts';
 const VOICE_DIR = 'assets/audio/voice';
 
@@ -80,6 +95,8 @@ export const EXCLUDE = Object.freeze({
   'outside:hs_sunset_sky': 'cielo: degradado sin parte reconocible',
   'lobby:hs_floor_tiles': 'suelo: baldosas iguales a lo ancho de toda la escena',
   'rooftop:hs_night_sky': 'cielo: degradado sin parte reconocible',
+  // F8.1 (revisión visual de las escenas nuevas): franja del 70 % del ancho que cae sobre la viga, no sobre las tuberías
+  'basement:hs_ceiling_pipes': 'tuberías: la caja del hotspot cubre la viga del techo, no las tuberías',
 });
 
 const STOP = new Set(['the', 'and', 'of', 'to', 'a', 'an', 'in', 'on', 'below', 'upper', 'floor', 'main', 'side', 'lobby', 'roof']);
@@ -151,12 +168,19 @@ const nameWords = (name) => String(name).toLowerCase().replace(/\([^)]*\)/g, ' '
   .filter((w) => w.length >= 3 && !STOP.has(w)).map((w) => w.replace(/s$/, ''));
 
 /** Frase de SYMPTOM: la primera que no dice el nombre del objetivo; si todas lo dicen, la primera. */
-function pickPhrase(lines, name) {
+function pickPhrase(lines, name, extra = []) {
   const words = nameWords(name);
   const leaks = (t) => { const n = ` ${normalise(t)} `; return words.some((w) => n.includes(` ${w} `) || n.includes(` ${w}s `)); };
   const clean = lines.findIndex((t) => !leaks(t));
   const i = clean >= 0 ? clean : 0;
-  return { index: i, nameLeak: leaks(lines[i]) };
+  // F8.1: redacciones alternativas = las demás frases que tampoco dicen el nombre (distintas), hasta MAX_PHRASES
+  const alts = [];
+  const seen = new Set();
+  for (const t of [lines[i], ...lines.filter((t) => !leaks(t)), ...extra.filter((t) => !leaks(t))]) {
+    const n = normalise(t);
+    if (!seen.has(n) && alts.length < MAX_PHRASES) { seen.add(n); alts.push(t); }
+  }
+  return { index: i, nameLeak: leaks(lines[i]), alts };
 }
 
 function overlapFrac(a, b) {
@@ -222,6 +246,36 @@ export function relapseRounds(tree, voiceMap, root) {
   return rounds;
 }
 
+const h8 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
+
+/**
+ * F8.1: rondas escritas para Triage (scripts/funtico/triage-relapse-extra.json, textos es/ja en i18n/triage). Como en
+ * el duelo, las réplicas malas son las buenas de OTRAS rondas: 3 elegidas por hash (determinista, sin azar) entre todas
+ * las del bote; el orden de las opciones también por hash (generateRun lo vuelve a barajar con la semilla).
+ */
+export function extraRelapseRounds(root, treeRounds) {
+  const file = path.join(root, RELAPSE_EXTRA);
+  if (!fs.existsSync(file)) return [];
+  const extra = JSON.parse(fs.readFileSync(file, 'utf8')).rounds;
+  const good = [
+    ...treeRounds.map((r) => ({ id: r.id, text: r.options[r.correct].text })),
+    ...extra.map((r) => ({ id: r.id, text: r.comeback.en })),
+  ];
+  return extra.map((r) => {
+    const wrong = good.filter((g) => g.id !== r.id).sort((a, b) => h8(`${r.id}:${a.id}`).localeCompare(h8(`${r.id}:${b.id}`)))
+      .slice(0, RELAPSE_OPTIONS - 1).map((g) => g.text);
+    const texts = [r.comeback.en, ...wrong].sort((a, b) => h8(`${r.id}|${a}`).localeCompare(h8(`${r.id}|${b}`)));
+    return {
+      id: r.id,
+      fud: r.fud.en,
+      fudVoice: null,
+      options: texts.map((text) => ({ text, learn: null, voice: null })),
+      correct: texts.indexOf(r.comeback.en),
+      source: 'triage',
+    };
+  });
+}
+
 // ── catálogo ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function readScene(root, id) {
@@ -234,6 +288,8 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
   const voiceMap = loadVoiceMap(root);
   const out = { schema: CATALOG_SCHEMA, units: 'percent-of-world', scenes: {}, targets: [], relapse: null };
   const excluded = [];
+  const extraFile = path.join(root, PHRASES_EXTRA);
+  const phrasesExtra = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, 'utf8')) : {};
   for (const sceneId of scenes) {
     const data = readScene(root, sceneId);
     const world = data.render?.world;
@@ -266,18 +322,22 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
       const neighbours = cands.filter((o) => o !== c && similar(c.hs, o.hs, world)).map((o) => `${sceneId}:${o.hs.id}`);
       const effective = neighbours.length ? size * SIMILAR_PENALTY : size;
       const bucket = effective < HARD_SIZE ? 'hard' : effective >= EASY_SIZE ? 'easy' : 'medium';
-      const pick = pickPhrase(c.lines, c.hs.name);
+      const pick = pickPhrase(c.lines, c.hs.name, (phrasesExtra[id] ?? []).map((p) => p.en));
       const phrase = c.lines[pick.index];
+      const bounds = ensureMinBox({ ...(TRIM[id] ?? c.hs.bounds) }, world);
+      const chance = chanceBound(bounds, layoutView(PORTRAIT.w, PORTRAIT.h, world).viewPct);
+      if (chance > SYMPTOM_CHANCE_MAX) { excluded.push({ id, reason: `área: un toque al azar acierta ${chance.toFixed(2)} > 1/5 (sin TRIM)` }); continue; }
       out.targets.push({
         id,
         scene: sceneId,
         hotspot: c.hs.id,
         name: c.hs.name,
-        bounds: ensureMinBox({ ...(TRIM[id] ?? c.hs.bounds) }, world),
+        bounds,
         hotspotBounds: { x: c.hs.bounds.x, y: c.hs.bounds.y, w: c.hs.bounds.w, h: c.hs.bounds.h },
         look: c.lines,
         phrase,
         voice: voiceOf(phrase, voiceMap, root),
+        phrases: pick.alts.map((text) => ({ text, voice: voiceOf(text, voiceMap, root) })),
         nameLeak: pick.nameLeak,
         size: r4(size),
         effective: r4(effective),
@@ -289,7 +349,8 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
   const pool = readScene(root, 'recovery_pool');
   const tree = pool.dialogues?.chad_fud;
   if (!tree) throw new Error('recovery_pool: no está el árbol chad_fud');
-  out.relapse = { scene: 'recovery_pool', tree: 'chad_fud', rounds: relapseRounds(tree, voiceMap, root) };
+  const treeRounds = relapseRounds(tree, voiceMap, root).map((r) => ({ ...r, source: 'chad_fud' }));
+  out.relapse = { scene: 'recovery_pool', tree: 'chad_fud', rounds: [...treeRounds, ...extraRelapseRounds(root, treeRounds)] };
   out.hash = catalogHash(out);
   return { catalog: out, excluded };
 }
