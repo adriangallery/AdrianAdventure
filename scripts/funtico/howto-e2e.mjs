@@ -106,7 +106,8 @@ async function accents(p) {
   (r.text && r.text === r.want ? ok : fail)(`[${p.tag}] título pintado «${r.text}» = texto del idioma «${r.want}»`);
   if (p.lang === 'es') (r.text?.includes('Ó') ? ok : fail)(`[${p.tag}] el título conserva la «Ó»`);
   // La línea del título deja sitio a la tilde (sin ella, Phaser recorta la Ó y se ve «COMO»): ascent ≥ 1,3 × tamaño
-  if (p.lang !== 'ja') (r.ascent >= r.px * 1.3 ? ok : fail)(`[${p.tag}] el título deja sitio a la tilde: ascent ${r.ascent} px con fuente de ${r.px} px`);
+  // (solo es: en inglés el título no lleva tilde y mide como cualquier otro texto)
+  if (p.lang === 'es') (r.ascent >= r.px * 1.3 ? ok : fail)(`[${p.tag}] el título deja sitio a la tilde: ascent ${r.ascent} px con fuente de ${r.px} px`);
   (r.face && r.check && r.Oacute >= r.O + 3 ? ok : fail)(`[${p.tag}] mayúsculas acentuadas: cara caps ${r.face ? 'cargada' : 'NO cargada'}, fonts.check ${r.check}, tinta Ó ${r.Oacute} px vs O ${r.O} px`);
 }
 

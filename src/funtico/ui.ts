@@ -53,13 +53,26 @@ export interface UiBound extends Rect { id: string; kind: 'text' | 'button' | 'a
 
 /**
  * F8.2: Phaser mide la altura de la línea con `testString`, y el suyo por defecto llega mal codificado («|MÃ‰qgy»): la
- * tilde de Á É Í Ó Ú Ü (PressStart2P-caps, por encima de la celda) quedaba recortada. Con una É de verdad cabe.
+ * tilde de Á É Í Ó Ú Ü Ñ (PressStart2P-caps, por encima de la celda) quedaba recortada. Con una É de verdad cabe.
+ * Solo se usa en textos que llevan una mayúscula acentuada: la línea más alta en todos los textos movía el maquetado
+ * (botones fuera del viewport, el guía pisando SKIP) y el resto del juego debe medir igual que antes.
  */
 const TEST_STRING = '|MÉÁÜqgy';
+const DEFAULT_TEST_STRING = '|MÃ‰qgy';
+const ACCENTED_CAPS = /[ÁÉÍÓÚÜÑ]/;
+
+/** Ajusta el `testString` del texto a su contenido actual (re-mide solo si cambia). */
+function fitAccents(o: Phaser.GameObjects.Text): void {
+  const want = ACCENTED_CAPS.test(o.text) ? TEST_STRING : DEFAULT_TEST_STRING;
+  if (o.style.testString !== want) o.style.setTestString(want);
+}
 
 /** Texto con la fuente del juego (F5.1a: en japonés, DotGothic16 delante; ver i18n/index.ts). */
 export function txt(scene: Phaser.Scene, s: string, px: number, color: string = C.white, align: 'left' | 'center' | 'right' = 'left'): Phaser.GameObjects.Text {
-  const o = scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${langPx(px)}px`, color, align, lineSpacing: langGap(px), testString: TEST_STRING });
+  const o = scene.add.text(0, 0, s, { fontFamily: fontStack(), fontSize: `${langPx(px)}px`, color, align, lineSpacing: langGap(px) });
+  fitAccents(o);
+  const setText = o.setText.bind(o);
+  o.setText = (v: string | string[]) => { setText(v); fitAccents(o); return o; };
   if (getLang() === 'ja') {
     // DotGothic16 tiene el ojo mucho más pequeño que Press Start 2P: todo tamaño pedido después también se sube
     const setSize = o.setFontSize.bind(o);
