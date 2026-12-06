@@ -369,7 +369,8 @@ export class ScummUI {
     hb.add(chevron);
 
     const hitArea = this.scene.add.rectangle(width / 2, COLLAPSED_HEIGHT / 2, width, COLLAPSED_HEIGHT, 0x000000, 0.001)
-      .setInteractive({ useHandCursor: true });
+      .setInteractive({ useHandCursor: true })
+      .setData('hover', true); // F10.4: asa del panel, hover de escritorio (ui/hover.ts); los verbos no
     hb.add(hitArea);
 
     // A7.2 (J-7): solo pliega/despliega un toque que EMPIEZA y acaba en el asa, sobre el lienzo. Phaser también entrega

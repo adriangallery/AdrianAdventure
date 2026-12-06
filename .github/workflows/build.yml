@@ -270,6 +270,14 @@ jobs:
           BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
           SHOTS: smoke-shots/lang-prompt
 
+      # F10.4 (plan FUNTICO_ADVENTURE): portada del juego normal: sin audio antes del gesto, pista de portada tras él,
+      # una sola pista al entrar en la partida, hover de escritorio (no en táctil). Autoplay de serie (gesto de verdad).
+      - name: Música y hover de la portada
+        if: ${{ !cancelled() }}
+        run: npm run test:title-music
+        env:
+          BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

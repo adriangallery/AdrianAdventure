@@ -16,6 +16,7 @@ export function touchHitRect(w: number, h: number, min = MIN_TOUCH_PX): Phaser.G
 /** `setInteractive` con la zona táctil ampliada (cursor de mano en escritorio, como antes). */
 export function setTouchInteractive<T extends Phaser.GameObjects.GameObject>(obj: T, w: number, h: number, min = MIN_TOUCH_PX): T {
   obj.setInteractive({ hitArea: touchHitRect(w, h, min), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+  obj.setData('hover', true); // F10.4: botón de la barra (diario, guardar, insignias, cartera): hover de escritorio (ui/hover.ts)
   return obj;
 }
 

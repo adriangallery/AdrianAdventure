@@ -400,13 +400,19 @@ export class MusicManager {
       return;
     }
     this.loadingTracks.add(key);
+    // F10.4: si la escena del cargador se cierra con la descarga a medias (p. ej. la música de portada al pulsar New
+    // Game), su loader se vacía y nunca avisa: se suelta la clave para que la siguiente escena la vuelva a pedir.
+    const onShutdown = () => { this.loadingTracks.delete(key); };
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
     scene.load.audio(key, url);
     scene.load.once(`filecomplete-audio-${key}`, () => {
+      scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
       this.loadingTracks.delete(key);
       onReady();
     });
     scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       if (file.key !== key) return;
+      scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
       this.loadingTracks.delete(key);
       console.warn(`[MusicManager] failed to load "${key}"`);
     });
