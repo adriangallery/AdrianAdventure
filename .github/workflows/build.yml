@@ -263,6 +263,13 @@ jobs:
           # A5.1: tope del arte de escena en la GPU (MB; antes de A5.1 llegaba a 173 MB tras seis escenas)
           SMOKE_TEXTURE_MAX_MB: '32'
 
+      - name: Pregunta de idioma al empezar (F10.3)
+        if: ${{ !cancelled() }}
+        run: node scripts/lang-prompt-e2e.mjs
+        env:
+          BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
+          SHOTS: smoke-shots/lang-prompt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

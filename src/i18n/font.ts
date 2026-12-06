@@ -20,7 +20,7 @@ export function fontStack(l: Lang = getLang()): string {
   return l === 'ja' ? `"${JA_FAMILY}", ${LATIN}` : LATIN;
 }
 
-/** Las 6 mayúsculas acentuadas que Press Start 2P aplasta (ver scripts/funtico/caps-font.py). */
+/** Las 6 mayúsculas acentuadas que Press Start 2P aplasta (ver scripts/i18n/caps-font.py). */
 export const CAPS_RANGE = 'U+00C1,U+00C9,U+00CD,U+00D3,U+00DA,U+00DC';
 let capsLoad: Promise<void> | null = null;
 /**

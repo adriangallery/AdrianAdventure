@@ -14,6 +14,9 @@ import { BRANDING } from '@/config/branding';
 import { SAVE_API } from '@/config/saveApi';
 import { formatPlayTime, isFinishedRun } from '@/systems/Ending';
 import { getLayoutProfile } from '@/platform/LayoutProfile';
+import { localize } from '@/platform/Localize';
+import { needsLanguagePrompt, showLanguagePrompt } from '@/ui/LanguagePrompt';
+import type { Lang } from '@/i18n/core';
 
 /** Fila del leaderboard del save-server (GET /save-api/leaderboard) */
 interface LeaderboardPlayer {
@@ -61,13 +64,9 @@ export class MenuScene extends Phaser.Scene {
     trackSessionStart();
     this.syncCanvasToWindow();
     this.buildMenu();
-    this.resizeHandler = () => {
-      if (!this.scene.isActive('MenuScene')) return;
-      if (!this.cameras?.main) return;
-      this.children.removeAll(true);
-      this.tweens.killAll();
-      this.buildMenu();
-    };
+    this.resizeHandler = () => this.rebuildMenu();
+    // F10.3: primer arranque sin idioma elegido: pregunta EN / ES / 日本語 sobre la portada (src/ui/LanguagePrompt.ts)
+    if (needsLanguagePrompt()) showLanguagePrompt((l) => this.pickLang(l));
     this.scale.on('resize', this.resizeHandler);
 
     // A9.20 (rescate de 35f3af2, sin la parte de audio que ya cubrió A4.9): al girar, iOS (Safari y Chrome) da
@@ -78,6 +77,22 @@ export class MenuScene extends Phaser.Scene {
     window.visualViewport?.addEventListener('resize', this.boundSchedule);
     window.addEventListener('orientationchange', this.boundSchedule);
     window.addEventListener('resize', this.boundSchedule);
+  }
+
+  private rebuildMenu(): void {
+    if (!this.scene.isActive('MenuScene')) return;
+    if (!this.cameras?.main) return;
+    this.children.removeAll(true);
+    this.tweens.killAll();
+    this.buildMenu();
+  }
+
+  /** F10.3: idioma elegido en la pregunta: se guarda, se instala el catálogo (sin recargar) y se repinta la portada. */
+  private pickLang(l: Lang): void {
+    void import('@/i18n/boot')
+      .then(({ switchLang }) => switchLang(l))
+      .catch((err) => console.warn('[i18n] idioma no cargado', err))
+      .finally(() => this.rebuildMenu());
   }
 
   private boundSchedule: (() => void) | null = null;
@@ -141,7 +156,10 @@ export class MenuScene extends Phaser.Scene {
     // Subtitle — A1.7: el arte del título llega con los personajes hasta su borde inferior, así que el
     // subtítulo va DEBAJO del arte (nunca encima). Se crea primero para medir su alto real (con el
     // wordWrap puede ocupar dos líneas en vertical) y reservarle sitio antes de escalar la imagen.
-    const subtitle = this.add.text(width / 2, 0, BRANDING.tagline, {
+    // F10.3: el lema de siempre pasa por el catálogo; otra marca (Steam, Funtico) sale tal cual si no tiene traducción
+    const tagline = BRANDING.tagline === 'A Point & Click Web3 Adventure on Base'
+      ? localize('A Point & Click Web3 Adventure on Base', 'ui') : localize(BRANDING.tagline, 'ui');
+    const subtitle = this.add.text(width / 2, 0, tagline, {
       fontFamily: FONT.FAMILY,
       fontSize: `${subSize}px`,
       color: TWP.MENU_SUBTITLE,
@@ -214,10 +232,10 @@ export class MenuScene extends Phaser.Scene {
       this.showAudioPrompt(musicManager, () => startGame(loadSave));
     };
 
-    this.createButton(width / 2, btnY, 'New Game', btnSize, () => choose(false));
+    this.createButton(width / 2, btnY, localize('New Game', 'ui'), 'new-game', btnSize, () => choose(false));
 
     if (hasSave) {
-      this.createButton(width / 2, btnY + btnSpacing, 'Continue', btnSize, () => choose(true));
+      this.createButton(width / 2, btnY + btnSpacing, localize('Continue', 'ui'), 'continue', btnSize, () => choose(true));
       // V6: dónde y cuándo se guardó la partida que se va a continuar (A1.13: la que de verdad se carga)
       const detail = this.add.text(width / 2, btnY + btnSpacing + btnSize * 1.05, MenuScene.continueDetail(chosen), {
         fontFamily: FONT.FAMILY,
@@ -245,12 +263,12 @@ export class MenuScene extends Phaser.Scene {
 
     // Leaderboard button
     const lbY = hasSave ? btnY + btnSpacing * 2 : btnY + btnSpacing;
-    this.createButton(width / 2, lbY, 'Leaderboard', btnSize, () => this.showLeaderboard());
+    this.createButton(width / 2, lbY, localize('Leaderboard', 'ui'), 'leaderboard', btnSize, () => this.showLeaderboard());
 
     // Rotate hint in portrait
     if (showRotateHint) {
       const hintSize = Math.max(11, Math.min(12, Math.floor(refSize * 0.012)));
-      this.add.text(width / 2, height - 30, 'Rotate for best experience', {
+      this.add.text(width / 2, height - 30, localize('Rotate for best experience', 'ui'), {
         fontFamily: FONT.FAMILY,
         fontSize: `${hintSize}px`,
         color: TWP.MENU_SUBTITLE,
@@ -273,6 +291,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     const overlay = document.createElement('div');
+    overlay.id = 'audio-prompt-overlay';
     overlay.style.cssText = `
       position: fixed; inset: 0; z-index: 10000;
       background: rgba(6,6,12,0.92);
@@ -295,7 +314,7 @@ export class MenuScene extends Phaser.Scene {
     modal.appendChild(icon);
 
     const msg = document.createElement('div');
-    msg.textContent = 'This adventure has music, voices & sound effects!';
+    msg.textContent = localize('This adventure has music, voices & sound effects!', 'ui');
     msg.style.cssText = 'color: #e8d5f5; font-size: 11px; line-height: 1.8; margin-bottom: 20px;';
     modal.appendChild(msg);
 
@@ -308,7 +327,8 @@ export class MenuScene extends Phaser.Scene {
 
     // --- "Enable" button — this is the native gesture that unlocks audio ---
     const yesBtn = document.createElement('button');
-    setIconLabel(yesBtn, 'note', 'Enable Sound', 14);
+    setIconLabel(yesBtn, 'note', localize('Enable Sound', 'ui'), 14);
+    yesBtn.dataset.action = 'enable-sound';
     yesBtn.style.cssText = btnStyle + `
       background: #5b3a8c; color: #f8e848;
       border: 2px solid #f8e848;
@@ -334,7 +354,8 @@ export class MenuScene extends Phaser.Scene {
 
     // --- "No thanks" button ---
     const noBtn = document.createElement('button');
-    setIconLabel(noBtn, 'mute', 'No thanks, silence is golden', 12);
+    setIconLabel(noBtn, 'mute', localize('No thanks, silence is golden', 'ui'), 12);
+    noBtn.dataset.action = 'no-sound';
     noBtn.style.cssText = btnStyle + `
       background: transparent; color: #665577;
       border: 1px solid #333;
@@ -378,12 +399,12 @@ export class MenuScene extends Phaser.Scene {
     `;
 
     const title = document.createElement('div');
-    setIconLabel(title, 'trophy', 'LEADERBOARD', 18);
+    setIconLabel(title, 'trophy', localize('LEADERBOARD', 'ui'), 18);
     title.style.cssText = 'color: #f8e848; font-size: 16px; margin-bottom: 20px;';
     modal.appendChild(title);
 
     const loading = document.createElement('div');
-    loading.textContent = 'Loading...';
+    loading.textContent = localize('Loading...', 'ui');
     loading.style.cssText = 'color: #888; font-size: 11px; margin: 20px 0;';
     modal.appendChild(loading);
 
@@ -391,7 +412,7 @@ export class MenuScene extends Phaser.Scene {
     overlay.onclick = (e) => { if (e.target === overlay) cleanup(); };
 
     const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'Close';
+    closeBtn.textContent = localize('Close', 'ui');
     closeBtn.style.cssText = `
       display: block; width: 100%; padding: 8px 16px; margin-top: 16px;
       background: transparent; border: 1px solid #444; border-radius: 6px;
@@ -412,7 +433,7 @@ export class MenuScene extends Phaser.Scene {
 
       if (!data.players || data.players.length === 0) {
         const empty = document.createElement('div');
-        empty.textContent = 'No players yet. Be the first!';
+        empty.textContent = localize('No players yet. Be the first!', 'ui');
         empty.style.cssText = 'color: #888; font-size: 11px; margin: 20px 0;';
         modal.insertBefore(empty, closeBtn);
         return;
@@ -487,10 +508,10 @@ export class MenuScene extends Phaser.Scene {
             <span style="font-size:14px; color:#f8e848;">${p.score} pts</span>
           </div>
           <div style="display:flex; gap:10px; font-size:9px; color:#999;">
-            <span>${p.chapters}/5 ch</span>
-            <span>${scenes}/12 scenes</span>
-            <span>${items}/20 found</span>
-            <span>${puzzles}/5 puzzles</span>
+            <span>${localize('{n}/5 ch', 'ui').replace('{n}', String(p.chapters))}</span>
+            <span>${localize('{n}/12 scenes', 'ui').replace('{n}', String(scenes))}</span>
+            <span>${localize('{n}/20 found', 'ui').replace('{n}', String(items))}</span>
+            <span>${localize('{n}/5 puzzles', 'ui').replace('{n}', String(puzzles))}</span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:8px; color:#666; margin-top:4px;">
             <span>@ ${sceneName}</span>
@@ -502,13 +523,14 @@ export class MenuScene extends Phaser.Scene {
       });
 
       const total = document.createElement('div');
-      total.textContent = `${data.total} adventurer${data.total !== 1 ? 's' : ''} exploring`;
+      total.textContent = data.total === 1 ? localize('1 adventurer exploring', 'ui')
+        : localize('{n} adventurers exploring', 'ui').replace('{n}', String(data.total));
       total.style.cssText = 'color: #555; font-size: 9px; margin-top: 12px;';
       table.appendChild(total);
 
       modal.insertBefore(table, closeBtn);
     } catch {
-      loading.textContent = 'Failed to load leaderboard';
+      loading.textContent = localize('Failed to load leaderboard', 'ui');
       loading.style.color = '#e94560';
     }
   }
@@ -539,20 +561,21 @@ export class MenuScene extends Phaser.Scene {
   static continueDetail(c: ContinueCandidate | null): string {
     if (!c) return '';
     // A9.4: partida terminada: «Continue» vuelve al epílogo (el camino de bajada repite el final); se dice en la portada
-    if (isFinishedRun(c.state)) return `THE END · ${formatPlayTime(c.state.playTimeMs)} · epilogue`;
-    return `${c.sceneName} · ${MenuScene.timeAgo(c.timestamp)}`;
+    if (isFinishedRun(c.state)) return localize('THE END · {t} · epilogue', 'ui').replace('{t}', formatPlayTime(c.state.playTimeMs));
+    return `${localize(c.sceneName, 'title')} · ${MenuScene.timeAgo(c.timestamp)}`;
   }
 
   static timeAgo(ts: number): string {
     const m = Math.round((Date.now() - ts) / 60000);
-    if (m < 1) return 'just now';
-    if (m < 60) return `${m} min ago`;
+    if (m < 1) return localize('just now', 'ui');
+    if (m < 60) return localize('{n} min ago', 'ui').replace('{n}', String(m));
     const h = Math.round(m / 60);
-    if (h < 24) return `${h} h ago`;
-    return `${Math.round(h / 24)} d ago`;
+    if (h < 24) return localize('{n} h ago', 'ui').replace('{n}', String(h));
+    return localize('{n} d ago', 'ui').replace('{n}', String(Math.round(h / 24)));
   }
 
-  private createButton(x: number, y: number, label: string, size: number, onClick: () => void): void {
+  /** F10.3: `id` fija el nombre del objeto (`menu-btn-new-game`…) aunque la etiqueta vaya traducida (los e2e lo buscan). */
+  private createButton(x: number, y: number, label: string, id: string, size: number, onClick: () => void): void {
     const text = this.add.text(x, y, `[ ${label} ]`, {
       fontFamily: FONT.FAMILY,
       fontSize: `${size}px`,
@@ -562,7 +585,7 @@ export class MenuScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       // A5.2: 14 px arriba y abajo → zona táctil ≥ 40 px de alto en un iPhone (antes 39)
       .setPadding(16, 14)
-      .setName(`menu-btn-${label.toLowerCase().replace(/\s+/g, '-')}`);
+      .setName(`menu-btn-${id}`);
 
     text.on('pointerover', () => text.setColor(TWP.MENU_BTN_HOVER));
     text.on('pointerout', () => text.setColor(TWP.MENU_BTN));

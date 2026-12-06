@@ -9,3 +9,6 @@ export const LANG_NAME: Record<Lang, string> = { en: 'English', es: 'Español', 
 
 /** Latín con la fuente del juego; kana y kanji con DotGothic16. */
 export const LANG_PICKER_FONT = '"Press Start 2P", "DotGothic16", monospace';
+
+/** F10.3: título de la pregunta de idioma al empezar (en los tres idiomas: aún no se sabe cuál lee el jugador). */
+export const LANG_PROMPT_TITLE = 'Language / Idioma / 言語';

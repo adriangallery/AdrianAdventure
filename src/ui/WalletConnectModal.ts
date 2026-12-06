@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { FONT } from '@/config/theme';
+import { localize } from '@/platform/Localize';
 
 /**
  * Custom WalletConnect QR modal — replaces the broken AppKit modal.
@@ -39,7 +40,7 @@ export function showWCModal(wcUri: string, onCancel: () => void): WCModalControl
 
   // Title
   const title = document.createElement('div');
-  title.textContent = 'Scan with Wallet';
+  title.textContent = localize('Scan with Wallet', 'ui');
   title.style.cssText = 'color: #f8e848; font-size: 11px; margin-bottom: 16px;';
   modal.appendChild(title);
 
@@ -60,7 +61,7 @@ export function showWCModal(wcUri: string, onCancel: () => void): WCModalControl
 
   // Copy URI button
   const copyBtn = document.createElement('button');
-  copyBtn.textContent = 'Copy Link';
+  copyBtn.textContent = localize('Copy Link', 'ui');
   copyBtn.style.cssText = `
     display: block; width: 100%; padding: 10px 16px; margin-bottom: 12px;
     background: #2a2a4e; border: 1px solid #5b3a8c; border-radius: 6px;
@@ -69,8 +70,8 @@ export function showWCModal(wcUri: string, onCancel: () => void): WCModalControl
   `;
   copyBtn.onclick = () => {
     navigator.clipboard.writeText(wcUri).then(() => {
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => { copyBtn.textContent = 'Copy Link'; }, 2000);
+      copyBtn.textContent = localize('Copied!', 'ui');
+      setTimeout(() => { copyBtn.textContent = localize('Copy Link', 'ui'); }, 2000);
     });
   };
   modal.appendChild(copyBtn);
@@ -97,7 +98,7 @@ export function showWCModal(wcUri: string, onCancel: () => void): WCModalControl
 
   // Cancel button
   const cancelBtn = document.createElement('button');
-  cancelBtn.textContent = 'Cancel';
+  cancelBtn.textContent = localize('Cancel', 'ui');
   cancelBtn.style.cssText = `
     display: block; width: 100%; padding: 8px 16px;
     background: transparent; border: 1px solid #444; border-radius: 6px;

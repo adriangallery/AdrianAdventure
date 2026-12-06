@@ -16,6 +16,7 @@ import { makeAdventureLocalizer, type AdventureTable } from './adventureCore';
 import { sentenceFormatFor } from './sentence';
 import { installJaTextStyle } from './phaserText';
 import { fontStack } from './font';
+import { LANG_PICKER_FONT } from './names';
 
 const LOADERS: Partial<Record<Lang, () => Promise<{ default: { strings?: AdventureTable } }>>> = {
   es: () => import('./adventure/es.json'),
@@ -27,6 +28,10 @@ function pseudoFromQuery(): boolean {
 }
 
 let loadSeq = 0;
+let lastApply: Promise<void> = Promise.resolve();
+
+/** F10.3: termina cuando el último cambio de idioma ya instaló su catálogo (la portada se repinta después). */
+export function adventureReady(): Promise<void> { return lastApply; }
 
 async function apply(lang: Lang, pseudoMode: boolean): Promise<void> {
   const seq = ++loadSeq;
@@ -54,7 +59,12 @@ function applyDomFont(lang: Lang): void {
   if (prev) return;
   const st = document.createElement('style');
   st.id = DOM_STYLE_ID;
-  st.textContent = `#journal-overlay, #journal-overlay *, #journal-phone, #journal-phone * { font-family: ${fontStack('ja')} !important; }`;
+  // F10.3: paneles DOM de la portada, el disquete y la cartera: la fuente del juego primero (lo que siga en inglés, como
+  // nombres de escena o de cartera, no cambia de letra) y DotGothic16 para kana y kanji.
+  const mixed = ['#save-load-overlay', '#leaderboard-overlay', '#audio-prompt-overlay', '#wallet-save-prompt', '#wallet-picker-overlay', '#wc-qr-modal']
+    .map((id) => `${id}, ${id} *`).join(', ');
+  st.textContent = `#journal-overlay, #journal-overlay *, #journal-phone, #journal-phone * { font-family: ${fontStack('ja')} !important; }\n`
+    + `${mixed} { font-family: ${LANG_PICKER_FONT} !important; }`;
   document.head.appendChild(st);
 }
 
@@ -62,6 +72,7 @@ function applyDomFont(lang: Lang): void {
 export function installAdventureLocalize(timeoutMs = 3000): Promise<void> {
   const pseudoMode = pseudoFromQuery();
   installJaTextStyle(() => getLang() === 'ja', fontStack('ja'));
-  onLangChange((l) => { void apply(l, pseudoMode); });
-  return Promise.race([apply(getLang(), pseudoMode), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
+  onLangChange((l) => { lastApply = apply(l, pseudoMode); });
+  lastApply = apply(getLang(), pseudoMode);
+  return Promise.race([lastApply, new Promise<void>((r) => setTimeout(r, timeoutMs))]);
 }

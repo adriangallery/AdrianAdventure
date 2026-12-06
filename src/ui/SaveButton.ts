@@ -3,7 +3,7 @@ import { playStatsEnabled, setPlayStatsEnabled } from '@/systems/PlayStats';
 import { TEXT_SPEEDS, TEXT_SPEED_LABEL, MUSIC_LEVEL_LABEL, getTextSpeed, setTextSpeed, getMusicLevel, setMusicLevel, musicVolumeFor, getVoiceLevel, setVoiceLevel, nextLevel } from '@/systems/Settings';
 import type { GameState } from '@/types/game.types';
 import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
-import { LANGS, getLang, setLang } from '@/i18n/core';
+import { LANGS, getLang, setLang, type Lang } from '@/i18n/core';
 import { ensureLangFont } from '@/i18n/font';
 import { IS_FUNTICO } from '@/config/platform';
 import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
@@ -19,6 +19,7 @@ import type { GameScene } from '@/scenes/GameScene';
 import { TWP } from '@/config/theme';
 import { setTouchInteractive, touchContains } from './touchTarget';
 import { iconTexture, setIconLabel, type IconName } from './icons';
+import { localize } from '@/platform/Localize';
 
 /**
  * Floppy disk save button — top-left corner.
@@ -107,7 +108,7 @@ export class SaveButton {
 
     /** Firma de sesión y, si sale bien, reintenta lo pendiente. */
     const signThen = async (after: () => Promise<void>) => {
-      setStatus('busy', 'Check your wallet to sign…');
+      setStatus('busy', localize('Check your wallet to sign…', 'ui'));
       const ok = await authorizeSession().catch(() => false);
       if (!ok) { setStatus('error', 'Signature cancelled. Cloud save not done (this device is saved).'); return; }
       await after();
@@ -117,20 +118,20 @@ export class SaveButton {
       if (!sessionUsable(getSessionAuth(), Date.now())) {
         const err = getSessionAuth() ? 'session-expired' : 'no-session';
         setStatus('warn', `Slot ${slotId} saved on this device only. ${saveErrorMessage(err)}`,
-          { label: 'Sign & save to cloud', icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
+          { label: localize('Sign & save to cloud', 'ui'), icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
         return;
       }
-      setStatus('busy', `Saving Slot ${slotId} to the cloud…`);
+      setStatus('busy', localize('Saving Slot {n} to the cloud…', 'ui').replace('{n}', String(slotId)));
       const res = await saveForWalletRemote(address!, toSave, sceneName, slotId);
       if (res.ok) {
         await fetchRemote();
-        setStatus('ok', `Slot ${slotId} saved (device + cloud)`);
+        setStatus('ok', localize('Slot {n} saved (device + cloud)', 'ui').replace('{n}', String(slotId)));
       } else if (res.error === 'no-session' || res.error === 'session-expired') {
         setStatus('warn', `Slot ${slotId} saved on this device only. ${saveErrorMessage(res.error)}`,
-          { label: 'Sign & save to cloud', icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
+          { label: localize('Sign & save to cloud', 'ui'), icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
       } else {
         setStatus('error', `Slot ${slotId} saved on this device only. ${saveErrorMessage(res.error, res.status)}`,
-          { label: 'Retry cloud save', icon: 'retry', id: 'retry', run: () => void cloudSave(slotId, toSave) });
+          { label: localize('Retry cloud save', 'ui'), icon: 'retry', id: 'retry', run: () => void cloudSave(slotId, toSave) });
       }
     };
 
@@ -144,7 +145,7 @@ export class SaveButton {
         const local = saveSystem.saveToSlot(slotId, toSave, sceneName);
         if (!local.ok) { setStatus('error', `Slot ${slotId} NOT saved. ${saveErrorMessage(local.error)}`); return; }
         if (isWallet) await cloudSave(slotId, toSave);
-        else setStatus('ok', `Slot ${slotId} saved`);
+        else setStatus('ok', localize('Slot {n} saved', 'ui').replace('{n}', String(slotId)));
       } finally {
         busy = false;
         render();
@@ -221,7 +222,7 @@ export class SaveButton {
       yes.style.cssText = btnCss + 'background: #e94560; color: #fff; border: none;';
       yes.onclick = () => { box.remove(); opts.onYes(); };
       const no = document.createElement('button');
-      no.textContent = 'Cancel';
+      no.textContent = localize('Cancel', 'ui');
       no.dataset.confirm = 'no';
       no.style.cssText = btnCss + 'background: transparent; color: #ccc; border: 1px solid #666;';
       no.onclick = () => box.remove();
@@ -231,12 +232,14 @@ export class SaveButton {
       box.scrollIntoView({ block: 'nearest' });
     };
 
-    const describe = (v: SlotView | null) => v ? `${v.sceneName} — ${formatWhen(v.timestamp)}${v.source === 'cloud' ? ' (cloud)' : ''}` : 'Empty';
+    const describe = (v: SlotView | null) => v
+      ? `${localize(v.sceneName, 'title')} — ${formatWhen(v.timestamp)}${v.source === 'cloud' ? ` ${localize('(cloud)', 'ui')}` : ''}`
+      : localize('Empty', 'ui');
 
     const render = () => {
       modal.innerHTML = '';
       const title = document.createElement('div');
-      setIconLabel(title, 'floppy', isWallet ? `${address!.slice(0, 6)}...${address!.slice(-4)}` : 'Save / Load', 14);
+      setIconLabel(title, 'floppy', isWallet ? `${address!.slice(0, 6)}...${address!.slice(-4)}` : localize('Save / Load', 'ui'), 14);
       title.style.cssText = 'color: #f8e848; font-size: 10px; margin-bottom: 10px; line-height: 1.5;';
       modal.appendChild(title);
 
@@ -247,7 +250,7 @@ export class SaveButton {
       for (const m of ['save', 'load'] as const) {
         const tab = document.createElement('button');
         const active = m === mode;
-        setIconLabel(tab, m === 'save' ? 'floppy' : 'folder', m === 'save' ? 'SAVE' : 'LOAD', 12);
+        setIconLabel(tab, m === 'save' ? 'floppy' : 'folder', m === 'save' ? localize('SAVE', 'ui') : localize('LOAD', 'ui'), 12);
         tab.dataset.tab = m;
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', String(active));
@@ -261,7 +264,7 @@ export class SaveButton {
 
       const hint = document.createElement('div');
       hint.dataset.modeHint = mode;
-      hint.textContent = mode === 'save' ? 'Tap a slot to SAVE your game there.' : 'Tap a slot to LOAD it. You will be asked first.';
+      hint.textContent = mode === 'save' ? localize('Tap a slot to SAVE your game there.', 'ui') : localize('Tap a slot to LOAD it. You will be asked first.', 'ui');
       hint.style.cssText = `color: ${mode === 'save' ? '#f8e848' : '#3396ff'}; font-size: 7px; margin-bottom: 8px; line-height: 1.7;`;
       modal.appendChild(hint);
 
@@ -285,12 +288,12 @@ export class SaveButton {
 
       if (isWallet && remoteFailed) {
         const n = document.createElement('div');
-        n.textContent = 'Cloud list unavailable: showing saves on this device.';
+        n.textContent = localize('Cloud list unavailable: showing saves on this device.', 'ui');
         n.style.cssText = 'color: #ff9f43; font-size: 7px; margin-bottom: 8px; line-height: 1.7;';
         modal.appendChild(n);
       }
       if (isWallet && !sessionUsable(getSessionAuth(), Date.now()) && status?.action?.id !== 'sign') {
-        const b = makeBtn('Sign to enable cloud saves', true, () => void signThen(async () => { setStatus('ok', 'Cloud saves enabled.'); }), 'text-align: center; color: #3396ff;', 'pen');
+        const b = makeBtn(localize('Sign to enable cloud saves', 'ui'), true, () => void signThen(async () => { setStatus('ok', localize('Cloud saves enabled.', 'ui')); }), 'text-align: center; color: #3396ff;', 'pen');
         b.dataset.action = 'sign';
         modal.appendChild(b);
       }
@@ -303,19 +306,19 @@ export class SaveButton {
         const view = viewOf(slotId);
         const action = slotTapAction(mode, slotId, view, !!game);
         const icon: IconName = mode === 'save' ? 'floppy' : 'folder';
-        const btn = makeBtn(`${slotLabel(slotId)}: ${describe(view)}`, action !== 'none' && !busy, () => {
+        const btn = makeBtn(`${slotName(slotId)}: ${describe(view)}`, action !== 'none' && !busy, () => {
           if (busy) return;
           if (action === 'save-now') void doSave(slotId);
           else if (action === 'confirm-overwrite') {
             confirmBox(btn, {
-              title: `Overwrite ${slotLabel(slotId)}?`, detail: `Now: ${describe(view)}`, yes: 'Overwrite',
+              title: localize('Overwrite {slot}?', 'ui').replace('{slot}', slotName(slotId)), detail: `${localize('Now:', 'ui')} ${describe(view)}`, yes: localize('Overwrite', 'ui'),
               onYes: () => void doSave(slotId),
             });
           } else if (action === 'confirm-load' && view) {
             confirmBox(btn, {
-              title: `Load ${slotLabel(slotId)}?`, detail: describe(view),
-              warn: game ? 'Unsaved progress will be lost. Your current game is kept in "Before load".' : undefined,
-              yes: 'Load', onYes: () => performLoad(view.state, slotLabel(slotId)),
+              title: localize('Load {slot}?', 'ui').replace('{slot}', slotName(slotId)), detail: describe(view),
+              warn: game ? localize('Unsaved progress will be lost. Your current game is kept in "Before load".', 'ui') : undefined,
+              yes: localize('Load', 'ui'), onYes: () => performLoad(view.state, slotLabel(slotId)),
             });
           }
         }, '', icon);
@@ -324,16 +327,16 @@ export class SaveButton {
         modal.appendChild(btn);
       }
 
-      this.appendExtras(modal, makeBtn, isWallet, address, game, sceneName, (st, what) => performLoad(st, what));
+      this.appendExtras(modal, makeBtn, isWallet, address, game, sceneName, (st, what) => performLoad(st, what), confirmBox);
 
-      const closeBtn = makeBtn('Close', true, cleanup, 'text-align: center; background: transparent; color: #aaa; border-color: #444; margin-top: 6px;');
+      const closeBtn = makeBtn(localize('Close', 'ui'), true, cleanup, 'text-align: center; background: transparent; color: #aaa; border-color: #444; margin-top: 6px;');
       closeBtn.dataset.action = 'close';
       modal.appendChild(closeBtn);
     };
 
     overlay.onclick = (e) => { if (e.target === overlay && !busy) cleanup(); };
     document.body.appendChild(overlay);
-    if (isWallet) { status = { kind: 'busy', text: 'Loading cloud saves…' }; render(); await fetchRemote(); status = null; }
+    if (isWallet) { status = { kind: 'busy', text: localize('Loading cloud saves…', 'ui') }; render(); await fetchRemote(); status = null; }
     render();
   }
 
@@ -342,12 +345,13 @@ export class SaveButton {
     modal: HTMLDivElement, makeBtn: (t: string, en: boolean, fn: () => void, extra?: string, icon?: IconName) => HTMLButtonElement,
     isWallet: boolean, address: string | null, gameState: GameState | undefined, sceneName: string,
     load: (state: GameState, what: string) => void,
+    confirmBox: (anchor: HTMLElement, opts: { title: string; detail: string; warn?: string; yes: string; onYes: () => void }) => void,
   ): void {
     const sepSettings = document.createElement('hr');
     sepSettings.style.cssText = 'border: none; border-top: 1px solid #333; margin: 10px 0;';
     modal.appendChild(sepSettings);
     const music = this.scene.game.registry.get('musicManager') as { toggleMute(): boolean; isMuted(): boolean; setMusicVolume(v: number): void; unlockFromGesture(): void } | null;
-    const speedLabel = () => `Text speed: ${TEXT_SPEED_LABEL[getTextSpeed()]}`;
+    const speedLabel = () => localize('Text speed: {v}', 'ui').replace('{v}', uiWord(TEXT_SPEED_LABEL[getTextSpeed()]));
     const speedBtn: HTMLButtonElement = makeBtn(speedLabel(), true, () => {
       const next = TEXT_SPEEDS[(TEXT_SPEEDS.indexOf(getTextSpeed()) + 1) % TEXT_SPEEDS.length];
       setTextSpeed(next);
@@ -356,7 +360,7 @@ export class SaveButton {
     speedBtn.dataset.setting = 'text-speed';
     modal.appendChild(speedBtn);
     if (music) {
-      const muteLabel = () => `Music: ${music.isMuted() ? 'Off' : 'On'}`;
+      const muteLabel = () => (music.isMuted() ? localize('Music: Off', 'ui') : localize('Music: On', 'ui'));
       const muteIcon = (): IconName => (music.isMuted() ? 'mute' : 'note');
       // A1.5: al activar el sonido, este clic es el gesto que desbloquea el AudioContext (como «Enable Sound»
       // del menú) y MusicManager descarga entonces la música de la escena; en silencio no se había pedido.
@@ -368,7 +372,7 @@ export class SaveButton {
       muteBtn.dataset.setting = 'music';
       modal.appendChild(muteBtn);
       // A4.8: por defecto High (antes Low); la música y las voces tienen cada una su ajuste
-      const volLabel = () => `Music volume: ${MUSIC_LEVEL_LABEL[getMusicLevel()]}`;
+      const volLabel = () => localize('Music volume: {v}', 'ui').replace('{v}', uiWord(MUSIC_LEVEL_LABEL[getMusicLevel()]));
       const volBtn: HTMLButtonElement = makeBtn(volLabel(), true, () => {
         const next = nextLevel(getMusicLevel());
         setMusicLevel(next);
@@ -377,7 +381,7 @@ export class SaveButton {
       }, '', 'speaker');
       volBtn.dataset.setting = 'volume';
       modal.appendChild(volBtn);
-      const voiceLabel = () => `Voices: ${MUSIC_LEVEL_LABEL[getVoiceLevel()]}`;
+      const voiceLabel = () => localize('Voices: {v}', 'ui').replace('{v}', uiWord(MUSIC_LEVEL_LABEL[getVoiceLevel()]));
       const voiceBtn: HTMLButtonElement = makeBtn(voiceLabel(), true, () => {
         setVoiceLevel(nextLevel(getVoiceLevel()));
         (this.scene.game.registry.get('voiceSystem') as { applyVoiceLevel?: () => void } | undefined)?.applyVoiceLevel?.();
@@ -388,12 +392,12 @@ export class SaveButton {
     }
 
     // F10.3: idioma del texto (las voces siguen en inglés). Cambiarlo guarda la partida en el autoguardado y recarga:
-    // el traductor y la fuente japonesa se instalan antes de crear el juego (src/main.ts). Se sigue con Continue.
+    // el traductor y la fuente japonesa se instalan antes de crear el juego (src/main.ts). Con una partida en marcha
+    // se avisa antes (revisión de #172) y, tras recargar, la portada ofrece Continue con esa misma partida.
     // En el build Funtico no sale: el idioma se elige en su lobby (src/funtico/lobby/SettingsScene.ts).
     if (!IS_FUNTICO) {
-      const langLabel = () => `Language: ${LANG_NAME[getLang()]}`;
-      const langBtn: HTMLButtonElement = makeBtn(langLabel(), true, () => {
-        const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length];
+      const langLabel = () => localize('Language: {v}', 'ui').replace('{v}', LANG_NAME[getLang()]);
+      const change = (next: Lang) => {
         if (gameState) {
           const ss = new SaveLoadSystem();
           if (isWallet && address) ss.setWalletAddress(address);
@@ -402,6 +406,16 @@ export class SaveButton {
         setLang(next);
         setIconLabel(langBtn, 'gear', langLabel(), 12);
         reloadWithoutLangParam();
+      };
+      const langBtn: HTMLButtonElement = makeBtn(langLabel(), true, () => {
+        const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length];
+        if (!gameState) { change(next); return; }
+        confirmBox(langBtn, {
+          title: localize('Change language to {v}?', 'ui').replace('{v}', LANG_NAME[next]),
+          detail: localize('The game reloads. Your progress is saved: press Continue to keep playing.', 'ui'),
+          yes: localize('Change', 'ui'),
+          onYes: () => change(next),
+        });
       }, '', 'gear');
       langBtn.dataset.setting = 'lang';
       langBtn.style.fontFamily = LANG_PICKER_FONT;
@@ -410,7 +424,7 @@ export class SaveButton {
     }
 
     // A9.17: aviso de estadísticas anónimas con interruptor (apagado = no se manda nada)
-    const statsLabel = () => `Anonymous play stats: ${playStatsEnabled() ? 'On' : 'Off'}`;
+    const statsLabel = () => (playStatsEnabled() ? localize('Anonymous play stats: On', 'ui') : localize('Anonymous play stats: Off', 'ui'));
     const statsBtn: HTMLButtonElement = makeBtn(statsLabel(), true, () => {
       setPlayStatsEnabled(!playStatsEnabled());
       setIconLabel(statsBtn, 'gear', statsLabel(), 12);
@@ -418,7 +432,7 @@ export class SaveButton {
     statsBtn.dataset.setting = 'play-stats';
     modal.appendChild(statsBtn);
     const statsNote = document.createElement('div');
-    statsNote.textContent = 'Anonymous play stats help improve the game';
+    statsNote.textContent = localize('Anonymous play stats help improve the game', 'ui');
     statsNote.style.cssText = 'font-size: 8px; line-height: 1.5; color: #8878a8; margin: 2px 4px 6px;';
     modal.appendChild(statsNote);
 
@@ -427,7 +441,7 @@ export class SaveButton {
     sep2.style.cssText = 'border: none; border-top: 1px solid #3396ff44; margin: 10px 0;';
     modal.appendChild(sep2);
 
-    modal.appendChild(makeBtn('Export Signed Save', !!gameState, async () => {
+    modal.appendChild(makeBtn(localize('Export Signed Save', 'ui'), !!gameState, async () => {
       if (!gameState) return;
       const json = await exportSignedWalletSave(gameState, sceneName);
       if (!json) return;
@@ -441,7 +455,7 @@ export class SaveButton {
     }, '', 'export'));
 
     // Importar es una acción explícita (elegir archivo); igual que cargar, guarda antes la partida en «Before load»
-    modal.appendChild(makeBtn('Import Signed Save', true, () => {
+    modal.appendChild(makeBtn(localize('Import Signed Save', 'ui'), true, () => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = '.json';
@@ -473,6 +487,28 @@ function formatWhen(ts: number): string {
   if (!ts) return '?';
   const d = new Date(ts);
   return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** F10.3: nombre del slot traducido (SaveSlots.slotLabel es lógica pura y se queda en inglés para la QA). */
+function slotName(slotId: number): string {
+  if (slotId === AUTOSAVE_SLOT) return localize('Autosave', 'ui');
+  if (slotId === BACKUP_SLOT) return localize('Before load', 'ui');
+  if (slotId === PREVIOUS_AUTOSAVE_SLOT_ID) return localize('Previous autosave', 'ui');
+  return localize('Slot {n}', 'ui').replace('{n}', String(slotId));
+}
+
+/** F10.3: valores de los ajustes (Settings.ts los da en inglés). */
+function uiWord(w: string): string {
+  switch (w) {
+    case 'Slow': return localize('Slow', 'ui');
+    case 'Normal': return localize('Normal', 'ui');
+    case 'Fast': return localize('Fast', 'ui');
+    case 'Instant': return localize('Instant', 'ui');
+    case 'Low': return localize('Low', 'ui');
+    case 'Medium': return localize('Medium', 'ui');
+    case 'High': return localize('High', 'ui');
+    default: return w;
+  }
 }
 
 /** Recarga sin `?lang=` en la URL (si no, mandaría sobre el idioma recién guardado). */
