@@ -4,9 +4,10 @@
  * - Nada suena ni se descarga antes del primer gesto. Escuchadores en CAPTURA sobre `document` (touchend, pointerup,
  *   click, keydown; pasivos, sin preventDefault, que en iOS anula el gesto), como `audioUnlock` del otro build: en el
  *   gesto, dentro de su pila, `musicManager.unlockFromGesture()` y se pide el tema de portada.
- * - `adrian_adventure_muted` manda: 'true' (el jugador eligió silencio) = nada, ni se toca el audio (el aviso de
- *   «Enable Sound» de New Game sigue igual). Sin nada guardado (primera visita) suena sin guardar la elección
- *   (`setMuted(false)` no persiste): la elección se guarda en el aviso de sonido de New Game/Continue.
+ * - `adrian_adventure_muted` manda: solo suena si el jugador ya eligió sonido ('false'). Con 'true' (silencio) o sin
+ *   nada guardado (primera visita) no se toca el audio ni se descarga nada: en la primera visita el aviso «Enable
+ *   Sound» de New Game/Continue sigue siendo lo primero que da música (en iOS, antes de ninguna pista) y guarda la
+ *   elección; si el jugador pulsa «No thanks» no se pide ni un mp3 (A1.5, smoke «silencio»).
  * - Tema de portada = el tema de la escena con la que arranca la partida (`currentSceneId`, `outside` por defecto) en
  *   su nivel de CALMA, fijado con `setLevelOverride` (el gancho neutro de MusicManager). Al salir de la portada se quita
  *   el gancho sin parar la música: la escena pide su pista con `transitionToScene` y MusicManager sigue con la misma
@@ -63,7 +64,7 @@ export function installTitleMusic(scene: Phaser.Scene, storage: Pick<Storage, 'g
     st.gestures++;
     if (!titleMusicAllowed(read())) { st.silenced = true; stop(); return; }
     mm!.unlockFromGesture();
-    if (mm!.isMuted()) mm!.setMuted(false); // primera visita: suena sin guardar la elección
+    if (mm!.isMuted()) mm!.setMuted(false); // eligió sonido ('false') y aun así arrancó en silencio
     start();
     const c = ctxOf();
     if (c?.state === 'running') stop();

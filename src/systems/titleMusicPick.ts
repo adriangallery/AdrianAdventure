@@ -22,7 +22,11 @@ export function titleMusicFor(themes: Record<string, { levels: string[]; scenes:
   return theme && track ? { theme, level: TITLE_LEVEL, track } : null;
 }
 
-/** ¿Puede sonar la portada con este `adrian_adventure_muted` guardado? Solo el silencio elegido ('true') la calla. */
+/**
+ * ¿Puede sonar la portada con este `adrian_adventure_muted` guardado? Solo si el jugador ya eligió sonido ('false').
+ * Sin elección (primera visita) no: el aviso «Enable Sound» de New Game/Continue sigue siendo lo primero que da música
+ * (en iOS, antes de ninguna pista) y quien pulsa «No thanks» no descarga ni un mp3 (A1.5). 'true' = silencio elegido.
+ */
 export function titleMusicAllowed(stored: string | null): boolean {
-  return stored !== 'true';
+  return stored === 'false';
 }

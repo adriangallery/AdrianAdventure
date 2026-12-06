@@ -57,5 +57,5 @@ test('portada: tema de la escena de arranque en calma; solo el silencio elegido 
   assert.equal(T.titleMusicFor(undefined, null), null);
   assert.equal(T.titleMusicAllowed('true'), false);
   assert.equal(T.titleMusicAllowed('false'), true);
-  assert.equal(T.titleMusicAllowed(null), true);
+  assert.equal(T.titleMusicAllowed(null), false, 'primera visita: manda el aviso de sonido');
 });

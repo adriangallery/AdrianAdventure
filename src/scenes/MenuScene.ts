@@ -302,8 +302,8 @@ export class MenuScene extends Phaser.Scene {
     // Only skip the prompt if audio was explicitly unlocked THIS session.
     // localStorage "muted=false" from a previous session doesn't count —
     // mobile browsers require a fresh user gesture each page load.
-    // F10.4: la música de portada desbloquea en el primer gesto sin guardar la elección; sin elección guardada
-    // (primera visita) el aviso sale igual.
+    // F10.4: la música de portada solo desbloquea si ya había elección de sonido guardada; sin elección guardada
+    // (primera visita) el aviso sale siempre.
     let storedChoice: string | null = null;
     try { storedChoice = localStorage.getItem(MUTED_STORAGE_KEY); } catch { /* sin almacenamiento */ }
     if (musicManager?.isUnlockedThisSession() && storedChoice !== null) {
@@ -365,7 +365,7 @@ export class MenuScene extends Phaser.Scene {
       if (musicManager) {
         musicManager.unlockFromGesture();
         if (musicManager.isMuted()) musicManager.toggleMute();
-        // F10.4: ya sonaba la portada (sin guardar): se guarda la elección
+        // F10.4: ya estaba desbloqueado y con sonido: se guarda la elección igualmente
         else try { localStorage.setItem(MUTED_STORAGE_KEY, 'false'); } catch { /* el ajuste dura la sesión */ }
       }
       MenuScene.dismissAfterGhostClick(overlay);

@@ -1,11 +1,14 @@
 // F10.4 (plan FUNTICO_ADVENTURE): e2e de la portada del juego normal (build `npm run build`, servido en BASE_URL) en
 // Chrome headless CON la política de autoplay de serie (sin --autoplay-policy: el gesto hace falta de verdad).
-//   1280x720 (ratón simulado: `(hover: hover)` y puntero fino):
+//   1280x720 (ratón simulado: `(hover: hover)` y puntero fino), jugador que ya eligió sonido
+//   (`adrian_adventure_muted` = 'false'):
 //     - hover en «New Game»: resalte y mano; y antes del primer gesto, sin audio (AudioContext no `running`, ninguna
 //       pista ni descarga de música);
 //     - primer gesto (clic en el arte, fuera de los botones): AudioContext `running` y suena la pista de portada;
-//     - New Game → «Enable Sound» → partida: una sola pista (la de la escena, sin otra fundiéndose ni pendiente) y la
-//       elección de sonido guardada.
+//     - New Game → partida sin aviso (elección guardada y audio ya desbloqueado): una sola pista (la de la escena, sin
+//       otra fundiéndose ni pendiente) y la elección de sonido sigue guardada.
+//   Primera visita (nada guardado): el gesto no pide música; New Game → «Enable Sound» (lo primero que da música, como
+//   en iOS) → partida con una sola pista y la elección guardada.
 //   Con `adrian_adventure_muted` = 'true' (eligió silencio): el gesto no pide música.
 //   390x844 táctil: hover apagado.
 // Uso: BASE_URL=http://127.0.0.1:4173 node scripts/title-music-e2e.mjs   (rc 0 = verde). SHOTS = carpeta de capturas.
@@ -72,7 +75,12 @@ console.log(`Portada (música + hover) contra ${BASE}`);
 // 1. Escritorio
 {
   const size = '1280x720';
-  const { ctx, page, music } = await openMenu({ size });
+  const { ctx, page, music } = await openMenu({ size, muted: 'false' });
+  // Antes de pasar el ratón: con sonido elegido el clic suave del hover pide `sound.play`, y Chrome headless deja
+  // que eso reanude el AudioContext sin gesto; la portada, en cambio, espera al gesto (se comprueba tras el hover).
+  const pre = await audio(page);
+  check(pre.ctx !== 'running' && pre.key === null && !pre.title.started && music.length === 0,
+    `[${size}] antes del gesto: AudioContext «${pre.ctx}», pista ${pre.key}, ${music.length} descargas de música`);
   const ng = await btnPos(page, 'menu-btn-new-game');
   await page.mouse.move(ng.x, ng.y);
   await sleep(300);
@@ -83,9 +91,9 @@ console.log(`Portada (música + hover) contra ${BASE}`);
   const h2 = await page.evaluate(() => window.__hover.state());
   check(h2.active === null, `[${size}] hover fuera: sin resalte`);
 
-  const pre = await audio(page);
-  check(pre.ctx !== 'running' && pre.key === null && !pre.title.started && music.length === 0,
-    `[${size}] antes del gesto: AudioContext «${pre.ctx}», pista ${pre.key}, ${music.length} descargas de música`);
+  const pre2 = await audio(page);
+  check(pre2.key === null && !pre2.title.started && music.length === 0,
+    `[${size}] hover sin gesto: pista ${pre2.key}, ${music.length} descargas de música`);
 
   // primer gesto: clic en el arte del título (no es un botón)
   await page.mouse.click(Math.round(1280 / 2), 40);
@@ -102,11 +110,11 @@ console.log(`Portada (música + hover) contra ${BASE}`);
   check(await page.evaluate(() => window.__game.scene.isActive('MenuScene')), `[${size}] el gesto no arrancó la partida`);
   await page.screenshot({ path: `${SHOTS}/title-music-1-portada.png` });
 
-  // a la partida: New Game → aviso (primera visita) → Enable Sound
+  // a la partida: New Game → sin aviso (ya eligió sonido y el gesto desbloqueó el audio)
   await page.mouse.click(ng.x, ng.y);
-  const yes = await page.waitForFunction(() => [...document.querySelectorAll('button')].find((b) => /Enable Sound/.test(b.textContent || '')), { timeout: 15000 }).catch(() => null);
-  check(!!yes, `[${size}] primera visita: sale el aviso de sonido`);
-  if (yes) await yes.asElement().click();
+  const notice = await page.waitForFunction(() => window.__game.scene.isActive('GameScene') ? 'game' : [...document.querySelectorAll('button')].find((b) => /Enable Sound/.test(b.textContent || '')) ? 'notice' : false, { timeout: 120000, polling: 200 }).then((h) => h.jsonValue()).catch(() => null);
+  check(notice === 'game', `[${size}] con sonido elegido y la portada sonando: sin aviso de sonido (${notice})`);
+  if (notice === 'notice') await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Enable Sound/.test(b.textContent || ''))?.click());
   await page.waitForFunction(() => window.__game.scene.isActive('GameScene') && window.__game.registry.get('sceneData'), { timeout: 120000, polling: 500 }).catch(() => fail(`[${size}] no se llegó a GameScene`));
   let game = null;
   for (let i = 0; i < 40; i++) {
@@ -119,6 +127,34 @@ console.log(`Portada (música + hover) contra ${BASE}`);
   const saved = await page.evaluate(() => localStorage.getItem('adrian_adventure_muted'));
   check(saved === 'false' && game.muted === false, `[${size}] elección guardada: adrian_adventure_muted = ${saved}`);
   await page.screenshot({ path: `${SHOTS}/title-music-2-partida.png` });
+  await ctx.close();
+}
+
+// 1b. Primera visita: el gesto no pide música; el aviso «Enable Sound» es lo primero que la da
+{
+  const size = '1280x720 primera visita';
+  const { ctx, page, music } = await openMenu({ size: '1280x720' });
+  await page.mouse.click(640, 40);
+  await sleep(2500);
+  const a = await audio(page);
+  check(a.key === null && !a.title.started && music.length === 0,
+    `[${size}] sin elección guardada: el gesto no da música (pista ${a.key}, ${music.length} descargas)`);
+  const ng = await btnPos(page, 'menu-btn-new-game');
+  await page.mouse.click(ng.x, ng.y);
+  const yes = await page.waitForFunction(() => [...document.querySelectorAll('button')].find((b) => /Enable Sound/.test(b.textContent || '')), { timeout: 15000 }).catch(() => null);
+  check(!!yes && music.length === 0, `[${size}] sale el aviso de sonido antes de ninguna música (${music.length} descargas)`);
+  if (yes) await yes.asElement().click();
+  await page.waitForFunction(() => window.__game.scene.isActive('GameScene') && window.__game.registry.get('sceneData'), { timeout: 120000, polling: 500 }).catch(() => fail(`[${size}] no se llegó a GameScene`));
+  let game = null;
+  for (let i = 0; i < 40; i++) {
+    game = await audio(page);
+    if (game.key && !game.fading && !game.pending) break;
+    await sleep(500);
+  }
+  check(game.ctx === 'running' && game.key && !game.fading && !game.pending,
+    `[${size}] en la partida: una sola pista «${game.key}» (fundiéndose: ${game.fading}, pendiente: ${game.pending})`);
+  const saved = await page.evaluate(() => localStorage.getItem('adrian_adventure_muted'));
+  check(saved === 'false' && game.muted === false, `[${size}] elección guardada: adrian_adventure_muted = ${saved}`);
   await ctx.close();
 }
 
