@@ -25,6 +25,9 @@ const MODES = [
 ];
 
 let lastSelected = 0;
+/** F8.2: el How to play se abre solo como mucho una vez por carga de página (desmarcar «no volver a mostrar» no lo
+ * reabre al volver al lobby; sí al recargar). */
+let howtoAutoTried = false;
 
 export class LobbyScene extends Phaser.Scene {
   private bar!: TopBar;
@@ -86,8 +89,9 @@ export class LobbyScene extends Phaser.Scene {
     // How to play automático la primera vez (`?howto=0` lo apaga para las pruebas)
     let seen = true;
     try { seen = !!localStorage.getItem(HOWTO_SEEN_KEY); } catch { /* sin almacén */ }
-    if (!seen && new URLSearchParams(location.search).get('howto') !== '0') {
-      this.time.delayedCall(50, () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: 'triage' }));
+    if (!seen && !howtoAutoTried && new URLSearchParams(location.search).get('howto') !== '0') {
+      howtoAutoTried = true;
+      this.time.delayedCall(50, () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: 'triage', auto: true }));
     }
   }
 

@@ -7,12 +7,11 @@
  * Los catálogos `es`/`ja` se cargan con `import()` SOLO si ese idioma está activo (en `en` no se baja nada).
  * `?i18n_pseudo=1` (QA) marca entre `[~ ~]` lo que pasa por el gancho sin traducción.
  *
- * F5.1d: además, en `es` quita la tilde de las mayúsculas (`pixelCaps`: Press Start 2P las pinta como minúsculas), en
- * `ja` instala la plantilla de la frase (objeto + partícula + verbo), la fuente japonesa en los textos de Phaser
+ * F5.1d: además, en `ja` instala la plantilla de la frase (objeto + partícula + verbo), la fuente japonesa en los textos de Phaser
  * (`phaserText.ts`) y en el diario (DOM).
  */
 import { setLocalize, setSentenceFormat } from '@/platform/Localize';
-import { getLang, onLangChange, pixelCaps, type Lang } from './core';
+import { getLang, onLangChange, type Lang } from './core';
 import { makeAdventureLocalizer, type AdventureTable } from './adventureCore';
 import { sentenceFormatFor } from './sentence';
 import { installJaTextStyle } from './phaserText';
@@ -43,7 +42,7 @@ async function apply(lang: Lang, pseudoMode: boolean): Promise<void> {
   setSentenceFormat(hasTable ? sentenceFormatFor(lang) : null);
   if (!table && !pseudoMode) { setLocalize(null); return; }
   const fn = makeAdventureLocalizer(table, { pseudoMode });
-  setLocalize((text) => pixelCaps(lang, fn(text)));
+  setLocalize(fn);
 }
 
 const DOM_STYLE_ID = 'funtico-ja-font';

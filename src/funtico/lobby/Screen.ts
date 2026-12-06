@@ -60,7 +60,7 @@ export abstract class Screen extends Phaser.Scene {
 
   allBounds(): UiBound[] {
     const b = this.heading.getBounds();
-    return [...this.bar.bounds(), { id: 'heading', kind: 'text', x: b.x, y: b.y, w: b.width, h: b.height, fontPx: parseFloat(String(this.heading.style.fontSize)) }, ...this.bodyBounds()];
+    return [...this.bar.bounds(), { id: 'heading', kind: 'text', x: b.x, y: b.y, w: b.width, h: b.height, fontPx: parseFloat(String(this.heading.style.fontSize)), text: this.heading.text }, ...this.bodyBounds()];
   }
 }
 

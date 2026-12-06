@@ -26,6 +26,7 @@
     "test:funtico:e2e": "node scripts/funtico/triage-e2e.mjs",
     "test:funtico:campaign-e2e": "node scripts/funtico/campaign-metrics-e2e.mjs",
     "test:funtico:lobby-e2e": "node scripts/funtico/lobby-e2e.mjs",
+    "test:funtico:howto-e2e": "node scripts/funtico/howto-e2e.mjs",
     "test:funtico:campaign-flow": "node scripts/funtico/campaign-e2e.mjs",
     "test:funtico:resume": "node scripts/funtico/resume-e2e.mjs",
     "test:funtico:campaign-chapter": "node scripts/funtico/campaign-chapter-e2e.mjs",
