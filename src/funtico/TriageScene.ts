@@ -55,6 +55,11 @@ type Orientation = 'portrait' | 'landscape';
 const MIN_LAYOUT = 120;
 /** Ancho mínimo de ajuste de línea (Phaser lanza si no cabe ni un carácter). */
 const MIN_WRAP = 48;
+/** F1.6: interlineado mínimo de la frase de la tarjeta (px) y reparto escena/tarjeta que se prueba, en orden, hasta que
+ *  la frase más larga del catálogo (en/es/ja) cabe a 14 px. scripts/funtico/card-fit.mjs lo mide. */
+const MIN_LINE_GAP = 3;
+const SCENE_SHARE_LANDSCAPE = [0.7, 0.64, 0.58, 0.52, 0.46] as const;
+const CARD_SHARE_PORTRAIT = [0.5, 0.44, 0.38, 0.32] as const;
 
 export class TriageScene extends Phaser.Scene {
   model!: TriageModel;
@@ -725,28 +730,34 @@ export class TriageScene extends Phaser.Scene {
       // HUD fino arriba, escena a todo el ancho, franja de posición y tarjeta debajo
       const hud: Rect = { x: area.x, y: area.y, w: area.w, h: MIN_TOUCH + 14 };
       this.layoutHud(hud, px, pad, 'row');
-      const sceneH = Math.round(Phaser.Math.Clamp(area.h * 0.5, 160, area.h - hud.h - 150));
-      this.panel = { x: area.x, y: hud.y + hud.h, w: area.w, h: sceneH };
-      this.fitScene(true);
-      const stripY = this.panel.y + this.panel.h + 4;
-      this.stripBack.setPosition(area.x + pad, stripY).setSize(area.w - pad * 2, 8).setVisible(true);
-      this.stripThumb.setPosition(area.x + pad, stripY).setSize(16, 8).setVisible(true);
-      const cardY = stripY + 8 + pad;
-      this.layoutCard({ x: area.x + pad, y: cardY, w: area.w - pad * 2, h: area.y + area.h - pad - cardY }, px, st);
+      // F1.6: si la frase no cabe ni a 14 px, la escena cede alto a la tarjeta (nunca se recorta el texto)
+      for (const share of CARD_SHARE_PORTRAIT) {
+        const sceneH = Math.round(Phaser.Math.Clamp(area.h * share, 160, area.h - hud.h - 150));
+        this.panel = { x: area.x, y: hud.y + hud.h, w: area.w, h: sceneH };
+        this.fitScene(true);
+        const stripY = this.panel.y + this.panel.h + 4;
+        this.stripBack.setPosition(area.x + pad, stripY).setSize(area.w - pad * 2, 8).setVisible(true);
+        this.stripThumb.setPosition(area.x + pad, stripY).setSize(16, 8).setVisible(true);
+        const cardY = stripY + 8 + pad;
+        if (this.layoutCard({ x: area.x + pad, y: cardY, w: area.w - pad * 2, h: area.y + area.h - pad - cardY }, px, st)) break;
+      }
     } else {
       // Escena a la izquierda (≈70 %), columna de estación a la derecha (HUD + tarjeta). La escena llena el alto
       // (menos la franja de posición) y se desplaza como en vertical, salvo que entera a lo ancho ya casi lo llene.
-      const sw = Math.round(area.w * 0.7);
-      const stripH = 8;
-      this.panel = { x: area.x, y: area.y, w: sw, h: area.h - stripH - 4 };
-      this.fitScene(false);
-      const stripY = this.view.y + this.view.h + 4;
-      this.stripBack.setPosition(this.view.x + pad, stripY).setSize(this.view.w - pad * 2, stripH).setVisible(this.scrollable);
-      this.stripThumb.setPosition(this.view.x + pad, stripY).setSize(16, stripH).setVisible(this.scrollable);
-      const col: Rect = { x: area.x + sw + pad, y: area.y + pad, w: area.w - sw - pad * 2, h: area.h - pad * 2 };
-      const hud: Rect = { x: col.x, y: col.y, w: col.w, h: MIN_TOUCH * 2 + 16 };
-      this.layoutHud(hud, px, 0, 'grid');
-      this.layoutCard({ x: col.x, y: hud.y + hud.h + pad, w: col.w, h: col.y + col.h - (hud.y + hud.h + pad) }, px, st);
+      // F1.6: si la frase no cabe ni a 14 px (la columna de 844x390 es estrecha), la escena cede ancho a la columna
+      for (const share of SCENE_SHARE_LANDSCAPE) {
+        const sw = Math.round(area.w * share);
+        const stripH = 8;
+        this.panel = { x: area.x, y: area.y, w: sw, h: area.h - stripH - 4 };
+        this.fitScene(false);
+        const stripY = this.view.y + this.view.h + 4;
+        this.stripBack.setPosition(this.view.x + pad, stripY).setSize(this.view.w - pad * 2, stripH).setVisible(this.scrollable);
+        this.stripThumb.setPosition(this.view.x + pad, stripY).setSize(16, stripH).setVisible(this.scrollable);
+        const col: Rect = { x: area.x + sw + pad, y: area.y + pad, w: area.w - sw - pad * 2, h: area.h - pad * 2 };
+        const hud: Rect = { x: col.x, y: col.y, w: col.w, h: MIN_TOUCH * 2 + 16 };
+        this.layoutHud(hud, px, 0, 'grid');
+        if (this.layoutCard({ x: col.x, y: hud.y + hud.h + pad, w: col.w, h: col.y + col.h - (hud.y + hud.h + pad) }, px, st)) break;
+      }
     }
     this.applyScroll();
   }
@@ -803,7 +814,8 @@ export class TriageScene extends Phaser.Scene {
     this.speedBar.setPosition(this.speedBack.x, this.speedBack.y).setSize(this.speedBack.width, bar);
   }
 
-  private layoutCard(r: Rect, px: number, st: Station | undefined): void {
+  /** Coloca la tarjeta; false si la frase no cabe ni a 14 px con el interlineado mínimo (el llamador le da más sitio). */
+  private layoutCard(r: Rect, px: number, st: Station | undefined): boolean {
     this.cardBg.setVisible(true).setPosition(r.x, r.y).setSize(r.w, Math.max(10, r.h));
     const inner = 10;
     this.cardTitle.setOrigin(0, 0).setWordWrapWidth(Math.max(MIN_WRAP, r.w - inner * 2), true).setPosition(r.x + inner, r.y + inner).setVisible(true);
@@ -818,14 +830,21 @@ export class TriageScene extends Phaser.Scene {
     } else if (st) {
       // La frase: la mayor fuente (≥ 14) que quepa en la tarjeta. F1.3: en vertical la tarjeta es ancha y alta (la
       // frase a 16 px dejaba media tarjeta vacía): se parte de ~ancho/16 (hasta 24 px)
+      const wrapW = Math.max(MIN_WRAP, r.w - inner * 2);
+      const fits = (f: number, ls: number): boolean => {
+        this.cardText.setFontSize(f).setLineSpacing(ls).setWordWrapWidth(wrapW, true);
+        return this.cardText.height <= avail;
+      };
       let f = Math.max(MIN_TEXT, px + 2, Math.min(24, Math.round(r.w / 16)));
-      for (; f > MIN_TEXT; f--) {
-        this.cardText.setFontSize(f).setLineSpacing(Math.round(f * 0.5)).setWordWrapWidth(Math.max(MIN_WRAP, r.w - inner * 2), true);
-        if (this.cardText.height <= avail) break;
-      }
-      this.cardText.setFontSize(f).setLineSpacing(Math.round(f * 0.5)).setWordWrapWidth(Math.max(MIN_WRAP, r.w - inner * 2), true);
+      for (; f > MIN_TEXT; f--) if (fits(f, Math.round(f * 0.5))) break;
+      let ls = Math.round(f * 0.5);
+      let ok = fits(f, ls);
+      // F1.6: a 14 px y aún no cabe: se aprieta el interlineado (hasta MIN_LINE_GAP) antes de pedir más sitio
+      while (!ok && ls > MIN_LINE_GAP) ok = fits(f, --ls);
       this.cardText.setOrigin(0, 0).setPosition(r.x + inner, top).setVisible(true).setColor(C.white);
+      return ok;
     }
+    return true;
   }
 
   private layoutRelapse(area: Rect, px: number, pad: number): void {
@@ -882,6 +901,7 @@ export class TriageScene extends Phaser.Scene {
       if (t.visible && t.text) out.push(textBound(id, t));
     }
     out.push(this.muteBtn.bound());
+    if (this.cardBg.visible) out.push({ id: 'card', kind: 'area', x: this.cardBg.x, y: this.cardBg.y, w: this.cardBg.width, h: this.cardBg.height });
     if (st?.kind === 'relapse') this.options.forEach((b) => out.push(b.bound()));
     else {
       out.push({ id: 'scene', kind: 'area', ...this.view });
@@ -943,6 +963,17 @@ export class TriageScene extends Phaser.Scene {
       get audio() { return scene.audio.state(); },
       audioRms() { return scene.audio.rms(); },
       audioStream() { return scene.audio.audioStream(); },
+      /**
+       * F1.6 (QA): pinta en la tarjeta de la estación SYMPTOM mostrada la frase `en` (clave inglesa del catálogo,
+       * traducida como en el juego) y recoloca. Solo en simulado y solo pintado: el modelo y la carrera no cambian.
+       */
+      previewPhrase(en: string) {
+        const bridge = scene.registry.get(REG.bridge) as FunticoBridge | undefined;
+        if (bridge?.mode !== 'mock' || scene.model.run.stations[scene.shown]?.kind !== 'symptom') return false;
+        scene.cardText.setText(t('triage.quote', { text: triageText(en) }));
+        scene.layout(scene.W, scene.H);
+        return true;
+      },
       /** F1.4 (QA): adelanta el reloj de la carrera `ms` (solo en simulado: en live no hace nada). */
       warp(ms: number) {
         const bridge = scene.registry.get(REG.bridge) as FunticoBridge | undefined;
