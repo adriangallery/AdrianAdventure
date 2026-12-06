@@ -1,4 +1,4 @@
-# Guía de Dex (`src/funtico/guide/`) — F8.2, para reutilizar en F8.4
+# Guía de Dex (`src/ui/guide/`, común; Funtico la configura en `src/funtico/guide/Guide.ts` con `configureGuide`) — F8.2/F10.5a
 
 1. `Guide.preload(scene)` en `preload()`; `const g = new Guide(scene)` en `create()` (se destruye sola al cerrar la escena).
 2. `g.layout({ x, y, w, h })`: zona de Dex (abajo a la izquierda, escalado por medios pasos) y su bocadillo a la derecha. Llamar en cada resize.
