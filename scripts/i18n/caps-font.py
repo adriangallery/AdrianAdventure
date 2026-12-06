@@ -7,7 +7,7 @@ diéresis encima de la celda (1 píxel de aire + 2 de tilde). src/i18n/font.ts l
 familia «Press Start 2P» y unicode-range de esas 6 letras (F10.2: en los dos builds, que comparten src/i18n/).
 
   python3 -m venv /var/tmp/ft && /var/tmp/ft/bin/pip install fonttools brotli
-  /var/tmp/ft/bin/python -I scripts/funtico/caps-font.py assets/fonts/PressStart2P-Regular.ttf \
+  /var/tmp/ft/bin/python -I scripts/i18n/caps-font.py assets/fonts/PressStart2P-Regular.ttf \
       src/i18n/fonts/PressStart2P-caps.woff2
 """
 import sys

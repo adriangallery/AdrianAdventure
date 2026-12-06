@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { localize } from '@/platform/Localize';
 import { connectWallet, disconnectWallet, getWalletState, onWalletChange, truncateAddress, hasInjectedWallet, hasWalletConnectConfig, authorizeSession, type WalletProviderType } from '@/web3/wallet';
 
 import { hasFloppyBoxTokens } from '@/web3/contracts';
@@ -32,7 +33,7 @@ export class WalletButton {
       .setStrokeStyle(1, TWP.WALLET_BORDER, 0.6)
       .setOrigin(1, 0), 120, 24);
 
-    this.label = scene.add.text(-6, 5, 'Connect', {
+    this.label = scene.add.text(-6, 5, localize('Connect', 'ui'), {
       fontFamily: FONT.FAMILY,
       fontSize: `${fontSize}px`,
       color: TWP.WALLET_TEXT,
@@ -170,20 +171,20 @@ export class WalletButton {
       `;
 
       const title = document.createElement('div');
-      title.textContent = 'Welcome back!';
+      title.textContent = localize('Welcome back!', 'ui');
       title.style.cssText = 'color: #f8e848; font-size: 11px; margin-bottom: 16px;';
       modal.appendChild(title);
 
       const info = document.createElement('div');
       const date = new Date(timestamp).toLocaleDateString();
-      info.textContent = `Save found: ${sceneName} (${date})`;
+      info.textContent = `${localize('Save found:', 'ui')} ${localize(sceneName, 'title')} (${date})`;
       info.style.cssText = 'color: #aaa; font-size: 8px; margin-bottom: 20px; line-height: 1.6;';
       modal.appendChild(info);
 
       const cleanup = () => overlay.remove();
 
       const loadBtn = document.createElement('button');
-      loadBtn.textContent = 'Load Save';
+      loadBtn.textContent = localize('Load Save', 'ui');
       loadBtn.style.cssText = `
         display: block; width: 100%; padding: 12px 16px; margin-bottom: 10px;
         background: #2a2a4e; border: 1px solid #5b3a8c; border-radius: 6px;
@@ -194,7 +195,7 @@ export class WalletButton {
       modal.appendChild(loadBtn);
 
       const skipBtn = document.createElement('button');
-      skipBtn.textContent = 'Continue Playing';
+      skipBtn.textContent = localize('Continue Playing', 'ui');
       skipBtn.style.cssText = `
         display: block; width: 100%; padding: 8px 16px;
         background: transparent; border: 1px solid #444; border-radius: 6px;
@@ -223,7 +224,7 @@ export class WalletButton {
           }
         });
       } else {
-        this.label.setText('Connect');
+        this.label.setText(localize('Connect', 'ui'));
         this.bg.setStrokeStyle(1, TWP.WALLET_BORDER, 0.6);
       }
       this.resizeBg();
@@ -268,7 +269,7 @@ export class WalletButton {
       `;
 
       const title = document.createElement('div');
-      title.textContent = 'Connect Wallet';
+      title.textContent = localize('Connect Wallet', 'ui');
       title.style.cssText = `
         color: #f8e848; font-size: 12px; margin-bottom: 20px;
       `;
@@ -280,7 +281,7 @@ export class WalletButton {
 
       // Browser Wallet button
       const injBtn = document.createElement('button');
-      injBtn.textContent = 'Browser Wallet';
+      injBtn.textContent = localize('Browser Wallet', 'ui');
       injBtn.disabled = !hasInjected;
       injBtn.style.cssText = `
         display: block; width: 100%; padding: 12px 16px; margin-bottom: 12px;
@@ -299,7 +300,7 @@ export class WalletButton {
 
       if (!hasInjected) {
         const hint = document.createElement('div');
-        hint.textContent = 'No browser wallet detected';
+        hint.textContent = localize('No browser wallet detected', 'ui');
         hint.style.cssText = 'color: #555; font-size: 7px; margin-bottom: 12px;';
         modal.appendChild(hint);
       }
@@ -323,7 +324,7 @@ export class WalletButton {
 
       // Cancel button
       const cancelBtn = document.createElement('button');
-      cancelBtn.textContent = 'Cancel';
+      cancelBtn.textContent = localize('Cancel', 'ui');
       cancelBtn.style.cssText = `
         display: block; width: 100%; padding: 8px 16px;
         background: transparent; border: 1px solid #444;
