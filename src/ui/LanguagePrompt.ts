@@ -19,8 +19,8 @@ import { IS_FUNTICO } from '@/config/platform';
 export const LANG_PROMPT_ID = 'lang-prompt-overlay';
 
 /** ¿Hay que preguntar el idioma? (lógica pura: la prueban los e2e con `?langprompt=1`). */
-export function shouldAskLang(opts: { chosen: boolean; funtico: boolean; automated: boolean; force: boolean }): boolean {
-  if (opts.chosen || opts.funtico) return false;
+export function shouldAskLang(opts: { chosen: boolean; platformPrompt: boolean; automated: boolean; force: boolean }): boolean {
+  if (opts.chosen || opts.platformPrompt) return false;
   return !opts.automated || opts.force;
 }
 
@@ -28,7 +28,7 @@ export function needsLanguagePrompt(): boolean {
   let force = false;
   try { force = new URLSearchParams(window.location.search).get('langprompt') === '1'; } catch { /* sin URL */ }
   const automated = typeof navigator !== 'undefined' && navigator.webdriver === true;
-  return shouldAskLang({ chosen: langChosen(), funtico: IS_FUNTICO, automated, force });
+  return shouldAskLang({ chosen: langChosen(), platformPrompt: IS_FUNTICO, automated, force });
 }
 
 /** Pinta la pregunta; `onPick` recibe el idioma elegido (una vez) después de quitar el aviso. */
