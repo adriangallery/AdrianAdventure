@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { FONT, SPEECH_COLORS, TWP } from '@/config/theme';
 import { setTouchInteractive, touchContains } from './touchTarget';
 import { iconEl } from './icons';
+import { hudPress } from './HudTutorial';
 import { sfxOf } from '@/systems/Sfx';
 import { goalStingers, type GoalSnapshot } from '@/systems/Stingers';
 import { playStinger } from '@/systems/StingerPlayer';
@@ -141,7 +142,7 @@ export class JournalPanel {
     this.button.add([this.bg, icon, this.dot]);
     this.bg.on('pointerover', () => this.bg.setStrokeStyle(1, TWP.WALLET_BORDER_ON, 0.9));
     this.bg.on('pointerout', () => this.bg.setStrokeStyle(1, TWP.WALLET_BORDER, 0.6));
-    this.bg.on('pointerdown', () => this.toggle());
+    hudPress(this.bg, 'notes', () => { this.toggle(); }); // F10.5b: tooltip (ratón y pulsación larga)
     scene.registry.set('journalOpen', false);
   }
 
@@ -155,6 +156,20 @@ export class JournalPanel {
     const b = this.bg.getBounds();
     return { x: b.centerX, y: b.centerY };
   }
+
+  private hideDot(): void {
+    this.scene.tweens.killTweensOf(this.dot);
+    this.dot.setVisible(false).setScale(1);
+  }
+
+  /** F10.5b: rectángulo del icono (px de pantalla) para el tutorial del HUD, y si lleva la insignia de nota nueva. */
+  iconBounds(): { x: number; y: number; w: number; h: number } | null {
+    if (!this.button.active || !this.button.visible) return null;
+    const b = this.bg.getBounds();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  }
+
+  dotVisible(): boolean { return this.dot.visible; }
 
   isOpen(): boolean {
     return !!this.overlay;
@@ -197,7 +212,7 @@ export class JournalPanel {
     const progress = journalProgress(state);
     this.freshIds = new Set(unseenIds(JOURNAL_CHAPTERS, chapter, world, progress));
     this.save(markSeen(JOURNAL_CHAPTERS, chapter, world, progress));
-    this.dot.setVisible(false);
+    this.hideDot();
     this.build();
     this.showTab(tab);
     this.openedAt = performance.now();
@@ -291,10 +306,12 @@ export class JournalPanel {
     if (!prev || prev.chapter !== snapshot.chapter || prev.done !== snapshot.done) this.scene.game.registry.set('stingerGoals', snapshot);
     const unseen = this.overlay ? 0 : unseenIds(JOURNAL_CHAPTERS, chapter, world, synced).length;
     if (unseen > 0 && !this.dot.visible) {
+      // F10.5b: la insignia late hasta que se abre el diario (antes, tres latidos y quieta)
       this.dot.setVisible(true).setScale(1);
-      this.scene.tweens.add({ targets: this.dot, scale: 1.6, duration: 180, yoyo: true, repeat: 2 });
+      this.scene.tweens.add({ targets: this.dot, scale: 1.6, duration: 180, yoyo: true, repeat: 2,
+        onComplete: () => { if (this.dot.active && this.dot.visible) this.scene.tweens.add({ targets: this.dot, scale: 1.35, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); } });
     } else if (unseen === 0 && this.dot.visible) {
-      this.dot.setVisible(false);
+      this.hideDot();
     }
   }
 

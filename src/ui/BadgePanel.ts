@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { FONT } from '@/config/theme';
 import { setTouchInteractive } from './touchTarget';
 import { iconTexture } from './icons';
+import { hudPress } from './HudTutorial';
 import { ACHIEVEMENTS, type AchievementDef } from '@/config/achievements.config';
 import type { GameState } from '@/types/game.types';
 import { getWalletState } from '@/web3/wallet';
@@ -20,6 +21,7 @@ export class BadgePanel {
   private container: Phaser.GameObjects.Container;
   private trophyBtn: Phaser.GameObjects.Container;
   private visible = false;
+  private trophyBg: Phaser.GameObjects.Rectangle | null = null;
   private soonNote?: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene) {
@@ -39,7 +41,8 @@ export class BadgePanel {
     const icon = this.scene.add.image(x, y, iconTexture(this.scene, 'trophy', 2)).setOrigin(0.5);
     bg.on('pointerover', () => bg.setStrokeStyle(1, 0xf8e848, 0.9));
     bg.on('pointerout', () => bg.setStrokeStyle(1, 0x504878, 0.6));
-    bg.on('pointerdown', () => this.toggle());
+    hudPress(bg, 'badges', () => this.toggle()); // F10.5b: tooltip (ratón y pulsación larga)
+    this.trophyBg = bg;
     btn.add([bg, icon]);
     return btn;
   }
@@ -238,6 +241,14 @@ export class BadgePanel {
   }
 
   isVisible(): boolean { return this.visible; }
+
+  /** F10.5b: rectángulo del icono del trofeo (px de pantalla) para el tutorial del HUD. */
+  iconBounds(): { x: number; y: number; w: number; h: number } | null {
+    const bg = this.trophyBg;
+    if (!bg?.active || !bg.parentContainer?.visible) return null;
+    const b = bg.getBounds();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  }
 
   /** A9.24: aviso corto al pie del panel al tocar «SOON» (se reemplaza si se toca otra vez). */
   private showMintSoonNote(): void {

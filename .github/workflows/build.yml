@@ -185,6 +185,13 @@ jobs:
           SHOTS: funtico-howto-shots
           GIF: '1'
 
+      - name: Tutorial de los iconos del HUD en la Campaign (F10.5b)
+        if: ${{ !cancelled() && steps.build-funtico.outcome == 'success' }}
+        run: node scripts/hud-tutorial-e2e.mjs
+        env:
+          TARGET: funtico
+          SHOTS: funtico-howto-shots/hud-tutorial
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -269,6 +276,13 @@ jobs:
         env:
           BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
           SHOTS: smoke-shots/lang-prompt
+
+      - name: Tutorial de los iconos del HUD (F10.5b)
+        if: ${{ !cancelled() }}
+        run: node scripts/hud-tutorial-e2e.mjs
+        env:
+          BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
+          SHOTS: smoke-shots/hud-tutorial
 
       # F10.4 (plan FUNTICO_ADVENTURE): portada del juego normal: sin audio antes del gesto, pista de portada tras él,
       # una sola pista al entrar en la partida, hover de escritorio (no en táctil). Autoplay de serie (gesto de verdad).

@@ -5,6 +5,8 @@ import { setLayoutProfile, STACKED_PORTRAIT_LAYOUT } from '@/platform/LayoutProf
 import { gameUrlParams } from '@/config/debugParams';
 import { iconSvg, setIconLabel } from '@/ui/icons';
 import { configureI18n, getLang, langFromQuery } from '@/i18n/core';
+import { configureGuide } from '@/ui/guide/config';
+import { GAME_MUTE } from '@/ui/hover';
 
 /**
  * F10.2/F10.3: idiomas de la aventura (src/i18n/). Idioma = `?lang=en|es|ja` > el elegido en Ajustes
@@ -12,6 +14,8 @@ import { configureI18n, getLang, langFromQuery } from '@/i18n/core';
  * de crear el juego; en inglés el arranque es el de siempre. Las voces siguen en inglés: solo cambia el texto pintado.
  */
 configureI18n({ query: langFromQuery(window.location.search) });
+// F10.5b: la guía común (Dex del tutorial del HUD) usa el silencio guardado del juego normal, como el botón de sonido
+configureGuide({ storedSilence: () => { try { return GAME_MUTE.muted(localStorage.getItem(GAME_MUTE.key)); } catch { return true; } } });
 const bootLang = getLang();
 if (bootLang !== 'en') {
   import('@/i18n/boot')

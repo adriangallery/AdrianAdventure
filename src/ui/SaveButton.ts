@@ -20,6 +20,7 @@ import { TWP } from '@/config/theme';
 import { setTouchInteractive, touchContains } from './touchTarget';
 import { iconTexture, setIconLabel, type IconName } from './icons';
 import { localize } from '@/platform/Localize';
+import { hudPress, HUD_TUTORIAL_REPLAY } from './HudTutorial';
 
 /**
  * Floppy disk save button — top-left corner.
@@ -44,7 +45,14 @@ export class SaveButton {
     const label = scene.add.image(15, 12, iconTexture(scene, 'floppy', 2)).setOrigin(0.5, 0.5);
 
     this.container.add([bg, label]);
-    bg.on('pointerdown', () => this.showMenu());
+    hudPress(bg, 'save', () => void this.showMenu()); // F10.5b: tooltip (ratón y pulsación larga)
+  }
+
+  /** F10.5b: rectángulo del icono (px de pantalla) para el tutorial del HUD. */
+  iconBounds(): { x: number; y: number; w: number; h: number } | null {
+    if (!this.container.active || !this.container.visible) return null;
+    const b = this.bg.getBounds();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
   }
 
   /** A0.5: si el punto de pantalla cae en el botón (lo usa el hit-test de la API de QA). */
@@ -435,6 +443,14 @@ export class SaveButton {
     statsNote.textContent = localize('Anonymous play stats help improve the game', 'ui');
     statsNote.style.cssText = 'font-size: 8px; line-height: 1.5; color: #8878a8; margin: 2px 4px 6px;';
     modal.appendChild(statsNote);
+
+    // F10.5b: repetir el tutorial de los iconos del HUD (Dex: guardar, logros y notas)
+    const hudBtn = makeBtn(localize('Replay icon guide', 'ui'), true, () => {
+      document.getElementById('save-load-overlay')?.remove();
+      this.scene.events.emit(HUD_TUTORIAL_REPLAY);
+    }, '', 'gear');
+    hudBtn.dataset.setting = 'hud-tutorial';
+    modal.appendChild(hudBtn);
 
     if (!isWallet || !address) return;
     const sep2 = document.createElement('hr');

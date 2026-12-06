@@ -28,6 +28,7 @@ import { bindShutdown } from './lifecycle';
 import { TITLE_CARD_AUTO_MS, subtitleHoldMs } from '@/systems/Cinematics';
 import { charDelayMs } from '@/systems/Settings';
 import { failResponses } from '@/systems/FailResponsesData';
+import { HudTutorial } from '@/ui/HudTutorial';
 
 /**
  * UI overlay — LucasArts SCUMM-style bottom panel.
@@ -50,6 +51,7 @@ export class UIScene extends Phaser.Scene {
   private badgePanel!: BadgePanel;
   /** A2.9: el diario (móvil de Dex): botón en la barra de arriba y panel con objetivos, notas y «Call Anon» */
   private journal!: JournalPanel;
+  private hudTutorial: HudTutorial | null = null;
   private isMobile = false;
   /** A2.10: objetos de la interfaz que oculta el modo cinemática (y que vuelve a enseñar al salir) */
   private hiddenChrome: Phaser.GameObjects.GameObject[] | null = null;
@@ -188,6 +190,14 @@ export class UIScene extends Phaser.Scene {
         && this.skipBark(),
     });
     this.time.addEvent({ delay: 400, loop: true, callback: () => this.journal?.refresh() });
+
+    // F10.5b: la primera vez que el HUD queda libre, Dex enseña los tres iconos (guardar, logros, notas); repetible
+    // desde Ajustes del disquete. Común a los dos builds.
+    this.hudTutorial = new HudTutorial(this, {
+      target: (id) => (id === 'save' ? this.saveButton.iconBounds() : id === 'badges' ? this.badgePanel.iconBounds() : this.journal.iconBounds()),
+      ready: () => this.journalBlockedReason() === null && !this.journal.isOpen() && !this.badgePanel.isVisible()
+        && !document.getElementById('save-load-overlay'),
+    });
 
     // Store panel height for GameScene camera adjustment
     this.registry.set('scummPanelHeight', this.scummUI.getPanelHeight());
@@ -531,6 +541,9 @@ export class UIScene extends Phaser.Scene {
       textRects: this.cinematicOverlay?.lastAchievementTextRects ?? [],
     };
   }
+
+  /** F10.5b: tutorial de los iconos del HUD (QA). */
+  getHudTutorial(): HudTutorial | null { return this.hudTutorial; }
 
   /** A2.9: el diario (GameScene lo abre y cierra con J/Esc; la API de QA lo lee). */
   getJournal(): JournalPanel { return this.journal; }
