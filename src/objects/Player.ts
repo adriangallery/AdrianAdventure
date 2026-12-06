@@ -17,7 +17,7 @@ import {
 } from '@/systems/PaperDex';
 import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { parsePlMode, plKey, plWalkKey } from '@/systems/PlDex';
-import { parseV2Mode, v2TalkKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
+import { parseV2Mode, v2IdleKey, v2PickKey, v2TalkKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
 
 const IDLE_FRAME_MS = 400;
 
@@ -149,6 +149,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   private pl = false;
   // Prueba «Dex v2» (?dex=v2; src/systems/DexV2.ts): andar y hablar nuevos con la cabeza original
   private v2 = false;
+  /** Dex v2: reloj de respirar en reposo (ms) */
+  private v2IdleClock = 0;
 
   /**
    * A2.2: hacia dónde mira. 'front' = idle animado (Idle-1..4); el resto, un sprite quieto (ver facingTexture).
@@ -654,6 +656,20 @@ export class Player extends Phaser.GameObjects.Sprite {
     const fallback = () => this.staticKey ?? this.idleKey();
     if (this.gestureAnim) {
       this.gestureAnim.t += delta;
+      // Dex v2: de perfil, coger nuevo (se inclina y lo lleva al pecho) en vez del estirón del rig
+      if (this.v2 && !this.posed && hasRig(this.spritePrefix, this.has) && this.has(v2PickKey('right', 0) ?? '')) {
+        const pk = v2PickKey(this.facing, this.gestureAnim.t);
+        if (pk) {
+          this.applyPose({ texture: pk, angle: 0, lift: 0 }, fallback());
+          return;
+        }
+        if (this.facing === 'left' || this.facing === 'right') {
+          this.gestureAnim = null;
+          this.restoreRest();
+        }
+      }
+    }
+    if (this.gestureAnim) {
       const pose = gesturePose({
         prefix: this.spritePrefix, facing: this.facing, side: this.lastSide, aim: this.gestureAnim.aim, tMs: this.gestureAnim.t, has: this.has,
         level: this.gestureAnim.level,
@@ -721,6 +737,16 @@ export class Player extends Phaser.GameObjects.Sprite {
       return;
     }
     if (this.ticActive) this.restoreRest();
+
+    // Dex v2: respira de frente y de perfil (de espaldas, lo de siempre)
+    if (this.v2 && !this.posed && hasRig(this.spritePrefix, this.has)) {
+      this.v2IdleClock += delta;
+      const ik = v2IdleKey(this.facing, this.v2IdleClock);
+      if (ik && this.has(ik)) {
+        this.setTextureIfNeeded(ik);
+        return;
+      }
+    }
 
     // A2.2: mirando a un lado o de espaldas se queda quieto; el idle animado es de frente
     if (this.staticKey) return;

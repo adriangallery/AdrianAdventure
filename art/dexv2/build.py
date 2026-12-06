@@ -27,8 +27,10 @@ RAW = os.path.join(os.path.dirname(__file__), 'raw')
 OUT = os.path.join(SRC, 'dexv2')
 W, H, HEAD_ROWS = 72, 112, 22
 MOUTHS = ['closed', 'open', 'wide', 'oo']
-# hablar de perfil: los fotogramas 4 y 5 de PixelLab salieron con el brazo rígido y un brazo medio transparente
-TALK_E_KEEP = [0, 1, 2, 3, 6, 7]
+# hablar de perfil: rehecho el 6-dic con gestos de mano al pecho (raw/talk_side_kp2.json); valen los 8
+TALK_E_KEEP = None
+# reposo: respiración de 1 px (tronco, brazos y cabeza suben 1 px; la cintura se estira), 2 fotogramas
+IDLE_FRAMES = 2
 
 K = (0, 0, 0, 255); IN = (92, 20, 24, 255); TEETH = (244, 236, 224, 255); TONG = (170, 52, 60, 255)
 
@@ -66,8 +68,8 @@ def pad(a):
 def find_offset(g, src):
     ys, _ = np.where(src[:, :, 3] > 0)
     top = ys.min(); head = src[top:top + HEAD_ROWS]; hm = head[:, :, 3] > 0; best = None
-    for dy in range(-8, 9):
-        for dx in range(-8, 9):
+    for dy in range(-14, 9):   # coger: la cabeza baja hasta ~12 px al agacharse
+        for dx in range(-10, 11):
             y0 = top + dy
             if y0 < 0:
                 continue
@@ -103,6 +105,16 @@ def crop_feet(frames):
     bottom = max(np.where(f[:, :, 3] > 0)[0].max() for f in frames)
     top = min(np.where(f[:, :, 3] > 0)[0].min() for f in frames)
     return [f[top:bottom + 1] for f in frames]
+
+
+def belt_row(a):
+    """Primera fila del vaquero (azul) por debajo de la mitad: ahí se estira la cintura al respirar."""
+    h = a.shape[0]
+    for y in range(h // 3, h):
+        px = a[y][a[y, :, 3] > 0].astype(int)
+        if len(px) and ((px[:, 2] > px[:, 0] + 30) & (px[:, 2] > 90)).sum() >= max(3, len(px) // 2):
+            return y
+    raise SystemExit('dexv2: no encuentro la cintura')
 
 
 def save(img, name):
@@ -153,6 +165,25 @@ def main():
 
     talk('talk_s', front, mf, 'talk_front')
     talk('talk_e', side, ms, 'talk_right', keep=TALK_E_KEEP, mirror_to='talk_left')
+    walk('pick_e', side, 'pick_right', 'pick_left')
+
+    def idle(src_name, name, mirror_to=None):
+        """Respirar: del primer cuerpo de hablar con la boca cerrada; el tronco sube 1 px y la cintura se estira."""
+        a = np.array(Image.open(os.path.join(OUT, src_name + '.png')).convert('RGBA'))
+        waist = belt_row(a)
+        # una fila más de alto para no cortar el pelo al subir; los pies siguen en la última fila
+        base = np.concatenate([np.zeros((1,) + a.shape[1:], a.dtype), a])
+        up = np.concatenate([a[:waist], a[waist - 1:]])   # encima de la cintura sube 1 px; la fila de la cintura se repite
+        for i, f in enumerate([base, up][:IDLE_FRAMES]):
+            save(f, f'{name}_{i}')
+            if mirror_to:
+                save(f[:, ::-1].copy(), f'{mirror_to}_{i}')
+        anims[name] = (IDLE_FRAMES, W, a.shape[0] + 1)
+        if mirror_to:
+            anims[mirror_to] = (IDLE_FRAMES, W, a.shape[0] + 1)
+
+    idle('talk_front_0_closed', 'idle_front')
+    idle('talk_right_0_closed', 'idle_right', 'idle_left')
 
     print('dexv2:', {k: v[0] for k, v in anims.items()}, len(glob.glob(os.path.join(OUT, '*.png'))), 'PNG')
 

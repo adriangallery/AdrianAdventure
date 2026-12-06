@@ -3,7 +3,9 @@
  *
  * Cuerpo nuevo animado con PixelLab (esqueleto a mano, 8 fotogramas) y la CABEZA ORIGINAL de Dex pegada píxel a píxel
  * en cada fotograma (art/dexv2/build.py). Cambia el ANDAR (perfil, hacia la cámara y de espaldas) y el HABLAR (de
- * frente y de perfil: el cuerpo gesticula y la boca se abre con la voz). Quieto, coger y manías siguen con el rig dex2d.
+ * frente y de perfil: el cuerpo gesticula y la boca se abre con la voz), COGER de perfil (se inclina, alcanza con la
+ * mano y la lleva al pecho) y el REPOSO (respira: el tronco sube 1 px; de frente y de perfil). De espaldas, las manías
+ * y coger de frente o de espaldas siguen con el rig dex2d.
  *
  * Lógica pura, sin Phaser ni imports (tests/dex-v2.test.mjs, en `npm run test:engine`).
  */
@@ -13,8 +15,14 @@ export type V2Mouth = 'closed' | 'open' | 'wide' | 'oo';
 export const V2_PREFIX = 'dexv2';
 export const V2_MOUTHS: readonly V2Mouth[] = ['closed', 'open', 'wide', 'oo'];
 export const V2_WALK_FRAMES = 8;
-/** Fotogramas de cuerpo al hablar: de frente 8; de perfil 6 (art/dexv2/build.py descarta 2 de PixelLab) */
-export const V2_TALK_FRAMES = { front: 8, side: 6 } as const;
+/** Fotogramas de cuerpo al hablar: de frente 8; de perfil 8 (rehecho el 6-dic) */
+export const V2_TALK_FRAMES = { front: 8, side: 8 } as const;
+/** Coger de perfil: 8 fotogramas que se reproducen una vez en V2_PICK_MS (va a la vez que el script: no lo retrasa) */
+export const V2_PICK_FRAMES = 8;
+export const V2_PICK_MS = 640;
+/** Reposo: 2 fotogramas (normal y tronco 1 px arriba), cada uno V2_IDLE_FRAME_MS → una respiración cada 2 s */
+export const V2_IDLE_FRAMES = 2;
+export const V2_IDLE_FRAME_MS = 1000;
 /**
  * De perfil el pie apoyado retrocede ~7,5 px de arte por fotograma (zancada de ~30 px cada 4) y Dex avanza
  * ~78 px de arte/s (A2.21) → 100 ms por fotograma para que el pie no patine. Arriba/abajo, el mismo ritmo.
@@ -58,6 +66,21 @@ export function v2TalkKey(facing: V2Facing, tMs: number, level: number | null | 
   return `${V2_PREFIX}_${anim}_${b}_${v2Mouth(level, tMs)}`;
 }
 
+/** Coger de perfil: textura del gesto, o null si ya acabó o mirando así no hay arte v2 (de frente o de espaldas) */
+export function v2PickKey(facing: V2Facing, tMs: number): string | null {
+  if (facing !== 'left' && facing !== 'right') return null;
+  if (tMs < 0 || tMs >= V2_PICK_MS) return null;
+  const i = Math.min(V2_PICK_FRAMES - 1, Math.floor((tMs / V2_PICK_MS) * V2_PICK_FRAMES));
+  return `${V2_PREFIX}_pick_${facing}_${i}`;
+}
+
+/** Reposo: textura de respirar, o null de espaldas (sigue el rig) */
+export function v2IdleKey(facing: V2Facing, tMs: number): string | null {
+  if (facing === 'back') return null;
+  const i = Math.floor(Math.max(0, tMs) / V2_IDLE_FRAME_MS) % V2_IDLE_FRAMES;
+  return `${V2_PREFIX}_idle_${facing}_${i}`;
+}
+
 /** Ficheros a cargar (solo si se pide `?dex=v2`) */
 export function v2Files(): Array<{ key: string; url: string }> {
   const out: Array<{ key: string; url: string }> = [];
@@ -68,6 +91,12 @@ export function v2Files(): Array<{ key: string; url: string }> {
   const talks: Array<[string, number]> = [['talk_front', V2_TALK_FRAMES.front], ['talk_right', V2_TALK_FRAMES.side], ['talk_left', V2_TALK_FRAMES.side]];
   for (const [anim, n] of talks) {
     for (let b = 0; b < n; b++) for (const m of V2_MOUTHS) out.push({ key: `${V2_PREFIX}_${anim}_${b}_${m}`, url: `${base}/${anim}_${b}_${m}.png` });
+  }
+  for (const anim of ['pick_right', 'pick_left']) {
+    for (let i = 0; i < V2_PICK_FRAMES; i++) out.push({ key: `${V2_PREFIX}_${anim}_${i}`, url: `${base}/${anim}_${i}.png` });
+  }
+  for (const anim of ['idle_front', 'idle_right', 'idle_left']) {
+    for (let i = 0; i < V2_IDLE_FRAMES; i++) out.push({ key: `${V2_PREFIX}_${anim}_${i}`, url: `${base}/${anim}_${i}.png` });
   }
   return out;
 }
