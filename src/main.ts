@@ -170,5 +170,3 @@ function createSceneSelector(g: Phaser.Game): void {
     document.body.appendChild(overlay);
   };
 }
-
-export default game;
