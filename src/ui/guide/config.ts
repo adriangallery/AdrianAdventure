@@ -2,7 +2,7 @@
  * F10.5a: lo que la guía (Guide/Highlight/GuideVoice) toma de cada build, inyectado con `configureGuide({...})`.
  * Este código es común a los dos builds y no importa nada de una carpeta de build: paleta, fábrica de textos (fuente e
  * idioma), tamaño mínimo de texto y la regla de silencio guardado. Los valores por defecto son neutros; el build que
- * use la guía la configura al cargar su módulo (Funtico: src/funtico/guide/Guide.ts).
+ * use la guía la configura al cargar su módulo (p. ej. el how to play de su lobby).
  */
 import type Phaser from 'phaser';
 import { getLang } from '@/i18n/core';

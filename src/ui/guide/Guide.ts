@@ -1,6 +1,6 @@
 /**
  * F8.2: guía reutilizable (Dex + bocadillo con subtítulos + voz + resalte con flecha). La usa el HOW TO PLAY y la usará
- * el tutorial del HUD de la aventura (F8.4). F10.5a: común a los dos builds (antes en la carpeta del build Funtico);
+ * el tutorial del HUD de la aventura (F8.4). F10.5a: común a los dos builds (antes en la carpeta de un build);
  * paleta, fuente, idioma y silencio se inyectan con `configureGuide` (./config.ts). API en la doc de la guía.
  *
  *   Guide.preload(scene);                              // en preload()
