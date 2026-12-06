@@ -294,9 +294,19 @@ export class ScummUI {
     let fontPx = Math.max(profile.portraitMinFontPx, Math.min(big.maxFontPx, Math.max(big.minFontPx, fit), Math.floor((rowH - 12) * 0.6)));
     // F5.1d: si una etiqueta (traducida por `localize`) no cabe en su celda a ese tamaño, baja la letra de todas hasta
     // que quepa la más ancha (si ya caben, como en inglés, no cambia nada)
-    const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, fontSize: `${fontPx}px` }).setPadding(2, 3).setVisible(false);
-    const widest = (): number => Math.max(...PANEL_VERBS.map((v) => probe.setText(labelOf(v)).width));
-    while (fontPx > 8 && widest() > colW - cellPad * 2) probe.setFontSize(--fontPx);
+    // F10.6: una etiqueta de dos palabras que no cabe en una línea («Tirar de») pasa a dos líneas si caben en la
+    // celda, en vez de bajar la letra de los nueve verbos por ella.
+    const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, fontSize: `${fontPx}px`, align: 'center' }).setPadding(2, 3).setVisible(false);
+    const room = colW - cellPad * 2;
+    const shown = (v: Verb): string => {
+      const one = labelOf(v);
+      if (!one.includes(' ') || probe.setText(one).width <= room) return one;
+      const two = one.replace(/ (?=[^ ]*$)/, '\n');
+      return probe.setText(two).height <= rowH - cellPad * 2 ? two : one;
+    };
+    const widest = (): number => Math.max(...PANEL_VERBS.map((v) => probe.setText(shown(v)).width));
+    while (fontPx > 8 && widest() > room) probe.setFontSize(--fontPx);
+    const labels = new Map(PANEL_VERBS.map((v) => [v, shown(v)] as const));
     probe.destroy();
 
     PANEL_VERBS.forEach((verb, i) => {
@@ -309,10 +319,11 @@ export class ScummUI {
         this.scene.add.rectangle(cellX + colW / 2, cellY + rowH / 2, colW - cellPad * 2, rowH - cellPad * 2, TWP.INV_SLOT_BG, 0.9)
           .setStrokeStyle(1, TWP.INV_SLOT_BORDER, 0.8),
       );
-      const text = this.scene.add.text(cellX + colW / 2, cellY + rowH / 2, labelOf(verb), {
+      const text = this.scene.add.text(cellX + colW / 2, cellY + rowH / 2, labels.get(verb) ?? labelOf(verb), {
         fontFamily: FONT.FAMILY,
         fontSize: `${fontPx}px`,
         color: isActive ? TWP.VERB_ACTIVE : TWP.VERB_NORMAL,
+        align: 'center',
       }).setPadding(2, 3).setOrigin(0.5);
       const left = text.width / 2 - colW / 2;
       const top = text.height / 2 - rowH / 2;

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_CONFIG, DEFAULT_SCENE_ID } from '@/config/game.config';
-import { IS_NATIVE } from '@/config/platform';
+import { IS_NATIVE, IS_WEB } from '@/config/platform';
+import { setLayoutProfile, STACKED_PORTRAIT_LAYOUT } from '@/platform/LayoutProfile';
 import { gameUrlParams } from '@/config/debugParams';
 import { iconSvg, setIconLabel } from '@/ui/icons';
 import { configureI18n, getLang, langFromQuery } from '@/i18n/core';
@@ -22,6 +23,10 @@ if (bootLang !== 'en') {
 }
 
 function boot(): void {
+  // F10.6: en web, el perfil de Funtico (F3.2b): en móvil vertical se juega apilado (escena arriba, verbos grandes y
+  // bocadillo ancho abajo) con giro en caliente, en vez de pedir girar el móvil. Steam (Electron) y Android
+  // (Capacitor) siguen con el clásico. Antes de crear el juego: las escenas lo leen al montarse.
+  if (IS_WEB) setLayoutProfile(STACKED_PORTRAIT_LAYOUT);
   const game = new Phaser.Game(GAME_CONFIG);
 
   // Hide loading screen once Phaser is ready

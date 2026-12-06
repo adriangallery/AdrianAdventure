@@ -235,24 +235,30 @@ export async function runMobileQa(ref, orientation) {
       if (i === 1) {
         // Interfaz recién empezada la partida
         await audit('outside-inicio');
-        // Toque real: asa del panel (plegar y desplegar)
+        // Toque real: asa del panel (plegar y desplegar). F10.6: con el perfil vertical apilado (web en vertical) el
+        // panel no se pliega (no tiene asa): se anota y no se toca, que el segundo toque caería en un verbo.
         const handle = await page.evaluate(() => {
           const g = window.__game;
           const h0 = g.registry.get('scummPanelHeight');
-          return { y: g.scale.height - h0 + 10, h0 };
+          return { y: g.scale.height - h0 + 10, h0, stacked: !!g.scene.getScene('UIScene')?.scummUI?.stacked };
         });
-        await page.touchscreen.tap(Math.round(vp.width / 2), handle.y);
-        await sleep(700);
-        const h1 = await page.evaluate(() => window.__game.registry.get('scummPanelHeight'));
-        await shot();
-        await audit('outside-panel-plegado');
-        await page.touchscreen.tap(Math.round(vp.width / 2), vp.height - Math.max(4, Math.round(h1 / 2)));
-        await sleep(700);
-        const h2 = await page.evaluate(() => window.__game.registry.get('scummPanelHeight'));
-        touch.panelToggle = { before: handle.h0, folded: h1, after: h2, ok: h1 < handle.h0 && h2 === handle.h0 };
-        console.log(`[${orientation}] asa del panel: ${JSON.stringify(touch.panelToggle)}`);
-        if (!touch.panelToggle.ok) problems.push(`el asa del panel no pliega/despliega con el dedo: ${JSON.stringify(touch.panelToggle)}`);
-        await shot();
+        if (handle.stacked) {
+          touch.panelToggle = { before: handle.h0, stacked: true, ok: true };
+          console.log(`[${orientation}] asa del panel: vertical apilado, panel fijo de ${handle.h0} px (sin asa)`);
+        } else {
+          await page.touchscreen.tap(Math.round(vp.width / 2), handle.y);
+          await sleep(700);
+          const h1 = await page.evaluate(() => window.__game.registry.get('scummPanelHeight'));
+          await shot();
+          await audit('outside-panel-plegado');
+          await page.touchscreen.tap(Math.round(vp.width / 2), vp.height - Math.max(4, Math.round(h1 / 2)));
+          await sleep(700);
+          const h2 = await page.evaluate(() => window.__game.registry.get('scummPanelHeight'));
+          touch.panelToggle = { before: handle.h0, folded: h1, after: h2, ok: h1 < handle.h0 && h2 === handle.h0 };
+          console.log(`[${orientation}] asa del panel: ${JSON.stringify(touch.panelToggle)}`);
+          if (!touch.panelToggle.ok) problems.push(`el asa del panel no pliega/despliega con el dedo: ${JSON.stringify(touch.panelToggle)}`);
+          await shot();
+        }
         // Toque real: botón del diario → panel HTML → auditoría → cerrar
         const btn = await page.evaluate(() => {
           const g = window.__game;
