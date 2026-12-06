@@ -3,15 +3,18 @@ import { GAME_CONFIG, DEFAULT_SCENE_ID } from '@/config/game.config';
 import { IS_NATIVE } from '@/config/platform';
 import { gameUrlParams } from '@/config/debugParams';
 import { iconSvg, setIconLabel } from '@/ui/icons';
+import { configureI18n, getLang, langFromQuery } from '@/i18n/core';
 
 /**
- * F10.2: idiomas de la aventura (src/i18n/). Solo con `?lang=es|ja` se carga el traductor (y la fuente japonesa)
- * antes de crear el juego; sin `?lang` el arranque es el de siempre, en inglés. Las voces siguen en inglés.
+ * F10.2/F10.3: idiomas de la aventura (src/i18n/). Idioma = `?lang=en|es|ja` > el elegido en Ajustes
+ * (`adrian_adventure_lang`) > el del navegador. Solo si no es inglés se carga el traductor (y la fuente japonesa) antes
+ * de crear el juego; en inglés el arranque es el de siempre. Las voces siguen en inglés: solo cambia el texto pintado.
  */
-const urlLang = new URLSearchParams(window.location.search).get('lang');
-if (urlLang === 'es' || urlLang === 'ja') {
+configureI18n({ query: langFromQuery(window.location.search) });
+const bootLang = getLang();
+if (bootLang !== 'en') {
   import('@/i18n/boot')
-    .then(({ startLang }) => startLang(urlLang))
+    .then(({ startLang }) => startLang())
     .catch((err) => console.warn('[i18n] idioma no cargado', err))
     .finally(boot);
 } else {

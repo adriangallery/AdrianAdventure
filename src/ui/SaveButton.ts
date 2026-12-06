@@ -3,6 +3,10 @@ import { playStatsEnabled, setPlayStatsEnabled } from '@/systems/PlayStats';
 import { TEXT_SPEEDS, TEXT_SPEED_LABEL, MUSIC_LEVEL_LABEL, getTextSpeed, setTextSpeed, getMusicLevel, setMusicLevel, musicVolumeFor, getVoiceLevel, setVoiceLevel, nextLevel } from '@/systems/Settings';
 import type { GameState } from '@/types/game.types';
 import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
+import { LANGS, getLang, setLang } from '@/i18n/core';
+import { ensureLangFont } from '@/i18n/font';
+import { IS_FUNTICO } from '@/config/platform';
+import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
 import { savedSpawn } from '@/systems/SaveMigration';
 import { ScummUI } from './ScummUI';
 import { getWalletState, getSessionAuth, authorizeSession } from '@/web3/wallet';
@@ -383,6 +387,28 @@ export class SaveButton {
       modal.appendChild(voiceBtn);
     }
 
+    // F10.3: idioma del texto (las voces siguen en inglés). Cambiarlo guarda la partida en el autoguardado y recarga:
+    // el traductor y la fuente japonesa se instalan antes de crear el juego (src/main.ts). Se sigue con Continue.
+    // En el build Funtico no sale: el idioma se elige en su lobby (src/funtico/lobby/SettingsScene.ts).
+    if (!IS_FUNTICO) {
+      const langLabel = () => `Language: ${LANG_NAME[getLang()]}`;
+      const langBtn: HTMLButtonElement = makeBtn(langLabel(), true, () => {
+        const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length];
+        if (gameState) {
+          const ss = new SaveLoadSystem();
+          if (isWallet && address) ss.setWalletAddress(address);
+          ss.autoSave({ ...structuredClone(gameState), savedAt: Date.now() }, sceneName);
+        }
+        setLang(next);
+        setIconLabel(langBtn, 'gear', langLabel(), 12);
+        reloadWithoutLangParam();
+      }, '', 'gear');
+      langBtn.dataset.setting = 'lang';
+      langBtn.style.fontFamily = LANG_PICKER_FONT;
+      void ensureLangFont('ja');
+      modal.appendChild(langBtn);
+    }
+
     // A9.17: aviso de estadísticas anónimas con interruptor (apagado = no se manda nada)
     const statsLabel = () => `Anonymous play stats: ${playStatsEnabled() ? 'On' : 'Off'}`;
     const statsBtn: HTMLButtonElement = makeBtn(statsLabel(), true, () => {
@@ -447,4 +473,14 @@ function formatWhen(ts: number): string {
   if (!ts) return '?';
   const d = new Date(ts);
   return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** Recarga sin `?lang=` en la URL (si no, mandaría sobre el idioma recién guardado). */
+function reloadWithoutLangParam(): void {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('lang');
+    window.history.replaceState(null, '', url.toString());
+  } catch { /* URL rara: se recarga tal cual */ }
+  window.location.reload();
 }

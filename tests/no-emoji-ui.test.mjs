@@ -32,6 +32,7 @@ export function inFont(cp) {
 export const EXCEPTIONS = {
   'src/qa/': 'API de QA y depuración (notas de consola, no se pintan en el juego)',
   'src/i18n/sentence.ts': 'F5.1d: plantilla japonesa de la frase; solo se pinta en ja, con DotGothic16 (no Press Start 2P)',
+  'src/i18n/names.ts': 'F10.3: «日本語» del selector de idioma; el botón lleva DotGothic16 en la pila de fuentes',
   'src/i18n/jaWrap.ts': 'F5.1d: kinsoku japonés (puntuación que no abre/cierra línea); solo en ja, con DotGothic16',
 };
 
