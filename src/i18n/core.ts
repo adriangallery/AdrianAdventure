@@ -1,8 +1,10 @@
 /**
- * F5.1a (plan FUNTICO_ADVENTURE): idiomas del build Funtico (EN, ES, JA). Lógica pura, sin Phaser ni JSON importado
+ * F5.1a (plan FUNTICO_ADVENTURE): idiomas (EN, ES, JA). Lógica pura, sin Phaser ni JSON importado
  * (los diccionarios se instalan con `installDicts`, así se prueba en Node: tests/funtico-i18n.test.mjs).
+ * F10.2: común a los dos builds. La clave de guardado se inyecta (`configureI18n({ storageKey })`): por defecto
+ * `adrian_adventure_lang` (juego normal); el build Funtico pasa la suya desde src/funtico/i18n/index.ts.
  *
- * Idioma actual = `?lang=en|es|ja` (QA; no se guarda) > el elegido y guardado (`adrian_adventure_funtico_lang`) >
+ * Idioma actual = `?lang=en|es|ja` (QA; no se guarda) > el elegido y guardado (`langKey()`) >
  * `navigator.language` (`es*` → es, `ja*` → ja, resto en). `langChosen()` dice si el jugador ya eligió (la pregunta
  * de idioma al empezar la historia sale solo si no). `setLang` guarda y avisa a los oyentes (`onLangChange`) para que
  * las escenas se repinten en caliente.
@@ -14,7 +16,8 @@
 
 export type Lang = 'en' | 'es' | 'ja';
 export const LANGS: readonly Lang[] = ['en', 'es', 'ja'];
-export const LANG_KEY = 'adrian_adventure_funtico_lang';
+/** Clave de guardado por defecto (juego normal). */
+export const DEFAULT_LANG_KEY = 'adrian_adventure_lang';
 
 export type Dict = Record<string, string>;
 export type Params = Record<string, string | number>;
@@ -44,6 +47,7 @@ export function format(tpl: string, params?: Params): string {
 
 let dicts: Partial<Record<Lang, Dict>> = {};
 let store: KVLike | null | undefined;
+let storageKey = DEFAULT_LANG_KEY;
 let override: Lang | null = null;
 let navLangs: () => readonly string[] = () => {
   if (typeof navigator === 'undefined') return [];
@@ -61,16 +65,20 @@ function kv(): KVLike | null {
 
 function readStored(): Lang | null {
   try {
-    const v = kv()?.getItem(LANG_KEY) ?? null;
+    const v = kv()?.getItem(storageKey) ?? null;
     return isLang(v) ? v : null;
   } catch { return null; }
 }
 
 export function installDicts(d: Partial<Record<Lang, Dict>>): void { dicts = d; }
 
-/** Pruebas: almacén, idiomas del navegador y `?lang=` (null = ninguno). Olvida el idioma calculado. */
-export function configureI18n(o: { store?: KVLike | null; nav?: () => readonly string[]; query?: string | null }): void {
+/** Clave de guardado del idioma en uso. */
+export function langKey(): string { return storageKey; }
+
+/** Almacén, clave de guardado, idiomas del navegador y `?lang=` (null = ninguno). Olvida el idioma calculado. */
+export function configureI18n(o: { store?: KVLike | null; storageKey?: string; nav?: () => readonly string[]; query?: string | null }): void {
   if ('store' in o) store = o.store;
+  if (o.storageKey) storageKey = o.storageKey;
   if (o.nav) navLangs = o.nav;
   if ('query' in o) override = isLang(o.query) ? o.query : null;
   current = null;
@@ -97,7 +105,7 @@ export function langChosen(): boolean { return override !== null || readStored()
 /** Guarda el idioma y avisa (aunque sea el mismo: así «elegir» cuenta como elegido). Quita el `?lang=` de QA. */
 export function setLang(l: Lang): Lang {
   const next = isLang(l) ? l : 'en';
-  try { kv()?.setItem(LANG_KEY, next); } catch { /* sin almacén: solo en memoria */ }
+  try { kv()?.setItem(storageKey, next); } catch { /* sin almacén: solo en memoria */ }
   override = null;
   const changed = next !== current;
   current = next;

@@ -1,5 +1,5 @@
 {
- "_doc": "F5.1b: catálogo inglés de la aventura (lo genera scripts/funtico/i18n-extract.mjs; NO editar a mano). Clave = adventureKey(texto). Contexto en context.json.",
+ "_doc": "F5.1b: catálogo inglés de la aventura (lo genera scripts/i18n/i18n-extract.mjs; NO editar a mano). Clave = adventureKey(texto). Contexto en context.json.",
  "strings": {
   "00073d4a267bde": "I open a drawer. Forms. Forms for requesting forms. Penny's filing system has a filing system.",
   "000bed1da0b651": "A rusty mailbox. Something's still wedged at the bottom, under the bills.",

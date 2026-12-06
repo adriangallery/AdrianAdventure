@@ -3,10 +3,10 @@
 // Uso: node scripts/funtico/i18n-lotes-ja.mjs split [dir]   |   node scripts/funtico/i18n-lotes-ja.mjs merge [dir]
 import fs from 'node:fs';
 import path from 'node:path';
-import { markersOf } from './i18n-extract.mjs';
+import { markersOf } from '../i18n/i18n-extract.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const A = path.join(ROOT, 'src/funtico/i18n/adventure');
+const A = path.join(ROOT, 'src/i18n/adventure');
 const EN = JSON.parse(fs.readFileSync(path.join(A, 'en.json'), 'utf8')).strings;
 const CTX = JSON.parse(fs.readFileSync(path.join(A, 'context.json'), 'utf8'));
 const [cmd = 'split', dir = '/var/tmp/funtico-i18n-ja'] = process.argv.slice(2);

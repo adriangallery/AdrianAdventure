@@ -213,7 +213,7 @@ jobs:
       - run: npm ci
 
       - name: Subconjunto de DotGothic16 al día (F5.1e, solo Node)
-        run: node scripts/funtico/font-subset.mjs --check
+        run: node scripts/i18n/font-subset.mjs --check
 
       - name: Build Funtico con assets
         run: npm run build:funtico

@@ -1,5 +1,5 @@
 /**
- * F5.1b: traductor de la AVENTURA (escenas, diálogos, diario…) para el build Funtico. Instala `setLocalize()` (gancho
+ * F5.1b: traductor de la AVENTURA (escenas, diálogos, diario…); F10.2: común a los dos builds. Instala `setLocalize()` (gancho
  * neutro de `src/platform/Localize.ts`) con una búsqueda por la clave del texto inglés (`adventureKey`) en el catálogo
  * del idioma activo; si falta, el inglés. Las voces no cambian: el motor pide la voz con el texto original y solo lo
  * pintado pasa por aquí.
@@ -15,7 +15,7 @@ import { getLang, onLangChange, type Lang } from './core';
 import { makeAdventureLocalizer, type AdventureTable } from './adventureCore';
 import { sentenceFormatFor } from './sentence';
 import { installJaTextStyle } from './phaserText';
-import { fontStack } from './index';
+import { fontStack } from './font';
 
 const LOADERS: Partial<Record<Lang, () => Promise<{ default: { strings?: AdventureTable } }>>> = {
   es: () => import('./adventure/es.json'),
@@ -45,7 +45,7 @@ async function apply(lang: Lang, pseudoMode: boolean): Promise<void> {
   setLocalize(fn);
 }
 
-const DOM_STYLE_ID = 'funtico-ja-font';
+const DOM_STYLE_ID = 'adventure-ja-font';
 /** Diario (móvil de Dex) y aviso de sonido: son DOM, con la familia del juego en su CSS. En ja, la japonesa. */
 function applyDomFont(lang: Lang): void {
   if (typeof document === 'undefined') return;

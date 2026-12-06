@@ -4,7 +4,7 @@
  * varias escenas comparte clave (se traduce una vez) y cualquier cambio del original da otra clave (su traducción vieja
  * queda huérfana y el test lo avisa).
  *
- * Copia exacta de `adventureKey` en `scripts/funtico/i18n-extract.mjs`; `tests/funtico-adventure-i18n.test.mjs`
+ * Copia exacta de `adventureKey` en `scripts/i18n/i18n-extract.mjs`; `tests/funtico-adventure-i18n.test.mjs`
  * comprueba que las dos dan lo mismo. Lógica pura, sin imports.
  */
 

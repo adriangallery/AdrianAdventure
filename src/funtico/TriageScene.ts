@@ -10,7 +10,7 @@
  */
 import { fontStack, getLang, t } from './i18n';
 import { triageText } from './i18n/triage';
-import { jaWrapCallback } from './i18n/phaserText';
+import { jaWrapCallback } from '@/i18n/phaserText';
 import Phaser from 'phaser';
 import { TriageModel, type TapOutcome } from './triage/TriageModel';
 import type { RelapseStation, SpotStation, Station, TriageRun } from './triage/triage';

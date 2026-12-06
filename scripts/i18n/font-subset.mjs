@@ -1,11 +1,11 @@
-// F5.1e (plan FUNTICO_ADVENTURE): subconjunto de la fuente japonesa del build Funtico.
+// F5.1e (plan FUNTICO_ADVENTURE): subconjunto de la fuente japonesa (F10.2: común; movido de scripts/funtico/).
 //
 // DotGothic16-Regular.ttf (2 MB, OFL 1.1) es la FUENTE: se queda en el repo pero el build carga solo
-// src/funtico/i18n/fonts/DotGothic16-subset.woff2, con los glifos que el build puede pintar en japonés:
-//   - valores de src/funtico/i18n/adventure/ja.json (catálogo de la aventura);
+// src/i18n/fonts/DotGothic16-subset.woff2, con los glifos que el build puede pintar en japonés:
+//   - valores de src/i18n/adventure/ja.json (catálogo de la aventura);
 //   - valores de src/funtico/i18n/locales/ja.json (UI del build funtico);
 //   - valores de src/funtico/i18n/triage/ja.json (textos de la carrera de Triage, F5.1f);
-//   - literales no ASCII de src/funtico/i18n/sentence.ts (plantillas de frase) y jaWrap.ts (kinsoku);
+//   - literales no ASCII de src/i18n/sentence.ts (plantillas de frase) y jaWrap.ts (kinsoku);
 //   - un conjunto fijo (FIXED): ASCII imprimible, Latin-1 (¿¡, vocales acentuadas), puntuación general, flechas y
 //     símbolos del juego, puntuación japonesa U+3000–303F, hiragana y katakana U+3040–30FF y ancho completo U+FF00–FFEF.
 // Al lado escribe DotGothic16-subset.chars.txt: los caracteres que de verdad tiene el woff2 (leídos de su cmap),
@@ -15,9 +15,9 @@
 //   python3 -m venv /var/tmp/funtico/venv-fonttools
 //   /var/tmp/funtico/venv-fonttools/bin/pip install fonttools brotli
 // Uso:
-//   PYFTSUBSET=/var/tmp/funtico/venv-fonttools/bin/pyftsubset node scripts/funtico/font-subset.mjs
-//   node scripts/funtico/font-subset.mjs --pyftsubset=/ruta/a/pyftsubset
-//   node scripts/funtico/font-subset.mjs --check   (solo Node: rc 1 si el catálogo, la UI o las plantillas piden un
+//   PYFTSUBSET=/var/tmp/funtico/venv-fonttools/bin/pyftsubset node scripts/i18n/font-subset.mjs
+//   node scripts/i18n/font-subset.mjs --pyftsubset=/ruta/a/pyftsubset
+//   node scripts/i18n/font-subset.mjs --check   (solo Node: rc 1 si el catálogo, la UI o las plantillas piden un
 //                                                  carácter que no está en el .chars.txt; hay que regenerar)
 // El python que lee el cmap es el del mismo bin/ que pyftsubset (o $PYTHON).
 import { readFileSync, writeFileSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
@@ -27,7 +27,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const I18N = path.join(ROOT, 'src/funtico/i18n');
+const I18N = path.join(ROOT, 'src/i18n');
+// F10.2: los textos del lobby y de Triage siguen en src/funtico/i18n (solo los pinta el build Funtico)
+const FUNTICO_I18N = path.join(ROOT, 'src/funtico/i18n');
 export const SRC_TTF = path.join(I18N, 'fonts/DotGothic16-Regular.ttf');
 export const OUT_WOFF2 = path.join(I18N, 'fonts/DotGothic16-subset.woff2');
 export const OUT_CHARS = path.join(I18N, 'fonts/DotGothic16-subset.chars.txt');
@@ -63,11 +65,11 @@ function tsNonAscii(file) {
 
 /** Caracteres que hoy pide el build en japonés (sin el conjunto fijo), por origen. */
 export function requiredBySource() {
-  const j = (p) => JSON.parse(readFileSync(path.join(I18N, p), 'utf8'));
+  const j = (dir, p) => JSON.parse(readFileSync(path.join(dir, p), 'utf8'));
   return {
-    'adventure/ja.json': jsonValues(j('adventure/ja.json')).join(''),
-    'locales/ja.json': jsonValues(j('locales/ja.json')).join(''),
-    'triage/ja.json': jsonValues(j('triage/ja.json')).join(''),
+    'adventure/ja.json': jsonValues(j(I18N, 'adventure/ja.json')).join(''),
+    'locales/ja.json': jsonValues(j(FUNTICO_I18N, 'locales/ja.json')).join(''),
+    'triage/ja.json': jsonValues(j(FUNTICO_I18N, 'triage/ja.json')).join(''),
     'sentence.ts': tsNonAscii(path.join(I18N, 'sentence.ts')),
     'jaWrap.ts': tsNonAscii(path.join(I18N, 'jaWrap.ts')),
   };
@@ -130,7 +132,7 @@ function check() {
   if (m.length) {
     console.error(`subconjunto desfasado: ${m.length} caracteres pedidos sin glifo en DotGothic16-subset.woff2:`);
     for (const x of m.slice(0, 40)) console.error(`  ${x.char} ${x.cp} (${x.from})`);
-    console.error('regenera: PYFTSUBSET=/var/tmp/funtico/venv-fonttools/bin/pyftsubset node scripts/funtico/font-subset.mjs');
+    console.error('regenera: PYFTSUBSET=/var/tmp/funtico/venv-fonttools/bin/pyftsubset node scripts/i18n/font-subset.mjs');
     process.exit(1);
   }
   console.log(`subconjunto al día: ${readSubsetChars().size} caracteres, todo lo pedido está`);

@@ -23,7 +23,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
-import { requiredBySource } from './font-subset.mjs';
+import { requiredBySource } from '../i18n/font-subset.mjs';
 
 const ROOT = path.resolve('dist-funtico');
 const SHOTS = process.env.SHOTS || '/var/tmp/funtico/f5-1/i18n';
@@ -361,8 +361,8 @@ async function adventureText(lang, size) {
 }
 
 // ── F5.1d: primeros pasos del capítulo 1 en es/ja (LOOK, diálogo con opciones, diario) y pseudo-idioma ──────────
-const { adventureKey } = await import('./i18n-extract.mjs');
-const ADV = Object.fromEntries(['es', 'ja'].map((l) => [l, JSON.parse(readFileSync(path.resolve(`src/funtico/i18n/adventure/${l}.json`), 'utf8')).strings ?? {}]));
+const { adventureKey } = await import('../i18n/i18n-extract.mjs');
+const ADV = Object.fromEntries(['es', 'ja'].map((l) => [l, JSON.parse(readFileSync(path.resolve(`src/i18n/adventure/${l}.json`), 'utf8')).strings ?? {}]));
 const CAPS = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U', Ü: 'U' };
 /** Lo que debe pintar el juego para un texto inglés en `lang` (misma regla que el traductor: catálogo, si no inglés). */
 const expectedOf = (lang, en) => {
