@@ -3,12 +3,12 @@
 
 Press Start 2P dibuja estas letras dentro de la celda de 8x8, aplastando la mayúscula a altura de minúscula («CóMO»).
 Esto genera una fuente de 6 glifos con la mayúscula sin tocar (la de A/E/I/O/U de la propia fuente) y la tilde o la
-diéresis encima de la celda (1 píxel de aire + 2 de tilde). src/funtico/i18n/index.ts la registra con FontFace como
-familia «Press Start 2P» y unicode-range de esas 6 letras: solo en el build Funtico (el juego normal no la ve).
+diéresis encima de la celda (1 píxel de aire + 2 de tilde). src/i18n/font.ts la registra con FontFace como
+familia «Press Start 2P» y unicode-range de esas 6 letras (F10.2: en los dos builds, que comparten src/i18n/).
 
   python3 -m venv /var/tmp/ft && /var/tmp/ft/bin/pip install fonttools brotli
   /var/tmp/ft/bin/python -I scripts/funtico/caps-font.py assets/fonts/PressStart2P-Regular.ttf \
-      src/funtico/i18n/fonts/PressStart2P-caps.woff2
+      src/i18n/fonts/PressStart2P-caps.woff2
 """
 import sys
 from fontTools.ttLib import TTFont

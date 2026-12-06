@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // F5.1b (plan FUNTICO_ADVENTURE): extrae las cadenas visibles de la AVENTURA (escenas, diálogos, combos, respuestas de
 // fallo, diario, pistas, verbos) y escribe el catálogo inglés versionado del build Funtico:
-//   src/funtico/i18n/adventure/en.json      { strings: { clave: texto inglés } }  (lo que se traduce)
-//   src/funtico/i18n/adventure/context.json { clave: { kinds, speakers, scenes, vars, len, n, where[] } } (para quien traduce)
-// Clave = adventureKey(texto) (copia de src/funtico/i18n/adventureCore.ts; un test comprueba que coinciden).
+//   src/i18n/adventure/en.json      { strings: { clave: texto inglés } }  (lo que se traduce)
+//   src/i18n/adventure/context.json { clave: { kinds, speakers, scenes, vars, len, n, where[] } } (para quien traduce)
+// Clave = adventureKey(texto) (copia de src/i18n/adventureCore.ts; un test comprueba que coinciden).
 // Determinista: archivos y claves en orden fijo, sin fechas. Solo lee el repo.
-// Uso: node scripts/funtico/i18n-extract.mjs            escribe los dos archivos
-//      node scripts/funtico/i18n-extract.mjs --check    rc 1 si los archivos no están al día (CI)
-//      node scripts/funtico/i18n-extract.mjs --report   tabla de recuentos (markdown) por tipo y por escena
+// Uso: node scripts/i18n/i18n-extract.mjs            escribe los dos archivos
+//      node scripts/i18n/i18n-extract.mjs --check    rc 1 si los archivos no están al día (CI)
+//      node scripts/i18n/i18n-extract.mjs --report   tabla de recuentos (markdown) por tipo y por escena
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const OUT_DIR = path.join(ROOT, 'src/funtico/i18n/adventure');
+const OUT_DIR = path.join(ROOT, 'src/i18n/adventure');
 const EN_FILE = path.join(OUT_DIR, 'en.json');
 const CTX_FILE = path.join(OUT_DIR, 'context.json');
 
@@ -181,7 +181,7 @@ export function extract() {
   return { strings, context, occurrences: [...map.values()].flatMap((e) => e.occ.map((o) => ({ ...o, words: e.norm.split(' ').length }))) };
 }
 
-const EN_DOC = 'F5.1b: catálogo inglés de la aventura (lo genera scripts/funtico/i18n-extract.mjs; NO editar a mano). Clave = adventureKey(texto). Contexto en context.json.';
+const EN_DOC = 'F5.1b: catálogo inglés de la aventura (lo genera scripts/i18n/i18n-extract.mjs; NO editar a mano). Clave = adventureKey(texto). Contexto en context.json.';
 
 export function render({ strings, context }) {
   return {
@@ -233,7 +233,7 @@ if (isMain) {
     const cur = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
     const stale = [[EN_FILE, out.en], [CTX_FILE, out.ctx]].filter(([f, s]) => cur(f) !== s).map(([f]) => rel(f));
     if (stale.length) {
-      console.error(`i18n-extract --check: desactualizado: ${stale.join(', ')}. Ejecuta node scripts/funtico/i18n-extract.mjs`);
+      console.error(`i18n-extract --check: desactualizado: ${stale.join(', ')}. Ejecuta node scripts/i18n/i18n-extract.mjs`);
       process.exit(1);
     }
     console.log(`i18n-extract --check: al día (${Object.keys(ex.strings).length} cadenas)`);

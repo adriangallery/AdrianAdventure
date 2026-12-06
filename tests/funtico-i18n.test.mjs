@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as I from '../src/funtico/i18n/core.ts';
+import * as I from '../src/i18n/core.ts';
 import { starRuleLines } from '../src/funtico/campaign/stars.ts';
 
 const load = (l) => JSON.parse(readFileSync(new URL(`../src/funtico/i18n/locales/${l}.json`, import.meta.url), 'utf8'));
@@ -194,15 +194,23 @@ test('detección por navigator.language', () => {
 
 test('idioma: ?lang= > guardado > navegador; setLang guarda y avisa', () => {
   const s = mem();
-  I.configureI18n({ store: s, nav: () => ['ja-JP'], query: null });
+  // F10.2: la clave por defecto es la del juego normal; el build Funtico inyecta la suya (src/funtico/i18n/index.ts)
+  assert.equal(I.langKey(), I.DEFAULT_LANG_KEY);
+  assert.equal(I.DEFAULT_LANG_KEY, 'adrian_adventure_lang');
+  assert.doesNotMatch(readFileSync(new URL('../src/i18n/core.ts', import.meta.url), 'utf8'), /funtico_lang/);
+  const idx = readFileSync(new URL('../src/funtico/i18n/index.ts', import.meta.url), 'utf8');
+  assert.match(idx, /LANG_KEY = 'adrian_adventure_funtico_lang'/);
+  assert.match(idx, /configureI18n\(\{ storageKey: LANG_KEY \}\)/);
+  const LANG_KEY = 'adrian_adventure_funtico_lang';
+  I.configureI18n({ store: s, storageKey: LANG_KEY, nav: () => ['ja-JP'], query: null });
+  assert.equal(I.langKey(), LANG_KEY);
   assert.equal(I.getLang(), 'ja');
   assert.equal(I.langChosen(), false);
   const seen = [];
   const off = I.onLangChange((l) => seen.push(l));
   I.setLang('es');
   assert.equal(I.getLang(), 'es');
-  assert.equal(s.m.get(I.LANG_KEY), 'es');
-  assert.equal(I.LANG_KEY, 'adrian_adventure_funtico_lang');
+  assert.equal(s.m.get(LANG_KEY), 'es');
   assert.equal(I.langChosen(), true);
   assert.deepEqual(seen, ['es']);
   I.setLang('es');
@@ -212,7 +220,7 @@ test('idioma: ?lang= > guardado > navegador; setLang guarda y avisa', () => {
   assert.equal(I.getLang(), 'en', '?lang= manda sobre lo guardado');
   I.configureI18n({ store: s, query: 'xx' });
   assert.equal(I.getLang(), 'es', '?lang= inválido se ignora');
-  s.setItem(I.LANG_KEY, 'klingon');
+  s.setItem(LANG_KEY, 'klingon');
   I.configureI18n({ store: s, nav: () => ['fr'], query: null });
   assert.equal(I.getLang(), 'en', 'basura guardada → navegador');
   assert.equal(I.langChosen(), false);

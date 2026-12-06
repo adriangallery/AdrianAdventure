@@ -38,7 +38,7 @@ import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
 // F5.1b: textos de la aventura en el idioma activo (gancho neutro src/platform/Localize.ts)
-import { installAdventureLocalize } from './i18n/adventure';
+import { installAdventureLocalize } from '@/i18n/adventure';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;

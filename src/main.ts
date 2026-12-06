@@ -4,66 +4,82 @@ import { IS_NATIVE } from '@/config/platform';
 import { gameUrlParams } from '@/config/debugParams';
 import { iconSvg, setIconLabel } from '@/ui/icons';
 
-const game = new Phaser.Game(GAME_CONFIG);
-
-// Hide loading screen once Phaser is ready
-game.events.once('ready', () => {
-  const loading = document.getElementById('loading');
-  if (loading) {
-    loading.classList.add('hidden');
-    setTimeout(() => loading.remove(), 500);
-  }
-  game.scale.refresh();
-
-  // Native app: dismiss splash screen and hide status bar
-  if (IS_NATIVE) {
-    import('@capacitor/splash-screen').then(({ SplashScreen }) => SplashScreen.hide());
-    import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
-      StatusBar.setStyle({ style: Style.Dark });
-      StatusBar.hide();
-    });
-  }
-
-  // A1.8: ?scene, ?skip y ?dev solo en dev o con ?qa=1 (src/config/debugParams.ts)
-  const params = gameUrlParams(window.location.search, import.meta.env.DEV);
-
-  // ?scene=sceneId — jump directly to any scene (dev/testing)
-  const sceneParam = params.get('scene');
-  if (sceneParam) {
-    game.registry.set('currentSceneId', sceneParam);
-    game.scene.stop('MenuScene');
-    game.scene.start('PreloadScene');
-  }
-  // ?skip — bypass menu, load default scene
-  else if (params.has('skip')) {
-    game.registry.set('currentSceneId', DEFAULT_SCENE_ID);
-    game.scene.stop('MenuScene');
-    game.scene.start('PreloadScene');
-  }
-
-  // ?dev — show floating scene selector button
-  if (params.has('dev')) {
-    createSceneSelector(game);
-  }
-});
-
-// Native app: Android back button handling
-if (IS_NATIVE) {
-  import('@capacitor/app').then(({ App }) => {
-    App.addListener('backButton', () => {
-      const scenes = game.scene.getScenes(true);
-      const onMenu = scenes.some(s => s.scene.key === 'MenuScene');
-      if (onMenu) App.exitApp();
-    });
-  });
+/**
+ * F10.2: idiomas de la aventura (src/i18n/). Solo con `?lang=es|ja` se carga el traductor (y la fuente japonesa)
+ * antes de crear el juego; sin `?lang` el arranque es el de siempre, en inglés. Las voces siguen en inglés.
+ */
+const urlLang = new URLSearchParams(window.location.search).get('lang');
+if (urlLang === 'es' || urlLang === 'ja') {
+  import('@/i18n/boot')
+    .then(({ startLang }) => startLang(urlLang))
+    .catch((err) => console.warn('[i18n] idioma no cargado', err))
+    .finally(boot);
+} else {
+  boot();
 }
 
-// Expose for debugging
-(window as unknown as { __game?: Phaser.Game }).__game = game;
+function boot(): void {
+  const game = new Phaser.Game(GAME_CONFIG);
 
-// A0.1 (plan SCUMM): API de QA para el recorrido automático (window.__qa). Solo con ?qa=1 y en un chunk aparte.
-if (new URLSearchParams(window.location.search).get('qa') === '1') {
-  import('@/qa/QaApi').then(({ installQa }) => installQa(game));
+  // Hide loading screen once Phaser is ready
+  game.events.once('ready', () => {
+    const loading = document.getElementById('loading');
+    if (loading) {
+      loading.classList.add('hidden');
+      setTimeout(() => loading.remove(), 500);
+    }
+    game.scale.refresh();
+
+    // Native app: dismiss splash screen and hide status bar
+    if (IS_NATIVE) {
+      import('@capacitor/splash-screen').then(({ SplashScreen }) => SplashScreen.hide());
+      import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
+        StatusBar.setStyle({ style: Style.Dark });
+        StatusBar.hide();
+      });
+    }
+
+    // A1.8: ?scene, ?skip y ?dev solo en dev o con ?qa=1 (src/config/debugParams.ts)
+    const params = gameUrlParams(window.location.search, import.meta.env.DEV);
+
+    // ?scene=sceneId — jump directly to any scene (dev/testing)
+    const sceneParam = params.get('scene');
+    if (sceneParam) {
+      game.registry.set('currentSceneId', sceneParam);
+      game.scene.stop('MenuScene');
+      game.scene.start('PreloadScene');
+    }
+    // ?skip — bypass menu, load default scene
+    else if (params.has('skip')) {
+      game.registry.set('currentSceneId', DEFAULT_SCENE_ID);
+      game.scene.stop('MenuScene');
+      game.scene.start('PreloadScene');
+    }
+
+    // ?dev — show floating scene selector button
+    if (params.has('dev')) {
+      createSceneSelector(game);
+    }
+  });
+
+  // Native app: Android back button handling
+  if (IS_NATIVE) {
+    import('@capacitor/app').then(({ App }) => {
+      App.addListener('backButton', () => {
+        const scenes = game.scene.getScenes(true);
+        const onMenu = scenes.some(s => s.scene.key === 'MenuScene');
+        if (onMenu) App.exitApp();
+      });
+    });
+  }
+
+  // Expose for debugging
+  (window as unknown as { __game?: Phaser.Game }).__game = game;
+
+  // A0.1 (plan SCUMM): API de QA para el recorrido automático (window.__qa). Solo con ?qa=1 y en un chunk aparte.
+  if (new URLSearchParams(window.location.search).get('qa') === '1') {
+    import('@/qa/QaApi').then(({ installQa }) => installQa(game));
+  }
 }
 
 /** Floating scene selector for dev/testing */

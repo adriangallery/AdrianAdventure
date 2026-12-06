@@ -22,7 +22,7 @@ const LANGS = ['es', 'ja'];
 const EXTRA = path.join(ROOT, 'scripts/funtico/triage-relapse-extra.json');
 const PHRASES = path.join(ROOT, 'scripts/funtico/triage-phrases-extra.json');
 
-/** Copia de `adventureKey` (src/funtico/i18n/adventureCore.ts). */
+/** Copia de `adventureKey` (src/i18n/adventureCore.ts). */
 function adventureKey(text) {
   const s = text.replace(/\s+/g, ' ').trim();
   let h1 = 0xdeadbeef;
@@ -54,7 +54,7 @@ function main() {
   for (const l of LANGS) {
     const file = path.join(OUT_DIR, `${l}.json`);
     const prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).strings ?? {} : {};
-    const adv = JSON.parse(fs.readFileSync(path.join(ROOT, `src/funtico/i18n/adventure/${l}.json`), 'utf8')).strings ?? {};
+    const adv = JSON.parse(fs.readFileSync(path.join(ROOT, `src/i18n/adventure/${l}.json`), 'utf8')).strings ?? {};
     // F8.1: las rondas de RELAPSE escritas para Triage traen su traducción en su propio fichero
     const extra = {};
     if (fs.existsSync(EXTRA)) {

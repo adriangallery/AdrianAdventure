@@ -5,34 +5,34 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import * as X from '../scripts/funtico/i18n-extract.mjs';
-import * as C from '../src/funtico/i18n/adventureCore.ts';
+import * as X from '../scripts/i18n/i18n-extract.mjs';
+import * as C from '../src/i18n/adventureCore.ts';
 import * as L from '../src/platform/Localize.ts';
 import { sentenceText, sentenceParts } from '../src/systems/Sentence.ts';
-import { jaSentence, sentenceFormatFor } from '../src/funtico/i18n/sentence.ts';
-import { wrapJa } from '../src/funtico/i18n/jaWrap.ts';
+import { jaSentence, sentenceFormatFor } from '../src/i18n/sentence.ts';
+import { wrapJa } from '../src/i18n/jaWrap.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(readFileSync(path.join(ROOT, p), 'utf8'));
-const EN = read('src/funtico/i18n/adventure/en.json').strings;
+const EN = read('src/i18n/adventure/en.json').strings;
 
 test('extractor: determinista y el catálogo versionado está al día', () => {
   const a = X.render(X.extract());
   const b = X.render(X.extract());
   assert.equal(a.en, b.en);
   assert.equal(a.ctx, b.ctx);
-  assert.equal(a.en, readFileSync(path.join(ROOT, 'src/funtico/i18n/adventure/en.json'), 'utf8'));
-  assert.equal(a.ctx, readFileSync(path.join(ROOT, 'src/funtico/i18n/adventure/context.json'), 'utf8'));
+  assert.equal(a.en, readFileSync(path.join(ROOT, 'src/i18n/adventure/en.json'), 'utf8'));
+  assert.equal(a.ctx, readFileSync(path.join(ROOT, 'src/i18n/adventure/context.json'), 'utf8'));
 });
 
 test('extractor --check: rc 0 con el catálogo al día', () => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/funtico/i18n-extract.mjs'), '--check'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/i18n/i18n-extract.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /al día/);
 });
 
 test('catálogo: claves = adventureKey(texto), ordenadas, con contexto, sin ids ni colores', () => {
-  const ctx = read('src/funtico/i18n/adventure/context.json');
+  const ctx = read('src/i18n/adventure/context.json');
   const keys = Object.keys(EN);
   assert.ok(keys.length > 2000, `solo ${keys.length} cadenas`);
   assert.deepEqual(keys, [...keys].sort());
@@ -109,7 +109,7 @@ test('traductor funtico: encuentra, cae al inglés, conserva variables, pseudo-i
   assert.equal(ps('Hello {name}.'), 'Hola {name}.');
   assert.equal(ps('Ow.'), '[~Ow.~]');
   // con el catálogo de muestra real
-  const es = read('src/funtico/i18n/adventure/es.json').strings;
+  const es = read('src/i18n/adventure/es.json').strings;
   const trEs = C.makeAdventureLocalizer(es);
   assert.equal(trEs('Look at'), 'Mirar');
   assert.equal(trEs('A rusty mailbox. Something\'s still wedged at the bottom, under the bills.'), 'Un buzón oxidado. Aún queda algo encajado en el fondo, debajo de las facturas.');
@@ -119,20 +119,20 @@ test('traductor funtico: encuentra, cae al inglés, conserva variables, pseudo-i
 
 test('catálogos es/ja: sin claves huérfanas, sin vacíos, mismos marcadores que el inglés', () => {
   for (const lang of ['es', 'ja']) {
-    const tr = read(`src/funtico/i18n/adventure/${lang}.json`).strings;
+    const tr = read(`src/i18n/adventure/${lang}.json`).strings;
     for (const [k, v] of Object.entries(tr)) {
       assert.ok(Object.hasOwn(EN, k), `${lang}: clave ${k} ya no está en en.json (el inglés cambió: retraducir)`);
       assert.ok(typeof v === 'string' && v.trim() !== '', `${lang}: ${k} vacía`);
       assert.deepEqual(X.markersOf(v), X.markersOf(EN[k]), `${lang}: marcadores de ${k}`);
     }
   }
-  assert.ok(Object.keys(read('src/funtico/i18n/adventure/es.json').strings).length >= 20, 'muestra es');
+  assert.ok(Object.keys(read('src/i18n/adventure/es.json').strings).length >= 20, 'muestra es');
 });
 
 // F5.1c: puerta por idioma. Todo `<lang>.json` de la aventura que no sea muestra (`"sample": true`) ni esté vacío
 // tiene que estar COMPLETO: las mismas claves que en.json, ningún valor vacío y los mismos marcadores que el inglés.
 test('catálogos completos: mismas claves que en.json, sin vacíos, mismos marcadores', () => {
-  const dir = path.join(ROOT, 'src/funtico/i18n/adventure');
+  const dir = path.join(ROOT, 'src/i18n/adventure');
   const langs = readdirSync(dir).filter((f) => /^[a-z]{2}(-[A-Za-z]+)?\.json$/.test(f) && f !== 'en.json').map((f) => f.slice(0, -5));
   assert.ok(langs.includes('es') && langs.includes('ja'), `idiomas: ${langs}`);
   const enKeys = Object.keys(EN).sort();
@@ -204,21 +204,21 @@ test('wrapJa: parte por caracteres, respeta el ancho y no empieza línea con 。
 });
 
 test('ganchos F5.1d en el motor: textos fijos catalogados y sin traducir en ja todavía no rompen', () => {
-  const ctx = read('src/funtico/i18n/adventure/context.json');
+  const ctx = read('src/i18n/adventure/context.json');
   const byText = Object.fromEntries(Object.entries(EN).map(([k, v]) => [v, k]));
   for (const t of ['CLOSED CASES', 'CALL ANON', 'GOALS', 'NOTES', 'ACHIEVEMENT UNLOCKED', '[ click to continue ]', 'Tap to enable sound', 'Breaking & Entering']) {
     assert.ok(byText[t], `falta en en.json: ${t}`);
     assert.ok(ctx[byText[t]].kinds.length, t);
   }
-  const es = read('src/funtico/i18n/adventure/es.json').strings;
+  const es = read('src/i18n/adventure/es.json').strings;
   assert.equal(es[byText['CLOSED CASES']], 'CASOS CERRADOS');
 });
 
 test('F5.1e subconjunto de DotGothic16: --check al día (solo Node) y el build carga el woff2, no el TTF', async () => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/funtico/font-subset.mjs'), '--check'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/i18n/font-subset.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /al día/);
-  const S = await import('../scripts/funtico/font-subset.mjs');
+  const S = await import('../scripts/i18n/font-subset.mjs');
   const chars = S.readSubsetChars();
   assert.deepEqual(S.missing(chars), []);
   // un carácter nuevo en el catálogo que no esté en el subconjunto se detecta
@@ -228,8 +228,8 @@ test('F5.1e subconjunto de DotGothic16: --check al día (solo Node) y el build c
   for (const c of 'あア。「」▲▼★☆…—«»¿¡áéíóúñ0aZ') assert.ok(chars.has(c), `falta ${c} en el subconjunto`);
   const kb = statSync(S.OUT_WOFF2).size / 1024;
   assert.ok(kb < 400, `woff2 de ${kb.toFixed(0)} KB`);
-  const idx = readFileSync(path.join(ROOT, 'src/funtico/i18n/index.ts'), 'utf8');
+  const idx = readFileSync(path.join(ROOT, 'src/i18n/font.ts'), 'utf8');
   assert.match(idx, /DotGothic16-subset\.woff2\?url/);
   assert.doesNotMatch(idx, /DotGothic16-Regular\.ttf\?url/);
-  assert.ok(readFileSync(path.join(ROOT, 'src/funtico/i18n/fonts/DotGothic16-OFL.txt'), 'utf8').includes('SIL OPEN FONT LICENSE'));
+  assert.ok(readFileSync(path.join(ROOT, 'src/i18n/fonts/DotGothic16-OFL.txt'), 'utf8').includes('SIL OPEN FONT LICENSE'));
 });

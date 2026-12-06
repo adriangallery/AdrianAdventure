@@ -7,7 +7,7 @@
  */
 import es from './triage/es.json';
 import ja from './triage/ja.json';
-import { getLang, type Lang } from './core';
+import { getLang, type Lang } from '@/i18n/core';
 
 const TABLES: Partial<Record<Lang, Readonly<Record<string, string>>>> = { es: es.strings, ja: ja.strings };
 
