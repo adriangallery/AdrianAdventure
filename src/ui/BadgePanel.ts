@@ -104,7 +104,7 @@ export class BadgePanel {
     // Close
     const closeBtn = this.scene.add.text(width - pad, 22, 'X', {
       fontFamily: FONT.FAMILY, fontSize: `${titleSize}px`, color: '#b0a0c8',
-    }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true }).setData('hover', true); // F10.4: hover de escritorio
     closeBtn.on('pointerover', () => closeBtn.setColor('#f8e848'));
     closeBtn.on('pointerout', () => closeBtn.setColor('#b0a0c8'));
     closeBtn.on('pointerdown', () => this.hide());
@@ -209,7 +209,7 @@ export class BadgePanel {
           const mintBtn = this.scene.add.text(x, y + 16, 'MINT', {
             fontFamily: FONT.FAMILY, fontSize: `${Math.max(7, nameSize - 1)}px`, color: '#48d8e8',
             backgroundColor: '#0c1820', padding: { x: 6, y: 2 },
-          }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+          }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setData('hover', true); // F10.4: hover de escritorio
           mintBtn.on('pointerover', () => mintBtn.setColor('#80f0ff'));
           mintBtn.on('pointerout', () => mintBtn.setColor('#48d8e8'));
           mintBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {

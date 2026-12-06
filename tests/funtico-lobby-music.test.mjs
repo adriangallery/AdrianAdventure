@@ -1,12 +1,13 @@
 // F8.3 (plan FUNTICO_ADVENTURE): tabla pantalla → tema/nivel de la música del menú (lobby/lobbyMusicMap.ts) y
-// ayudante de hover de escritorio (hover.ts: nunca en táctil).
+// ayudante de hover de escritorio (ui/hover.ts: nunca en táctil).
 // node --experimental-strip-types --test tests/funtico-lobby-music.test.mjs (en `npm run test:funtico`)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const M = await import('../src/funtico/lobby/lobbyMusicMap.ts');
-const H = await import('../src/funtico/hover.ts');
+// F10.4: el hover vive en src/ui/hover.ts (src/funtico/hover.ts lo reexporta e instala con la clave de Funtico)
+const H = await import('../src/ui/hover.ts');
 const T = await import('../src/funtico/triage/triageMusic.js');
 const map = JSON.parse(readFileSync(new URL('../assets/config/music-map.json', import.meta.url), 'utf-8'));
 

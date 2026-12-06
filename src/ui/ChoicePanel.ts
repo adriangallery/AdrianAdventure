@@ -138,7 +138,8 @@ export class ChoicePanel {
         // Zona táctil: la celda entera (todo el ancho de su columna, alto ≥ 44 px)
         const hitArea = this.scene.add
           .rectangle(row.x + row.w / 2, cy, row.w + (L.columns === 1 ? L.padX * 2 : 0), row.h, 0x000000, 0)
-          .setInteractive({ useHandCursor: true });
+          .setInteractive({ useHandCursor: true })
+          .setData('hover', true); // F10.4: hover de escritorio (ui/hover.ts)
         hitArea.on('pointerover', () => text.setColor(TWP.CHOICE_HOVER));
         hitArea.on('pointerout', () => text.setColor(color));
         if (L.scroll) {

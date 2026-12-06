@@ -17,6 +17,9 @@ import { getLayoutProfile } from '@/platform/LayoutProfile';
 import { localize } from '@/platform/Localize';
 import { needsLanguagePrompt, showLanguagePrompt } from '@/ui/LanguagePrompt';
 import type { Lang } from '@/i18n/core';
+import { installHover, hoverable, GAME_MUTE } from '@/ui/hover';
+import { installTitleMusic } from '@/systems/TitleMusic';
+import { MUTED_STORAGE_KEY } from '@/systems/AudioPolicy';
 
 /** Fila del leaderboard del save-server (GET /save-api/leaderboard) */
 interface LeaderboardPlayer {
@@ -46,6 +49,8 @@ function escapeHtml(s: string): string {
  */
 export class MenuScene extends Phaser.Scene {
   private resizeHandler: (() => void) | null = null;
+  /** F10.4: limpieza de la música de portada (escuchadores del primer gesto y gancho de nivel) */
+  private titleMusicCleanup: (() => void) | null = null;
 
   constructor() {
     super({ key: 'MenuScene' });
@@ -68,6 +73,16 @@ export class MenuScene extends Phaser.Scene {
     // F10.3: primer arranque sin idioma elegido: pregunta EN / ES / 日本語 sobre la portada (src/ui/LanguagePrompt.ts)
     if (needsLanguagePrompt()) showLanguagePrompt((l) => this.pickLang(l));
     this.scale.on('resize', this.resizeHandler);
+
+    // F10.4: hover de escritorio (solo lo marcado con hoverable(): botones de portada y paneles; nunca hotspots ni
+    // verbos) y música de portada tras el primer gesto. Se instalan aquí (una vez por juego el hover) y no en main.ts.
+    installHover(this.game, {
+      mute: GAME_MUTE,
+      onlyMarked: true,
+      current: this,
+      publish: (api) => { (window as unknown as { __hover?: unknown }).__hover = api; },
+    });
+    this.titleMusicCleanup = installTitleMusic(this);
 
     // A9.20 (rescate de 35f3af2, sin la parte de audio que ya cubrió A4.9): al girar, iOS (Safari y Chrome) da
     // medidas viejas durante el giro y el ScaleManager no siempre se entera del tamaño final, así que la portada
@@ -117,6 +132,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   shutdown(): void {
+    this.titleMusicCleanup?.();
+    this.titleMusicCleanup = null;
     if (this.resizeHandler) {
       this.scale.off('resize', this.resizeHandler);
       this.resizeHandler = null;
@@ -285,7 +302,11 @@ export class MenuScene extends Phaser.Scene {
     // Only skip the prompt if audio was explicitly unlocked THIS session.
     // localStorage "muted=false" from a previous session doesn't count —
     // mobile browsers require a fresh user gesture each page load.
-    if (musicManager?.isUnlockedThisSession()) {
+    // F10.4: la música de portada solo desbloquea si ya había elección de sonido guardada; sin elección guardada
+    // (primera visita) el aviso sale siempre.
+    let storedChoice: string | null = null;
+    try { storedChoice = localStorage.getItem(MUTED_STORAGE_KEY); } catch { /* sin almacenamiento */ }
+    if (musicManager?.isUnlockedThisSession() && storedChoice !== null) {
       onProceed();
       return;
     }
@@ -344,6 +365,8 @@ export class MenuScene extends Phaser.Scene {
       if (musicManager) {
         musicManager.unlockFromGesture();
         if (musicManager.isMuted()) musicManager.toggleMute();
+        // F10.4: ya estaba desbloqueado y con sonido: se guarda la elección igualmente
+        else try { localStorage.setItem(MUTED_STORAGE_KEY, 'false'); } catch { /* el ajuste dura la sesión */ }
       }
       MenuScene.dismissAfterGhostClick(overlay);
       onProceed();
@@ -586,6 +609,7 @@ export class MenuScene extends Phaser.Scene {
       // A5.2: 14 px arriba y abajo → zona táctil ≥ 40 px de alto en un iPhone (antes 39)
       .setPadding(16, 14)
       .setName(`menu-btn-${id}`);
+    hoverable(text); // F10.4: hover de escritorio
 
     text.on('pointerover', () => text.setColor(TWP.MENU_BTN_HOVER));
     text.on('pointerout', () => text.setColor(TWP.MENU_BTN));
