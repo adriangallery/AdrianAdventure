@@ -11,7 +11,7 @@
  */
 import Phaser from 'phaser';
 import { getLang } from '../i18n';
-import { jaWrapCallback } from '../i18n/phaserText';
+import { jaWrapCallback } from '@/i18n/phaserText';
 import { C, MIN_TEXT, textBound, txt, type Rect, type UiBound } from '../ui';
 import { DEX_ANIM, DEX_SPRITE, ensureDexAnims, preloadDex } from './dex';
 import { GuideVoice, type VoiceLine } from './voice';
