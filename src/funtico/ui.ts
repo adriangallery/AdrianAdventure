@@ -101,7 +101,7 @@ export class Button {
 
   constructor(scene: Phaser.Scene, readonly id: string, text: string, onTap: () => void, opts: { fill?: number; color?: string } = {}) {
     this.fill = opts.fill ?? C.panel2N;
-    this.bg = scene.add.rectangle(0, 0, 10, 10, this.fill).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
+    this.bg = scene.add.rectangle(0, 0, 10, 10, this.fill).setOrigin(0, 0).setStrokeStyle(2, C.borderN).setName(id); // F8.3b: nombre para el hover
     this.label = txt(scene, text, MIN_TEXT, opts.color ?? C.yellow, 'center').setOrigin(0.5, 0.5);
     this.onTap = onTap;
     this.bg.setInteractive({ useHandCursor: true });
@@ -169,3 +169,4 @@ export function fitFont(chars: number, w: number, min = MIN_TEXT, max = 32): num
 
 /** Escena «Funtico»: datos compartidos (puente, usuario) en el registry del juego. */
 export const REG = { bridge: 'funtico.bridge', userName: 'funtico.userName', seedParam: 'funtico.seed' } as const;
+export { hoverable, installHover } from './hover'; // F8.3b: ayudante común de hover de escritorio
