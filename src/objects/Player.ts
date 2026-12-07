@@ -17,7 +17,7 @@ import {
 } from '@/systems/PaperDex';
 import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { parsePlMode, plKey, plWalkKey } from '@/systems/PlDex';
-import { V2_PICK_MS, V2_PREFIX, parseV2Mode, v2IdleKey, v2PickKey, v2TalkKey, v2TicKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
+import { V2_PICK_MS, V2_PREFIX, V2_STAND_HEIGHT, parseV2Mode, v2IdleKey, v2PickKey, v2TalkKey, v2TicKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
 
 const IDLE_FRAME_MS = 400;
 
@@ -514,7 +514,9 @@ export class Player extends Phaser.GameObjects.Sprite {
    * de pantalla), para Facing: girarse no depende del tamaño de la ventana. 103 = alto de la hoja de idle.
    */
   getWorldHeightPct(): number {
-    return artHeightPct(this.frame?.realHeight || 103, this.pixelScale, this.coordSystem.imgH, this.lastScale.depth);
+    // Dex v2: su alto de pie, no el del lienzo (que crece al respirar o con los brazos abiertos)
+    const art = this.v2On() ? V2_STAND_HEIGHT : this.frame?.realHeight || 103;
+    return artHeightPct(art, this.pixelScale, this.coordSystem.imgH, this.lastScale.depth);
   }
 
   update(time: number, delta: number): void {

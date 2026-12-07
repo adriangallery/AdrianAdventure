@@ -17,6 +17,8 @@ export type V2Facing = 'left' | 'right' | 'front' | 'back';
 export type V2Mouth = 'closed' | 'open' | 'wide' | 'oo';
 export const V2_PREFIX = 'dexv2';
 export const V2_MOUTHS: readonly V2Mouth[] = ['closed', 'open', 'wide', 'oo'];
+/** Alto de Dex de pie en arte (como el Dex de siempre): los lienzos v2 llevan filas de más (respirar, brazos) */
+export const V2_STAND_HEIGHT = 103;
 export const V2_WALK_FRAMES = 8;
 /** Fotogramas de cuerpo al hablar: de frente 8; de perfil 8 (rehecho el 6-dic) */
 export const V2_TALK_FRAMES = { front: 8, side: 8 } as const;
