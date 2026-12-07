@@ -27,6 +27,7 @@ import type { CampaignMetrics, CampaignMetricsJSON } from './CampaignMetrics';
 import { campaignResume } from './campaign/resume';
 import { REG } from './ui';
 import { ensureLangFont } from './i18n';
+import './guide/Guide'; // F10.5b: la guía común (tutorial del HUD) con la paleta, fuente y silencio de Funtico
 import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/CampaignEntryScene';
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
