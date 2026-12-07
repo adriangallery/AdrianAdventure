@@ -150,7 +150,7 @@ export class PreloadScene extends Phaser.Scene {
     if (parsePlMode(window.location.search) && !this.textures.exists(plKey('right', 0))) {
       for (const f of plFiles()) this.load.image(f.key, `${f.url}${v}`);
     }
-    // Prueba «Dex v2» (?dex=v2: cuerpo PixelLab + cabeza original; src/systems/DexV2.ts): solo se descarga si se pide
+    // «Dex v2» (por defecto; cuerpo PixelLab + cabeza original; src/systems/DexV2.ts): no se descarga con ?dex=v1/pl/papel
     if (parseV2Mode(window.location.search) && !this.textures.exists(v2WalkKey('right', 0))) {
       for (const f of v2Files()) this.load.image(f.key, `${f.url}${v}`);
     }

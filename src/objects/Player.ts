@@ -17,7 +17,7 @@ import {
 } from '@/systems/PaperDex';
 import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { parsePlMode, plKey, plWalkKey } from '@/systems/PlDex';
-import { parseV2Mode, v2IdleKey, v2PickKey, v2TalkKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
+import { V2_PICK_MS, V2_PREFIX, parseV2Mode, v2IdleKey, v2PickKey, v2TalkKey, v2TicKey, v2WalkFrame, v2WalkKey } from '@/systems/DexV2';
 
 const IDLE_FRAME_MS = 400;
 
@@ -273,7 +273,7 @@ export class Player extends Phaser.GameObjects.Sprite {
     this.idleFrameIndex = 0;
     this.idleTicker.reset();
     this.ticActive = false;
-    this.setTexture(this.staticKey ?? this.idleKey());
+    this.setTexture(this.restKey());
     this.clearAnimTransform();
   }
 
@@ -283,8 +283,25 @@ export class Player extends Phaser.GameObjects.Sprite {
    */
   private restoreRest(): void {
     this.ticActive = false;
-    this.setTextureIfNeeded(this.staticKey ?? this.idleKey());
+    this.setTextureIfNeeded(this.restKey());
     this.clearAnimTransform();
+  }
+
+  /** Dex v2 activo y con su arte cargado (si no, el rig de siempre) */
+  private v2On(): boolean {
+    return this.v2 && !this.posed && hasRig(this.spritePrefix, this.has) && this.has(v2IdleKey('front', 0));
+  }
+
+  /**
+   * Textura de reposo: con Dex v2, su respirar en la orientación actual (así al llegar o al acabar un gesto no asoma
+   * un fotograma del Dex antiguo); si no, la de la orientación o el idle del rig.
+   */
+  private restKey(): string {
+    if (this.v2On()) {
+      const k = v2IdleKey(this.facing, this.v2IdleClock);
+      if (this.has(k)) return k;
+    }
+    return this.staticKey ?? this.idleKey();
   }
 
   private clearAnimTransform(): void {
@@ -653,20 +670,23 @@ export class Player extends Phaser.GameObjects.Sprite {
    * pose de reposo (ángulo 0, sin elevación, escala base).
    */
   private updateStill(delta: number): void {
-    const fallback = () => this.staticKey ?? this.idleKey();
+    const fallback = () => this.restKey();
     if (this.gestureAnim) {
       this.gestureAnim.t += delta;
-      // Dex v2: de perfil, coger nuevo (se inclina y lo lleva al pecho) en vez del estirón del rig
-      if (this.v2 && !this.posed && hasRig(this.spritePrefix, this.has) && this.has(v2PickKey('right', 0) ?? '')) {
+      // Dex v2: de perfil, coger nuevo (se inclina y lo lleva al pecho) en vez del estirón del rig; de frente o de
+      // espaldas aún no hay arte v2: se queda en su reposo lo que dura el gesto (sin saltar al Dex antiguo)
+      if (this.v2On() && this.has(v2PickKey('right', 0) ?? '')) {
         const pk = v2PickKey(this.facing, this.gestureAnim.t);
         if (pk) {
           this.applyPose({ texture: pk, angle: 0, lift: 0 }, fallback());
           return;
         }
-        if (this.facing === 'left' || this.facing === 'right') {
-          this.gestureAnim = null;
-          this.restoreRest();
+        if (this.facing !== 'left' && this.facing !== 'right' && this.gestureAnim.t < V2_PICK_MS) {
+          this.applyPose({ texture: this.restKey(), angle: 0, lift: 0 }, fallback());
+          return;
         }
+        this.gestureAnim = null;
+        this.restoreRest();
       }
     }
     if (this.gestureAnim) {
@@ -690,6 +710,12 @@ export class Player extends Phaser.GameObjects.Sprite {
       this.shrugAnim.t += delta;
       const pose = shrugPose({ prefix: this.spritePrefix, tMs: this.shrugAnim.t, has: this.has });
       if (pose) {
+        // Dex v2: de frente, brazos abiertos del hablar (boca cerrada); si no, su reposo
+        if (this.v2On()) {
+          const sk = this.facing === 'front' ? `${V2_PREFIX}_talk_front_4_closed` : this.restKey();
+          this.applyPose({ texture: this.has(sk) ? sk : this.restKey(), angle: 0, lift: 0 }, fallback());
+          return;
+        }
         this.applyPose(pose, fallback());
         return;
       }
@@ -712,7 +738,7 @@ export class Player extends Phaser.GameObjects.Sprite {
         return;
       }
       // Dex v2: el cuerpo gesticula y la boca sigue a la voz (de espaldas, el rig de siempre)
-      const v2k = this.v2 && !this.posed && hasRig(this.spritePrefix, this.has) ? v2TalkKey(this.facing, this.talkClock, this.voiceLevel) : null;
+      const v2k = this.v2On() ? v2TalkKey(this.facing, this.talkClock, this.voiceLevel) : null;
       if (v2k && this.has(v2k)) {
         this.applyPose({ texture: v2k, angle: 0, lift: 0 }, fallback());
         return;
@@ -728,21 +754,27 @@ export class Player extends Phaser.GameObjects.Sprite {
       this.restoreRest();
     }
 
+    const v2 = this.v2On() && this.has(`${V2_PREFIX}_tic_tap_0`);
     const tick = this.idleTicker.update(
-      delta, this.idleFree && this.visible && !this.posed, this.facing, this.lastSide, hasRig(this.spritePrefix, this.has),
+      delta, this.idleFree && this.visible && !this.posed, this.facing, this.lastSide, hasRig(this.spritePrefix, this.has), v2,
     );
     if (tick) {
       this.ticActive = true;
+      const vk = v2 ? v2TicKey(tick.tic.kind, tick.tic.side, tick.t) : null;
+      if (vk && this.has(vk)) {
+        this.applyPose({ texture: vk, angle: 0, lift: 0 }, fallback());
+        return;
+      }
       this.applyPose(idleTicPose(tick.tic, tick.t, { prefix: this.spritePrefix, has: this.has }), fallback());
       return;
     }
     if (this.ticActive) this.restoreRest();
 
-    // Dex v2: respira de frente y de perfil (de espaldas, lo de siempre)
-    if (this.v2 && !this.posed && hasRig(this.spritePrefix, this.has)) {
+    // Dex v2: respira en las cuatro orientaciones
+    if (this.v2On()) {
       this.v2IdleClock += delta;
       const ik = v2IdleKey(this.facing, this.v2IdleClock);
-      if (ik && this.has(ik)) {
+      if (this.has(ik)) {
         this.setTextureIfNeeded(ik);
         return;
       }
