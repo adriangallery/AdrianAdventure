@@ -3,6 +3,7 @@ import type { InventorySystem } from '@/systems/InventorySystem';
 import type { InventoryItem } from '@/types/game.types';
 import { TWP, FONT, LAYOUT } from '@/config/theme';
 import { iconTexture } from './icons';
+import { localize } from '@/platform/Localize';
 
 const ITEM_SIZE = 48;
 const ITEM_GAP = 8;
@@ -193,7 +194,7 @@ export class InventoryDrawer {
 
     if (items.length === 0) {
       const emptySize = Math.max(9, Math.min(12, Math.floor(this.scene.scale.width * 0.011)));
-      const empty = this.scene.add.text(0, 10, this.activeTab === 'items' ? 'No items yet' : 'Connect wallet to see NFTs', {
+      const empty = this.scene.add.text(0, 10, this.activeTab === 'items' ? localize('No items yet', 'ui') : localize('Connect wallet to see NFTs', 'ui'), {
         fontFamily: FONT.FAMILY,
         fontSize: `${emptySize}px`,
         color: TWP.VERB_NORMAL,

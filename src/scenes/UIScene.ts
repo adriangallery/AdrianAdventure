@@ -29,6 +29,7 @@ import { TITLE_CARD_AUTO_MS, subtitleHoldMs } from '@/systems/Cinematics';
 import { charDelayMs } from '@/systems/Settings';
 import { failResponses } from '@/systems/FailResponsesData';
 import { HudTutorial } from '@/ui/HudTutorial';
+import { localize } from '@/platform/Localize';
 
 /**
  * UI overlay — LucasArts SCUMM-style bottom panel.
@@ -358,7 +359,7 @@ export class UIScene extends Phaser.Scene {
     // Rolling end credits. A9.4: los logros con su nombre legible; lo que pasa queda en el registry (`endingQa`)
     this.events.on('showCredits', (resolve?: (skipped: boolean) => void) => {
       const state = this.registry.get('gameState') as GameState | undefined;
-      const names = achievementNames(state?.achievements ?? [], ACHIEVEMENTS);
+      const names = achievementNames(state?.achievements ?? [], ACHIEVEMENTS).map((n) => localize(n, 'achievement'));
       this.registry.set('endingQa', { phase: 'credits', credits: null, ending: null, returnedToMenu: false });
       let skipped = false;
       const shown = this.cinematicOverlay.showCredits(names, (credits) => {
@@ -370,9 +371,16 @@ export class UIScene extends Phaser.Scene {
     this.events.on('showEnding', (resolve?: () => void) => {
       const state = this.registry.get('gameState') as GameState | undefined;
       const sum = endingSummary(state ?? {}, ACHIEVEMENTS);
-      const stats = sum.lines.slice(0, 3);
+      // 7-dic: las tres líneas del resumen, traducidas (la QA sigue leyendo `sum.lines` en inglés)
+      const calls = sum.anonCalls <= 0 ? localize('Never', 'ui')
+        : sum.anonCalls === 1 ? localize('1 time', 'ui') : localize('{n} times', 'ui').replace('{n}', String(sum.anonCalls));
+      const stats = [
+        localize('Time played: {v}', 'ui').replace('{v}', sum.playTime),
+        localize('Called Anon: {v}', 'ui').replace('{v}', calls),
+        localize('Achievements: {n} of {t}', 'ui').replace('{n}', String(sum.achievements.length)).replace('{t}', String(ACHIEVEMENTS.length)),
+      ];
       this.patchEndingQa({ phase: 'theEnd', summary: sum.lines });
-      const shown = this.cinematicOverlay.showEnding({ stats, achievements: sum.achievements }, (ending) => {
+      const shown = this.cinematicOverlay.showEnding({ stats, achievements: sum.achievements.map((n) => localize(n, 'achievement')) }, (ending) => {
         const prev = (this.registry.get('endingQa') as Record<string, unknown> | undefined) ?? {};
         this.patchEndingQa({ ending, layout: this.cinematicOverlay.lastEndingLayout ?? prev.layout ?? null });
       });

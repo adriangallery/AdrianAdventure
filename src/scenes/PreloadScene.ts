@@ -17,6 +17,7 @@ import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { paperFiles, paperJawKey, parsePaperMode } from '@/systems/PaperDex';
 import { parsePlMode, plFiles, plKey } from '@/systems/PlDex';
 import { parseV2Mode, v2Files, v2WalkKey } from '@/systems/DexV2';
+import { localize } from '@/platform/Localize';
 
 /** A2.7: medida del último cambio de escena (`__qa.state().lastTransition`) */
 export interface LastTransition {
@@ -304,7 +305,7 @@ export class PreloadScene extends Phaser.Scene {
     // Shuffle tips
     const tips = loadingTipsFor(LOADING_TIPS, muted).sort(() => Math.random() - 0.5);
     let tipIndex = 0;
-    tipText.setText(tips[0]);
+    tipText.setText(localize(tips[0], 'ui'));
 
     // Rotate tip every 2.5s
     const tipTimer = this.time.addEvent({
@@ -312,7 +313,7 @@ export class PreloadScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         tipIndex = (tipIndex + 1) % tips.length;
-        tipText.setText(tips[tipIndex]);
+        tipText.setText(localize(tips[tipIndex], 'ui'));
       },
     });
 

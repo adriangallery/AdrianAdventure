@@ -9,7 +9,7 @@ import * as X from '../scripts/i18n/i18n-extract.mjs';
 import * as C from '../src/i18n/adventureCore.ts';
 import * as L from '../src/platform/Localize.ts';
 import { sentenceText, sentenceParts } from '../src/systems/Sentence.ts';
-import { jaSentence, sentenceFormatFor } from '../src/i18n/sentence.ts';
+import { jaSentence, esSentence, sentenceFormatFor } from '../src/i18n/sentence.ts';
 import { wrapJa } from '../src/i18n/jaWrap.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -175,7 +175,13 @@ test('formatSentence: sin plantilla devuelve la frase del motor tal cual; planti
 
 test('frase por idioma: es = orden del motor; ja = objeto + partícula + verbo', () => {
   assert.equal(sentenceFormatFor('en'), null);
-  assert.equal(sentenceFormatFor('es'), null);
+  assert.equal(sentenceFormatFor('es'), esSentence);
+  // 7-dic: botón «Hablar»/«Tirar»; la frase con objeto lleva «con»/«de»; sin objeto o con otro verbo, la del motor
+  const es = (s, label, item, hov) => esSentence(sentenceParts(s, label, item, hov));
+  assert.equal(es({ verb: 'TALK', item: null }, 'Hablar', null, 'Penny'), 'Hablar con Penny');
+  assert.equal(es({ verb: 'PULL', item: null }, 'Tirar', null, 'Palanca'), 'Tirar de Palanca');
+  assert.equal(es({ verb: 'TALK', item: null }, 'Hablar', null, null), null);
+  assert.equal(es({ verb: 'LOOK', item: null }, 'Mirar', null, 'lámpara'), null);
   const w = (x) => ({ with: 'con', to: 'a', 'Walk to': 'Ir a' }[x] ?? x);
   assert.equal(sentenceText({ verb: 'LOOK', item: null }, 'Mirar', null, 'lámpara', w), 'Mirar lámpara');
   assert.equal(sentenceText({ verb: 'USE', item: 'a' }, 'Usar', 'X', 'Y', w), 'Usar X con Y');

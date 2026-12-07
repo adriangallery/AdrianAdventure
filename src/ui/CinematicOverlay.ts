@@ -443,7 +443,7 @@ export class CinematicOverlay {
       const textObjects: Phaser.GameObjects.Text[] = [];
 
       for (const line of lines) {
-        const txt = this.scene.add.text(width / 2, curY, line.text, {
+        const txt = this.scene.add.text(width / 2, curY, localize(line.text, 'ui'), {
           fontFamily: FONT.FAMILY,
           fontSize: `${line.size}px`,
           color: line.color,
@@ -511,7 +511,7 @@ export class CinematicOverlay {
 
       // A9.4: aviso de cómo saltarlos, solo cuando ya se puede (pasados CREDITS_LOCK_MS)
       const touch = this.scene.sys.game.device.input.touch;
-      const skipHint = this.scene.add.text(width / 2, height - 20, touch ? '[ hold to skip ]' : '[ hold or Esc to skip ]', {
+      const skipHint = this.scene.add.text(width / 2, height - 20, touch ? localize('[ hold to skip ]', 'ui') : localize('[ hold or Esc to skip ]', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${smallSize}px`,
         color: CONTINUE_COLOR, align: 'center',
       }).setOrigin(0.5).setScrollFactor(0).setAlpha(0).setName('credits-skip-hint');
@@ -576,7 +576,7 @@ export class CinematicOverlay {
       const container = this.scene.add.container(0, 0).setDepth(DEPTH).setAlpha(0).setScrollFactor(0);
       container.add(this.scene.add.rectangle(width / 2, height / 2, width, height, BG_COLOR, 1).setOrigin(0.5).setScrollFactor(0));
 
-      const theEnd = this.scene.add.text(width / 2, 0, 'THE END', {
+      const theEnd = this.scene.add.text(width / 2, 0, localize('THE END', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${theEndSize}px`, color: TITLE_COLOR, align: 'center',
       }).setOrigin(0.5, 0).setScrollFactor(0).setName('ending-the-end');
       const name = this.scene.add.text(width / 2, 0, BRANDING.name, {
@@ -591,7 +591,7 @@ export class CinematicOverlay {
         fontFamily: FONT.FAMILY, fontSize: `${bodySize}px`, color: TITLE_COLOR, align: 'center',
         wordWrap: { width: wrapW, useAdvancedWrap: true }, lineSpacing: Math.round(bodySize * 0.5),
       }).setOrigin(0.5, 0).setScrollFactor(0).setName('ending-achievements');
-      const hint = this.scene.add.text(width / 2, height - margin, '[ tap to return to the title ]', {
+      const hint = this.scene.add.text(width / 2, height - margin, localize('[ tap to return to the title ]', 'ui'), {
         fontFamily: FONT.FAMILY, fontSize: `${hintSize}px`, color: CONTINUE_COLOR, align: 'center',
       }).setOrigin(0.5, 1).setScrollFactor(0).setAlpha(0).setName('ending-hint');
       container.add([theEnd, name, stats, ach, hint]);

@@ -11,6 +11,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_DIR = path.join(ROOT, 'src/i18n/adventure');
@@ -144,6 +145,107 @@ function engineStrings(add) {
   }
 }
 
+// ─── 7-dic: textos visibles escritos en el CÓDIGO (no en los JSON) ──────────────────────────────────────────────────
+// Antes solo se leían los `localize('literal')` de src/ui|scenes|systems con comilla simple, y se escapaban las frases
+// que el motor dice desde TS (descripciones y respuestas de los objetos del inventario, «abrir el sobre», créditos,
+// logros, frases de carga, avisos de guardado…): salían en inglés con el juego en es/ja. Ahora, con el AST de TypeScript:
+//   R1 `localize(<literal>, '<tipo>')` en cualquier archivo y con cualquier comilla
+//   R2 `….emit('say' | 'sayBrief', <literal>)` (también los dos lados de un `a ? 'x' : 'y'`)
+//   R3 `ctx.say(<literal>)` / `….sayBrief(<literal>)` del ScriptEngine
+//   R4 `showToast(<estado>, <literal>)` y `addItem(<id>, <nombre>)`
+//   R5 TABLAS: valores de texto de las constantes y funciones listadas en CODE_TABLES
+// Lo que va a la consola, a un Error o a la QA no se pinta y no se recoge.
+
+const CODE_SKIP = /^src\/(i18n|qa|stats|funtico\/sdk)\/|^src\/config\/voice\.config\.ts$|\.d\.ts$/;
+
+/** archivo → nombres de constante, miembro estático o función cuyos textos se pintan (con `localize` al usarlos). */
+const CODE_TABLES = {
+  'src/ui/ScummUI.ts': { names: ['ITEM_DESCS', 'ITEM_VERB_RESPONSES'], kind: 'say' },
+  'src/scenes/PreloadScene.ts': { names: ['LOADING_TIPS'], kind: 'ui' },
+  'src/config/achievements.config.ts': { names: ['ACHIEVEMENTS', 'ACHIEVEMENT_TEXT_TO_ID'], kind: 'achievement', props: ['name', 'description'], keys: true },
+  'src/ui/CinematicOverlay.ts': { names: ['showCredits'], kind: 'ui', props: ['text'] },
+  'src/systems/Journal.ts': { names: ['ANON_FALLBACK'], kind: 'hint' },
+  'src/systems/FailResponses.ts': { names: ['LAST_RESORT'], kind: 'fail' },
+  'src/systems/SaveSlots.ts': { names: ['saveErrorMessage'], kind: 'ui' },
+  'src/web3/dashboardData.ts': { names: ['RIG_PIN_TIP', 'dashboardStatus', 'founderStatus'], kind: 'screen' },
+};
+
+function listTs(dir, acc = []) {
+  for (const f of readdirSync(path.join(ROOT, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const p = `${dir}/${f.name}`;
+    if (f.isDirectory()) listTs(p, acc);
+    else if (p.endsWith('.ts') && !CODE_SKIP.test(p)) acc.push(p);
+  }
+  return acc;
+}
+
+const isText = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n);
+
+/** Literales de una expresión que puede pintarse: el literal, los dos lados de un ternario, `a ?? 'b'`, paréntesis. */
+function literalsOf(n, out = []) {
+  if (!n) return out;
+  if (isText(n)) out.push(n);
+  else if (ts.isParenthesizedExpression(n)) literalsOf(n.expression, out);
+  else if (ts.isConditionalExpression(n)) { literalsOf(n.whenTrue, out); literalsOf(n.whenFalse, out); }
+  else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) literalsOf(n.right, out);
+  return out;
+}
+
+/** Todos los literales de texto bajo `node` (para tablas); con `props`, solo los valores de esas propiedades. */
+function tableLiterals(node, spec, out = []) {
+  const visit = (n) => {
+    if (ts.isPropertyAssignment(n)) {
+      const key = n.name && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) ? n.name.text : null;
+      if (spec.keys && ts.isStringLiteral(n.name)) out.push(n.name);
+      if (!spec.props || spec.props.includes(key)) out.push(...literalsOf(n.initializer));
+      if (!isText(n.initializer)) ts.forEachChild(n.initializer, visit);
+      return;
+    }
+    if (!spec.props && (ts.isArrayLiteralExpression(n.parent ?? {}) || ts.isReturnStatement(n.parent ?? {}) || ts.isVariableDeclaration(n.parent ?? {})) && isText(n)) {
+      out.push(n);
+      return;
+    }
+    if (!spec.props && ts.isReturnStatement(n)) { out.push(...literalsOf(n.expression)); return; }
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return out;
+}
+
+const nameOf = (n) => (n.name && (ts.isIdentifier(n.name) || ts.isPrivateIdentifier(n.name)) ? n.name.text : null);
+
+function codeStrings(add) {
+  for (const file of listTs('src')) {
+    const src = readFileSync(path.join(ROOT, file), 'utf8');
+    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
+    const table = CODE_TABLES[file];
+    const put = (lit, kind, how) => add(lit.text, { file, scene: null, path: how, kind, speaker: kind === 'say' || kind === 'fail' ? 'player' : null });
+    const visit = (n) => {
+      if (table && (ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n) || ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n))
+        && table.names.includes(nameOf(n))) {
+        for (const lit of tableLiterals(n.initializer ?? n.body ?? n, table)) put(lit, table.kind, nameOf(n));
+      }
+      if (ts.isCallExpression(n)) {
+        const callee = n.expression.getText(sf);
+        const fn = callee.split('.').pop().replace(/\?$/, '');
+        const a = n.arguments;
+        if (fn === 'localize' && a.length >= 2 && isText(a[0]) && isText(a[1])) put(a[0], a[1].text, 'localize');
+        else if (fn === 'emit' && a.length >= 2 && isText(a[0]) && (a[0].text === 'say' || a[0].text === 'sayBrief')) {
+          for (const lit of literalsOf(a[1])) put(lit, 'say', `emit:${a[0].text}`);
+        } else if ((fn === 'say' || fn === 'sayBrief') && callee !== fn && a.length >= 1) {
+          for (const lit of literalsOf(a[0])) put(lit, 'say', fn);
+        } else if (fn === 'showToast' && a.length >= 2) {
+          for (const lit of literalsOf(a[1])) put(lit, 'ui', 'showToast');
+        } else if (fn === 'addItem' && a.length >= 2) {
+          for (const lit of literalsOf(a[1])) put(lit, 'name', 'addItem');
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+}
+
 export function extract() {
   const { map, add } = collector();
   const scenesDir = path.join(ROOT, 'assets/scenes');
@@ -160,6 +262,7 @@ export function extract() {
     walkJson(readJson(path.join(jdir, j)), [], { file: `assets/journal/${j}`, scene: `journal:${j.replace('.json', '')}` }, add, classify, null);
   }
   engineStrings(add);
+  codeStrings(add);
 
   const keys = [...map.keys()].sort();
   const strings = {};
