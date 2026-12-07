@@ -25,12 +25,14 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = os.path.join(ROOT, 'assets', 'sprites', 'player')
 RAW = os.path.join(os.path.dirname(__file__), 'raw')
 OUT = os.path.join(SRC, 'dexv2')
-W, H, HEAD_ROWS = 72, 112, 22
+W, H, HEAD_ROWS = 72, 112, 22   # lienzo por defecto; hablar de frente va en 96x112 y estirarse en 96x128
 MOUTHS = ['closed', 'open', 'wide', 'oo']
 # hablar de perfil: rehecho el 6-dic con gestos de mano al pecho (raw/talk_side_kp2.json); valen los 8
 TALK_E_KEEP = None
-# reposo: respiración de 1 px (tronco, brazos y cabeza suben 1 px; la cintura se estira), 2 fotogramas
-IDLE_FRAMES = 2
+# reposo: respiración 0/+1/+2/+1 px (tronco, brazos y cabeza suben; la cintura se estira), 4 fotogramas
+IDLE_LIFTS = [0, 1, 2, 1]
+# tics de reposo (de frente): fotogramas de PixelLab que se usan, en orden
+TIC_KEEP = {'tic_phone': None, 'tic_tap': [0, 1, 2, 3], 'tic_stretch': None}
 
 K = (0, 0, 0, 255); IN = (92, 20, 24, 255); TEETH = (244, 236, 224, 255); TONG = (170, 52, 60, 255)
 
@@ -55,10 +57,11 @@ def load(name):
     return np.array(Image.open(os.path.join(SRC, name)).convert('RGBA'))
 
 
-def pad(a):
+def pad(a, w_=W, h_=H):
     """El sprite original en el lienzo de PixelLab (centrado, pies 4 px sobre el borde), como se le mandó."""
     ys, xs = np.where(a[:, :, 3] > 0)
     a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    H, W = h_, w_
     c = np.zeros((H, W, 4), np.uint8)
     h, w = a.shape[:2]
     c[H - h - 4:H - 4, (W - w) // 2:(W - w) // 2 + w] = a
@@ -66,6 +69,7 @@ def pad(a):
 
 
 def find_offset(g, src):
+    W = g.shape[1]
     ys, _ = np.where(src[:, :, 3] > 0)
     top = ys.min(); head = src[top:top + HEAD_ROWS]; hm = head[:, :, 3] > 0; best = None
     for dy in range(-14, 9):   # coger: la cabeza baja hasta ~12 px al agacharse
@@ -82,8 +86,20 @@ def find_offset(g, src):
     return top, best[1], best[2]
 
 
-def paste(g, variant, top, dx, dy):
+def dilate(m, r):
+    o = m.copy()
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            o |= np.roll(np.roll(m, dy, 0), dx, 1)
+    return o
+
+
+def paste(g, variant, top, dx, dy, sil=False):
+    """Pega la cabeza original. Por defecto borra lo demás de la caja de la cabeza (pelo o cara inventados);
+    con sil=True solo borra junto a la silueta (2 px), para no comerse las manos que suben por encima (estirarse)."""
+    W = g.shape[1]
     head = variant[top:top + HEAD_ROWS]; hm = head[:, :, 3] > 0; out = g.copy(); y0 = top + dy
+    near = dilate(np.pad(hm, ((0, 0), (3, 3))), 2) if sil else None
     for yy in range(HEAD_ROWS):
         for xx in range(-3, W + 3):
             X = xx + dx
@@ -91,9 +107,30 @@ def paste(g, variant, top, dx, dy):
                 continue
             if 0 <= xx < W and hm[yy, xx]:
                 out[y0 + yy, X] = head[yy, xx]
-            elif yy < HEAD_ROWS - 3:
+            elif yy < HEAD_ROWS - 3 and (not sil or near[yy, xx + 3]):
                 out[y0 + yy, X] = [0, 0, 0, 0]
     return out.astype(np.uint8)
+
+
+def swap_head(g, front, side, flip=False):
+    """Mirar a un lado: cuerpo de frente + la cabeza ORIGINAL de perfil (Left.png, o su espejo), unida por el cuello."""
+    top, dx, dy = find_offset(g, front)
+    out = paste(g, front, top, dx, dy)
+    fh = front[top:top + HEAD_ROWS - 3, :, 3] > 0
+    for yy, xx in zip(*np.where(fh)):          # fuera la cabeza de frente (menos el cuello)
+        X = xx + dx
+        if 0 <= X < out.shape[1]:
+            out[top + dy + yy, X] = 0
+    s = side[:, ::-1] if flip else side
+    stop = np.where(s[:, :, 3] > 0)[0].min(); sh = s[stop:stop + HEAD_ROWS - 3]; sm = sh[:, :, 3] > 0
+    cx = lambda m: np.where(m[-4:].any(0))[0].mean()   # centro de la barbilla/cuello
+    sdx = int(round(cx(fh) + dx - cx(sm)))
+    y0 = top + dy + (HEAD_ROWS - 3) - sh.shape[0]
+    for yy, xx in zip(*np.where(sm)):
+        X = xx + sdx
+        if 0 <= X < out.shape[1]:
+            out[y0 + yy, X] = sh[yy, xx]
+    return out
 
 
 def raw(anim):
@@ -104,7 +141,7 @@ def crop_feet(frames):
     """Misma caja para toda la animación: ancho completo (centro = centro del lienzo), pies en la última fila."""
     bottom = max(np.where(f[:, :, 3] > 0)[0].max() for f in frames)
     top = min(np.where(f[:, :, 3] > 0)[0].min() for f in frames)
-    return [f[top:bottom + 1] for f in frames]
+    return [f[top:bottom + 1].astype(np.uint8) for f in frames]
 
 
 def belt_row(a):
@@ -125,32 +162,40 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(OUT, '*.png')):
         os.remove(f)
-    side, front, back = pad(load('Left.png')), pad(load('Idle-1.png')), pad(load('Back-Left.png'))
-    ms = {k: pad(v) for k, v in mouths_side(load('Left.png')).items()}
-    mf = {k: pad(v) for k, v in mouths_front(load('Idle-1.png')).items()}
+    L, F, B = load('Left.png'), load('Idle-1.png'), load('Back-Left.png')
+    sized = lambda a, g: pad(a, g.shape[1], g.shape[0])   # el original en el lienzo de ESE fotograma
+    side, front, back = pad(L), pad(F), pad(B)
     anims = {}
 
-    def walk(anim, src_head, name, mirror_to=None):
-        fr = [paste(g, src_head, *find_offset(g, src_head)) for g in raw(anim)]
+    def walk(anim, src_head, name, mirror_to=None, keep=None, sil=False):
+        bodies = raw(anim)
+        if keep:
+            bodies = [bodies[i] for i in keep]
+        fr = []
+        for g in bodies:
+            h0 = sized(src_head, g)
+            fr.append(paste(g, h0, *find_offset(g, h0), sil=sil))
         fr = crop_feet(fr)
         for i, f in enumerate(fr):
             save(f, f'{name}_{i}')
             if mirror_to:
                 save(f[:, ::-1].copy(), f'{mirror_to}_{i}')
-        h = fr[0].shape[0]
-        anims[name] = (len(fr), W, h)
+        h, w = fr[0].shape[:2]
+        anims[name] = (len(fr), w, h)
         if mirror_to:
-            anims[mirror_to] = (len(fr), W, h)
+            anims[mirror_to] = (len(fr), w, h)
 
     walk('walk_e', side, 'walk_right', 'walk_left')
     walk('walk_s', front, 'walk_down')
     walk('walk_n', back, 'walk_up')
 
-    def talk(anim, src_head, mouths, name, keep=None, mirror_to=None):
+    def talk(anim, src_img, mouth_fn, name, keep=None, mirror_to=None):
         bodies = raw(anim)
         if keep:
             bodies = [bodies[i] for i in keep]
-        offs = [find_offset(g, src_head) for g in bodies]
+        g0 = bodies[0]
+        mouths = {k: pad(v, g0.shape[1], g0.shape[0]) for k, v in mouth_fn(src_img).items()}
+        offs = [find_offset(g, mouths['closed']) for g in bodies]
         allf = {(b, m): paste(g, mouths[m], *offs[b]) for b, g in enumerate(bodies) for m in MOUTHS}
         keys = list(allf)
         cropped = dict(zip(keys, crop_feet([allf[k] for k in keys])))
@@ -158,32 +203,42 @@ def main():
             save(f, f'{name}_{b}_{m}')
             if mirror_to:
                 save(f[:, ::-1].copy(), f'{mirror_to}_{b}_{m}')
-        h = next(iter(cropped.values())).shape[0]
-        anims[name] = (len(bodies), W, h)
+        h, w = next(iter(cropped.values())).shape[:2]
+        anims[name] = (len(bodies), w, h)
         if mirror_to:
-            anims[mirror_to] = (len(bodies), W, h)
+            anims[mirror_to] = (len(bodies), w, h)
 
-    talk('talk_s', front, mf, 'talk_front')
-    talk('talk_e', side, ms, 'talk_right', keep=TALK_E_KEEP, mirror_to='talk_left')
+    # hablar de frente: rehecho el 7-dic en 96x112 (las manos tocaban el borde de 72)
+    talk('talk_s', F, mouths_front, 'talk_front')
+    talk('talk_e', L, mouths_side, 'talk_right', keep=TALK_E_KEEP, mirror_to='talk_left')
     walk('pick_e', side, 'pick_right', 'pick_left')
 
+    # tics de reposo de frente (7-dic): móvil, golpecito con el pie, estirarse; y mirar a un lado (sin generar)
+    walk('tic_phone', front, 'tic_phone', keep=TIC_KEEP['tic_phone'])
+    walk('tic_tap', front, 'tic_tap', keep=TIC_KEEP['tic_tap'])
+    walk('tic_stretch', front, 'tic_stretch', keep=TIC_KEEP['tic_stretch'], sil=True)
+    g = raw('talk_s')[0]
+    look = crop_feet([swap_head(g, sized(front, g), sized(side, g), flip=f) for f in (False, True)])
+    save(look[0], 'tic_look_right_0'); save(look[1], 'tic_look_left_0')
+    anims['tic_look'] = (1, look[0].shape[1], look[0].shape[0])
+
     def idle(src_name, name, mirror_to=None):
-        """Respirar: del primer cuerpo de hablar con la boca cerrada; el tronco sube 1 px y la cintura se estira."""
+        """Respirar: del primer cuerpo de hablar con la boca cerrada; lo de encima de la cintura sube 0/1/2/1 px
+        y la fila de la cintura se repite (se estira). Dos filas más de alto para no cortar el pelo."""
         a = np.array(Image.open(os.path.join(OUT, src_name + '.png')).convert('RGBA'))
-        waist = belt_row(a)
-        # una fila más de alto para no cortar el pelo al subir; los pies siguen en la última fila
-        base = np.concatenate([np.zeros((1,) + a.shape[1:], a.dtype), a])
-        up = np.concatenate([a[:waist], a[waist - 1:]])   # encima de la cintura sube 1 px; la fila de la cintura se repite
-        for i, f in enumerate([base, up][:IDLE_FRAMES]):
+        waist = belt_row(a); top_up = max(IDLE_LIFTS)
+        for i, n in enumerate(IDLE_LIFTS):
+            f = np.concatenate([np.zeros((top_up - n,) + a.shape[1:], a.dtype), a[:waist]] + [a[waist - 1:waist]] * n + [a[waist:]])
             save(f, f'{name}_{i}')
             if mirror_to:
                 save(f[:, ::-1].copy(), f'{mirror_to}_{i}')
-        anims[name] = (IDLE_FRAMES, W, a.shape[0] + 1)
+        anims[name] = (len(IDLE_LIFTS), a.shape[1], a.shape[0] + top_up)
         if mirror_to:
-            anims[mirror_to] = (IDLE_FRAMES, W, a.shape[0] + 1)
+            anims[mirror_to] = anims[name]
 
     idle('talk_front_0_closed', 'idle_front')
     idle('talk_right_0_closed', 'idle_right', 'idle_left')
+    idle('walk_up_0', 'idle_back')   # de espaldas: el primer paso del andar hacia arriba, respirando (sirve también para hablar)
 
     print('dexv2:', {k: v[0] for k, v in anims.items()}, len(glob.glob(os.path.join(OUT, '*.png'))), 'PNG')
 
