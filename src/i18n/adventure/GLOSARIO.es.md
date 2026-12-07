@@ -11,8 +11,9 @@ no calcado. «coger», «móvil», «ordenador». Longitud: como mucho ~15 % má
 - «ape» (verbo, *ape in*) → «meterse a lo loco»/«entrar a saco»; los personajes *Ape* → «Mono».
 
 ## Verbos SCUMM y frase
-Look / Look at → Mirar · Pick up / Take → Coger · Talk → Hablar · Talk to → Hablar con · Walk to → Ir a · Open → Abrir ·
-Close → Cerrar · Push → Empujar · Pull → Tirar de · Give → Dar · Use → Usar · with → con · to → a.
+Look / Look at → Mirar · Pick up / Take → Coger · Talk / Talk to → Hablar · Walk to → Ir a · Open → Abrir ·
+Close → Cerrar · Push → Empujar · Pull → Tirar · Give → Dar · Use → Usar · with → con · to → a.
+Botones cortos (7-dic, Adrián): «Hablar» y «Tirar»; la línea de frase añade la preposición con objeto: «Hablar con Penny», «Tirar de Palanca» (src/i18n/sentence.ts `esSentence`).
 
 ## Personajes (sin traducir salvo título)
 Dex, Chad, Penny, Adrian, DOORIS, B.O.T., PZ-BOT, Anon, Fernando (la planta), Dr. Satoshi.

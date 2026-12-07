@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FONT } from '@/config/theme';
+import { localize } from '@/platform/Localize';
 
 export type ToastStatus = 'pending' | 'success' | 'failed';
 
@@ -30,7 +31,7 @@ export class TransactionToast {
     const padX = 16;
     const padY = 8;
 
-    const text = this.scene.add.text(0, 0, message, {
+    const text = this.scene.add.text(0, 0, localize(message, 'ui'), {
       fontFamily: FONT.FAMILY,
       fontSize: `${fontSize}px`,
       color: config.text,

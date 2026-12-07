@@ -22,10 +22,18 @@ import { iconTexture, setIconLabel, type IconName } from './icons';
 import { localize } from '@/platform/Localize';
 import { hudPress, HUD_TUTORIAL_REPLAY } from './HudTutorial';
 
+/** 7-dic: aviso de guardado traducido (saveErrorMessage da el inglés; el código HTTP va aparte). */
+function errText(e: Parameters<typeof saveErrorMessage>[0], status?: number): string {
+  if (e === 'http') return `${localize('Cloud server error. Not saved to the cloud.', 'ui')}${status ? ` (${status})` : ''}`;
+  return localize(saveErrorMessage(e), 'ui');
+}
+const deviceOnly = (slotId: number): string => localize('Slot {n} saved on this device only.', 'ui').replace('{n}', String(slotId));
+
 /**
  * Floppy disk save button — top-left corner.
  * Unified save system: wallet connected = wallet-keyed saves, otherwise anonymous.
  */
+
 export class SaveButton {
   private scene: Phaser.Scene;
   private container: Phaser.GameObjects.Container;
@@ -118,14 +126,14 @@ export class SaveButton {
     const signThen = async (after: () => Promise<void>) => {
       setStatus('busy', localize('Check your wallet to sign…', 'ui'));
       const ok = await authorizeSession().catch(() => false);
-      if (!ok) { setStatus('error', 'Signature cancelled. Cloud save not done (this device is saved).'); return; }
+      if (!ok) { setStatus('error', localize('Signature cancelled. Cloud save not done (this device is saved).', 'ui')); return; }
       await after();
     };
 
     const cloudSave = async (slotId: number, toSave: GameState): Promise<void> => {
       if (!sessionUsable(getSessionAuth(), Date.now())) {
         const err = getSessionAuth() ? 'session-expired' : 'no-session';
-        setStatus('warn', `Slot ${slotId} saved on this device only. ${saveErrorMessage(err)}`,
+        setStatus('warn', `${deviceOnly(slotId)} ${errText(err)}`,
           { label: localize('Sign & save to cloud', 'ui'), icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
         return;
       }
@@ -135,10 +143,10 @@ export class SaveButton {
         await fetchRemote();
         setStatus('ok', localize('Slot {n} saved (device + cloud)', 'ui').replace('{n}', String(slotId)));
       } else if (res.error === 'no-session' || res.error === 'session-expired') {
-        setStatus('warn', `Slot ${slotId} saved on this device only. ${saveErrorMessage(res.error)}`,
+        setStatus('warn', `${deviceOnly(slotId)} ${errText(res.error)}`,
           { label: localize('Sign & save to cloud', 'ui'), icon: 'pen', id: 'sign', run: () => void signThen(() => cloudSave(slotId, toSave)) });
       } else {
-        setStatus('error', `Slot ${slotId} saved on this device only. ${saveErrorMessage(res.error, res.status)}`,
+        setStatus('error', `${deviceOnly(slotId)} ${errText(res.error, res.status)}`,
           { label: localize('Retry cloud save', 'ui'), icon: 'retry', id: 'retry', run: () => void cloudSave(slotId, toSave) });
       }
     };
@@ -151,7 +159,7 @@ export class SaveButton {
         // Copia con la fecha de guardado: la partida en memoria no se toca aunque falle
         const toSave: GameState = { ...structuredClone(game), savedAt: Date.now() };
         const local = saveSystem.saveToSlot(slotId, toSave, sceneName);
-        if (!local.ok) { setStatus('error', `Slot ${slotId} NOT saved. ${saveErrorMessage(local.error)}`); return; }
+        if (!local.ok) { setStatus('error', `${localize('Slot {n} NOT saved.', 'ui').replace('{n}', String(slotId))} ${errText(local.error)}`); return; }
         if (isWallet) await cloudSave(slotId, toSave);
         else setStatus('ok', localize('Slot {n} saved', 'ui').replace('{n}', String(slotId)));
       } finally {
@@ -166,7 +174,7 @@ export class SaveButton {
       if (cur) {
         const backup = saveSystem.backupBeforeLoad({ ...structuredClone(cur), savedAt: Date.now() }, sceneName);
         if (!backup.ok) {
-          setStatus('error', `Could not back up your current game (${saveErrorMessage(backup.error)}). ${what} not loaded.`);
+          setStatus('error', localize('Could not back up your current game ({e}). {what} not loaded.', 'ui').replace('{e}', errText(backup.error)).replace('{what}', what));
           return;
         }
       }
@@ -482,7 +490,7 @@ export class SaveButton {
         reader.onload = () => {
           const save = importWalletSave(reader.result as string);
           if (save && save.address.toLowerCase() === address.toLowerCase()) load(save.state, 'Imported save');
-          else alert('Save file does not match connected wallet.');
+          else alert(localize('Save file does not match connected wallet.', 'ui'));
         };
         reader.readAsText(file);
       };

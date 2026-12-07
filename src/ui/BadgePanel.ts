@@ -10,6 +10,7 @@ import {
   mintAchievement, hasLabToken, type MintResult, ACHIEVEMENT_MINT_ENABLED, ACHIEVEMENT_MINT_SOON_TEXT,
 } from '@/web3/contracts';
 import type { Address } from 'viem';
+import { localize } from '@/platform/Localize';
 
 const OPENSEA_BASE = 'https://opensea.io/assets/base/0x90546848474fb3c9fda3fdad887969bb244e7e58';
 
@@ -99,7 +100,13 @@ export class BadgePanel {
 
     const statsY = 28 + titleSize + 6;
     const statSize = Math.floor(titleSize * 0.5);
-    const statsText = `${chCount}/5 ch   ${sceneCount}/12 scenes   ${itemCount}/20 found   ${puzzleCount}/5 puzzles   ${earned.length}/${ACHIEVEMENTS.length} badges`;
+    const statsText = [
+      localize('{n}/5 ch', 'ui').replace('{n}', String(chCount)),
+      localize('{n}/12 scenes', 'ui').replace('{n}', String(sceneCount)),
+      localize('{n}/20 found', 'ui').replace('{n}', String(itemCount)),
+      localize('{n}/5 puzzles', 'ui').replace('{n}', String(puzzleCount)),
+      localize('{n}/{t} badges', 'ui').replace('{n}', String(earned.length)).replace('{t}', String(ACHIEVEMENTS.length)),
+    ].join('   ');
     this.container.add(this.scene.add.text(width / 2, statsY, statsText, {
       fontFamily: FONT.FAMILY, fontSize: `${statSize}px`, color: '#b0a0c8',
     }).setOrigin(0.5));
@@ -176,7 +183,7 @@ export class BadgePanel {
 
         // Name
         const nameColor = isEarned ? '#e8ddf0' : '#666678';
-        this.container.add(this.scene.add.text(x, y + badgeSize / 2 + 5, badge.name, {
+        this.container.add(this.scene.add.text(x, y + badgeSize / 2 + 5, localize(badge.name, 'achievement'), {
           fontFamily: FONT.FAMILY, fontSize: `${nameSize}px`, color: nameColor,
           wordWrap: { width: badgeSize + gap }, align: 'center',
         }).setOrigin(0.5, 0));

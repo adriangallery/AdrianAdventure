@@ -1,5 +1,6 @@
 import { FONT } from '@/config/theme';
 import { SCREEN_PALETTES, screenCharDelay, type CloseupReason, type ScreenColor } from '@/systems/ScreenText';
+import { localize } from '@/platform/Localize';
 
 /**
  * A2.19 (plan SCUMM): PRIMER PLANO de una pantalla a pantalla completa, como los close-ups de SCUMM. Para textos largos
@@ -114,7 +115,7 @@ export class ScreenCloseup {
     // Un toque dentro del cristal también cierra (o termina el tecleo); la rueda/arrastre hacen scroll
     const hint = document.createElement('div');
     hint.id = 'scrclose-hint';
-    hint.textContent = 'tap / click / Esc to close';
+    hint.textContent = localize('tap / click / Esc to close', 'ui');
     bezel.append(head, glass, hint);
     overlay.appendChild(bezel);
     overlay.addEventListener('click', () => {

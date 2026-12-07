@@ -3,6 +3,7 @@ import {
   RIG_PIN_TIP, TRAITLAB_URL, dashboardRows, dashboardStatus, founderMissing, founderRows, founderStatus,
   type DashboardData, type DashboardRow, type FounderStats,
 } from '@/web3/dashboardData';
+import { localize } from '@/platform/Localize';
 
 /**
  * A3.10 (plan SCUMM): dashboard TraitLab del Mining Rig (upstairs, op `showDashboard`). Panel HTML a pantalla completa,
@@ -73,7 +74,7 @@ export class DashboardPanel {
 
   /** Abre el panel en «cargando», espera los datos y se resuelve al cerrarse. `tip` = nota del sysadmin (recompensa). */
   open(data: Promise<DashboardData | null>): Promise<void> {
-    const { done, mine } = this.mount('TRAITLAB // RIG-01', 'holder console · read-only', 'holder');
+    const { done, mine } = this.mount('TRAITLAB // RIG-01', localize('holder console · read-only', 'screen'), 'holder');
     void data
       .catch(() => null)
       .then((d) => { if (this.overlay === mine) this.render(d); });
@@ -85,7 +86,7 @@ export class DashboardPanel {
    * `loadFounderStats`, sin cartera). Lo que no se pudo leer sale como «—»; nunca una cifra de relleno. Sin nota del sysadmin.
    */
   openFounder(data: Promise<FounderStats | null>): Promise<void> {
-    const { done, mine } = this.mount('FOUNDER MODE // ADRIAN-ROOT', 'ecosystem console · live from Base · read-only', 'founder');
+    const { done, mine } = this.mount('FOUNDER MODE // ADRIAN-ROOT', localize('ecosystem console · live from Base · read-only', 'screen'), 'founder');
     void data
       .catch(() => null)
       .then((d) => { if (this.overlay === mine) this.renderFounder(d); });
@@ -194,7 +195,7 @@ export class DashboardPanel {
     body.appendChild(main);
     const stats: FounderStats = d ?? { zeroSupplyWei: null, zeroMaxSupplyWei: null, zeroBurnedWei: null, zeroStakedWei: null, adrianZeroSupply: null, simulated: false };
     const rows = this.paintRows(main, founderRows(stats));
-    const status = founderStatus(stats);
+    const status = localize(founderStatus(stats), 'screen');
     const st = document.createElement('div');
     st.className = 'rd-status';
     st.textContent = `> ${status}`;
@@ -216,11 +217,11 @@ export class DashboardPanel {
     const rows: string[] = [];
     let status: string;
     if (!d) {
-      status = 'NO WALLET SIGNAL. The rig sees a very confident nobody.';
+      status = localize('NO WALLET SIGNAL. The rig sees a very confident nobody.', 'screen');
       this.qa.phase = 'error';
     } else {
       rows.push(...this.paintRows(main, dashboardRows(d)));
-      status = dashboardStatus(d);
+      status = localize(dashboardStatus(d), 'screen');
       this.qa.phase = d.errors.length >= 3 ? 'error' : 'ready';
     }
     const st = document.createElement('div');
@@ -233,9 +234,9 @@ export class DashboardPanel {
     tip.id = 'rigdash-tip';
     const tipH = document.createElement('div');
     tipH.className = 'rd-tip-h';
-    tipH.textContent = 'SYSADMIN NOTE (holders only)';
+    tipH.textContent = localize('SYSADMIN NOTE (holders only)', 'screen');
     const tipT = document.createElement('div');
-    tipT.textContent = RIG_PIN_TIP;
+    tipT.textContent = localize(RIG_PIN_TIP, 'screen');
     tip.append(tipH, tipT);
     body.appendChild(tip);
     this.qa.rows = rows;
