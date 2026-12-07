@@ -1,8 +1,9 @@
 /**
  * F8.2: el sprite de Dex que usa la guía (los dos builds). PUNTO ÚNICO para cambiarlo.
  * 7-dic: Dex v2 por defecto (cuerpo PixelLab + cabeza original; src/systems/DexV2.ts); `?dex=v1` (o pl, papel) = el
- * rig dex2d de siempre. Los lienzos v2 son de 96 px (brazos abiertos al hablar): `width` es el del cuerpo con sitio
- * para los brazos, que es lo que cuenta para colocar el bocadillo.
+ * rig dex2d de siempre. Los lienzos v2 son de 96 px; la guía usa solo los gestos con los brazos pegados al cuerpo
+ * (sin el 4 ni el 5, que abren los brazos ±38 px), así el cuerpo cabe en ±19 px y `width` es como el de antes: el
+ * bocadillo no se aleja ni pisa los botones en pantallas apaisadas pequeñas.
  */
 import Phaser from 'phaser';
 import { parseV2Mode } from '@/systems/DexV2';
@@ -14,10 +15,10 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 export const DEX_SPRITE = v2
   ? {
-    talk: { files: ['0_open', '1_wide', '2_closed', '3_oo', '4_open', '5_wide', '6_open', '7_closed'].map((f) => `${V2}talk_front_${f}.png`), fps: 6 },
+    talk: { files: ['0_open', '1_wide', '2_closed', '3_oo', '6_open', '7_wide', '0_closed', '2_oo'].map((f) => `${V2}talk_front_${f}.png`), fps: 6 },
     idle: { files: range(4).map((i) => `${V2}idle_front_${i}.png`), fps: 1.4 },
-    /** Tamaño en px: alto de pie y ancho del cuerpo con los brazos (no el del lienzo); la guía escala por medios pasos. */
-    width: 56,
+    /** Tamaño en px: alto de pie y ancho del cuerpo (no el del lienzo); la guía escala por medios pasos. */
+    width: 38,
     height: 103,
   }
   : {
