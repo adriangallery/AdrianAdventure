@@ -372,7 +372,7 @@ export class UIScene extends Phaser.Scene {
       const state = this.registry.get('gameState') as GameState | undefined;
       const sum = endingSummary(state ?? {}, ACHIEVEMENTS);
       // 7-dic: las tres líneas del resumen, traducidas (la QA sigue leyendo `sum.lines` en inglés)
-      const calls = sum.anonCalls <= 0 ? localize('never', 'ui')
+      const calls = sum.anonCalls <= 0 ? localize('Never', 'ui')
         : sum.anonCalls === 1 ? localize('1 time', 'ui') : localize('{n} times', 'ui').replace('{n}', String(sum.anonCalls));
       const stats = [
         localize('Time played: {v}', 'ui').replace('{v}', sum.playTime),
