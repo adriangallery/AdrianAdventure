@@ -283,6 +283,9 @@ test('A2.15: walk/talk/gesto/shrug usan el rig con Dex y no con el mono', () => 
 test('A2.15: manías de reposo del rig, deterministas con la semilla de QA', () => {
   assert.deepEqual(idleTicKinds('front', true), ['scratch', 'glasses', 'sway', 'yawn', 'lookSide']);
   assert.deepEqual(idleTicKinds('front'), ['lookSide', 'tapFoot'], 'sin rig, lo de A4.1');
+  assert.deepEqual(idleTicKinds('front', true, true), ['lookSide', 'tapFoot', 'phone', 'stretch'], 'Dex v2 de frente');
+  assert.deepEqual(idleTicKinds('right', true, true), [], 'Dex v2 de perfil: solo respira');
+  assert.equal(pickIdleTic(() => 0.5, 'back', 'left', true, true), null);
   const seq = (seed) => {
     const r = mulberry32(seed);
     return Array.from({ length: 12 }, () => pickIdleTic(r, 'front', 'right', true).kind);

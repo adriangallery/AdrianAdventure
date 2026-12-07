@@ -16,6 +16,7 @@ import { DEX2D_ANIMS } from '@/data/dex2dFrames';
 import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { paperFiles, paperJawKey, parsePaperMode } from '@/systems/PaperDex';
 import { parsePlMode, plFiles, plKey } from '@/systems/PlDex';
+import { parseV2Mode, v2Files, v2WalkKey } from '@/systems/DexV2';
 
 /** A2.7: medida del último cambio de escena (`__qa.state().lastTransition`) */
 export interface LastTransition {
@@ -148,6 +149,10 @@ export class PreloadScene extends Phaser.Scene {
     // A2.21: andar «Dex PixelLab» (?dex=pl): solo se descarga si se pide
     if (parsePlMode(window.location.search) && !this.textures.exists(plKey('right', 0))) {
       for (const f of plFiles()) this.load.image(f.key, `${f.url}${v}`);
+    }
+    // «Dex v2» (por defecto; cuerpo PixelLab + cabeza original; src/systems/DexV2.ts): no se descarga con ?dex=v1/pl/papel
+    if (parseV2Mode(window.location.search) && !this.textures.exists(v2WalkKey('right', 0))) {
+      for (const f of v2Files()) this.load.image(f.key, `${f.url}${v}`);
     }
     // A2.2: de espaldas (Player.face('back')); como las de perfil, la clave sigue el nombre del PNG. Aparte del bloque
     // de arriba porque TrailerScene carga las demás del personaje y no estas.

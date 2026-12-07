@@ -65,7 +65,9 @@ export const IDLE_TIC_TAP_FRAME_MS = 150;
 /** Semilla fija con ?qa=1: los tics salen siempre en el mismo orden (demos y walkthrough repetibles) */
 export const QA_IDLE_SEED = 0x41a1;
 
-export type IdleTicKind = 'lookSide' | 'lookCamera' | 'tapFoot' | 'scratch' | 'glasses' | 'sway' | 'yawn';
+export type IdleTicKind = 'lookSide' | 'lookCamera' | 'tapFoot' | 'scratch' | 'glasses' | 'sway' | 'yawn' | 'phone' | 'stretch';
+/** Dex v2 (src/systems/DexV2.ts, V2_TICS): lo que duran sus manías propias */
+export const IDLE_TIC_V2_MS = { lookSide: 1200, tapFoot: 900, phone: 2420, stretch: 1400 } as const;
 export interface IdleTic {
   kind: IdleTicKind;
   ms: number;
@@ -272,25 +274,30 @@ export function mulberry32(seed: number): () => number {
 }
 
 /** Tics posibles según hacia dónde mira: de frente mira a un lado o mueve el pie; de perfil o de espaldas, a cámara o al otro lado */
-export function idleTicKinds(facing: AnimFacing, rig = false): IdleTicKind[] {
+export function idleTicKinds(facing: AnimFacing, rig = false, v2 = false): IdleTicKind[] {
+  // Dex v2: solo de frente, con su arte (mirar a un lado, pie, móvil, estirarse); de perfil o de espaldas, respira y ya
+  if (v2) return facing === 'front' ? ['lookSide', 'tapFoot', 'phone', 'stretch'] : [];
   // A2.15: con el rig, de frente, las manías (rascarse, gafas, balancearse, bostezo) además de mirar a un lado
   if (rig && facing === 'front') return ['scratch', 'glasses', 'sway', 'yawn', 'lookSide'];
   return facing === 'front' ? ['lookSide', 'tapFoot'] : ['lookCamera', 'lookSide'];
 }
 
-function ticMs(kind: IdleTicKind): number {
+function ticMs(kind: IdleTicKind, v2 = false): number {
+  if (v2) return IDLE_TIC_V2_MS[kind as keyof typeof IDLE_TIC_V2_MS] ?? IDLE_TIC_LOOK_MS;
+  if (kind === 'phone' || kind === 'stretch') return IDLE_TIC_LOOK_MS;
   if (kind === 'tapFoot') return IDLE_TIC_TAP_MS;
   if (kind === 'lookSide' || kind === 'lookCamera') return IDLE_TIC_LOOK_MS;
   return RIG_TICS[kind].frames * RIG_TICS[kind].ms;
 }
 
-export function pickIdleTic(rng: () => number, facing: AnimFacing, side: Side, rig = false): IdleTic {
-  const kinds = idleTicKinds(facing, rig);
+export function pickIdleTic(rng: () => number, facing: AnimFacing, side: Side, rig = false, v2 = false): IdleTic | null {
+  const kinds = idleTicKinds(facing, rig, v2);
+  if (!kinds.length) return null;
   const kind = kinds[Math.min(kinds.length - 1, Math.floor(rng() * kinds.length))];
   const coin: Side = rng() < 0.5 ? 'left' : 'right';
   // De perfil mira al otro lado (por encima del hombro); de frente o de espaldas, a un lado al azar
   const lookTo: Side = facing === 'left' || facing === 'right' ? mirrored(facing) : coin;
-  return { kind, ms: ticMs(kind), side: kind === 'lookSide' ? lookTo : side };
+  return { kind, ms: ticMs(kind, v2), side: kind === 'lookSide' ? lookTo : side };
 }
 
 /**
@@ -329,7 +336,7 @@ export class IdleTicker {
     this.rng = mulberry32(seed);
   }
 
-  update(dtMs: number, free: boolean, facing: AnimFacing, side: Side, rig = false): { tic: IdleTic; t: number } | null {
+  update(dtMs: number, free: boolean, facing: AnimFacing, side: Side, rig = false, v2 = false): { tic: IdleTic; t: number } | null {
     if (!free) {
       this.reset();
       return null;
@@ -344,7 +351,11 @@ export class IdleTicker {
     }
     this.still += dtMs;
     if (this.still < this.nextAt) return null;
-    this.tic = pickIdleTic(this.rng, facing, side, rig);
+    this.tic = pickIdleTic(this.rng, facing, side, rig, v2);
+    if (!this.tic) {
+      this.still = 0;
+      return null;
+    }
     this.ticT = 0;
     this.count++;
     return { tic: this.tic, t: 0 };
