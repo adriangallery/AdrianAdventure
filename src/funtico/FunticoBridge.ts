@@ -121,6 +121,10 @@ export interface DailyRow { rank: number; userId: number; score: number; hits: n
 /** F9.2: `GET <apiBaseUrl>/daily/ranking`. */
 export interface DailyRanking { day: string; players: number; top: DailyRow[]; me: DailyRow | null }
 /** F9.2: respuesta 200 de `POST <apiBaseUrl>/daily/submit` (puntuación recalculada por el servidor). */
+/** F9.3: fila de la liga semanal (suma de las `bestOf` mejores diarias; `rank` null = aún sin las `minDays`). */
+export interface WeeklyRow { rank: number | null; userId: number; score: number; days: number; counted: number; misses: number; endMs: number; qualified: boolean }
+/** F9.3: `GET <apiBaseUrl>/daily/weekly` (semana lunes→domingo UTC; solo con FUNTICO_DAILY_ENABLED). */
+export interface WeeklyRanking { weekStart: string; weekEnd: string; bestOf: number; minDays: number; resetsAt: number; players: number; top: WeeklyRow[]; me: WeeklyRow | null }
 export interface DailyResult { day: string; score: number; hits: number; misses: number; rank: number; players: number }
 
 /** Lo mínimo de `fetch` que usa el puente (los tests lo falsean). */
@@ -168,6 +172,8 @@ export interface FunticoPlatform {
   submitDaily(runId: string, gameEvents: string[]): Promise<DailyResult>;
   /** F9.2: `GET /daily/ranking`. */
   getDailyRanking(): Promise<DailyRanking>;
+  /** F9.3: `GET /daily/weekly` (liga semanal). */
+  getWeeklyRanking(): Promise<WeeklyRanking>;
   /** `GetHallOfFame(mode, page, limit, gameMode)`. */
   getHallOfFame(query?: HallOfFameQuery): Promise<HallOfFameResponse>;
   /** `CreateSession_Client(json, gameType, eventId, saveSessionId)`. */
@@ -213,6 +219,7 @@ export interface FunticoBridge {
   startDailyRun(): Promise<FunticoResult<TriageRunTicket>>;
   submitDaily(runId: string, gameEvents: string[]): Promise<FunticoResult<DailyResult>>;
   getDailyRanking(): Promise<FunticoResult<DailyRanking>>;
+  getWeeklyRanking(): Promise<FunticoResult<WeeklyRanking>>;
   getHallOfFame(query?: HallOfFameQuery): Promise<FunticoResult<HallOfFameResponse>>;
   createSession(json: string, gameType: FunticoGameType, eventId: string, saveSessionId: string): Promise<FunticoResult<SavedSessionResponse>>;
   updateSession(json: string): Promise<FunticoResult<boolean>>;
@@ -496,6 +503,10 @@ export class MockPlatform implements FunticoPlatform {
   }
 
   async getDailyRanking(): Promise<DailyRanking> {
+    throw new BridgeFailure('invalid', 'daily runs need the live server');
+  }
+
+  async getWeeklyRanking(): Promise<WeeklyRanking> {
     throw new BridgeFailure('invalid', 'daily runs need the live server');
   }
 
@@ -885,6 +896,12 @@ export class LivePlatform implements FunticoPlatform {
     return body;
   }
 
+  async getWeeklyRanking(): Promise<WeeklyRanking> {
+    const body = await this.relay('GET', '/daily/weekly') as WeeklyRanking | null;
+    if (!body || !Array.isArray(body.top) || typeof body.weekStart !== 'string') throw new BridgeFailure('rejected', 'daily/weekly: malformed response', 200);
+    return body;
+  }
+
   /**
    * Rutas propias del save-server (`<apiBaseUrl><path>`) con el token de juego del SDK (el mismo `Authorization` que
    * usa el SDK con el relay). 2xx → cuerpo JSON; si no, `rejected` (o `network` si ≥ 500) con `status`/`serverCode`.
@@ -1119,6 +1136,7 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     startDailyRun: () => call(() => platform.startDailyRun()),
     submitDaily: (runId, gameEvents) => call(() => platform.submitDaily(runId, gameEvents)),
     getDailyRanking: () => call(() => platform.getDailyRanking()),
+    getWeeklyRanking: () => call(() => platform.getWeeklyRanking()),
     getHallOfFame: (query) => call(() => platform.getHallOfFame(query)),
     createSession: (json, gameType, eventId, saveSessionId) => call(() => platform.createSession(json, gameType, eventId, saveSessionId)),
     updateSession: (json) => call(() => platform.updateSession(json)),

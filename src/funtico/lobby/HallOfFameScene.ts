@@ -2,6 +2,8 @@
  * F1.5 (plan FUNTICO_ADVENTURE): Hall of Fame a pantalla completa (pantalla «crown» del kit). Pestañas GLOBAL / MONTHLY
  * (el puente y el SDK distinguen el periodo: `GetHallOfFame(period)`; en simulado MONTHLY filtra por fecha), fila fija
  * «YOU» con la posición y lista TOP desplazable con avatar (inicial en cuadro píxel), puntos y fecha.
+ * F9.3: pestaña WEEKLY (liga semanal del save-server, `GET /daily/weekly`) solo en live y solo si el servidor tiene la
+ * diaria encendida (`GET /daily/status`; apagada → 404 → no aparece). Nombres como en el ranking diario (dailyNames).
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
@@ -12,8 +14,11 @@ import { C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { shortDate } from '../history';
 import { Screen, ScrollList, type Row } from './Screen';
 import { Avatar, Tabs, loadUser } from './widgets';
+import { dailyNameRows } from '../dailyNames';
 
-const PERIODS = ['global', 'monthly'] as const;
+type Period = 'global' | 'monthly' | 'weekly';
+const BASE_PERIODS: Period[] = ['global', 'monthly'];
+const PERIOD_LABEL: Record<Period, string> = { global: 'hof.global', monthly: 'hof.monthly', weekly: 'hof.weekly' };
 
 /** Fila del Hall of Fame: posición, avatar, nombre, puntos y fecha. */
 class HofRow implements Row {
@@ -72,6 +77,7 @@ export class HallOfFameScene extends Screen {
   private you: HofRow | null = null;
   private list!: ScrollList;
   private period = 0;
+  private periods: Period[] = [...BASE_PERIODS];
   private loaded = false;
   private req = 0;
 
@@ -80,7 +86,9 @@ export class HallOfFameScene extends Screen {
   create(): void {
     this.loaded = false;
     this.you = null;
-    this.tabs = new Tabs(this, 'tab', [t('hof.global'), t('hof.monthly')], (i) => { this.period = i; void this.fetchHof(); }, this.period, ['global', 'monthly']);
+    this.periods = [...BASE_PERIODS];
+    if (this.period >= this.periods.length) this.period = 0;
+    this.makeTabs();
     this.youLbl = txt(this, t('hof.you'), 16, C.lilac);
     this.topLbl = txt(this, t('hof.top'), 16, C.lilac);
     this.status = txt(this, t('hof.loading'), MIN_TEXT, C.lilacDim);
@@ -88,9 +96,59 @@ export class HallOfFameScene extends Screen {
     this.list = new ScrollList(this, 52, 8);
     this.setupScreen('hof', t('hof.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
-    Object.assign(hook, { loaded: () => this.loaded, period: () => PERIODS[this.period], rows: () => this.list.rows.length,
-      names: () => (this.list.rows as HofRow[]).map((r) => r.shownName()) });
+    Object.assign(hook, { loaded: () => this.loaded, period: () => this.periods[this.period], periods: () => [...this.periods],
+      rows: () => this.list.rows.length, names: () => (this.list.rows as HofRow[]).map((r) => r.shownName()) });
     void this.fetchHof();
+    void this.checkWeekly();
+  }
+
+  private makeTabs(): void {
+    this.tabs = new Tabs(this, 'tab', this.periods.map((p) => t(PERIOD_LABEL[p])), (i) => { this.period = i; void this.fetchHof(); }, this.period, [...this.periods]);
+  }
+
+  /** F9.3: WEEKLY solo en live y con la diaria encendida en el servidor; si no, la pantalla queda igual que antes. */
+  private async checkWeekly(): Promise<void> {
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!bridge || bridge.mode !== 'live') return;
+    const ready = await bridge.init();
+    if (!ready.ok || !this.sys.isActive()) return;
+    const st = await bridge.getDailyStatus();
+    if (!this.sys.isActive() || !st.ok || !st.value || this.periods.includes('weekly')) return;
+    this.tabs.destroy();
+    this.periods = [...BASE_PERIODS, 'weekly'];
+    this.makeTabs();
+    this.doLayout();
+  }
+
+  /** F9.3: liga semanal → filas del Hall of Fame (nombres de getUser y del Hall of Fame global de Funtico). */
+  private async fetchWeekly(bridge: FunticoBridge, n: number): Promise<void> {
+    const me = await loadUser(this);
+    const [w, h] = await Promise.all([bridge.getWeeklyRanking(), bridge.getHallOfFame({ period: 'global', limit: 100, gameMode: 'practice' })]);
+    if (!this.sys.isActive() || n !== this.req) return;
+    this.you?.destroy();
+    this.you = null;
+    for (const r of this.list.rows as HofRow[]) r.destroy();
+    if (!w.ok) {
+      this.list.setRows([]);
+      this.status.setText(t('hof.unavailable'));
+      this.foot.setText('');
+    } else {
+      const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
+      const labels = { you: t('daily.you'), fallback: (id: string) => t('daily.player', { id }) };
+      const entry = (r: { userId: number; rank: number | null; score: number; days: number }): HallOfFamePlayerEntry => {
+        const [nm] = dailyNameRows([{ rank: r.rank ?? 0, userId: r.userId, score: r.score, hits: 0, misses: 0, endMs: 0 }], me, known, labels);
+        return { userId: r.userId, funticoId: 0, displayName: nm.name, avatarUrl: nm.avatarUrl, rank: r.rank ?? 0, totalPoints: r.score, gamesPlayed: r.days, playedAt: null };
+      };
+      const mine = w.value.me;
+      if (mine?.qualified) this.you = new HofRow(this, 'you', entry(mine), true);
+      this.list.setRows(w.value.top.map((e, i) => new HofRow(this, `top-${i + 1}`, entry(e), e.userId === me.id)));
+      this.status.setText(mine?.qualified
+        ? t('hof.weeklyRule', { best: w.value.bestOf })
+        : t('hof.weeklyNeed', { min: w.value.minDays, n: mine?.days ?? 0 }));
+      this.foot.setText(t('hof.count', { n: w.value.top.length, total: w.value.players }));
+    }
+    this.loaded = true;
+    this.doLayout();
   }
 
   private async fetchHof(): Promise<void> {
@@ -99,8 +157,10 @@ export class HallOfFameScene extends Screen {
     this.status.setText(t('hof.loading')).setVisible(true);
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!bridge) return;
+    const period = this.periods[this.period];
+    if (period === 'weekly') return this.fetchWeekly(bridge, n);
     const me = await loadUser(this);
-    const h = await bridge.getHallOfFame({ period: PERIODS[this.period], limit: 50, gameMode: 'practice' });
+    const h = await bridge.getHallOfFame({ period, limit: 50, gameMode: 'practice' });
     if (!this.sys.isActive() || n !== this.req) return;
     this.you?.destroy();
     this.you = null;

@@ -175,6 +175,9 @@ export class Tabs {
   }
 
   bounds(): UiBound[] { return this.buttons.map((b) => b.bound()); }
+
+  /** F9.3: para rehacer la fila de pestañas (el Hall of Fame añade WEEKLY si el servidor la tiene). */
+  destroy(): void { for (const b of this.buttons) { b.bg.destroy(); b.label.destroy(); } }
 }
 
 /** Deslizador 0–1 (arrastre o toque en la pista). */

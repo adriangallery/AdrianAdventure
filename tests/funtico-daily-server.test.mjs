@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { createFunticoRelay, DEFAULT_CLIENT_PAD_KEY } from '../save-server/funtico.js';
-import { createTriageRuns, loadServerCatalog, seedFor, dailySeedFor, utcDay, rankDaily, START_ROUTE } from '../save-server/funtico-triage-runs.js';
+import { createTriageRuns, loadServerCatalog, seedFor, dailySeedFor, utcDay, rankDaily, rankWeekly, utcWeekDays, START_ROUTE } from '../save-server/funtico-triage-runs.js';
 import { encrypt, decrypt, hmacSha256, practiceKey, signKey } from '../save-server/funtico-crypto.js';
 import { generateRun, scoreRun, catalogId, RUN_VERSION } from '../save-server/funtico-triage/triage.js';
 
@@ -108,6 +108,7 @@ test('apagado (por defecto): ni rutas nuevas ni modo daily; run/start igual que 
     assert.equal((await startDaily(relay)).body.error, 'unexpected_body');
     assert.equal((await call(relay, 'GET', '/daily/status', ANA)).status, 404);
     assert.equal((await call(relay, 'GET', '/daily/ranking', ANA)).status, 404);
+    assert.equal((await call(relay, 'GET', '/daily/weekly', ANA)).status, 404);
     assert.equal((await call(relay, 'POST', '/daily/submit', ANA, '{}')).status, 404);
   }
   assert.equal(existsSync(join(dir, 'funtico', 'triage', 'daily')), false);
@@ -240,3 +241,152 @@ test('rankDaily: desempates por fallos, tiempo y hora de envío', () => {
   ];
   assert.deepEqual(rankDaily(rows).map((r) => r.userId), [4, 5, 3, 2, 1]);
 });
+
+// ---- F9.3: menores de F9.2 y liga semanal ----
+const playDaily = async (relay, clock, auth, cut, { at } = {}) => {
+  if (at !== undefined) clock.t = at;
+  const { body: s } = await startDaily(relay, auth);
+  assert.ok(s.runId, JSON.stringify(s));
+  const taps = honestTaps(generateRun(s.seed, catalog)).slice(0, cut);
+  clock.t += (taps.at(-1)?.t ?? 0) + 800;
+  const r = await submitDaily(relay, auth, s.runId, events(taps));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body;
+};
+
+test('F9.3 (a): 409 catalog_mismatch no gasta el intento del día', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  // cabecera del cliente con otro catálogo: 409 y la carrera sigue abierta (se reenvía bien)
+  const { body: s } = await startDaily(relay, ANA);
+  const taps = honestTaps(generateRun(s.seed, catalog)).slice(0, 5);
+  clock.t += taps.at(-1).t + 800;
+  const bad = [JSON.stringify({ triage: RUN_VERSION, catalog: 'otro-catalogo' }), ...taps.map((e) => JSON.stringify(e))];
+  const r1 = await submitDaily(relay, ANA, s.runId, bad);
+  assert.equal(r1.status, 409);
+  assert.deepEqual([r1.body.error, r1.body.attemptKept, r1.body.retry], ['catalog_mismatch', true, 'resubmit']);
+  const ok = await submitDaily(relay, ANA, s.runId, events(taps));
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.rank, 1);
+  // catálogo del servidor cambiado desde el start (despliegue): 409 y el intento del día queda libre
+  const salt = testSalt();
+  const { relay: r2 } = boot(dir, { clock, salt });
+  const { body: s2 } = await startDaily(r2, BOB);
+  const other = { ...catalog, hash: 'cambiado-' + catalog.hash };
+  const log = { warn: () => {}, error: () => {} };
+  const env = { FUNTICO_ENABLED: '1', FUNTICO_ENV: 'staging', FUNTICO_PUBLIC_KEY: publicKey, FUNTICO_PRIVATE_KEY: realKey, FUNTICO_SEED_SALT: salt, FUNTICO_DAILY_ENABLED: '1' };
+  const triage3 = createTriageRuns({ env, dataDir: dir, now: () => clock.t, log, catalog: other });
+  assert.notEqual(triage3.catalogId, catalogId(catalog), 'el catálogo de prueba cambia el id');
+  const fx = fakeFuntico();
+  const r3 = createFunticoRelay({ env, dataDir: dir, fetch: fx.fetch, now: () => clock.t, log, validators: triage3.validators, local: triage3.local });
+  const m = await submitDaily(r3, BOB, s2.runId, events(taps));
+  assert.equal(m.status, 409);
+  assert.deepEqual([m.body.error, m.body.retry], ['catalog_mismatch', 'start']);
+  const again = await startDaily(r3, BOB);
+  assert.equal(again.status, 200, 'el intento del día se puede volver a empezar');
+}));
+
+test('F9.3 (b): el envío cuenta en el día en que se inició la carrera aunque cruce las 00:00 UTC', withDir(async (dir) => {
+  const clock = { t: Date.parse('2026-12-12T23:59:00.000Z') };
+  const { relay } = boot(dir, { clock });
+  const { body: s } = await startDaily(relay, ANA);
+  assert.equal(s.day, '2026-12-12');
+  const taps = honestTaps(generateRun(s.seed, catalog)).slice(0, 6);
+  clock.t = Date.parse('2026-12-13T00:01:00.000Z');
+  const r = await submitDaily(relay, ANA, s.runId, events(taps));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.day, '2026-12-12');
+  // el ranking de hoy (13) está vacío; el resultado está en el del 12
+  assert.equal((await call(relay, 'GET', '/daily/ranking', ANA)).body.players, 0);
+  assert.equal(readFileSync(join(dir, 'funtico', 'triage', 'daily', '2026-12-12', 'results.jsonl'), 'utf8').split('\n').filter(Boolean).length, 1);
+  assert.equal(existsSync(join(dir, 'funtico', 'triage', 'daily', '2026-12-13', 'results.jsonl')), false);
+  // y el día 13 se puede jugar
+  assert.equal((await startDaily(relay, ANA)).status, 200);
+}));
+
+test('F9.3 (c): las carreras repeat_perfect no entran en el ranking diario', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  // ANA: perfecta el día 11 (primera) y perfecta otra vez el 12 → repeat_perfect
+  const first = await playDaily(relay, clock, ANA, undefined, { at: T0 - DAY });
+  assert.equal(first.rank, 1);
+  await playDaily(relay, clock, BOB, 4, { at: T0 });
+  const rep = await playDaily(relay, clock, ANA, undefined);
+  assert.equal(rep.rank, 0);
+  assert.equal(rep.ranked, false);
+  const rk = await call(relay, 'GET', '/daily/ranking', ANA);
+  assert.equal(rk.body.players, 1);
+  assert.deepEqual(rk.body.top.map((x) => x.userId), [202]);
+  assert.equal(rk.body.me, null);
+  // sigue contando como jugada (un intento por día)
+  const st = await call(relay, 'GET', '/daily/status', ANA);
+  assert.deepEqual([st.body.played, st.body.submitted], [true, true]);
+}));
+
+test('F9.3: límites de la semana UTC (lunes 00:00 → domingo 23:59:59.999)', () => {
+  const sat = utcWeekDays(T0); // sábado 2026-12-12
+  assert.deepEqual(sat, ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
+  assert.deepEqual(utcWeekDays(Date.parse('2026-12-07T00:00:00.000Z')), sat, 'lunes 00:00 abre la semana');
+  assert.deepEqual(utcWeekDays(Date.parse('2026-12-13T23:59:59.999Z')), sat, 'domingo 23:59 sigue en ella');
+  assert.equal(utcWeekDays(Date.parse('2026-12-14T00:00:00.000Z'))[0], '2026-12-14', 'lunes siguiente: semana nueva');
+  assert.equal(utcWeekDays(Date.parse('2026-12-06T23:59:59.999Z'))[6], '2026-12-06', 'domingo anterior: semana anterior');
+  // cruce de año
+  assert.deepEqual(utcWeekDays(Date.parse('2027-01-01T12:00:00.000Z')).at(0), '2026-12-28');
+});
+
+test('F9.3: rankWeekly suma las 5 mejores de 7; con menos de 5 no clasifica', () => {
+  const row = (userId, score, extra = {}) => ({ userId, score, misses: 0, endMs: 1000, at: 0, flags: [], ...extra });
+  const days = utcWeekDays(T0);
+  const byDay = Object.fromEntries(days.map((d) => [d, []]));
+  [10, 70, 30, 50, 20, 60, 40].forEach((s, i) => byDay[days[i]].push(row(1, s)));         // 7 diarias: 70+60+50+40+30
+  [80, 80, 80, 80, 80].forEach((s, i) => byDay[days[i]].push(row(2, s)));                 // 5 justas: 400
+  [99, 99, 99, 99].forEach((s, i) => byDay[days[i]].push(row(3, s)));                     // 4: no clasifica
+  [90, 90, 90, 90].forEach((s, i) => byDay[days[i]].push(row(4, s)));
+  byDay[days[6]].push(row(4, 90, { flags: ['perfect_run', 'repeat_perfect'] }));          // la 5.ª no cuenta
+  const r = rankWeekly(byDay);
+  const by = Object.fromEntries(r.map((x) => [x.userId, x]));
+  assert.deepEqual([by[1].score, by[1].days, by[1].counted, by[1].rank], [250, 7, 5, 2]);
+  assert.deepEqual([by[2].score, by[2].rank], [400, 1]);
+  assert.deepEqual([by[3].qualified, by[3].rank, by[3].days, by[3].score], [false, null, 4, 396]);
+  assert.deepEqual([by[4].qualified, by[4].days], [false, 4]);
+  assert.deepEqual(r.filter((x) => x.qualified).map((x) => x.userId), [2, 1]);
+  // desempate: menos fallos en las que suman
+  const tie = { [days[0]]: [], [days[1]]: [], [days[2]]: [], [days[3]]: [], [days[4]]: [] };
+  for (const d of Object.keys(tie)) tie[d].push(row(7, 50, { misses: 2 }), row(8, 50, { misses: 1 }));
+  assert.deepEqual(rankWeekly(tie).map((x) => x.userId), [8, 7]);
+});
+
+test('F9.3: GET /daily/weekly con datos del servidor (5 de 7, mínimo 5, semana UTC)', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  const monday = Date.parse('2026-12-07T09:00:00.000Z');
+  const anaScores = [];
+  // ANA juega los 7 días con cortes distintos (nunca perfecta); BOB 5 días; CAI 4 días (+1 la semana anterior)
+  const cuts = [2, 7, 3, 6, 4, 8, 5];
+  for (let i = 0; i < 7; i++) anaScores.push((await playDaily(relay, clock, ANA, cuts[i], { at: monday + i * DAY })).score);
+  let bobSum = 0;
+  for (let i = 0; i < 5; i++) bobSum += (await playDaily(relay, clock, BOB, 3, { at: monday + i * DAY + 3600e3 })).score;
+  for (let i = 0; i < 4; i++) await playDaily(relay, clock, CAI, 4, { at: monday + i * DAY + 7200e3 });
+  // la semana anterior no cuenta
+  await playDaily(relay, clock, CAI, 4, { at: monday - DAY });
+  clock.t = Date.parse('2026-12-13T23:59:59.000Z');
+  const w = await call(relay, 'GET', '/daily/weekly', CAI);
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.deepEqual([w.body.weekStart, w.body.weekEnd, w.body.bestOf, w.body.minDays], ['2026-12-07', '2026-12-13', 5, 5]);
+  assert.equal(w.body.resetsAt, Date.parse('2026-12-14T00:00:00.000Z'));
+  const anaBest5 = [...anaScores].sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0);
+  assert.equal(w.body.players, 2);
+  const top = Object.fromEntries(w.body.top.map((x) => [x.userId, x]));
+  assert.equal(top[101].score, anaBest5);
+  assert.equal(top[101].days, 7);
+  assert.equal(top[202].score, bobSum);
+  assert.equal(top[303], undefined, 'CAI (4 diarias) no aparece');
+  assert.deepEqual([w.body.me.userId, w.body.me.qualified, w.body.me.days, w.body.me.rank], [303, false, 4, null]);
+  // lunes siguiente: semana nueva y vacía
+  clock.t = Date.parse('2026-12-14T00:00:00.000Z');
+  const next = await call(relay, 'GET', '/daily/weekly', ANA);
+  assert.deepEqual([next.body.weekStart, next.body.players, next.body.me], ['2026-12-14', 0, null]);
+  // solo lectura
+  assert.equal((await call(relay, 'GET', '/daily/weekly', ANA, '{"x":1}')).status, 400);
+  assert.equal((await relay({ method: 'GET', path: '/daily/weekly', search: '?week=1', headers: { authorization: ANA } })).status, 400);
+}));
