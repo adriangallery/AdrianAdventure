@@ -18,6 +18,8 @@ import { catalogId } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { gameEventsFor } from './triage/verifierEvents';
+import { dailyNameRows } from './dailyNames';
+import { fitName } from './fitName';
 import { TriageAudio, VOICE_BAD, VOICE_GOOD, voiceUrl } from './triage/TriageAudio';
 import { isGoodResult, musicFor } from './triage/triageMusic.js';
 
@@ -242,18 +244,20 @@ export class TriageResultScene extends Phaser.Scene {
     this.sendError = null;
     this.again.setText(t('result.menu'));
     this.hofTitle.setText(t('daily.rank', { rank: sent.value.rank, players: sent.value.players }));
-    const rk = await bridge.getDailyRanking();
+    // El servidor solo da `userId`: el nombre sale de getUser (yo) y del Hall of Fame de Funtico (los demás)
+    const [rk, u, h] = await Promise.all([
+      bridge.getDailyRanking(),
+      bridge.getUser(),
+      bridge.getHallOfFame({ period: 'global', limit: 100, gameMode: 'practice' }),
+    ]);
     if (!this.sys.isActive()) return;
-    const u = await bridge.getUser();
-    const me = u.ok ? u.value.UserId : -1;
+    const me = u.ok ? { id: u.value.UserId, name: u.value.Name ?? '' } : { id: null, name: '' };
+    const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
     const rows = rk.ok ? [...rk.value.top, ...(rk.value.me && !rk.value.top.some((e) => e.userId === rk.value.me?.userId) ? [rk.value.me] : [])] : [];
-    this.submitted = {
-      ok: true,
-      rank: sent.value.rank,
-      inHof: true,
-      hof: rows.map((e) => ({ name: e.userId === me ? t('daily.you') : t('daily.player', { id: e.userId }), points: e.score, rank: e.rank, me: e.userId === me })),
-    };
-    this.hof.setText(this.submitted.hof.slice(0, 6).map((e) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} ${e.name.slice(0, 14).padEnd(14)} ${e.points}`).join('\n'));
+    const named = dailyNameRows(rows, me, known, { you: t('daily.you'), fallback: (id) => t('daily.player', { id }) });
+    this.submitted = { ok: true, rank: sent.value.rank, inHof: true, hof: named };
+    // Como el Hall of Fame: avatar (inicial) + nombre cortado con fitName
+    this.hof.setText(named.slice(0, 6).map((e) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} [${e.avatar}] ${fitName(e.name, 11).padEnd(11)} ${e.points}`).join('\n'));
     this.layout(this.scale.width, this.scale.height);
   }
 

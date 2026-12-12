@@ -132,7 +132,7 @@ export class TriageScene extends Phaser.Scene {
   init(data: TriageSceneData): void {
     this.model = new TriageModel(data.run);
     this.model.runId = data.runId ?? null;
-    this.model.daily = !!data.daily;
+    this.model.daily = !!data.daily || data.resume?.daily === true;
     this.resumeData = data.resume ?? null;
     this.sessionReady = null;
     this.saver = null;
@@ -293,6 +293,7 @@ export class TriageScene extends Phaser.Scene {
       startedWallMs: this.startedWallMs,
       taps: this.model.taps,
       events: this.eventLog,
+      daily: this.model.daily,
     });
   }
 
