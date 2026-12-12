@@ -103,10 +103,28 @@ export interface TriageRunTicket {
   catalogHash: string;
   durationS: number;
   expiresAt: number;
+  /** F9.2: solo en la carrera del día. */
+  mode?: 'daily';
+  day?: string;
 }
 
+/** F9.2: `GET <apiBaseUrl>/daily/status` (solo existe con FUNTICO_DAILY_ENABLED; si no, 404 → null). */
+export interface DailyStatus {
+  enabled: true;
+  day: string;
+  played: boolean;
+  submitted: boolean;
+  resetsAt: number;
+}
+/** F9.2: fila del ranking diario (el servidor no sabe nombres: solo `userId`). */
+export interface DailyRow { rank: number; userId: number; score: number; hits: number; misses: number; endMs: number }
+/** F9.2: `GET <apiBaseUrl>/daily/ranking`. */
+export interface DailyRanking { day: string; players: number; top: DailyRow[]; me: DailyRow | null }
+/** F9.2: respuesta 200 de `POST <apiBaseUrl>/daily/submit` (puntuación recalculada por el servidor). */
+export interface DailyResult { day: string; score: number; hits: number; misses: number; rank: number; players: number }
+
 /** Lo mínimo de `fetch` que usa el puente (los tests lo falsean). */
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) =>
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) =>
   Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
 /** Parámetros de `GetHallOfFame(mode, page, limit, gameMode)` como literales (el puente no carga los enums). */
@@ -142,6 +160,14 @@ export interface FunticoPlatform {
   completePractice(score: number, options?: PracticeOptions): Promise<boolean>;
   /** F2.2: carrera de Triage del servidor (live: `POST /run/start`); simulado: null (semilla local, sin red). */
   startTriageRun(): Promise<TriageRunTicket | null>;
+  /** F9.2: ¿hay semilla diaria? live: `GET /daily/status` (404 → null = apagada); simulado: null (sin red). */
+  getDailyStatus(): Promise<DailyStatus | null>;
+  /** F9.2: carrera del día (`POST /run/start` con `{"mode":"daily"}`). */
+  startDailyRun(): Promise<TriageRunTicket>;
+  /** F9.2: envío de la carrera del día (`POST /daily/submit`; NO es CompletePractice). */
+  submitDaily(runId: string, gameEvents: string[]): Promise<DailyResult>;
+  /** F9.2: `GET /daily/ranking`. */
+  getDailyRanking(): Promise<DailyRanking>;
   /** `GetHallOfFame(mode, page, limit, gameMode)`. */
   getHallOfFame(query?: HallOfFameQuery): Promise<HallOfFameResponse>;
   /** `CreateSession_Client(json, gameType, eventId, saveSessionId)`. */
@@ -182,6 +208,11 @@ export interface FunticoBridge {
   completePractice(score: number, options?: PracticeOptions): Promise<FunticoResult<boolean>>;
   /** F2.2: live → `POST <apiBaseUrl>/run/start` (semilla del servidor); simulado → `null` sin tocar la red. */
   startTriageRun(): Promise<FunticoResult<TriageRunTicket | null>>;
+  /** F9.2 (ver FunticoPlatform). */
+  getDailyStatus(): Promise<FunticoResult<DailyStatus | null>>;
+  startDailyRun(): Promise<FunticoResult<TriageRunTicket>>;
+  submitDaily(runId: string, gameEvents: string[]): Promise<FunticoResult<DailyResult>>;
+  getDailyRanking(): Promise<FunticoResult<DailyRanking>>;
   getHallOfFame(query?: HallOfFameQuery): Promise<FunticoResult<HallOfFameResponse>>;
   createSession(json: string, gameType: FunticoGameType, eventId: string, saveSessionId: string): Promise<FunticoResult<SavedSessionResponse>>;
   updateSession(json: string): Promise<FunticoResult<boolean>>;
@@ -449,6 +480,23 @@ export class MockPlatform implements FunticoPlatform {
   /** Simulado: no hay carrera del servidor; la escena usa su semilla local. Cero peticiones. */
   async startTriageRun(): Promise<TriageRunTicket | null> {
     return null;
+  }
+
+  /** F9.2: en simulado no hay servidor: la semilla diaria no existe (el lobby no la enseña). */
+  async getDailyStatus(): Promise<DailyStatus | null> {
+    return null;
+  }
+
+  async startDailyRun(): Promise<TriageRunTicket> {
+    throw new BridgeFailure('invalid', 'daily runs need the live server');
+  }
+
+  async submitDaily(): Promise<DailyResult> {
+    throw new BridgeFailure('invalid', 'daily runs need the live server');
+  }
+
+  async getDailyRanking(): Promise<DailyRanking> {
+    throw new BridgeFailure('invalid', 'daily runs need the live server');
   }
 
   async getHallOfFame(query: HallOfFameQuery = {}): Promise<HallOfFameResponse> {
@@ -803,20 +851,58 @@ export class LivePlatform implements FunticoPlatform {
    * relay). Cuerpo `{}`. Respuesta 200 = `TriageRunTicket`; si no, `rejected` con `status`/`serverCode`.
    */
   async startTriageRun(): Promise<TriageRunTicket> {
+    const body = await this.relay('POST', '/run/start', '{}');
+    if (!isTicket(body)) throw new BridgeFailure('rejected', 'run/start: malformed response', 200);
+    return body;
+  }
+
+  /** F9.2: 404 = el save-server no tiene la semilla diaria encendida → null (sin error). */
+  async getDailyStatus(): Promise<DailyStatus | null> {
+    try {
+      const b = await this.relay('GET', '/daily/status') as Partial<DailyStatus> | null;
+      return b && b.enabled === true && typeof b.day === 'string' ? b as DailyStatus : null;
+    } catch (e) {
+      if (e instanceof BridgeFailure && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  async startDailyRun(): Promise<TriageRunTicket> {
+    const body = await this.relay('POST', '/run/start', '{"mode":"daily"}');
+    if (!isTicket(body) || body.mode !== 'daily') throw new BridgeFailure('rejected', 'run/start daily: malformed response', 200);
+    return body;
+  }
+
+  async submitDaily(runId: string, gameEvents: string[]): Promise<DailyResult> {
+    const body = await this.relay('POST', '/daily/submit', JSON.stringify({ runId, events: gameEvents })) as DailyResult | null;
+    if (!body || !Number.isFinite(body.score) || !Number.isFinite(body.rank)) throw new BridgeFailure('rejected', 'daily/submit: malformed response', 200);
+    return body;
+  }
+
+  async getDailyRanking(): Promise<DailyRanking> {
+    const body = await this.relay('GET', '/daily/ranking') as DailyRanking | null;
+    if (!body || !Array.isArray(body.top)) throw new BridgeFailure('rejected', 'daily/ranking: malformed response', 200);
+    return body;
+  }
+
+  /**
+   * Rutas propias del save-server (`<apiBaseUrl><path>`) con el token de juego del SDK (el mismo `Authorization` que
+   * usa el SDK con el relay). 2xx → cuerpo JSON; si no, `rejected` (o `network` si ≥ 500) con `status`/`serverCode`.
+   */
+  private async relay(method: 'GET' | 'POST', path: string, bodyText?: string): Promise<unknown> {
     const sdk = this.s();
     const jwt = sdk.getUserToken();
     if (!jwt) throw new BridgeFailure('not_initialized', 'Funtico session token missing. Call init() first.');
     const doFetch = this.options.fetch ?? (globalThis.fetch as unknown as FetchLike | undefined);
     if (!doFetch) throw new BridgeFailure('network', 'fetch is not available');
+    const name = path.slice(1);
     let res: Awaited<ReturnType<FetchLike>>;
     try {
-      res = await doFetch(`${this.options.apiBaseUrl}/run/start`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
-        body: '{}',
-      });
+      res = await doFetch(`${this.options.apiBaseUrl}${path}`, method === 'POST'
+        ? { method, headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: bodyText ?? '{}' }
+        : { method, headers: { Authorization: `Bearer ${jwt}` } });
     } catch (e) {
-      throw new BridgeFailure('network', `run/start failed: ${messageOf(e)}`);
+      throw new BridgeFailure('network', `${name} failed: ${messageOf(e)}`);
     }
     let text = '';
     try { text = await res.text(); } catch { /* cuerpo ilegible: abajo */ }
@@ -824,9 +910,8 @@ export class LivePlatform implements FunticoPlatform {
     try { body = JSON.parse(text); } catch { /* abajo */ }
     if (!res.ok) {
       const code = serverCodeOf(text) ?? undefined;
-      throw new BridgeFailure(res.status >= 500 ? 'network' : 'rejected', `run/start ${res.status}${code ? `: ${code}` : ''}`, res.status, code);
+      throw new BridgeFailure(res.status >= 500 ? 'network' : 'rejected', `${name} ${res.status}${code ? `: ${code}` : ''}`, res.status, code);
     }
-    if (!isTicket(body)) throw new BridgeFailure('rejected', 'run/start: malformed response', res.status);
     return body;
   }
 
@@ -1030,6 +1115,10 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
       return call(() => platform.completePractice(score, options));
     },
     startTriageRun: () => call(() => platform.startTriageRun()),
+    getDailyStatus: () => call(() => platform.getDailyStatus()),
+    startDailyRun: () => call(() => platform.startDailyRun()),
+    submitDaily: (runId, gameEvents) => call(() => platform.submitDaily(runId, gameEvents)),
+    getDailyRanking: () => call(() => platform.getDailyRanking()),
     getHallOfFame: (query) => call(() => platform.getHallOfFame(query)),
     createSession: (json, gameType, eventId, saveSessionId) => call(() => platform.createSession(json, gameType, eventId, saveSessionId)),
     updateSession: (json) => call(() => platform.updateSession(json)),

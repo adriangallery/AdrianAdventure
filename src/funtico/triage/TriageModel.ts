@@ -37,6 +37,8 @@ export class TriageModel {
   finishedAt: number | null = null;
   /** F2.2: `runId` del servidor (`run/start`) en live; null en simulado (semilla local). */
   runId: string | null = null;
+  /** F9.2: carrera del día (semilla diaria común): se envía por `daily/submit`, no por CompletePractice. */
+  daily = false;
 
   private readonly clock: () => number;
 

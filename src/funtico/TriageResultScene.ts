@@ -102,6 +102,8 @@ export class TriageResultScene extends Phaser.Scene {
     this.hof = txt(this, t('result.sending'), MIN_TEXT, C.white, 'left').setOrigin(0.5, 0);
     this.again = new Button(this, 'play-again', t('result.playAgain'), () => {
       if (this.retrySend) void this.submit();
+      // F9.2: la diaria es un intento por día: aquí no hay «otra»; vuelve al lobby
+      else if (this.model.daily) this.scene.start('FunticoMenuScene');
       else startTriage(this);
     }, { fill: 0x2a2450 });
     this.menu = new Button(this, 'menu', t('result.menu'), () => this.scene.start('FunticoMenuScene'));
@@ -174,6 +176,7 @@ export class TriageResultScene extends Phaser.Scene {
     const live = bridge.mode === 'live';
     const runId = this.model.runId;
     const events = gameEventsFor(catalogId(catalog as unknown as TriageCatalog), this.model.taps);
+    if (this.model.daily && runId) return this.submitDaily(bridge, runId, events);
     const sent = live && !runId
       ? { ok: false as const, error: { code: 'invalid' as const, message: 'live run without server runId' } }
       : await bridge.completePractice(this.result.score, runId ? { gameEvents: events, runId } : { gameEvents: events });
@@ -217,6 +220,40 @@ export class TriageResultScene extends Phaser.Scene {
       this.hof.setText(t('hof.unavailable'));
       this.submitted = { ok: sent.ok, rank: null, inHof: false, hof: [] };
     }
+    this.layout(this.scale.width, this.scale.height);
+  }
+
+  /** F9.2: carrera del día → `daily/submit` (nunca CompletePractice) y ranking del día (top + mi fila). */
+  private async submitDaily(bridge: FunticoBridge, runId: string, events: string[]): Promise<void> {
+    const sent = await bridge.submitDaily(runId, events);
+    if (!this.sys.isActive()) return;
+    if (!sent.ok) {
+      const why = submitErrorText(sent.error);
+      this.sendError = sent.error;
+      // ya enviada: no hay reintento posible
+      this.retrySend = why.retry && sent.error.serverCode !== 'daily_already_submitted';
+      this.again.setText(this.retrySend ? t('result.retrySend') : t('result.menu'));
+      this.hofTitle.setText(why.text);
+      this.hof.setText('');
+      this.submitted = { ok: false, rank: null, inHof: false, hof: [] };
+      this.layout(this.scale.width, this.scale.height);
+      return;
+    }
+    this.sendError = null;
+    this.again.setText(t('result.menu'));
+    this.hofTitle.setText(t('daily.rank', { rank: sent.value.rank, players: sent.value.players }));
+    const rk = await bridge.getDailyRanking();
+    if (!this.sys.isActive()) return;
+    const u = await bridge.getUser();
+    const me = u.ok ? u.value.UserId : -1;
+    const rows = rk.ok ? [...rk.value.top, ...(rk.value.me && !rk.value.top.some((e) => e.userId === rk.value.me?.userId) ? [rk.value.me] : [])] : [];
+    this.submitted = {
+      ok: true,
+      rank: sent.value.rank,
+      inHof: true,
+      hof: rows.map((e) => ({ name: e.userId === me ? t('daily.you') : t('daily.player', { id: e.userId }), points: e.score, rank: e.rank, me: e.userId === me })),
+    };
+    this.hof.setText(this.submitted.hof.slice(0, 6).map((e) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} ${e.name.slice(0, 14).padEnd(14)} ${e.points}`).join('\n'));
     this.layout(this.scale.width, this.scale.height);
   }
 

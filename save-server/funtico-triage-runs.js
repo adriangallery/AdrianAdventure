@@ -9,6 +9,15 @@
 // `runs/<runId>.jsonl` = registro por carrera (inicio, toques, veredicto). Enviar = borrar `open/<runId>.json`
 // (unlink es atómico: de dos envíos simultáneos, o de dos contenedores sobre el mismo volumen, solo gana uno).
 // Nunca registra la sal, las claves ni el token. Contrato para el cliente y límites: docs/progreso/F2.2.md.
+//
+// F9.2 (detrás de FUNTICO_DAILY_ENABLED, APAGADO por defecto; apagado = rutas y respuestas idénticas a F2.2):
+//   - `POST /run/start` con cuerpo `{"mode":"daily"}`: carrera del día (00:00 UTC). Semilla = HMAC(clave diaria, día),
+//     clave diaria = HMAC(sal, etiqueta propia): otro espacio de semillas, el cliente no la puede calcular. Un intento
+//     por jugador y día: `daily/<día>/<userId>.json` se crea con 'wx' (atómico); el segundo start → 400.
+//   - `POST /daily/submit` `{"runId","events"}`: mismo replay y antibots que CompletePractice; el segundo envío → 400.
+//     Una carrera diaria NUNCA se acepta por CompletePractice (400 daily_not_practice).
+//   - `GET /daily/status` (¿encendido?, ¿jugado hoy?) y `GET /daily/ranking` (top N + fila del jugador), de
+//     `daily/<día>/results.jsonl` (solo carreras validadas).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, unlinkSync, existsSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +28,12 @@ import { antibotCheck, ANTIBOT } from './funtico-triage-antibot.js';
 
 export const START_ROUTE = 'POST /run/start';
 export const PRACTICE_ROUTE = 'POST /User/complete-practice';
+export const DAILY_SUBMIT_ROUTE = 'POST /daily/submit';
+export const DAILY_STATUS_ROUTE = 'GET /daily/status';
+export const DAILY_RANKING_ROUTE = 'GET /daily/ranking';
+/** Etiqueta de la clave diaria: separa el espacio de semillas del día del de práctica (HMAC(sal, runId)). */
+const DAILY_KEY_LABEL = 'funtico-triage/daily-seed/v1';
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const LIMITS = Object.freeze({
   /** Desde run/start hasta que el envío deja de aceptarse: carrera (180 s) + carga/transiciones + red. */
@@ -30,6 +45,8 @@ export const LIMITS = Object.freeze({
   maxOpenTotal: 5000,
   /** Mínimo de la sal (caracteres): menos es «sin sal». */
   minSaltChars: 32,
+  /** F9.2: filas del ranking diario. */
+  dailyTop: 10,
 });
 
 const RUN_ID_RE = /^[0-9a-f]{32}$/;
@@ -44,6 +61,22 @@ export function loadServerCatalog() {
 /** Semilla de una carrera: HMAC-SHA256(sal, runId) en hex. Determinista, no se guarda. */
 export function seedFor(salt, runId) {
   return createHmac('sha256', Buffer.from(salt, 'utf8')).update(runId, 'utf8').digest('hex');
+}
+
+/** F9.2: día UTC ('AAAA-MM-DD') de una hora en ms. */
+export function utcDay(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** F9.2: semilla del día = HMAC-SHA256(HMAC-SHA256(sal, etiqueta), 'daily:' + día). Nunca coincide con una de práctica. */
+export function dailySeedFor(salt, day) {
+  const key = createHmac('sha256', Buffer.from(salt, 'utf8')).update(DAILY_KEY_LABEL, 'utf8').digest();
+  return createHmac('sha256', key).update(`daily:${day}`, 'utf8').digest('hex');
+}
+
+/** F9.2: orden del ranking diario: más puntos, menos fallos, menos tiempo, antes enviado. */
+export function rankDaily(results) {
+  return [...results].sort((a, b) => b.score - a.score || a.misses - b.misses || a.endMs - b.endMs || a.at - b.at);
 }
 
 const reject = (status, error) => ({ ok: false, status, error });
@@ -98,6 +131,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   // Interruptor apagado: no se lee ninguna otra variable ni se toca el volumen (como el relay).
   if (!isEnabled(env.FUNTICO_ENABLED)) return { enabled: false, configured: false, local: {}, validators: {} };
   const L = { ...LIMITS, ...limits };
+  // F9.2: semilla diaria, apagada por defecto. Apagada: ni rutas nuevas ni directorio nuevo (idéntico a F2.2).
+  const dailyOn = isEnabled(env.FUNTICO_DAILY_ENABLED);
   const salt = typeof env.FUNTICO_SEED_SALT === 'string' ? env.FUNTICO_SEED_SALT : '';
   const unconfigured = salt.length < L.minSaltChars || salt !== salt.trim();
   let baseDir = null;
@@ -107,6 +142,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       mkdirSync(join(baseDir, 'open'), { recursive: true });
       mkdirSync(join(baseDir, 'runs'), { recursive: true });
       mkdirSync(join(baseDir, 'players'), { recursive: true });
+      if (dailyOn) mkdirSync(join(baseDir, 'daily'), { recursive: true });
     } catch { log.error('[funtico-triage] no se pudo crear el directorio de datos'); baseDir = null; }
   }
   if (unconfigured || !baseDir) {
@@ -114,10 +150,11 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       ? `[funtico-triage] FUNTICO_SEED_SALT falta o es corta (mínimo ${L.minSaltChars} caracteres): run/start y CompletePractice responden 503.`
       : '[funtico-triage] sin directorio de datos: run/start y CompletePractice responden 503.');
     const off = async () => reject(503, 'triage_unconfigured');
+    const off503 = async () => ({ status: 503, body: { error: 'triage_unconfigured' } });
     return {
       enabled: true,
       configured: false,
-      local: { [START_ROUTE]: async () => ({ status: 503, body: { error: 'triage_unconfigured' } }) },
+      local: { [START_ROUTE]: off503, ...(dailyOn ? { [DAILY_SUBMIT_ROUTE]: off503, [DAILY_STATUS_ROUTE]: off503, [DAILY_RANKING_ROUTE]: off503 } : {}) },
       validators: { [PRACTICE_ROUTE]: off },
     };
   }
@@ -176,13 +213,14 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   pruneExpired();
 
   async function start({ userId, bodyText = '' }) {
+    if (dailyOn && isDailyBody(bodyText)) return startDaily(userId);
     if (bodyText && bodyText.trim() !== '' && bodyText.trim() !== '{}') return { status: 400, body: { error: 'unexpected_body' } };
     pruneExpired();
     const t = now();
     const recent = (starts.get(userId) ?? []).filter((x) => x > t - 3600 * 1000);
     if (recent.length >= L.maxStartsPerHour) return { status: 429, body: { error: 'rate_limited' } };
     let mine = 0;
-    for (const s of open.values()) if (s.userId === userId) mine++;
+    for (const s of open.values()) if (s.userId === userId && s.mode !== 'daily') mine++;
     if (mine >= L.maxOpenPerUser) return { status: 429, body: { error: 'too_many_open_runs' } };
     if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
 
@@ -222,16 +260,29 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       logRun(id, { ev: 'foreign_submit', runId: id, userId });
       return reject(403, 'run_not_owner');
     }
+    // F9.2: una carrera diaria no vale como práctica (ni la quema: se puede enviar por /daily/submit)
+    if (s.mode === 'daily') {
+      logRun(id, { ev: 'daily_as_practice', runId: id, userId });
+      return reject(400, 'daily_not_practice');
+    }
     if (!claim(id)) return reject(409, 'run_closed');
+    const r = replay(s, id, userId, payload.GameEvents, payload.Score, t, seedFor(salt, id));
+    if (!r.ok) return r;
+    // Lo que se firma y va a Funtico: la puntuación del servidor. `Collected` del cliente no pasa (no lo controla el
+    // servidor); GameEvents va tal cual (cabecera + toques ya validados) como rastro en Funtico.
+    return { ok: true, payload: { Score: r.score.score, RunId: id, GameEvents: payload.GameEvents } };
+  }
 
+  /** Replay de una carrera ya reclamada (práctica o diaria): toques, reloj, antibots y puntuación del servidor. */
+  function replay(s, id, userId, gameEvents, clientScore, t, seed) {
     const verdict = (ok, extra) => logRun(id, { ev: 'verdict', runId: id, userId, ok, ...extra });
     const elapsed = t - s.startedAt;
     if (t > s.expiresAt) { verdict(false, { reason: 'run_expired', elapsedMs: elapsed }); return reject(410, 'run_expired'); }
 
-    const parsed = parseGameEvents(payload.GameEvents, 64);
+    const parsed = parseGameEvents(gameEvents, 64);
     logRun(id, {
-      ev: 'submit', runId: id, userId, elapsedMs: elapsed, clientScore: payload.Score,
-      header: parsed?.header ?? null, taps: parsed?.taps ?? null, events: parsed ? undefined : (Array.isArray(payload.GameEvents) ? payload.GameEvents.length : null),
+      ev: 'submit', runId: id, userId, elapsedMs: elapsed, clientScore,
+      header: parsed?.header ?? null, taps: parsed?.taps ?? null, events: parsed ? undefined : (Array.isArray(gameEvents) ? gameEvents.length : null),
     });
     if (!parsed) { verdict(false, { reason: 'bad_events' }); return reject(400, 'bad_events'); }
     const { header, taps } = parsed;
@@ -240,7 +291,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       return reject(409, 'catalog_mismatch');
     }
 
-    const run = generateRun(seedFor(salt, id), cat);
+    const run = generateRun(seed, cat);
     const v = validateTaps(run, taps);
     if (!v.ok) {
       // El cliente avanzó de estación tras un toque que, con los bounds de ESTA semilla, no acierta.
@@ -278,13 +329,126 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     });
     verdict(true, {
       score: score.score, raw: score.raw, hits: score.hits, misses: score.misses, completed: score.completed,
-      endMs: score.endMs, leftoverBonus: score.leftoverBonus, clientScore: payload.Score,
-      scoreMismatch: payload.Score !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
+      endMs: score.endMs, leftoverBonus: score.leftoverBonus, clientScore,
+      scoreMismatch: clientScore !== null && clientScore !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
+      ...(s.mode === 'daily' ? { mode: 'daily', day: s.day } : {}),
     });
-    // Lo que se firma y va a Funtico: la puntuación del servidor. `Collected` del cliente no pasa (no lo controla el
-    // servidor); GameEvents va tal cual (cabecera + toques ya validados) como rastro en Funtico.
-    return { ok: true, payload: { Score: score.score, RunId: id, GameEvents: payload.GameEvents } };
+    return { ok: true, score, flags };
   }
 
-  return { enabled: true, configured: true, local: { [START_ROUTE]: start }, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
+  // ---- F9.2: semilla diaria (solo con FUNTICO_DAILY_ENABLED) ----
+  const dailyDir = join(baseDir, 'daily');
+  const dayDir = (day) => join(dailyDir, day);
+  const attemptFile = (day, userId) => join(dayDir(day), `${userId}.json`);
+  const resultsFile = (day) => join(dayDir(day), 'results.jsonl');
+  function isDailyBody(bodyText) {
+    let b;
+    try { b = JSON.parse(bodyText); } catch { return false; }
+    return isObj(b) && Object.keys(b).length === 1 && b.mode === 'daily';
+  }
+  function readAttempt(day, userId) {
+    try { const a = JSON.parse(readFileSync(attemptFile(day, userId), 'utf8')); return isObj(a) ? a : null; } catch { return null; }
+  }
+  function readResults(day) {
+    let text = '';
+    try { text = readFileSync(resultsFile(day), 'utf8'); } catch { return []; }
+    const seen = new Set();
+    const out = [];
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      let r;
+      try { r = JSON.parse(line); } catch { continue; }
+      // una fila por jugador (el intento es único; por si acaso, vale la primera)
+      if (!isObj(r) || !Number.isSafeInteger(r.userId) || seen.has(r.userId) || !Number.isFinite(r.score)) continue;
+      seen.add(r.userId);
+      out.push(r);
+    }
+    return out;
+  }
+  const nextResetMs = (t) => Date.parse(`${utcDay(t)}T00:00:00.000Z`) + 24 * 3600 * 1000;
+
+  async function startDaily(userId) {
+    pruneExpired();
+    const t = now();
+    const day = utcDay(t);
+    if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
+    const runId = randomBytes(16).toString('hex');
+    const state = { runId, userId, startedAt: t, expiresAt: t + durationMs + L.expiryMarginMs, catalog: catId, v: RUN_VERSION, mode: 'daily', day };
+    try {
+      mkdirSync(dayDir(day), { recursive: true });
+      // 'wx': de dos starts a la vez (o dos contenedores), solo uno crea el intento
+      writeFileSync(attemptFile(day, userId), JSON.stringify({ runId, startedAt: t }), { flag: 'wx' });
+    } catch (e) {
+      if (e?.code === 'EEXIST') return { status: 400, body: { error: 'daily_already_played', message: 'Only one daily attempt per player and day (UTC).', day } };
+      log.error('[funtico-triage] no se pudo guardar un intento diario');
+      return { status: 503, body: { error: 'storage_unavailable' } };
+    }
+    try {
+      const tmp = join(openDir, `.${runId}.tmp`);
+      writeFileSync(tmp, JSON.stringify(state), { flag: 'wx' });
+      renameSync(tmp, openFile(runId));
+    } catch {
+      try { unlinkSync(attemptFile(day, userId)); } catch { /* queda gastado */ }
+      log.error('[funtico-triage] no se pudo guardar una carrera diaria');
+      return { status: 503, body: { error: 'storage_unavailable' } };
+    }
+    open.set(runId, state);
+    const seed = dailySeedFor(salt, day);
+    logRun(runId, { ev: 'start', mode: 'daily', day, runId, userId, startedAt: new Date(t).toISOString(), expiresAt: new Date(state.expiresAt).toISOString(), catalog: catId, v: RUN_VERSION, durationMs });
+    return {
+      status: 200,
+      body: { runId, seed, serverTime: t, v: RUN_VERSION, catalog: catId, catalogHash: cat.hash, durationS: durationMs / 1000, expiresAt: state.expiresAt, mode: 'daily', day },
+    };
+  }
+
+  async function submitDaily({ userId, bodyText = '', now: reqNow }) {
+    const t = Number.isFinite(reqNow) ? reqNow : now();
+    let b;
+    try { b = JSON.parse(bodyText); } catch { return { status: 400, body: { error: 'bad_body' } }; }
+    if (!isObj(b) || Object.keys(b).length !== 2 || typeof b.runId !== 'string' || !Array.isArray(b.events)) return { status: 400, body: { error: 'bad_body' } };
+    const id = b.runId;
+    if (!RUN_ID_RE.test(id)) return { status: 404, body: { error: 'run_unknown' } };
+    const s = open.get(id) ?? readOpen(id);
+    if (!s) {
+      // ya enviada (o caducada): ¿era el intento de hoy o de ayer de este jugador?
+      for (const day of [utcDay(t), utcDay(t - 24 * 3600 * 1000)]) {
+        if (readAttempt(day, userId)?.runId === id) return { status: 400, body: { error: 'daily_already_submitted', message: 'This daily attempt was already sent.', day } };
+      }
+      return { status: 404, body: { error: 'run_unknown' } };
+    }
+    if (s.mode !== 'daily' || !DAY_RE.test(s.day ?? '')) return { status: 400, body: { error: 'not_a_daily_run' } };
+    if (s.userId !== userId) {
+      logRun(id, { ev: 'foreign_submit', runId: id, userId });
+      return { status: 403, body: { error: 'run_not_owner' } };
+    }
+    if (!claim(id)) return { status: 400, body: { error: 'daily_already_submitted', message: 'This daily attempt was already sent.', day: s.day } };
+    const r = replay(s, id, userId, b.events, null, t, dailySeedFor(salt, s.day));
+    if (!r.ok) return { status: r.status, body: { error: r.error } };
+    const row = { userId, runId: id, score: r.score.score, hits: r.score.hits, misses: r.score.misses, endMs: r.score.endMs, completed: r.score.completed, flags: r.flags, at: t };
+    try { appendFileSync(resultsFile(s.day), JSON.stringify(row) + '\n'); }
+    catch { log.error('[funtico-triage] no se pudo guardar un resultado diario'); return { status: 503, body: { error: 'storage_unavailable' } }; }
+    const ranked = rankDaily(readResults(s.day));
+    const rank = ranked.findIndex((x) => x.userId === userId) + 1;
+    return { status: 200, body: { day: s.day, score: row.score, hits: row.hits, misses: row.misses, rank, players: ranked.length } };
+  }
+
+  async function dailyStatus({ userId, bodyText = '' }) {
+    if (bodyText) return { status: 400, body: { error: 'unexpected_body' } };
+    const t = now();
+    const day = utcDay(t);
+    const a = readAttempt(day, userId);
+    const sent = !!a && readResults(day).some((x) => x.userId === userId);
+    return { status: 200, body: { enabled: true, day, played: !!a, submitted: sent, resetsAt: nextResetMs(t) } };
+  }
+
+  async function dailyRanking({ userId, bodyText = '' }) {
+    if (bodyText) return { status: 400, body: { error: 'unexpected_body' } };
+    const day = utcDay(now());
+    const ranked = rankDaily(readResults(day)).map((x, i) => ({ rank: i + 1, userId: x.userId, score: x.score, hits: x.hits, misses: x.misses, endMs: x.endMs }));
+    return { status: 200, body: { day, players: ranked.length, top: ranked.slice(0, L.dailyTop), me: ranked.find((x) => x.userId === userId) ?? null } };
+  }
+
+  const local = { [START_ROUTE]: start };
+  if (dailyOn) Object.assign(local, { [DAILY_SUBMIT_ROUTE]: submitDaily, [DAILY_STATUS_ROUTE]: dailyStatus, [DAILY_RANKING_ROUTE]: dailyRanking });
+  return { enabled: true, configured: true, daily: dailyOn, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
 }
