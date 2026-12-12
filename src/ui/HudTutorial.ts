@@ -26,6 +26,8 @@ export const HUD_TUTORIAL_REPLAY = 'hud-tutorial:replay';
 export type HudIconId = 'save' | 'badges' | 'notes';
 
 const LONG_PRESS_MS = 450;
+/** Tooltip de la pulsación larga: se va solo a este tiempo de soltar (suelte donde suelte el dedo). */
+const TIP_HIDE_MS = 1400;
 const READY_MS = 1200;
 const DEPTH = 1000;
 
@@ -109,26 +111,40 @@ export function hudPress(obj: Phaser.GameObjects.Rectangle, id: HudIconId, onTap
   const scene = obj.scene;
   const canHover = deviceCanHover();
   let timer: Phaser.Time.TimerEvent | null = null;
+  let hideTimer: Phaser.Time.TimerEvent | null = null;
   let pressing = false;
   let long = false;
   const rect = (): Rect => { const b = obj.getBounds(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
   const cancel = () => { timer?.remove(); timer = null; pressing = false; };
-  obj.on('pointerover', (p: Phaser.Input.Pointer) => { if (hoverApplies(p, canHover)) showHudTip(scene, id, rect()); });
+  const stopHide = () => { hideTimer?.remove(); hideTimer = null; };
+  // El tooltip de la pulsación larga se va a TIP_HIDE_MS de soltar, aunque el dedo se suelte fuera del icono
+  const hideLater = () => {
+    stopHide();
+    hideTimer = scene.time.delayedCall(TIP_HIDE_MS, () => { hideTimer = null; long = false; hideHudTip(scene); });
+  };
+  obj.on('pointerover', (p: Phaser.Input.Pointer) => { if (hoverApplies(p, canHover)) { stopHide(); showHudTip(scene, id, rect()); } });
   obj.on('pointerout', () => { cancel(); if (!long) hideHudTip(scene); });
   obj.on('pointerdown', (p: Phaser.Input.Pointer) => {
-    if (!p.wasTouch) { hideHudTip(scene); onTap(); return; }
+    if (!p.wasTouch) { stopHide(); hideHudTip(scene); onTap(); return; }
     cancel();
+    stopHide();
     pressing = true;
     long = false;
-    timer = scene.time.delayedCall(LONG_PRESS_MS, () => { long = true; showHudTip(scene, id, rect()); });
+    timer = scene.time.delayedCall(LONG_PRESS_MS, () => {
+      timer = null;
+      long = true;
+      showHudTip(scene, id, rect());
+      scene.input.once(Phaser.Input.Events.POINTER_UP, hideLater);
+    });
   });
   obj.on('pointerup', (p: Phaser.Input.Pointer) => {
     if (!p.wasTouch || !pressing) return;
     const wasLong = long;
     cancel();
-    if (wasLong) { scene.time.delayedCall(1400, () => { long = false; hideHudTip(scene); }); return; }
+    if (wasLong) { hideLater(); return; }
     onTap();
   });
+  obj.once(Phaser.GameObjects.Events.DESTROY, () => { cancel(); stopHide(); scene.input?.off(Phaser.Input.Events.POINTER_UP, hideLater); });
 }
 
 // ─── Tutorial ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -138,7 +154,13 @@ export interface HudTutorialDeps {
   target: (id: HudIconId) => Rect | null;
   /** ¿El HUD está libre (nada en marcha ni ningún panel abierto)? */
   ready: () => boolean;
+  /** Borde de arriba (px) del panel de verbos: los botones del tutorial no bajan de ahí. Sin él, el alto de la pantalla. */
+  floor?: () => number;
 }
+
+/** Juegos con el tutorial abierto: lo que vive debajo (p. ej. «Connect») no responde mientras tanto. */
+const openIn = new WeakSet<Phaser.Game>();
+export function hudTutorialOpen(scene: Phaser.Scene): boolean { return openIn.has(scene.game); }
 
 interface BtnDef { id: 'next' | 'skip' | 'never'; text: string; run: () => void }
 
@@ -151,6 +173,12 @@ export class HudTutorial {
   private readySince = 0;
   private dead = false;
   private static skippedThisSession = new WeakSet<Phaser.Game>();
+  /** Teclado mientras está abierto: Esc = «Saltar»; ninguna otra tecla (J, verbos, Tab…) llega al juego de debajo. */
+  private readonly onKey = (e: KeyboardEvent): void => {
+    if (!this.active()) return;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); if (!e.repeat) this.skip(); }
+  };
 
   constructor(private scene: Phaser.Scene, private deps: HudTutorialDeps) {
     const auto = !hudTutorialDone() && (!automated() || forcedByUrl());
@@ -203,7 +231,16 @@ export class HudTutorial {
     for (const o of [g.dex, g.bubble, g.title, g.text]) o.setScrollFactor(0).setDepth(DEPTH + 2 + (o === g.title || o === g.text ? 1 : 0));
     g.highlight.objects.forEach((o, i) => (o as Phaser.GameObjects.Graphics).setScrollFactor(0).setDepth(DEPTH + 10 + i));
     this.step = 0;
+    openIn.add(s.game);
+    window.addEventListener('keydown', this.onKey, true);
+    window.addEventListener('keyup', this.onKey, true);
     this.show();
+  }
+
+  /** «Saltar» (y Esc): fuera en esta sesión, sin apuntarlo. */
+  private skip(): void {
+    HudTutorial.skippedThisSession.add(this.scene.game);
+    this.close(false);
   }
 
   private show(): void {
@@ -219,7 +256,7 @@ export class HudTutorial {
     this.buttons = [];
     const last = this.step === HUD_STEPS.length - 1;
     const defs: BtnDef[] = [
-      { id: 'skip', text: localize('Skip', 'ui'), run: () => { HudTutorial.skippedThisSession.add(this.scene.game); this.close(false); } },
+      { id: 'skip', text: localize('Skip', 'ui'), run: () => this.skip() },
       { id: 'never', text: localize('Don\'t show again', 'ui'), run: () => this.close(true) },
       { id: 'next', text: last ? localize('Got it', 'ui') : localize('Next', 'ui'), run: () => this.next() },
     ];
@@ -247,19 +284,37 @@ export class HudTutorial {
     if (this.blocker?.input?.hitArea) (this.blocker.input.hitArea as Phaser.Geom.Rectangle).setSize(W, H);
     const pad = 8;
     const wide = W >= 600;
-    const rows = wide ? 1 : this.buttons.length;
     const btnH = 44;
-    const btnsH = rows * btnH + (rows - 1) * 6;
     const top = 92;
-    const areaH = Math.max(120, Math.min(220, H - top - btnsH - pad * 3));
+    // Los botones no bajan del borde de arriba del panel de verbos (en 844x390 la fila de botones caía encima)
+    const floor = Math.min(H, this.deps.floor?.() ?? H);
     const areaW = Math.min(W - pad * 2, 760);
     const ax = Math.round((W - areaW) / 2);
-    this.guide.layout({ x: ax, y: top, w: areaW, h: areaH });
-    const by = top + areaH + pad;
-    const order = wide ? this.buttons : [...this.buttons].reverse(); // en vertical «Siguiente» arriba
-    const bw = wide ? Math.floor((areaW - 12) / 3) : areaW;
+    const n = this.buttons.length;
+    const colH = n * btnH + (n - 1) * 6;
+    // Horizontal bajo: si bocadillo (≥ 120) + fila de botones no caben sobre el panel, columna de botones a la derecha
+    const side = wide && top + 120 + pad + btnH > floor - pad;
+    const rows = wide && !side ? 1 : n;
+    const btnsH = rows * btnH + (rows - 1) * 6;
+    let order: typeof this.buttons;
+    let place: (i: number) => Rect;
+    if (side) {
+      const bw = Math.min(240, Math.floor(areaW * 0.3));
+      const gw = areaW - bw - pad;
+      const areaH = Math.max(colH, Math.min(220, floor - pad - top));
+      this.guide.layout({ x: ax, y: top, w: gw, h: areaH });
+      order = [...this.buttons].reverse(); // «Siguiente» arriba
+      place = (i) => ({ x: ax + gw + pad, y: top + i * (btnH + 6), w: bw, h: btnH });
+    } else {
+      const areaH = Math.max(120, Math.min(220, floor - top - btnsH - pad * 3));
+      this.guide.layout({ x: ax, y: top, w: areaW, h: areaH });
+      const by = top + areaH + pad;
+      order = wide ? this.buttons : [...this.buttons].reverse(); // en vertical «Siguiente» arriba
+      const bw = wide ? Math.floor((areaW - 12) / 3) : areaW;
+      place = (i) => (wide ? { x: ax + i * (bw + 6), y: by, w: bw, h: btnH } : { x: ax, y: by + i * (btnH + 6), w: bw, h: btnH });
+    }
     order.forEach((b, i) => {
-      const r = wide ? { x: ax + i * (bw + 6), y: by, w: bw, h: btnH } : { x: ax, y: by + i * (btnH + 6), w: bw, h: btnH };
+      const r = place(i);
       b.r = r;
       b.c.setPosition(r.x, r.y);
       const [bg, t] = b.c.list as [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text];
@@ -289,6 +344,9 @@ export class HudTutorial {
     this.buttons = [];
     this.blocker?.destroy();
     this.blocker = null;
+    if (this.step >= 0) openIn.delete(this.scene.game);
+    window.removeEventListener('keydown', this.onKey, true);
+    window.removeEventListener('keyup', this.onKey, true);
     this.step = -1;
   }
 
@@ -302,7 +360,7 @@ export class HudTutorial {
       title: g?.title.text ?? null,
       text: g?.text.text ?? null,
       target: this.step >= 0 ? this.deps.target(HUD_STEPS[this.step].id) : null,
-      arrow: g ? { x: g.highlight.objects[1] ? (g.highlight.objects[1] as Phaser.GameObjects.Graphics).x : 0, y: (g.highlight.objects[1] as Phaser.GameObjects.Graphics).y } : null,
+      arrow: g?.highlight.arrowPos ?? null,
       buttons: this.buttons.map((b) => ({ id: b.id, ...b.r })),
       bounds: g ? g.bounds() : [],
       voice: g ? { ...g.voice.state, talking: g.isTalking() } : null,
