@@ -12,6 +12,12 @@
   "mode.campaign": "キャンペーン",
   "mode.campaign.sub": "事件ファイル",
   "lobby.howto": "? 遊び方",
+  "lobby.daily": "デイリー",
+  "daily.played": "今日のデイリーはプレイ済みです。\n次は00:00 UTCに始まります。",
+  "daily.rank": "デイリー：{players}人中{rank}位",
+  "daily.title": "今日のデイリー",
+  "daily.you": "あなた",
+  "daily.player": "プレイヤー{id}",
   "lobby.play": "プレイ",
 
   "howto.title": "遊び方",

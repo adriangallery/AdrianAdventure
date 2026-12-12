@@ -8,7 +8,7 @@
 import Phaser from 'phaser';
 import { IS_FUNTICO, WEB3_ENABLED } from '@/config/platform';
 import { createBridge, type FunticoBridge } from './FunticoBridge';
-import { parseTriage } from './triage/resume';
+import { parseTriage, resumeSceneData } from './triage/resume';
 import { generateRun } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
@@ -87,7 +87,7 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);
   const go = () => {
     for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'TriageScene') game.scene.stop(s.scene.key);
-    game.scene.start('TriageScene', { run, runId: saved.runId, resume: saved });
+    game.scene.start('TriageScene', resumeSceneData(saved, run));
   };
   if (game.isBooted) go();
   else game.events.once('ready', go);
