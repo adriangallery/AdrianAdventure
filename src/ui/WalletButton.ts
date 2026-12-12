@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { localize } from '@/platform/Localize';
+import { hudTutorialOpen } from './HudTutorial';
 import { connectWallet, disconnectWallet, getWalletState, onWalletChange, truncateAddress, hasInjectedWallet, hasWalletConnectConfig, authorizeSession, type WalletProviderType } from '@/web3/wallet';
 
 import { hasFloppyBoxTokens } from '@/web3/contracts';
@@ -65,6 +66,7 @@ export class WalletButton {
   onConnectedCallback: ((address: string) => void) | null = null;
 
   private async handleClick(): Promise<void> {
+    if (hudTutorialOpen(this.container.scene)) return; // F10.5b: con el tutorial del HUD abierto no responde debajo
     const state = getWalletState();
     if (state.connected) {
       disconnectWallet();

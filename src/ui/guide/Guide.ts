@@ -43,6 +43,8 @@ export class Highlight {
   }
 
   get objects(): Phaser.GameObjects.GameObject[] { return [this.g, this.arrow]; }
+  /** Posición de la flecha (null si está oculta); para QA, sin depender del orden de `objects`. */
+  get arrowPos(): { x: number; y: number } | null { return this.arrow.visible ? { x: this.arrow.x, y: this.arrow.y } : null; }
 
   show(r: Rect, color = guideConfig().colors.yellowN): this {
     const C = guideConfig().colors;

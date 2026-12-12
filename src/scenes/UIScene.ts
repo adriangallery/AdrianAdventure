@@ -198,6 +198,7 @@ export class UIScene extends Phaser.Scene {
       target: (id) => (id === 'save' ? this.saveButton.iconBounds() : id === 'badges' ? this.badgePanel.iconBounds() : this.journal.iconBounds()),
       ready: () => this.journalBlockedReason() === null && !this.journal.isOpen() && !this.badgePanel.isVisible()
         && !document.getElementById('save-load-overlay'),
+      floor: () => this.scale.height - this.scummUI.getPanelHeight(),
     });
 
     // Store panel height for GameScene camera adjustment

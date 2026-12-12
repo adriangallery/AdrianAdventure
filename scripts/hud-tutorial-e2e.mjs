@@ -7,7 +7,8 @@
 // Por cada tamaño (390x844, 844x390) e idioma (en, es, ja): la primera vez sale el tutorial solo, recorre los tres
 // iconos (la flecha apunta al icono del paso), el texto sale en su idioma, «No volver a mostrar» lo apunta y al recargar
 // no vuelve a salir; Ajustes del disquete lo repite; la insignia del diario está mientras haya nota nueva y se va al
-// abrirlo; pulsación larga en el icono enseña el tooltip. Con `?hudtutorial=1` (con navegador automatizado no sale solo).
+// abrirlo; pulsación larga en el icono enseña el tooltip (y se va solo); toque corto abre diario y logros; con el
+// tutorial abierto los botones no tapan los verbos, J y «Connect» no responden y Esc lo cierra. Con `?hudtutorial=1` (con navegador automatizado no sale solo).
 // Variables: TARGET (normal|funtico), BASE_URL (build ya servido), SHOTS (capturas), ONLY, LANGS.
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -174,6 +175,30 @@ for (const size of SIZES) {
       const opened = (await ui(page)).open;
       if (!tip || tip.id !== 'notes') fail(`[${tag}] la pulsación larga no enseñó el tooltip (${JSON.stringify(tip)})`); else ok(`tooltip «${tip.text}»`);
       if (opened) fail(`[${tag}] la pulsación larga abrió el diario`);
+      // el tooltip no se queda pegado: se va solo (~1,4 s tras soltar)
+      await sleep(1600);
+      const after = (await st(page)).tip;
+      if (after) fail(`[${tag}] el tooltip se quedó pegado (${JSON.stringify(after)})`); else ok('el tooltip se va solo al soltar');
+    }
+
+    // 4b) toque corto en el móvil y en el trofeo: abren como siempre (diario y logros), sin tooltip
+    {
+      const r1 = await page.evaluate(() => window.__game.scene.getScene('UIScene').getJournal().iconBounds());
+      if (r1) {
+        await tapRect(page, r1);
+        const open = await waitFor(page, () => window.__game.scene.getScene('UIScene').getJournal().isOpen(), 3000);
+        if (!open) fail(`[${tag}] el toque corto en el móvil no abrió el diario`); else ok('toque corto en el móvil abre el diario');
+        await page.evaluate(() => window.__game.scene.getScene('UIScene').getJournal().close());
+        await sleep(500);
+      } else fail(`[${tag}] sin icono del móvil`);
+      const r2 = await page.evaluate(() => window.__game.scene.getScene('UIScene').badgePanel?.iconBounds() ?? null);
+      if (r2) {
+        await tapRect(page, r2);
+        const open = await waitFor(page, () => window.__game.scene.getScene('UIScene').badgePanel.isVisible(), 3000);
+        if (!open) fail(`[${tag}] el toque corto en el trofeo no abrió los logros`); else ok('toque corto en el trofeo abre los logros');
+        await page.evaluate(() => window.__game.scene.getScene('UIScene').badgePanel.hide());
+        await sleep(500);
+      } else fail(`[${tag}] sin icono del trofeo`);
     }
 
     // 5) al recargar no vuelve a salir; desde Ajustes del disquete se repite
@@ -188,8 +213,32 @@ for (const size of SIZES) {
     if (await waitFor(page, () => !!document.querySelector('#save-load-overlay [data-setting="hud-tutorial"]'), 5000)) {
       await shot('ajustes');
       await page.click('#save-load-overlay [data-setting="hud-tutorial"]');
-      if (await waitFor(page, () => window.__hudTutorial.state().active, 5000)) ok('se repite desde Ajustes del disquete');
-      else fail(`[${tag}] no se repite desde Ajustes`);
+      if (await waitFor(page, () => window.__hudTutorial.state().active, 5000)) {
+        ok('se repite desde Ajustes del disquete');
+        // 6) abierto: los botones no tapan el panel de verbos; J y «Connect» no responden debajo; Esc lo cierra
+        const s6 = await st(page);
+        const floor = await page.evaluate(() => window.__game.scale.height - window.__game.scene.getScene('UIScene').getScummUI().getPanelHeight());
+        const low = s6.buttons.filter((b) => b.y + b.h > floor + 1);
+        if (low.length) fail(`[${tag}] botones del tutorial sobre los verbos (${low.map((b) => b.id).join(',')}; panel desde y=${floor})`);
+        else ok(`botones del tutorial sobre el panel de verbos (y ≤ ${floor})`);
+        await page.keyboard.press('j');
+        await sleep(400);
+        if ((await ui(page))?.open) fail(`[${tag}] J abrió el diario con el tutorial abierto`); else ok('J no responde con el tutorial abierto');
+        const wallet = await page.evaluate(() => {
+          const b = window.__game.scene.getScene('UIScene').walletButton;
+          return b?.bg?.active ? (() => { const r = b.bg.getBounds(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })() : null;
+        });
+        if (wallet) {
+          const before = await page.evaluate(() => document.body.childElementCount);
+          await tapRect(page, wallet);
+          await sleep(500);
+          const after = await page.evaluate(() => document.body.childElementCount);
+          if (after !== before) fail(`[${tag}] «Connect» respondió con el tutorial abierto`); else ok('«Connect» no responde con el tutorial abierto');
+        }
+        await page.keyboard.press('Escape');
+        if (await waitFor(page, () => !window.__hudTutorial.state().active, 2000)) ok('Esc cierra el tutorial');
+        else fail(`[${tag}] Esc no cerró el tutorial`);
+      } else fail(`[${tag}] no se repite desde Ajustes`);
     } else fail(`[${tag}] no está el botón de repetir en Ajustes del disquete`);
 
     const errs = errors.filter((e) => !IGNORE.some((r) => r.test(e)));

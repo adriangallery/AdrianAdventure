@@ -296,7 +296,10 @@ export class ScummUI {
     // que quepa la más ancha (si ya caben, como en inglés, no cambia nada)
     // F10.6: una etiqueta de dos palabras que no cabe en una línea («Tirar de») pasa a dos líneas si caben en la
     // celda, en vez de bajar la letra de los nueve verbos por ella.
-    const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, fontSize: `${fontPx}px`, align: 'center' }).setPadding(2, 3).setVisible(false);
+    // Interlineado de las etiquetas a dos líneas: más junto que el de la fuente (Press Start 2P deja mucho aire)
+    const tightGap = (px: number): number => -Math.max(1, Math.round(px * 0.2));
+    const probe = this.scene.add.text(0, 0, '', { fontFamily: FONT.FAMILY, fontSize: `${fontPx}px`, align: 'center' })
+      .setPadding(2, 3).setLineSpacing(tightGap(fontPx)).setVisible(false);
     const room = colW - cellPad * 2;
     const shown = (v: Verb): string => {
       const one = labelOf(v);
@@ -305,7 +308,7 @@ export class ScummUI {
       return probe.setText(two).height <= rowH - cellPad * 2 ? two : one;
     };
     const widest = (): number => Math.max(...PANEL_VERBS.map((v) => probe.setText(shown(v)).width));
-    while (fontPx > 8 && widest() > room) probe.setFontSize(--fontPx);
+    while (fontPx > 8 && widest() > room) probe.setFontSize(--fontPx).setLineSpacing(tightGap(fontPx));
     const labels = new Map(PANEL_VERBS.map((v) => [v, shown(v)] as const));
     probe.destroy();
 
@@ -324,6 +327,7 @@ export class ScummUI {
         fontSize: `${fontPx}px`,
         color: isActive ? TWP.VERB_ACTIVE : TWP.VERB_NORMAL,
         align: 'center',
+        lineSpacing: (labels.get(verb) ?? '').includes('\n') ? tightGap(fontPx) : 0,
       }).setPadding(2, 3).setOrigin(0.5);
       const left = text.width / 2 - colW / 2;
       const top = text.height / 2 - rowH / 2;
