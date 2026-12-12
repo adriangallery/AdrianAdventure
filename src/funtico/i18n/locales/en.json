@@ -12,6 +12,12 @@
   "mode.campaign": "CAMPAIGN",
   "mode.campaign.sub": "CASE FILES",
   "lobby.howto": "? HOW TO PLAY",
+  "lobby.daily": "DAILY",
+  "daily.played": "YOU ALREADY PLAYED TODAY'S DAILY.\nA NEW ONE OPENS AT 00:00 UTC.",
+  "daily.rank": "DAILY: #{rank} OF {players}",
+  "daily.title": "TODAY'S DAILY",
+  "daily.you": "YOU",
+  "daily.player": "PLAYER {id}",
   "lobby.play": "PLAY",
 
   "howto.title": "HOW TO PLAY",

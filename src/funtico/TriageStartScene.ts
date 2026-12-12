@@ -23,6 +23,7 @@ export function startErrorText(e: FunticoError): string {
     case 'too_many_open_runs': return 'TOO MANY OPEN SHIFTS.\nFINISH ONE OR WAIT A FEW MINUTES.';
     case 'rate_limited': return 'TOO MANY SHIFTS THIS HOUR.\nTRY AGAIN LATER.';
     case 'catalog_mismatch': return 'THIS GAME VERSION IS OUTDATED.\nRELOAD THE PAGE.';
+    case 'daily_already_played': return t('daily.played');
     default: break;
   }
   if (e.code === 'network') return 'COULD NOT REACH THE CLINIC.\nCHECK YOUR CONNECTION AND RETRY.';
@@ -36,9 +37,15 @@ export class TriageStartScene extends Phaser.Scene {
   private menu!: Button;
   private status: 'loading' | 'error' = 'loading';
   private error: FunticoError | null = null;
+  /** F9.2: pedir la carrera del día (semilla diaria común) en vez de una de práctica. */
+  private daily = false;
 
   constructor() {
     super('TriageStartScene');
+  }
+
+  init(data?: { daily?: boolean }): void {
+    this.daily = !!data?.daily;
   }
 
   create(): void {
@@ -70,7 +77,7 @@ export class TriageStartScene extends Phaser.Scene {
     const ready = await bridge.init();
     if (!this.sys.isActive()) return;
     if (!ready.ok) return this.fail(ready.error);
-    const r = await bridge.startTriageRun();
+    const r = this.daily ? await bridge.startDailyRun() : await bridge.startTriageRun();
     if (!this.sys.isActive()) return;
     if (!r.ok) return this.fail(r.error);
     const ticket = r.value;
@@ -79,7 +86,7 @@ export class TriageStartScene extends Phaser.Scene {
       return this.fail({ code: 'rejected', message: `catalog ${ticket.catalog}`, serverCode: 'catalog_mismatch' });
     }
     const run = generateRun(ticket.seed, CATALOG);
-    this.scene.start('TriageScene', { run, runId: ticket.runId });
+    this.scene.start('TriageScene', { run, runId: ticket.runId, daily: this.daily });
   }
 
   private fail(e: FunticoError): void {

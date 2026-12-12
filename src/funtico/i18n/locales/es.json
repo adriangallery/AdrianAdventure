@@ -12,6 +12,12 @@
   "mode.campaign": "CAMPAÑA",
   "mode.campaign.sub": "EXPEDIENTES",
   "lobby.howto": "¿CÓMO SE JUEGA?",
+  "lobby.daily": "RETO DIARIO",
+  "daily.played": "YA HAS JUGADO EL RETO DE HOY.\nEL SIGUIENTE ABRE A LAS 00:00 UTC.",
+  "daily.rank": "RETO DIARIO: #{rank} DE {players}",
+  "daily.title": "RETO DE HOY",
+  "daily.you": "TÚ",
+  "daily.player": "JUGADOR {id}",
   "lobby.play": "JUGAR",
 
   "howto.title": "CÓMO SE JUEGA",

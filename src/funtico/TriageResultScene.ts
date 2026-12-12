@@ -18,6 +18,8 @@ import { catalogId } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { gameEventsFor } from './triage/verifierEvents';
+import { dailyNameRows } from './dailyNames';
+import { fitName } from './fitName';
 import { TriageAudio, VOICE_BAD, VOICE_GOOD, voiceUrl } from './triage/TriageAudio';
 import { isGoodResult, musicFor } from './triage/triageMusic.js';
 
@@ -102,6 +104,8 @@ export class TriageResultScene extends Phaser.Scene {
     this.hof = txt(this, t('result.sending'), MIN_TEXT, C.white, 'left').setOrigin(0.5, 0);
     this.again = new Button(this, 'play-again', t('result.playAgain'), () => {
       if (this.retrySend) void this.submit();
+      // F9.2: la diaria es un intento por día: aquí no hay «otra»; vuelve al lobby
+      else if (this.model.daily) this.scene.start('FunticoMenuScene');
       else startTriage(this);
     }, { fill: 0x2a2450 });
     this.menu = new Button(this, 'menu', t('result.menu'), () => this.scene.start('FunticoMenuScene'));
@@ -174,6 +178,7 @@ export class TriageResultScene extends Phaser.Scene {
     const live = bridge.mode === 'live';
     const runId = this.model.runId;
     const events = gameEventsFor(catalogId(catalog as unknown as TriageCatalog), this.model.taps);
+    if (this.model.daily && runId) return this.submitDaily(bridge, runId, events);
     const sent = live && !runId
       ? { ok: false as const, error: { code: 'invalid' as const, message: 'live run without server runId' } }
       : await bridge.completePractice(this.result.score, runId ? { gameEvents: events, runId } : { gameEvents: events });
@@ -217,6 +222,42 @@ export class TriageResultScene extends Phaser.Scene {
       this.hof.setText(t('hof.unavailable'));
       this.submitted = { ok: sent.ok, rank: null, inHof: false, hof: [] };
     }
+    this.layout(this.scale.width, this.scale.height);
+  }
+
+  /** F9.2: carrera del día → `daily/submit` (nunca CompletePractice) y ranking del día (top + mi fila). */
+  private async submitDaily(bridge: FunticoBridge, runId: string, events: string[]): Promise<void> {
+    const sent = await bridge.submitDaily(runId, events);
+    if (!this.sys.isActive()) return;
+    if (!sent.ok) {
+      const why = submitErrorText(sent.error);
+      this.sendError = sent.error;
+      // ya enviada: no hay reintento posible
+      this.retrySend = why.retry && sent.error.serverCode !== 'daily_already_submitted';
+      this.again.setText(this.retrySend ? t('result.retrySend') : t('result.menu'));
+      this.hofTitle.setText(why.text);
+      this.hof.setText('');
+      this.submitted = { ok: false, rank: null, inHof: false, hof: [] };
+      this.layout(this.scale.width, this.scale.height);
+      return;
+    }
+    this.sendError = null;
+    this.again.setText(t('result.menu'));
+    this.hofTitle.setText(t('daily.rank', { rank: sent.value.rank, players: sent.value.players }));
+    // El servidor solo da `userId`: el nombre sale de getUser (yo) y del Hall of Fame de Funtico (los demás)
+    const [rk, u, h] = await Promise.all([
+      bridge.getDailyRanking(),
+      bridge.getUser(),
+      bridge.getHallOfFame({ period: 'global', limit: 100, gameMode: 'practice' }),
+    ]);
+    if (!this.sys.isActive()) return;
+    const me = u.ok ? { id: u.value.UserId, name: u.value.Name ?? '' } : { id: null, name: '' };
+    const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
+    const rows = rk.ok ? [...rk.value.top, ...(rk.value.me && !rk.value.top.some((e) => e.userId === rk.value.me?.userId) ? [rk.value.me] : [])] : [];
+    const named = dailyNameRows(rows, me, known, { you: t('daily.you'), fallback: (id) => t('daily.player', { id }) });
+    this.submitted = { ok: true, rank: sent.value.rank, inHof: true, hof: named };
+    // Como el Hall of Fame: avatar (inicial) + nombre cortado con fitName
+    this.hof.setText(named.slice(0, 6).map((e) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} [${e.avatar}] ${fitName(e.name, 11).padEnd(11)} ${e.points}`).join('\n'));
     this.layout(this.scale.width, this.scale.height);
   }
 

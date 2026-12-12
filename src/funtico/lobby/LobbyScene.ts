@@ -5,11 +5,14 @@
  * En vertical las tarjetas van en carrusel (arrastre + toque, la elegida resaltada); en horizontal, en fila.
  * Sustituye a FunticoMenuScene y usa su misma clave de escena (MENU del resultado y BACK del mapa vuelven aquí).
  * Gancho de QA: `window.__funtico.menu` = { uiBounds, selected, select(i), ready }.
+ * F9.2: botón DAILY (semilla diaria común) junto a HOW TO PLAY, SOLO si el save-server dice que está encendida
+ * (`GET /daily/status`); apagada (404) o en simulado no aparece nada.
  */
 import { t } from '../i18n';
 import { shouldAskLang } from './LanguageScene';
 import Phaser from 'phaser';
-import { Button, C, MIN_TEXT, safeInsets, textBound, txt, type UiBound } from '../ui';
+import type { FunticoBridge } from '../FunticoBridge';
+import { Button, C, MIN_TEXT, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
 import { funticoHook } from '../TriageScene';
 import { startTriage } from '../FunticoMenuScene';
 import { HOWTO_SEEN_KEY } from './HowToPlayScene';
@@ -32,6 +35,9 @@ let howtoAutoTried = false;
 export class LobbyScene extends Phaser.Scene {
   private bar!: TopBar;
   private howto!: Button;
+  /** F9.2: entrada a la semilla diaria; oculta salvo que el servidor la tenga encendida. */
+  private daily!: Button;
+  private dailyOn = false;
   private play!: Button;
   private cards: Card[] = [];
   private dots: Phaser.GameObjects.Rectangle[] = [];
@@ -56,6 +62,9 @@ export class LobbyScene extends Phaser.Scene {
     this.pos = this.selected;
     this.bar = new TopBar(this, { here: LOBBY });
     this.howto = new Button(this, 'howto', t('lobby.howto'), () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: MODES[this.selected].id }));
+    this.dailyOn = false;
+    this.daily = new Button(this, 'daily', t('lobby.daily'), () => this.scene.start('TriageStartScene', { daily: true }), { fill: 0x2a2450 });
+    this.daily.setVisible(false);
     this.cards = MODES.map((m) => ({
       ...m,
       title: t(m.title),
@@ -77,8 +86,10 @@ export class LobbyScene extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
       delete funticoHook().menu;
     });
+    void this.checkDaily();
     funticoHook().menu = {
       scene: this,
+      daily: () => this.dailyOn,
       uiBounds: () => this.uiBounds(),
       selected: () => MODES[this.selected].id,
       select: (i: number) => this.select(i),
@@ -92,6 +103,19 @@ export class LobbyScene extends Phaser.Scene {
       howtoAutoTried = true;
       this.time.delayedCall(50, () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: 'triage', auto: true }));
     }
+  }
+
+  /** F9.2: solo en live y solo si el servidor responde que la diaria está encendida. */
+  private async checkDaily(): Promise<void> {
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!bridge || bridge.mode !== 'live') return;
+    const ready = await bridge.init();
+    if (!ready.ok || !this.sys.isActive()) return;
+    const st = await bridge.getDailyStatus();
+    if (!this.sys.isActive() || !st.ok || !st.value) return;
+    this.dailyOn = true;
+    this.daily.setVisible(true);
+    this.layout();
   }
 
   private startMode(): void {
@@ -149,7 +173,9 @@ export class LobbyScene extends Phaser.Scene {
     this.portrait = height > width;
     let y = this.bar.layout(width) + 4;
     if (this.portrait) {
-      const hh = this.howto.place(ax, y, Math.min(260, aw), 48);
+      const hw = this.dailyOn ? Math.min(260, Math.round((aw - 8) * 0.6)) : Math.min(260, aw);
+      const hh = this.howto.place(ax, y, hw, 48);
+      if (this.dailyOn) this.daily.place(ax + hw + 8, y, Math.min(200, aw - hw - 8), 48);
       y += hh + 16;
       const playH = 68;
       const playY = bottom - playH;
@@ -164,7 +190,9 @@ export class LobbyScene extends Phaser.Scene {
     } else {
       const rowW = Math.min(aw, 2 * 300 + this.gap);
       const rx = ax + (aw - rowW) / 2;
-      const hh = this.howto.place(rx, y, Math.min(260, rowW), 44);
+      const hw = Math.min(260, rowW);
+      const hh = this.howto.place(rx, y, hw, 44);
+      if (this.dailyOn) this.daily.place(rx + hw + 10, y, Math.min(200, rowW - hw - 10), 44);
       y += hh + 10;
       const playH = 52;
       const playY = bottom - playH;
@@ -197,7 +225,7 @@ export class LobbyScene extends Phaser.Scene {
 
   uiBounds(): UiBound[] {
     const w = this.scale.width;
-    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound()];
+    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound(), ...(this.dailyOn ? [this.daily.bound()] : [])];
     this.cards.forEach((c) => {
       // Recortada al viewport (en el carrusel la otra tarjeta asoma por el borde)
       const x0 = Math.max(0, c.x);
