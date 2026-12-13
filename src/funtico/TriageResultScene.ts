@@ -269,7 +269,9 @@ export class TriageResultScene extends Phaser.Scene {
     }
     this.sendError = null;
     this.again.setText(t('result.menu'));
-    this.hofTitle.setText(t('daily.rank', { rank: sent.value.rank, players: sent.value.players }));
+    // F9.3: una perfecta repetida se guarda pero no puntúa: sin «#0»
+    const unranked = sent.value.ranked === false || !(sent.value.rank > 0);
+    this.hofTitle.setText(unranked ? t('daily.unranked') : t('daily.rank', { rank: sent.value.rank, players: sent.value.players }));
     // El servidor solo da `userId`: el nombre sale de getUser (yo) y del Hall of Fame de Funtico (los demás)
     const [rk, u, h] = await Promise.all([
       bridge.getDailyRanking(),

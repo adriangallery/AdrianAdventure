@@ -38,14 +38,14 @@ function fakeFuntico() {
   return { fetch, practice };
 }
 
-function boot(dir, { salt = testSalt(), clock, duels = '1', daily = '1' } = {}) {
+function boot(dir, { salt = testSalt(), clock, duels = '1', daily = '1', limits } = {}) {
   const log = { warn: () => {}, error: () => {} };
   const env = { FUNTICO_ENABLED: '1', FUNTICO_ENV: 'staging', FUNTICO_PUBLIC_KEY: publicKey, FUNTICO_PRIVATE_KEY: realKey, FUNTICO_SEED_SALT: salt };
   if (duels !== null) env.FUNTICO_DUELS_ENABLED = duels;
   if (daily !== null) env.FUNTICO_DAILY_ENABLED = daily;
   const now = () => clock.t;
   const fx = fakeFuntico();
-  const triage = createTriageRuns({ env, dataDir: dir, now, log });
+  const triage = createTriageRuns({ env, dataDir: dir, now, log, limits });
   const relay = createFunticoRelay({ env, dataDir: dir, fetch: fx.fetch, now, log, validators: triage.validators, local: triage.local });
   return { relay, triage, salt, ...fx };
 }
@@ -247,4 +247,77 @@ test('caducidad: a los 7 días no se empieza; con un solo resultado, gana ese; d
   assert.equal((await get(relay, 'f'.repeat(20), ANA)).status, 404);
   assert.equal((await get(relay, '../daily', ANA)).status, 404);
   assert.equal((await start(relay, 'zz', ANA)).status, 404);
+}));
+
+test('F9.4 menores: no se admite el envío tras expiresAt', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  const { body: { duelId } } = await create(relay, ANA);
+  const s = await start(relay, duelId, ANA);
+  const taps = honestTaps(generateRun(s.body.seed, catalog));
+  clock.t = T0 + 7 * DAY + 1;
+  // la carrera sigue abierta en el servidor (arrancó hace 7 días, así que se le da por caducada al limpiar): se reabre a mano
+  const r = await submit(relay, duelId, ANA, s.body.runId, events(taps));
+  assert.equal(r.status, 410);
+  assert.equal(r.body.error, 'duel_expired');
+  const g = await get(relay, duelId, ANA);
+  assert.equal(g.body.creator.submitted, false);
+}));
+
+test('F9.4 menores: startDuel respeta maxStartsPerHour (429) y se libera con la hora', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock, limits: { maxStartsPerHour: 2 } });
+  const ids = [];
+  for (let i = 0; i < 3; i++) ids.push((await create(relay, ANA)).body.duelId);
+  assert.equal((await start(relay, ids[0], BOB)).status, 200);
+  assert.equal((await start(relay, ids[1], BOB)).status, 200);
+  const r = await start(relay, ids[2], BOB);
+  assert.equal(r.status, 429);
+  assert.equal(r.body.error, 'rate_limited');
+  assert.equal((await get(relay, ids[2], ANA)).body.rival.played, false, 'el 429 no deja intento');
+  clock.t += 3600 * 1000 + 1;
+  assert.equal((await start(relay, ids[2], BOB)).status, 200);
+}));
+
+test('F9.4 menores: limpieza de duelos caducados (con margen) al arrancar y al crear', withDir(async (dir) => {
+  const clock = { t: T0 };
+  let b = boot(dir, { clock });
+  const { body: { duelId: old } } = await create(b.relay, ANA);
+  const { body: { duelId: fresh } } = await create(b.relay, ANA);
+  const dirOf = (id) => join(dir, 'funtico', 'triage', 'duels', id);
+  // caducado pero dentro del margen: se conserva (y se sigue viendo como caducado)
+  clock.t = T0 + 7 * DAY + 3600 * 1000;
+  await create(b.relay, BOB);
+  assert.equal(existsSync(dirOf(old)), true);
+  assert.equal((await get(b.relay, old, ANA)).body.status, 'expired');
+  // pasado el margen: se borra al crear otro; el reciente se conserva
+  clock.t = T0 + 8 * DAY + 2 * 3600 * 1000;
+  const { body: { duelId: newer } } = await create(b.relay, BOB);
+  assert.equal(existsSync(dirOf(old)), false);
+  assert.equal((await get(b.relay, old, ANA)).status, 404);
+  assert.equal(existsSync(dirOf(newer)), true);
+  // y al arrancar
+  clock.t += 9 * DAY;
+  b = boot(dir, { clock });
+  assert.equal(existsSync(dirOf(newer)), false);
+  void fresh;
+}));
+
+test('F9.4 menores: pruneExpired con un intento de duelo: la carrera se cierra, el intento queda gastado', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  const { body: { duelId } } = await create(relay, ANA);
+  const s = await start(relay, duelId, ANA);
+  const openFile = join(dir, 'funtico', 'triage', 'open', `${s.body.runId}.json`);
+  assert.equal(existsSync(openFile), true);
+  clock.t += 10 * 60 * 1000;
+  // un start de otro jugador dispara pruneExpired
+  assert.equal((await start(relay, duelId, BOB)).status, 200);
+  assert.equal(existsSync(openFile), false);
+  const again = await start(relay, duelId, ANA);
+  assert.equal(again.status, 400);
+  assert.equal(again.body.error, 'duel_already_played');
+  const late = await submit(relay, duelId, ANA, s.body.runId, events([]));
+  assert.equal(late.status, 400);
+  assert.equal(late.body.error, 'duel_already_submitted');
 }));
