@@ -167,5 +167,16 @@
   "camp.backMap": "BACK TO MAP",
   "camp.back": "BACK",
   "camp.rulesServer": "STAR RULES",
-  "camp.hint3": "*** {rule}"
+  "camp.hint3": "*** {rule}",
+
+  "duel.title": "DUEL",
+  "duel.challenge": "CHALLENGE A FRIEND: SHARE THIS CODE\n{code}",
+  "duel.waiting": "WAITING FOR YOUR RIVAL.",
+  "duel.win": "YOU WIN THE DUEL!",
+  "duel.lose": "YOU LOSE THE DUEL.",
+  "duel.draw": "THE DUEL IS A DRAW.",
+  "duel.full": "THIS DUEL ALREADY HAS TWO PLAYERS.",
+  "duel.played": "YOU ALREADY PLAYED THIS DUEL.",
+  "duel.expired": "THIS DUEL HAS EXPIRED.",
+  "duel.unknown": "DUEL NOT FOUND."
 }

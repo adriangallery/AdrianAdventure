@@ -7,7 +7,7 @@
  */
 import Phaser from 'phaser';
 import { IS_FUNTICO, WEB3_ENABLED } from '@/config/platform';
-import { createBridge, type FunticoBridge } from './FunticoBridge';
+import { createBridge, duelFromQuery, type FunticoBridge } from './FunticoBridge';
 import { parseTriage, resumeSceneData } from './triage/resume';
 import { generateRun } from './triage/triage.js';
 import type { TriageCatalog } from './triage/triage';
@@ -83,7 +83,18 @@ function start(): void {
 async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<void> {
   const r = await bridge.getSession();
   const saved = r.ok && r.value ? parseTriage(r.value.json) : null;
-  if (!saved) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
+  if (!saved) {
+    // F9.4: `?duel=<id>` en live abre la carrera de ese duelo (sin carrera a medias que reanudar)
+    const duel = bridge.mode === 'live' ? duelFromQuery(location.search) : null;
+    if (!duel) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
+    const goDuel = () => {
+      for (const s of game.scene.getScenes(true)) game.scene.stop(s.scene.key);
+      game.scene.start('TriageStartScene', { duel });
+    };
+    if (game.isBooted) goDuel();
+    else game.events.once('ready', goDuel);
+    return;
+  }
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);
   const go = () => {
     for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'TriageScene') game.scene.stop(s.scene.key);

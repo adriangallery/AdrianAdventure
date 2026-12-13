@@ -317,11 +317,24 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     return out.length ? '?' + out.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&') : '';
   }
 
+  // F9.4: claves de `local` con ':id' → patrón (id = 1..64 de [A-Za-z0-9_-]; el handler comprueba su forma)
+  const localPatterns = Object.entries(local).filter(([k]) => k.includes('/:id')).map(([k, fn]) => [{
+    re: new RegExp('^' + k.split(':id').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([A-Za-z0-9_-]{1,64})') + '$'),
+  }, fn]);
+
   const handle = async function handle({ method, path, search = '', headers = {}, bodyText = '' }) {
     const routeKey = `${String(method).toUpperCase()} ${path}`;
     const route = Object.hasOwn(ROUTES, routeKey) ? ROUTES[routeKey] : null;
     // Rutas propias (F2.2): no salen a Funtico salvo para saber el UserId del token; nunca tapan una de la lista blanca.
-    const own = !route && Object.hasOwn(local, routeKey) && typeof local[routeKey] === 'function' ? local[routeKey] : null;
+    let own = !route && Object.hasOwn(local, routeKey) && typeof local[routeKey] === 'function' ? local[routeKey] : null;
+    // F9.4: rutas propias con un parámetro (`'GET /duel/:id'`): solo si no hay coincidencia exacta; el id va en params
+    let params = {};
+    if (!route && !own) {
+      for (const [k, fn] of localPatterns) {
+        const m = k.re.exec(routeKey);
+        if (m && typeof fn === 'function') { own = fn; params = { id: m[1] }; break; }
+      }
+    }
     if (!route && !own) return NOT_FOUND;
     try {
       if (Buffer.byteLength(bodyText || '') > MAX_BODY_BYTES) return json(413, { error: 'Too large' });
@@ -333,7 +346,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (search && search !== '?') throw bad('Invalid query');
         const userId = await userIdFor(auth);
         let r;
-        try { r = await own({ userId, bodyText, now: now() }); } catch { log.error(`[funtico] la ruta propia ${routeKey} lanzó`); throw new Reject(500, 'Internal error'); }
+        try { r = await own({ userId, bodyText, now: now(), params }); } catch { log.error(`[funtico] la ruta propia ${routeKey} lanzó`); throw new Reject(500, 'Internal error'); }
         return json(r.status, r.body);
       }
       if (route.auth !== false && !auth) throw new Reject(401, 'Unauthorized');

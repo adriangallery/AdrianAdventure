@@ -39,6 +39,8 @@ export class TriageModel {
   runId: string | null = null;
   /** F9.2: carrera del día (semilla diaria común): se envía por `daily/submit`, no por CompletePractice. */
   daily = false;
+  /** F9.4: id del duelo (semilla del duelo): se envía por `duel/<id>/submit`, no por CompletePractice. */
+  duel: string | null = null;
 
   private readonly clock: () => number;
 
