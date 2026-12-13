@@ -1,11 +1,11 @@
 // F10.3 (plan FUNTICO_ADVENTURE): pregunta de idioma al empezar en el juego normal (src/ui/LanguagePrompt.ts), en
 // Chrome headless con viewport de móvil 390x844 y 844x390. Por viewport:
-//   1. primer arranque con navegador es-ES (almacén vacío) → sale la pregunta con ES preseleccionado;
+//   1. primer arranque con navegador es-ES (almacén vacío) → sale la pregunta con EN preseleccionado (13-dic: inglés por defecto);
 //   2. tocar «Español» → se guarda (`adrian_adventure_lang`) y la portada sale en español (botón «Nueva partida»);
 //      «Nueva partida» abre el aviso de sonido traducido con su botón «Enable Sound» (A4.9) de siempre;
 //   3. recarga → no pregunta;
 //   4. `?lang=ja` en un almacén vacío → no pregunta y la portada sale en japonés;
-//   5. primer arranque con navegador ja-JP → ja preseleccionado; elegirlo → portada en japonés.
+//   5. primer arranque con navegador ja-JP → EN preseleccionado igualmente; elegir 日本語 → portada en japonés.
 // Puppeteer marca `navigator.webdriver`, con el que la pregunta no sale (para no tocar los demás e2e): aquí se fuerza
 // con `?langprompt=1`. Capturas en $SHOTS (por defecto /var/tmp/funtico/f10-3).
 // Uso: BASE_URL=http://127.0.0.1:4173 node scripts/lang-prompt-e2e.mjs
@@ -70,7 +70,8 @@ for (const vp of VIEWPORTS) {
       const es = btns.find((b) => b.lang === 'es');
       if (btns.map((b) => b.lang).join() !== 'en,es,ja') fail(`opciones ${btns.map((b) => b.lang).join()}`);
       else ok('pregunta con EN / ES / 日本語');
-      if (es?.pressed === 'true' && btns.filter((b) => b.pressed === 'true').length === 1) ok('ES preseleccionado');
+      const en = btns.find((b) => b.lang === 'en');
+      if (en?.pressed === 'true' && es?.pressed === 'false' && btns.filter((b) => b.pressed === 'true').length === 1) ok('EN preseleccionado con navegador es');
       else fail(`preseleccionado: ${JSON.stringify(btns.map((b) => [b.lang, b.pressed]))}`);
       const small = btns.filter((b) => b.h < 44);
       if (small.length) fail(`botones de menos de 44 px: ${small.map((b) => `${b.lang} ${b.h}`).join(', ')}`); else ok('botones >= 44 px');
@@ -122,13 +123,13 @@ for (const vp of VIEWPORTS) {
     await ctx.close();
   }
 
-  // 5: navegador japonés → ja preseleccionado; elegirlo
+  // 5: navegador japonés → EN preseleccionado igualmente; elegir 日本語
   {
     const { ctx, page } = await freshPage(vp, ['ja-JP']);
     await page.goto(`${BASE}/?langprompt=1`, { waitUntil: 'domcontentloaded' });
     try {
-      await page.waitForSelector('#lang-prompt-overlay button[data-lang="ja"][aria-pressed="true"]', { timeout: 60000 });
-      ok('ja-JP: 日本語 preseleccionado');
+      await page.waitForSelector('#lang-prompt-overlay button[data-lang="en"][aria-pressed="true"]', { timeout: 60000 });
+      ok('ja-JP: English preseleccionado (inglés por defecto)');
       await sleep(600);
       await page.screenshot({ path: `${SHOTS}/prompt-ja-${tag}.png` });
       await page.tap('#lang-prompt-overlay button[data-lang="ja"]');
