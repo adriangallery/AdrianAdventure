@@ -152,7 +152,7 @@ export interface DailyRanking { day: string; players: number; top: DailyRow[]; m
 export interface WeeklyRow { rank: number | null; userId: number; score: number; days: number; counted: number; misses: number; endMs: number; qualified: boolean }
 /** F9.3: `GET <apiBaseUrl>/daily/weekly` (semana lunes→domingo UTC; solo con FUNTICO_DAILY_ENABLED). */
 export interface WeeklyRanking { weekStart: string; weekEnd: string; bestOf: number; minDays: number; resetsAt: number; players: number; top: WeeklyRow[]; me: WeeklyRow | null }
-export interface DailyResult { day: string; score: number; hits: number; misses: number; rank: number; players: number }
+export interface DailyResult { day: string; score: number; hits: number; misses: number; rank: number; players: number; ranked?: boolean }
 
 /** Lo mínimo de `fetch` que usa el puente (los tests lo falsean). */
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) =>

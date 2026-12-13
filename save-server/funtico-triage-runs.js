@@ -39,7 +39,7 @@
 //   - `GET /duel/:id`: estado; con los dos resultados (o caducado) da el ganador: más puntos, luego menos fallos,
 //     luego menos tiempo (endMs); igual en todo → empate. Una carrera rechazada por el replay pierde.
 //   Pendiente: emparejamiento por nivel (aquí solo reto por enlace/código).
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, unlinkSync, existsSync, renameSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, unlinkSync, existsSync, renameSync, statSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes } from 'node:crypto';
@@ -81,6 +81,10 @@ export const LIMITS = Object.freeze({
   /** F9.4: vida de un duelo desde que se crea, y duelos que puede crear un jugador por hora. */
   duelTtlMs: 7 * 24 * 3600 * 1000,
   maxDuelsPerHour: 20,
+  /** F9.2: días de `daily/<día>` que se conservan (la liga semanal solo lee la semana en curso). */
+  dailyKeepDays: 14,
+  /** F9.4: un duelo caducado se borra pasado este margen (las carreras abiertas ya habrán caducado). */
+  duelPurgeGraceMs: 24 * 3600 * 1000,
 });
 
 const RUN_ID_RE = /^[0-9a-f]{32}$/;
@@ -446,11 +450,17 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     try { const a = JSON.parse(readFileSync(attemptFile(day, userId), 'utf8')); return isObj(a) ? a : null; } catch { return null; }
   }
   /** Filas validadas del día (una por jugador). `all` = también las que no entran en rankings (repeat_perfect). */
-  function readResults(day, { all = false } = {}) {
+  /** día → { sig: 'mtime:size', rows } : results.jsonl solo se vuelve a parsear si cambió el fichero. */
+  const resultsCache = new Map();
+  function parseResults(day) {
+    let sig;
+    try { const st = statSync(resultsFile(day)); sig = `${st.mtimeMs}:${st.size}`; } catch { resultsCache.delete(day); return []; }
+    const hit = resultsCache.get(day);
+    if (hit && hit.sig === sig) return hit.rows;
     let text = '';
     try { text = readFileSync(resultsFile(day), 'utf8'); } catch { return []; }
     const seen = new Set();
-    const out = [];
+    const rows = [];
     for (const line of text.split('\n')) {
       if (!line) continue;
       let r;
@@ -458,14 +468,34 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       // una fila por jugador (el intento es único; por si acaso, vale la primera)
       if (!isObj(r) || !Number.isSafeInteger(r.userId) || seen.has(r.userId) || !Number.isFinite(r.score)) continue;
       seen.add(r.userId);
-      if (all || rankable(r)) out.push(r);
+      rows.push(r);
     }
-    return out;
+    resultsCache.set(day, { sig, rows });
+    if (resultsCache.size > 16) resultsCache.delete(resultsCache.keys().next().value);
+    return rows;
+  }
+  function readResults(day, { all = false } = {}) {
+    return parseResults(day).filter((r) => all || rankable(r));
+  }
+  /** Borra `daily/<día>` de más de L.dailyKeepDays días (como mucho una vez por día UTC). */
+  let dailyPurgedOn = '';
+  function purgeDaily() {
+    const t = now();
+    const today = utcDay(t);
+    if (dailyPurgedOn === today) return;
+    dailyPurgedOn = today;
+    const cutoff = utcDay(t - L.dailyKeepDays * DAY_MS);
+    try {
+      for (const name of readdirSync(dailyDir)) {
+        if (DAY_RE.test(name) && name < cutoff) { rmSync(dayDir(name), { recursive: true, force: true }); resultsCache.delete(name); }
+      }
+    } catch { /* sin directorio o sin permisos: se reintenta mañana */ }
   }
   const nextResetMs = (t) => Date.parse(`${utcDay(t)}T00:00:00.000Z`) + 24 * 3600 * 1000;
 
   async function startDaily(userId) {
     pruneExpired();
+    purgeDaily();
     const t = now();
     const day = utcDay(t);
     if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
@@ -594,9 +624,29 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     return d && d.duelId === id && Number.isSafeInteger(d.creator) ? d : null;
   }
   const noDuel = { status: 404, body: { error: 'duel_unknown' } };
+  /** Borra los duelos caducados hace más de L.duelPurgeGraceMs (como mucho una vez por hora). */
+  let duelsPurgedAt = 0;
+  function purgeDuels() {
+    const t = now();
+    if (t - duelsPurgedAt < 3600 * 1000 && duelsPurgedAt) return;
+    duelsPurgedAt = t;
+    try {
+      for (const id of readdirSync(duelsDir)) {
+        if (!DUEL_ID_RE.test(id)) continue;
+        const d = readDuel(id);
+        // sin duel.json legible: solo se borra si el directorio es viejo
+        let expired = d ? d.expiresAt + L.duelPurgeGraceMs < t : false;
+        if (!d) { try { expired = statSync(duelDir(id)).mtimeMs + L.duelTtlMs + L.duelPurgeGraceMs < t; } catch { /* nada */ } }
+        if (expired) rmSync(duelDir(id), { recursive: true, force: true });
+      }
+    } catch { /* se reintenta en la próxima hora */ }
+  }
+  if (duelsOn) purgeDuels();
+  if (dailyOn) purgeDaily();
 
   async function createDuel({ userId, bodyText = '' }) {
     if (bodyText && bodyText.trim() !== '' && bodyText.trim() !== '{}') return { status: 400, body: { error: 'unexpected_body' } };
+    purgeDuels();
     const t = now();
     const recent = (duelCreates.get(userId) ?? []).filter((x) => x > t - 3600 * 1000);
     if (recent.length >= L.maxDuelsPerHour) return { status: 429, body: { error: 'rate_limited' } };
@@ -622,6 +672,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     pruneExpired();
     const t = now();
     if (t > d.expiresAt) return { status: 410, body: { error: 'duel_expired' } };
+    const recent = (starts.get(userId) ?? []).filter((x) => x > t - 3600 * 1000);
+    if (recent.length >= L.maxStartsPerHour) return { status: 429, body: { error: 'rate_limited' } };
     if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
     const role = userId === d.creator ? 'creator' : 'rival';
     const runId = randomBytes(16).toString('hex');
@@ -645,6 +697,9 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       return { status: 503, body: { error: 'storage_unavailable' } };
     }
     open.set(runId, state);
+    recent.push(t);
+    starts.set(userId, recent);
+    if (starts.size > 50000) starts.delete(starts.keys().next().value);
     logRun(runId, { ev: 'start', mode: 'duel', duelId: d.duelId, role, runId, userId, startedAt: new Date(t).toISOString(), expiresAt: new Date(state.expiresAt).toISOString(), catalog: catId, v: RUN_VERSION, durationMs });
     return {
       status: 200,
@@ -674,6 +729,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       logRun(id, { ev: 'foreign_submit', runId: id, userId });
       return { status: 403, body: { error: 'run_not_owner' } };
     }
+    // F9.4: pasado expiresAt el duelo no admite más envíos (no se reclama la carrera: caduca sola)
+    if (t > d.expiresAt) return { status: 410, body: { error: 'duel_expired' } };
     // como la diaria (F9.3): catálogo distinto → 409 sin replay; si cambió el del servidor, se libera el intento
     const header = parseGameEvents(b.events, 64)?.header;
     const serverChanged = s.catalog !== catId || s.v !== RUN_VERSION;

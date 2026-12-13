@@ -43,13 +43,13 @@ function fakeFuntico() {
   return { fetch, practice };
 }
 
-function boot(dir, { salt = testSalt(), clock, daily = '1' } = {}) {
+function boot(dir, { salt = testSalt(), clock, daily = '1', limits } = {}) {
   const log = { warn: () => {}, error: () => {} };
   const env = { FUNTICO_ENABLED: '1', FUNTICO_ENV: 'staging', FUNTICO_PUBLIC_KEY: publicKey, FUNTICO_PRIVATE_KEY: realKey, FUNTICO_SEED_SALT: salt };
   if (daily !== null) env.FUNTICO_DAILY_ENABLED = daily;
   const now = () => clock.t;
   const fx = fakeFuntico();
-  const triage = createTriageRuns({ env, dataDir: dir, now, log });
+  const triage = createTriageRuns({ env, dataDir: dir, now, log, limits });
   const relay = createFunticoRelay({ env, dataDir: dir, fetch: fx.fetch, now, log, validators: triage.validators, local: triage.local });
   return { relay, triage, salt, ...fx };
 }
@@ -389,4 +389,52 @@ test('F9.3: GET /daily/weekly con datos del servidor (5 de 7, mínimo 5, semana 
   // solo lectura
   assert.equal((await call(relay, 'GET', '/daily/weekly', ANA, '{"x":1}')).status, 400);
   assert.equal((await relay({ method: 'GET', path: '/daily/weekly', search: '?week=1', headers: { authorization: ANA } })).status, 400);
+}));
+
+test('F9 menores: purga de daily/ antiguo al arrancar y al primer start del día; lo reciente se conserva', withDir(async (dir) => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const base = join(dir, 'funtico', 'triage', 'daily');
+  mkdirSync(join(base, '2026-10-01'), { recursive: true });
+  writeFileSync(join(base, '2026-10-01', 'results.jsonl'), '');
+  mkdirSync(join(base, '2026-12-10'), { recursive: true });
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  assert.equal(existsSync(join(base, '2026-10-01')), false, 'purgado al arrancar');
+  assert.equal(existsSync(join(base, '2026-12-10')), true, 'reciente: se conserva');
+  // un día viejo que aparece más tarde se purga con el primer start de un día nuevo
+  mkdirSync(join(base, '2026-11-01'), { recursive: true });
+  clock.t += DAY;
+  assert.equal((await startDaily(relay, ANA)).status, 200);
+  assert.equal(existsSync(join(base, '2026-11-01')), false);
+  assert.equal(existsSync(join(base, '2026-12-13')), true);
+}));
+
+test('F9 menores: la caché de results.jsonl se invalida al cambiar el fichero', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  for (const auth of [ANA, BOB]) {
+    const { body: s } = await startDaily(relay, auth);
+    const taps = honestTaps(generateRun(s.seed, catalog)).slice(0, auth === ANA ? 8 : 5);
+    clock.t += taps.at(-1).t + 800;
+    assert.equal((await submitDaily(relay, auth, s.runId, events(taps))).status, 200);
+    const rk = await call(relay, 'GET', '/daily/ranking', auth);
+    assert.equal(rk.body.players, auth === ANA ? 1 : 2, 'la lectura siguiente ve la fila nueva');
+    assert.equal((await call(relay, 'GET', '/daily/ranking', auth)).body.players, rk.body.players, 'y es estable con la caché');
+  }
+}));
+
+test('F9 menores: pruneExpired cierra la carrera abierta pero el intento del día queda gastado', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  const { body: s } = await startDaily(relay, ANA);
+  const openFile = join(dir, 'funtico', 'triage', 'open', `${s.runId}.json`);
+  assert.equal(existsSync(openFile), true);
+  clock.t += 10 * 60 * 1000;
+  // otro jugador arranca: pruneExpired caduca la de Ana
+  assert.equal((await startDaily(relay, BOB)).status, 200);
+  assert.equal(existsSync(openFile), false);
+  const again = await startDaily(relay, ANA);
+  assert.equal(again.status, 400);
+  assert.equal(again.body.error, 'daily_already_played');
+  assert.equal((await submitDaily(relay, ANA, s.runId, events([]))).status, 400);
 }));
