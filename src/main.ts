@@ -13,7 +13,9 @@ import { GAME_MUTE } from '@/ui/hover';
  * (`adrian_adventure_lang`) > el del navegador. Solo si no es inglés se carga el traductor (y la fuente japonesa) antes
  * de crear el juego; en inglés el arranque es el de siempre. Las voces siguen en inglés: solo cambia el texto pintado.
  */
-configureI18n({ query: langFromQuery(window.location.search) });
+// 13-dic (Adrián): en el juego normal el inglés es el idioma por defecto; no se mira el del navegador
+// (Funtico sí: src/funtico/i18n/index.ts).
+configureI18n({ query: langFromQuery(window.location.search), nav: () => [] });
 // F10.5b: la guía común (Dex del tutorial del HUD) usa el silencio guardado del juego normal, como el botón de sonido
 configureGuide({ storedSilence: () => { try { return GAME_MUTE.muted(localStorage.getItem(GAME_MUTE.key)); } catch { return true; } } });
 const bootLang = getLang();

@@ -1,7 +1,7 @@
 /**
  * F10.3 (plan FUNTICO_ADVENTURE): pregunta de idioma al empezar en el juego normal. Sale sobre la portada
  * (`MenuScene`) en el primer arranque sin idioma elegido (`langChosen()`): EN / ES / 日本語, cada uno escrito en su
- * lengua y con el del navegador preseleccionado (resaltado y con el foco: Intro lo elige). Al tocar uno se guarda
+ * lengua y con English preseleccionado (13-dic: por defecto inglés) (resaltado y con el foco: Intro lo elige). Al tocar uno se guarda
  * (`setLang`) y no vuelve a salir. Con `?lang=` en la URL no se pregunta (cuenta como elegido).
  *
  * Es DOM, como el aviso de sonido de la portada: botones de 44 px o más, paleta del juego (#06060c, amarillo, lilas)
