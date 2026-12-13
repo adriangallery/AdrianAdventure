@@ -185,6 +185,9 @@ test('un intento por jugador y duelo; tercer jugador rechazado; el creador no oc
   assert.equal((await start(relay2, duelId, CAI)).body.error, 'duel_full');
 }));
 
+// un toque fuera del recuadro pero dentro de la escena (sin salirse por el borde cuando el recuadro está pegado a él)
+const awayFrom = (bd, k, size) => (bd[k] >= 30 ? bd[k] - 30 : bd[k] + bd[size] + 30);
+
 test('resultado: mismas jugadas → empate; con un fallo pierde; toques falsos pierden', withDir(async (dir) => {
   const clock = { t: T0 };
   const { relay } = boot(dir, { clock });
@@ -200,7 +203,7 @@ test('resultado: mismas jugadas → empate; con un fallo pierde; toques falsos p
   const { body: { duelId: d2 } } = await create(relay, ANA);
   await play(relay, clock, d2, ANA);
   const miss = (run) => honestTaps(run).flatMap((e, i) => (i === 2 && run.stations[i].kind !== 'relapse'
-    ? [{ ...e, t: e.t - 600, x: run.stations[i].bounds.x - 30, y: run.stations[i].bounds.y - 30 }, e] : [e]));
+    ? [{ ...e, t: e.t - 600, x: awayFrom(run.stations[i].bounds, 'x', 'w'), y: awayFrom(run.stations[i].bounds, 'y', 'h') }, e] : [e]));
   const { r } = await play(relay, clock, d2, BOB, miss);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const g2 = await get(relay, d2, BOB);
