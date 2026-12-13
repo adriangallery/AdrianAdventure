@@ -6,7 +6,7 @@ import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
 import { LANGS, getLang, setLang, type Lang } from '@/i18n/core';
 import { ensureLangFont } from '@/i18n/font';
 import { IS_FUNTICO } from '@/config/platform';
-import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
+import { LANG_NAME, LANG_PICKER_FONT, LANG_PROMPT_TITLE } from '@/i18n/names';
 import { savedSpawn } from '@/systems/SaveMigration';
 import { ScummUI } from './ScummUI';
 import { getWalletState, getSessionAuth, authorizeSession } from '@/web3/wallet';
@@ -361,7 +361,7 @@ export class SaveButton {
     modal: HTMLDivElement, makeBtn: (t: string, en: boolean, fn: () => void, extra?: string, icon?: IconName) => HTMLButtonElement,
     isWallet: boolean, address: string | null, gameState: GameState | undefined, sceneName: string,
     load: (state: GameState, what: string) => void,
-    confirmBox: (anchor: HTMLElement, opts: { title: string; detail: string; warn?: string; yes: string; onYes: () => void }) => void,
+    _confirmBox: (anchor: HTMLElement, opts: { title: string; detail: string; warn?: string; yes: string; onYes: () => void }) => void,
   ): void {
     const sepSettings = document.createElement('hr');
     sepSettings.style.cssText = 'border: none; border-top: 1px solid #333; margin: 10px 0;';
@@ -411,32 +411,51 @@ export class SaveButton {
     // el traductor y la fuente japonesa se instalan antes de crear el juego (src/main.ts). Con una partida en marcha
     // se avisa antes (revisión de #172) y, tras recargar, la portada ofrece Continue con esa misma partida.
     // En el build Funtico no sale: el idioma se elige en su lobby (src/funtico/lobby/SettingsScene.ts).
+    // 13-dic: antes era un botón que rotaba EN→ES→JA con confirmación y recarga en cada paso (para pasar de 日本語 a
+    // Español había que recargar dos veces leyendo avisos en un idioma que quizá no entiendes). Ahora los tres idiomas
+    // se ven a la vez, cada uno escrito en su lengua: un toque y listo (la partida se autoguarda antes de recargar).
     if (!IS_FUNTICO) {
-      const langLabel = () => localize('Language: {v}', 'ui').replace('{v}', LANG_NAME[getLang()]);
       const change = (next: Lang) => {
+        if (next === getLang()) return;
         if (gameState) {
           const ss = new SaveLoadSystem();
           if (isWallet && address) ss.setWalletAddress(address);
           ss.autoSave({ ...structuredClone(gameState), savedAt: Date.now() }, sceneName);
         }
         setLang(next);
-        setIconLabel(langBtn, 'gear', langLabel(), 12);
         reloadWithoutLangParam();
       };
-      const langBtn: HTMLButtonElement = makeBtn(langLabel(), true, () => {
-        const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length];
-        if (!gameState) { change(next); return; }
-        confirmBox(langBtn, {
-          title: localize('Change language to {v}?', 'ui').replace('{v}', LANG_NAME[next]),
-          detail: localize('The game reloads. Your progress is saved: press Continue to keep playing.', 'ui'),
-          yes: localize('Change', 'ui'),
-          onYes: () => change(next),
-        });
-      }, '', 'gear');
-      langBtn.dataset.setting = 'lang';
-      langBtn.style.fontFamily = LANG_PICKER_FONT;
       void ensureLangFont('ja');
-      modal.appendChild(langBtn);
+      const row = document.createElement('div');
+      row.dataset.setting = 'lang';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', LANG_PROMPT_TITLE);
+      row.style.cssText = 'display: flex; gap: 6px; margin-bottom: 4px;';
+      const cur = getLang();
+      for (const l of LANGS) {
+        const on = l === cur;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = LANG_NAME[l];
+        b.lang = l;
+        b.dataset.lang = l;
+        b.setAttribute('aria-pressed', String(on));
+        b.style.cssText = `
+          flex: 1; min-height: 44px; padding: 8px 4px; box-sizing: border-box; border-radius: 6px; cursor: pointer;
+          font-family: ${LANG_PICKER_FONT}; font-size: ${l === 'ja' ? 13 : 9}px; line-height: 1.4;
+          background: ${on ? '#5b3a8c' : '#2a2a4e'}; color: ${on ? '#f8e848' : '#e8d5f5'};
+          border: ${on ? '2px solid #f8e848' : '1px solid #5b3a8c'};
+        `;
+        b.onclick = () => change(l);
+        row.appendChild(b);
+      }
+      modal.appendChild(row);
+      if (gameState) {
+        const note = document.createElement('div');
+        note.textContent = localize('The game reloads. Your progress is saved: press Continue to keep playing.', 'ui');
+        note.style.cssText = 'font-size: 7px; line-height: 1.6; color: #8878a8; margin: 2px 4px 6px;';
+        modal.appendChild(note);
+      }
     }
 
     // A9.17: aviso de estadísticas anónimas con interruptor (apagado = no se manda nada)

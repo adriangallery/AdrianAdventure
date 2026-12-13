@@ -5,7 +5,7 @@
  * `adrian_adventure_lang` (juego normal); el build Funtico pasa la suya desde src/funtico/i18n/index.ts.
  *
  * Idioma actual = `?lang=en|es|ja` (QA; no se guarda) > el elegido y guardado (`langKey()`) >
- * `navigator.language` (`es*` → es, `ja*` → ja, resto en). `langChosen()` dice si el jugador ya eligió (la pregunta
+ * inglés (13-dic: ya no se mira el navegador; `nav` solo lo inyectan los tests). `langChosen()` dice si el jugador ya eligió (la pregunta
  * de idioma al empezar la historia sale solo si no). `setLang` guarda y avisa a los oyentes (`onLangChange`) para que
  * las escenas se repinten en caliente.
  *
@@ -49,11 +49,9 @@ let dicts: Partial<Record<Lang, Dict>> = {};
 let store: KVLike | null | undefined;
 let storageKey = DEFAULT_LANG_KEY;
 let override: Lang | null = null;
-let navLangs: () => readonly string[] = () => {
-  if (typeof navigator === 'undefined') return [];
-  const n = navigator as Navigator & { languages?: readonly string[] };
-  return n.languages?.length ? n.languages : (n.language ? [n.language] : []);
-};
+// 13-dic (Adrián): el inglés es el idioma por defecto; ya no se mira el idioma del navegador. Los tests siguen
+// pudiendo inyectar `nav` con configureI18n para probar detectLang.
+let navLangs: () => readonly string[] = () => [];
 let current: Lang | null = null;
 type Listener = (l: Lang) => void;
 const listeners = new Set<Listener>();
