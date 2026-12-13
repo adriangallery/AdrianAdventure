@@ -24,6 +24,10 @@ export function startErrorText(e: FunticoError): string {
     case 'rate_limited': return 'TOO MANY SHIFTS THIS HOUR.\nTRY AGAIN LATER.';
     case 'catalog_mismatch': return 'THIS GAME VERSION IS OUTDATED.\nRELOAD THE PAGE.';
     case 'daily_already_played': return t('daily.played');
+    case 'duel_full': return t('duel.full');
+    case 'duel_already_played': return t('duel.played');
+    case 'duel_expired': return t('duel.expired');
+    case 'duel_unknown': return t('duel.unknown');
     default: break;
   }
   if (e.code === 'network') return 'COULD NOT REACH THE CLINIC.\nCHECK YOUR CONNECTION AND RETRY.';
@@ -39,13 +43,16 @@ export class TriageStartScene extends Phaser.Scene {
   private error: FunticoError | null = null;
   /** F9.2: pedir la carrera del día (semilla diaria común) en vez de una de práctica. */
   private daily = false;
+  /** F9.4: id del duelo (`?duel=<id>`): pedir la carrera del duelo. */
+  private duel: string | null = null;
 
   constructor() {
     super('TriageStartScene');
   }
 
-  init(data?: { daily?: boolean }): void {
+  init(data?: { daily?: boolean; duel?: string | null }): void {
     this.daily = !!data?.daily;
+    this.duel = data?.duel ?? null;
   }
 
   create(): void {
@@ -77,7 +84,7 @@ export class TriageStartScene extends Phaser.Scene {
     const ready = await bridge.init();
     if (!this.sys.isActive()) return;
     if (!ready.ok) return this.fail(ready.error);
-    const r = this.daily ? await bridge.startDailyRun() : await bridge.startTriageRun();
+    const r = this.duel ? await bridge.startDuelRun(this.duel) : this.daily ? await bridge.startDailyRun() : await bridge.startTriageRun();
     if (!this.sys.isActive()) return;
     if (!r.ok) return this.fail(r.error);
     const ticket = r.value;
@@ -86,7 +93,7 @@ export class TriageStartScene extends Phaser.Scene {
       return this.fail({ code: 'rejected', message: `catalog ${ticket.catalog}`, serverCode: 'catalog_mismatch' });
     }
     const run = generateRun(ticket.seed, CATALOG);
-    this.scene.start('TriageScene', { run, runId: ticket.runId, daily: this.daily });
+    this.scene.start('TriageScene', { run, runId: ticket.runId, daily: this.daily, duel: this.duel });
   }
 
   private fail(e: FunticoError): void {

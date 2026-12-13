@@ -105,7 +105,7 @@ export class TriageResultScene extends Phaser.Scene {
     this.again = new Button(this, 'play-again', t('result.playAgain'), () => {
       if (this.retrySend) void this.submit();
       // F9.2: la diaria es un intento por día: aquí no hay «otra»; vuelve al lobby
-      else if (this.model.daily) this.scene.start('FunticoMenuScene');
+      else if (this.model.daily || this.model.duel) this.scene.start('FunticoMenuScene');
       else startTriage(this);
     }, { fill: 0x2a2450 });
     this.menu = new Button(this, 'menu', t('result.menu'), () => this.scene.start('FunticoMenuScene'));
@@ -178,6 +178,7 @@ export class TriageResultScene extends Phaser.Scene {
     const live = bridge.mode === 'live';
     const runId = this.model.runId;
     const events = gameEventsFor(catalogId(catalog as unknown as TriageCatalog), this.model.taps);
+    if (this.model.duel && runId) return this.submitDuel(bridge, this.model.duel, runId, events);
     if (this.model.daily && runId) return this.submitDaily(bridge, runId, events);
     const sent = live && !runId
       ? { ok: false as const, error: { code: 'invalid' as const, message: 'live run without server runId' } }
@@ -222,6 +223,31 @@ export class TriageResultScene extends Phaser.Scene {
       this.hof.setText(t('hof.unavailable'));
       this.submitted = { ok: sent.ok, rank: null, inHof: false, hof: [] };
     }
+    this.layout(this.scale.width, this.scale.height);
+  }
+
+  /** F9.4: carrera de duelo → `duel/<id>/submit` (nunca CompletePractice): ganado/perdido/empate o esperando rival. */
+  private async submitDuel(bridge: FunticoBridge, duelId: string, runId: string, events: string[]): Promise<void> {
+    const sent = await bridge.submitDuel(duelId, runId, events);
+    if (!this.sys.isActive()) return;
+    this.again.setText(t('result.menu'));
+    this.hof.setText('');
+    if (!sent.ok) {
+      const why = submitErrorText(sent.error);
+      this.sendError = sent.error;
+      this.retrySend = why.retry && sent.error.serverCode !== 'duel_already_submitted';
+      if (this.retrySend) this.again.setText(t('result.retrySend'));
+      this.hofTitle.setText(why.text);
+      this.submitted = { ok: false, rank: null, inHof: false, hof: [] };
+      this.layout(this.scale.width, this.scale.height);
+      return;
+    }
+    this.sendError = null;
+    const d = sent.value;
+    const mine = d.you ?? 'creator';
+    this.hofTitle.setText(d.status !== 'finished' ? `${t('duel.waiting')}\n${t('duel.challenge', { code: duelId })}`
+      : d.winner === 'draw' ? t('duel.draw') : d.winner === mine ? t('duel.win') : t('duel.lose'));
+    this.submitted = { ok: true, rank: null, inHof: false, hof: [] };
     this.layout(this.scale.width, this.scale.height);
   }
 

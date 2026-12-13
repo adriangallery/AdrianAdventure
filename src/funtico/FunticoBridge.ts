@@ -103,9 +103,36 @@ export interface TriageRunTicket {
   catalogHash: string;
   durationS: number;
   expiresAt: number;
-  /** F9.2: solo en la carrera del día. */
-  mode?: 'daily';
+  /** F9.2: solo en la carrera del día. F9.4: 'duel' en la de un duelo. */
+  mode?: 'daily' | 'duel';
   day?: string;
+  /** F9.4: solo en la carrera de un duelo. */
+  duelId?: string;
+  role?: 'creator' | 'rival';
+}
+
+/** F9.4: `POST <apiBaseUrl>/duel/create` (solo con FUNTICO_DUELS_ENABLED). `link` = '?duel=<id>'. */
+export interface DuelCreated { duelId: string; code: string; link: string; expiresAt: number }
+/** F9.4: un lado del duelo; la puntuación solo viene cuando está resuelto (o es la tuya). */
+export interface DuelSide { userId: number | null; played: boolean; submitted: boolean; ok?: boolean; score?: number; hits?: number; misses?: number; endMs?: number }
+/** F9.4: `GET <apiBaseUrl>/duel/<id>`. */
+export interface DuelState {
+  duelId: string;
+  status: 'open' | 'finished' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  creator: DuelSide;
+  rival: DuelSide;
+  winner: 'creator' | 'rival' | 'draw' | null;
+  winnerUserId?: number | null;
+  you: 'creator' | 'rival' | null;
+}
+/** F9.4: id de duelo válido (20 hex), p. ej. de `?duel=<id>`. */
+export const DUEL_ID_RE = /^[0-9a-f]{20}$/;
+/** F9.4: `?duel=<id>` de la URL (o null si no hay o no tiene forma de id). */
+export function duelFromQuery(search: string): string | null {
+  const id = new URLSearchParams(search).get('duel');
+  return id && DUEL_ID_RE.test(id) ? id : null;
 }
 
 /** F9.2: `GET <apiBaseUrl>/daily/status` (solo existe con FUNTICO_DAILY_ENABLED; si no, 404 → null). */
@@ -174,6 +201,11 @@ export interface FunticoPlatform {
   getDailyRanking(): Promise<DailyRanking>;
   /** F9.3: `GET /daily/weekly` (liga semanal). */
   getWeeklyRanking(): Promise<WeeklyRanking>;
+  /** F9.4: duelos 1v1 asíncronos (live; simulado → BridgeFailure 'invalid'). */
+  createDuel(): Promise<DuelCreated>;
+  getDuel(duelId: string): Promise<DuelState>;
+  startDuelRun(duelId: string): Promise<TriageRunTicket>;
+  submitDuel(duelId: string, runId: string, gameEvents: string[]): Promise<DuelState>;
   /** `GetHallOfFame(mode, page, limit, gameMode)`. */
   getHallOfFame(query?: HallOfFameQuery): Promise<HallOfFameResponse>;
   /** `CreateSession_Client(json, gameType, eventId, saveSessionId)`. */
@@ -220,6 +252,11 @@ export interface FunticoBridge {
   submitDaily(runId: string, gameEvents: string[]): Promise<FunticoResult<DailyResult>>;
   getDailyRanking(): Promise<FunticoResult<DailyRanking>>;
   getWeeklyRanking(): Promise<FunticoResult<WeeklyRanking>>;
+  /** F9.4 (ver FunticoPlatform). */
+  createDuel(): Promise<FunticoResult<DuelCreated>>;
+  getDuel(duelId: string): Promise<FunticoResult<DuelState>>;
+  startDuelRun(duelId: string): Promise<FunticoResult<TriageRunTicket>>;
+  submitDuel(duelId: string, runId: string, gameEvents: string[]): Promise<FunticoResult<DuelState>>;
   getHallOfFame(query?: HallOfFameQuery): Promise<FunticoResult<HallOfFameResponse>>;
   createSession(json: string, gameType: FunticoGameType, eventId: string, saveSessionId: string): Promise<FunticoResult<SavedSessionResponse>>;
   updateSession(json: string): Promise<FunticoResult<boolean>>;
@@ -508,6 +545,22 @@ export class MockPlatform implements FunticoPlatform {
 
   async getWeeklyRanking(): Promise<WeeklyRanking> {
     throw new BridgeFailure('invalid', 'daily runs need the live server');
+  }
+
+  async createDuel(): Promise<DuelCreated> {
+    throw new BridgeFailure('invalid', 'duels need the live server');
+  }
+
+  async getDuel(): Promise<DuelState> {
+    throw new BridgeFailure('invalid', 'duels need the live server');
+  }
+
+  async startDuelRun(): Promise<TriageRunTicket> {
+    throw new BridgeFailure('invalid', 'duels need the live server');
+  }
+
+  async submitDuel(): Promise<DuelState> {
+    throw new BridgeFailure('invalid', 'duels need the live server');
   }
 
   async getHallOfFame(query: HallOfFameQuery = {}): Promise<HallOfFameResponse> {
@@ -902,6 +955,34 @@ export class LivePlatform implements FunticoPlatform {
     return body;
   }
 
+  /** F9.4: 404 en create = duelos apagados en el save-server (BridgeFailure con status 404). */
+  async createDuel(): Promise<DuelCreated> {
+    const body = await this.relay('POST', '/duel/create') as DuelCreated | null;
+    if (!body || typeof body.duelId !== 'string' || !DUEL_ID_RE.test(body.duelId)) throw new BridgeFailure('rejected', 'duel/create: malformed response', 200);
+    return body;
+  }
+
+  async getDuel(duelId: string): Promise<DuelState> {
+    if (!DUEL_ID_RE.test(duelId)) throw new BridgeFailure('invalid', 'bad duel id');
+    const body = await this.relay('GET', `/duel/${duelId}`) as DuelState | null;
+    if (!body || body.duelId !== duelId || typeof body.status !== 'string') throw new BridgeFailure('rejected', 'duel: malformed response', 200);
+    return body;
+  }
+
+  async startDuelRun(duelId: string): Promise<TriageRunTicket> {
+    if (!DUEL_ID_RE.test(duelId)) throw new BridgeFailure('invalid', 'bad duel id');
+    const body = await this.relay('POST', `/duel/${duelId}/start`);
+    if (!isTicket(body) || body.mode !== 'duel') throw new BridgeFailure('rejected', 'duel/start: malformed response', 200);
+    return body;
+  }
+
+  async submitDuel(duelId: string, runId: string, gameEvents: string[]): Promise<DuelState> {
+    if (!DUEL_ID_RE.test(duelId)) throw new BridgeFailure('invalid', 'bad duel id');
+    const body = await this.relay('POST', `/duel/${duelId}/submit`, JSON.stringify({ runId, events: gameEvents })) as (DuelState & { score?: number }) | null;
+    if (!body || typeof body.status !== 'string') throw new BridgeFailure('rejected', 'duel/submit: malformed response', 200);
+    return { ...body, duelId };
+  }
+
   /**
    * Rutas propias del save-server (`<apiBaseUrl><path>`) con el token de juego del SDK (el mismo `Authorization` que
    * usa el SDK con el relay). 2xx → cuerpo JSON; si no, `rejected` (o `network` si ≥ 500) con `status`/`serverCode`.
@@ -1137,6 +1218,10 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     submitDaily: (runId, gameEvents) => call(() => platform.submitDaily(runId, gameEvents)),
     getDailyRanking: () => call(() => platform.getDailyRanking()),
     getWeeklyRanking: () => call(() => platform.getWeeklyRanking()),
+    createDuel: () => call(() => platform.createDuel()),
+    getDuel: (duelId) => call(() => platform.getDuel(duelId)),
+    startDuelRun: (duelId) => call(() => platform.startDuelRun(duelId)),
+    submitDuel: (duelId, runId, gameEvents) => call(() => platform.submitDuel(duelId, runId, gameEvents)),
     getHallOfFame: (query) => call(() => platform.getHallOfFame(query)),
     createSession: (json, gameType, eventId, saveSessionId) => call(() => platform.createSession(json, gameType, eventId, saveSessionId)),
     updateSession: (json) => call(() => platform.updateSession(json)),

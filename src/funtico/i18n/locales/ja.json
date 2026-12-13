@@ -167,5 +167,16 @@
   "camp.backMap": "マップへ",
   "camp.back": "戻る",
   "camp.rulesServer": "星のルール",
-  "camp.hint3": "*** {rule}"
+  "camp.hint3": "*** {rule}",
+
+  "duel.title": "デュエル",
+  "duel.challenge": "フレンドに挑戦：このコードをシェア\n{code}",
+  "duel.waiting": "相手のプレイを待っています。",
+  "duel.win": "デュエルに勝利！",
+  "duel.lose": "デュエルに敗北。",
+  "duel.draw": "デュエルは引き分け。",
+  "duel.full": "このデュエルはすでに2人います。",
+  "duel.played": "このデュエルはプレイ済みです。",
+  "duel.expired": "このデュエルは期限切れです。",
+  "duel.unknown": "デュエルが見つかりません。"
 }

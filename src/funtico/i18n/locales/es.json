@@ -167,5 +167,16 @@
   "camp.backMap": "VOLVER AL MAPA",
   "camp.back": "VOLVER",
   "camp.rulesServer": "REGLAS DE ESTRELLAS",
-  "camp.hint3": "*** {rule}"
+  "camp.hint3": "*** {rule}",
+
+  "duel.title": "DUELO",
+  "duel.challenge": "RETA A UN AMIGO: COMPARTE ESTE CÓDIGO\n{code}",
+  "duel.waiting": "ESPERANDO A TU RIVAL.",
+  "duel.win": "¡GANAS EL DUELO!",
+  "duel.lose": "PIERDES EL DUELO.",
+  "duel.draw": "EL DUELO ACABA EN EMPATE.",
+  "duel.full": "ESTE DUELO YA TIENE DOS JUGADORES.",
+  "duel.played": "YA HAS JUGADO ESTE DUELO.",
+  "duel.expired": "ESTE DUELO HA CADUCADO.",
+  "duel.unknown": "NO SE ENCUENTRA EL DUELO."
 }

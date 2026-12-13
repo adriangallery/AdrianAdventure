@@ -47,6 +47,8 @@ export interface TriageSceneData {
   runId?: string | null;
   /** F9.2: carrera del día (semilla diaria común del servidor). */
   daily?: boolean;
+  /** F9.4: carrera de un duelo (id del duelo). */
+  duel?: string | null;
   /** F3.3: carrera en curso recuperada de la sesión guardada (recarga a mitad de carrera). */
   resume?: TriageSave | null;
 }
@@ -149,6 +151,7 @@ export class TriageScene extends Phaser.Scene {
     this.model = new TriageModel(data.run);
     this.model.runId = data.runId ?? null;
     this.model.daily = !!data.daily || data.resume?.daily === true;
+    this.model.duel = data.duel ?? null;
     this.resumeData = data.resume ?? null;
     this.sessionReady = null;
     this.saver = null;
@@ -209,6 +212,7 @@ export class TriageScene extends Phaser.Scene {
     // El reloj empieza cuando todo está cargado: se rehace el modelo con la misma carrera
     const runId = this.model.runId;
     const daily = this.model.daily;
+    const duel = this.model.duel;
     const clock = () => performance.now() + this.clockSkew;
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     const resume = this.resumeData;
@@ -232,6 +236,7 @@ export class TriageScene extends Phaser.Scene {
     }
     this.model.runId = runId;
     this.model.daily = daily;
+    this.model.duel = duel;
     // F2.4: eventos para el Verifier por RecordEvent_Client (simulado: a memoria), en cola fuera del toque. F3.3: cada
     // entrega se apunta en el registro y se guarda el estado (UpdateSession_Client)
     this.events4v = new EventQueue((line) => {

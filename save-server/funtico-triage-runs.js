@@ -27,6 +27,18 @@
 //   - Las carreras marcadas `repeat_perfect` se guardan pero no entran en el ranking diario (ni en la liga semanal).
 //   - `GET /daily/weekly`: liga semanal (lunes→domingo UTC) = suma de las 5 mejores diarias de la semana; hacen
 //     falta 5 diarias validadas para clasificar. Solo datos del servidor (results.jsonl, ya validados por el replay).
+//
+// F9.4 (detrás de FUNTICO_DUELS_ENABLED, APAGADO por defecto; apagado = ni rutas ni directorio, idéntico a main):
+//   Duelos 1v1 asíncronos con semilla propia = HMAC(sal, 'duel:' + duelId) (un runId es hex: nunca empieza por
+//   'duel:', así que no coincide con ninguna de práctica; la diaria usa otra clave derivada).
+//   - `POST /duel/create` → { duelId, link: '?duel=<id>', expiresAt } (caduca a los 7 días; límite por hora).
+//   - `POST /duel/:id/start`: carrera del duelo. El creador juega como 'creator'; cualquier otro como 'rival' (el
+//     primero que llega: `rival.json` con 'wx', atómico). Un intento por jugador y duelo; un tercero → 409 duel_full.
+//   - `POST /duel/:id/submit` `{"runId","events"}`: mismo replay y antibots que la práctica/diaria; una carrera de
+//     duelo no vale como práctica ni como diaria.
+//   - `GET /duel/:id`: estado; con los dos resultados (o caducado) da el ganador: más puntos, luego menos fallos,
+//     luego menos tiempo (endMs); igual en todo → empate. Una carrera rechazada por el replay pierde.
+//   Pendiente: emparejamiento por nivel (aquí solo reto por enlace/código).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, unlinkSync, existsSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +54,11 @@ export const DAILY_STATUS_ROUTE = 'GET /daily/status';
 export const DAILY_RANKING_ROUTE = 'GET /daily/ranking';
 export const WEEKLY_RANKING_ROUTE = 'GET /daily/weekly';
 /** Etiqueta de la clave diaria: separa el espacio de semillas del día del de práctica (HMAC(sal, runId)). */
+export const DUEL_CREATE_ROUTE = 'POST /duel/create';
+export const DUEL_START_ROUTE = 'POST /duel/:id/start';
+export const DUEL_SUBMIT_ROUTE = 'POST /duel/:id/submit';
+export const DUEL_GET_ROUTE = 'GET /duel/:id';
+const DUEL_ID_RE = /^[0-9a-f]{20}$/;
 const DAILY_KEY_LABEL = 'funtico-triage/daily-seed/v1';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -61,6 +78,9 @@ export const LIMITS = Object.freeze({
   weeklyBestOf: 5,
   weeklyMinDays: 5,
   weeklyTop: 10,
+  /** F9.4: vida de un duelo desde que se crea, y duelos que puede crear un jugador por hora. */
+  duelTtlMs: 7 * 24 * 3600 * 1000,
+  maxDuelsPerHour: 20,
 });
 
 const RUN_ID_RE = /^[0-9a-f]{32}$/;
@@ -86,6 +106,20 @@ export function utcDay(ms) {
 export function dailySeedFor(salt, day) {
   const key = createHmac('sha256', Buffer.from(salt, 'utf8')).update(DAILY_KEY_LABEL, 'utf8').digest();
   return createHmac('sha256', key).update(`daily:${day}`, 'utf8').digest('hex');
+}
+
+/** F9.4: semilla de un duelo = HMAC-SHA256(sal, 'duel:' + duelId). */
+export function duelSeedFor(salt, duelId) {
+  return createHmac('sha256', Buffer.from(salt, 'utf8')).update(`duel:${duelId}`, 'utf8').digest('hex');
+}
+
+/** F9.4: ganador de un duelo entre dos resultados ({ok, score, misses, endMs} o null): 'creator' | 'rival' | 'draw' | null. */
+export function duelWinner(c, r) {
+  const okC = !!c?.ok; const okR = !!r?.ok;
+  if (!okC && !okR) return c || r ? 'draw' : null;
+  if (okC !== okR) return okC ? 'creator' : 'rival';
+  const d = r.score - c.score || c.misses - r.misses || c.endMs - r.endMs;
+  return d > 0 ? 'rival' : d < 0 ? 'creator' : 'draw';
 }
 
 /** F9.2: orden del ranking diario: más puntos, menos fallos, menos tiempo, antes enviado. */
@@ -186,6 +220,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   const L = { ...LIMITS, ...limits };
   // F9.2: semilla diaria, apagada por defecto. Apagada: ni rutas nuevas ni directorio nuevo (idéntico a F2.2).
   const dailyOn = isEnabled(env.FUNTICO_DAILY_ENABLED);
+  // F9.4: duelos, apagados por defecto. Apagados: ni rutas ni directorio.
+  const duelsOn = isEnabled(env.FUNTICO_DUELS_ENABLED);
   const salt = typeof env.FUNTICO_SEED_SALT === 'string' ? env.FUNTICO_SEED_SALT : '';
   const unconfigured = salt.length < L.minSaltChars || salt !== salt.trim();
   let baseDir = null;
@@ -196,6 +232,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       mkdirSync(join(baseDir, 'runs'), { recursive: true });
       mkdirSync(join(baseDir, 'players'), { recursive: true });
       if (dailyOn) mkdirSync(join(baseDir, 'daily'), { recursive: true });
+      if (duelsOn) mkdirSync(join(baseDir, 'duels'), { recursive: true });
     } catch { log.error('[funtico-triage] no se pudo crear el directorio de datos'); baseDir = null; }
   }
   if (unconfigured || !baseDir) {
@@ -207,7 +244,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     return {
       enabled: true,
       configured: false,
-      local: { [START_ROUTE]: off503, ...(dailyOn ? { [DAILY_SUBMIT_ROUTE]: off503, [DAILY_STATUS_ROUTE]: off503, [DAILY_RANKING_ROUTE]: off503, [WEEKLY_RANKING_ROUTE]: off503 } : {}) },
+      local: { [START_ROUTE]: off503, ...(dailyOn ? { [DAILY_SUBMIT_ROUTE]: off503, [DAILY_STATUS_ROUTE]: off503, [DAILY_RANKING_ROUTE]: off503, [WEEKLY_RANKING_ROUTE]: off503 } : {}), ...(duelsOn ? { [DUEL_CREATE_ROUTE]: off503, [DUEL_START_ROUTE]: off503, [DUEL_SUBMIT_ROUTE]: off503, [DUEL_GET_ROUTE]: off503 } : {}) },
       validators: { [PRACTICE_ROUTE]: off },
     };
   }
@@ -273,7 +310,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     const recent = (starts.get(userId) ?? []).filter((x) => x > t - 3600 * 1000);
     if (recent.length >= L.maxStartsPerHour) return { status: 429, body: { error: 'rate_limited' } };
     let mine = 0;
-    for (const s of open.values()) if (s.userId === userId && s.mode !== 'daily') mine++;
+    for (const s of open.values()) if (s.userId === userId && !s.mode) mine++;
     if (mine >= L.maxOpenPerUser) return { status: 429, body: { error: 'too_many_open_runs' } };
     if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
 
@@ -317,6 +354,11 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     if (s.mode === 'daily') {
       logRun(id, { ev: 'daily_as_practice', runId: id, userId });
       return reject(400, 'daily_not_practice');
+    }
+    // F9.4: tampoco una de duelo
+    if (s.mode) {
+      logRun(id, { ev: 'mode_as_practice', mode: s.mode, runId: id, userId });
+      return reject(400, 'duel_not_practice');
     }
     if (!claim(id)) return reject(409, 'run_closed');
     const r = replay(s, id, userId, payload.GameEvents, payload.Score, t, seedFor(salt, id));
@@ -385,6 +427,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       endMs: score.endMs, leftoverBonus: score.leftoverBonus, clientScore,
       scoreMismatch: clientScore !== null && clientScore !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
       ...(s.mode === 'daily' ? { mode: 'daily', day: s.day } : {}),
+      ...(s.mode === 'duel' ? { mode: 'duel', duelId: s.duelId, role: s.role } : {}),
     });
     return { ok: true, score, flags };
   }
@@ -536,7 +579,154 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     };
   }
 
+  // ---- F9.4: duelos 1v1 asíncronos (solo con FUNTICO_DUELS_ENABLED) ----
+  const duelsDir = join(baseDir, 'duels');
+  const duelDir = (id) => join(duelsDir, id);
+  const duelFile = (id) => join(duelDir(id), 'duel.json');
+  const duelAttempt = (id, role) => join(duelDir(id), `${role}.json`);
+  const duelResult = (id, role) => join(duelDir(id), `${role}.result.json`);
+  /** userId → [hora de cada /duel/create de la última hora] */
+  const duelCreates = new Map();
+  const readJson = (f) => { try { const x = JSON.parse(readFileSync(f, 'utf8')); return isObj(x) ? x : null; } catch { return null; } };
+  function readDuel(id) {
+    if (!DUEL_ID_RE.test(id ?? '')) return null;
+    const d = readJson(duelFile(id));
+    return d && d.duelId === id && Number.isSafeInteger(d.creator) ? d : null;
+  }
+  const noDuel = { status: 404, body: { error: 'duel_unknown' } };
+
+  async function createDuel({ userId, bodyText = '' }) {
+    if (bodyText && bodyText.trim() !== '' && bodyText.trim() !== '{}') return { status: 400, body: { error: 'unexpected_body' } };
+    const t = now();
+    const recent = (duelCreates.get(userId) ?? []).filter((x) => x > t - 3600 * 1000);
+    if (recent.length >= L.maxDuelsPerHour) return { status: 429, body: { error: 'rate_limited' } };
+    const duelId = randomBytes(10).toString('hex');
+    const d = { duelId, creator: userId, createdAt: t, expiresAt: t + L.duelTtlMs, catalog: catId, v: RUN_VERSION };
+    try {
+      mkdirSync(duelDir(duelId));
+      writeFileSync(duelFile(duelId), JSON.stringify(d), { flag: 'wx' });
+    } catch {
+      log.error('[funtico-triage] no se pudo guardar un duelo nuevo');
+      return { status: 503, body: { error: 'storage_unavailable' } };
+    }
+    recent.push(t);
+    duelCreates.set(userId, recent);
+    if (duelCreates.size > 50000) duelCreates.delete(duelCreates.keys().next().value);
+    return { status: 200, body: { duelId, code: duelId, link: `?duel=${duelId}`, expiresAt: d.expiresAt } };
+  }
+
+  async function startDuel({ userId, bodyText = '', params = {} }) {
+    if (bodyText && bodyText.trim() !== '' && bodyText.trim() !== '{}') return { status: 400, body: { error: 'unexpected_body' } };
+    const d = readDuel(params.id);
+    if (!d) return noDuel;
+    pruneExpired();
+    const t = now();
+    if (t > d.expiresAt) return { status: 410, body: { error: 'duel_expired' } };
+    if (open.size >= L.maxOpenTotal) return { status: 503, body: { error: 'busy' } };
+    const role = userId === d.creator ? 'creator' : 'rival';
+    const runId = randomBytes(16).toString('hex');
+    try {
+      // 'wx': un intento por papel; el primer no-creador se queda el de rival y los demás quedan fuera
+      writeFileSync(duelAttempt(d.duelId, role), JSON.stringify({ userId, runId, startedAt: t }), { flag: 'wx' });
+    } catch (e) {
+      if (e?.code !== 'EEXIST') { log.error('[funtico-triage] no se pudo guardar un intento de duelo'); return { status: 503, body: { error: 'storage_unavailable' } }; }
+      const a = readJson(duelAttempt(d.duelId, role));
+      if (role === 'rival' && a?.userId !== userId) return { status: 409, body: { error: 'duel_full', message: 'This duel already has two players.' } };
+      return { status: 400, body: { error: 'duel_already_played', message: 'Only one attempt per player and duel.' } };
+    }
+    const state = { runId, userId, startedAt: t, expiresAt: t + durationMs + L.expiryMarginMs, catalog: catId, v: RUN_VERSION, mode: 'duel', duelId: d.duelId, role };
+    try {
+      const tmp = join(openDir, `.${runId}.tmp`);
+      writeFileSync(tmp, JSON.stringify(state), { flag: 'wx' });
+      renameSync(tmp, openFile(runId));
+    } catch {
+      try { unlinkSync(duelAttempt(d.duelId, role)); } catch { /* queda gastado */ }
+      log.error('[funtico-triage] no se pudo guardar una carrera de duelo');
+      return { status: 503, body: { error: 'storage_unavailable' } };
+    }
+    open.set(runId, state);
+    logRun(runId, { ev: 'start', mode: 'duel', duelId: d.duelId, role, runId, userId, startedAt: new Date(t).toISOString(), expiresAt: new Date(state.expiresAt).toISOString(), catalog: catId, v: RUN_VERSION, durationMs });
+    return {
+      status: 200,
+      body: { runId, seed: duelSeedFor(salt, d.duelId), serverTime: t, v: RUN_VERSION, catalog: catId, catalogHash: cat.hash, durationS: durationMs / 1000, expiresAt: state.expiresAt, mode: 'duel', duelId: d.duelId, role },
+    };
+  }
+
+  async function submitDuel({ userId, bodyText = '', now: reqNow, params = {} }) {
+    const t = Number.isFinite(reqNow) ? reqNow : now();
+    const d = readDuel(params.id);
+    if (!d) return noDuel;
+    let b;
+    try { b = JSON.parse(bodyText); } catch { return { status: 400, body: { error: 'bad_body' } }; }
+    if (!isObj(b) || Object.keys(b).length !== 2 || typeof b.runId !== 'string' || !Array.isArray(b.events)) return { status: 400, body: { error: 'bad_body' } };
+    const id = b.runId;
+    if (!RUN_ID_RE.test(id)) return { status: 404, body: { error: 'run_unknown' } };
+    const s = open.get(id) ?? readOpen(id);
+    if (!s) {
+      for (const role of ['creator', 'rival']) {
+        const a = readJson(duelAttempt(d.duelId, role));
+        if (a?.runId === id && a.userId === userId) return { status: 400, body: { error: 'duel_already_submitted' } };
+      }
+      return { status: 404, body: { error: 'run_unknown' } };
+    }
+    if (s.mode !== 'duel' || s.duelId !== d.duelId) return { status: 400, body: { error: 'not_a_duel_run' } };
+    if (s.userId !== userId) {
+      logRun(id, { ev: 'foreign_submit', runId: id, userId });
+      return { status: 403, body: { error: 'run_not_owner' } };
+    }
+    // como la diaria (F9.3): catálogo distinto → 409 sin replay; si cambió el del servidor, se libera el intento
+    const header = parseGameEvents(b.events, 64)?.header;
+    const serverChanged = s.catalog !== catId || s.v !== RUN_VERSION;
+    if (serverChanged || (header && (header.triage !== RUN_VERSION || header.catalog !== s.catalog))) {
+      logRun(id, { ev: 'duel_catalog_mismatch', runId: id, userId, clientCatalog: header?.catalog ?? null, serverCatalog: catId, released: serverChanged });
+      if (serverChanged && claim(id) && readJson(duelAttempt(d.duelId, s.role))?.runId === id) {
+        try { unlinkSync(duelAttempt(d.duelId, s.role)); } catch { /* sin intento que liberar */ }
+      }
+      return { status: 409, body: { error: 'catalog_mismatch', retry: serverChanged ? 'start' : 'resubmit' } };
+    }
+    if (!claim(id)) return { status: 400, body: { error: 'duel_already_submitted' } };
+    const r = replay(s, id, userId, b.events, null, t, duelSeedFor(salt, d.duelId));
+    const row = r.ok
+      ? { ok: true, userId, runId: id, score: r.score.score, hits: r.score.hits, misses: r.score.misses, endMs: r.score.endMs, completed: r.score.completed, flags: r.flags, at: t }
+      : { ok: false, userId, runId: id, reason: r.error, at: t };
+    try { writeFileSync(duelResult(d.duelId, s.role), JSON.stringify(row), { flag: 'wx' }); }
+    catch { log.error('[funtico-triage] no se pudo guardar un resultado de duelo'); return { status: 503, body: { error: 'storage_unavailable' } }; }
+    if (!r.ok) return { status: r.status, body: { error: r.error } };
+    return { status: 200, body: { duelId: d.duelId, role: s.role, score: row.score, hits: row.hits, misses: row.misses, endMs: row.endMs, ...duelView(d, userId, t) } };
+  }
+
+  /** Estado público del duelo (las puntuaciones solo cuando está resuelto; la propia, siempre). */
+  function duelView(d, userId, t) {
+    const res = { creator: readJson(duelResult(d.duelId, 'creator')), rival: readJson(duelResult(d.duelId, 'rival')) };
+    const att = { creator: readJson(duelAttempt(d.duelId, 'creator')), rival: readJson(duelAttempt(d.duelId, 'rival')) };
+    const expired = t > d.expiresAt;
+    const resolved = (!!res.creator && !!res.rival) || (expired && (!!res.creator || !!res.rival));
+    const side = (role) => {
+      const r = res[role];
+      const uid = role === 'creator' ? d.creator : att.rival?.userId ?? null;
+      const out = { userId: uid, played: !!att[role], submitted: !!r };
+      if (r && (resolved || uid === userId)) Object.assign(out, r.ok ? { ok: true, score: r.score, hits: r.hits, misses: r.misses, endMs: r.endMs } : { ok: false });
+      return out;
+    };
+    const winner = resolved ? duelWinner(res.creator, res.rival) : null;
+    return {
+      status: resolved ? 'finished' : expired ? 'expired' : 'open',
+      createdAt: d.createdAt, expiresAt: d.expiresAt,
+      creator: side('creator'), rival: side('rival'),
+      winner, ...(winner && winner !== 'draw' ? { winnerUserId: winner === 'creator' ? d.creator : att.rival?.userId ?? null } : {}),
+      you: userId === d.creator ? 'creator' : att.rival?.userId === userId ? 'rival' : null,
+    };
+  }
+
+  async function getDuel({ userId, bodyText = '', params = {} }) {
+    if (bodyText) return { status: 400, body: { error: 'unexpected_body' } };
+    const d = readDuel(params.id);
+    if (!d) return noDuel;
+    return { status: 200, body: { duelId: d.duelId, ...duelView(d, userId, now()) } };
+  }
+
   const local = { [START_ROUTE]: start };
   if (dailyOn) Object.assign(local, { [DAILY_SUBMIT_ROUTE]: submitDaily, [DAILY_STATUS_ROUTE]: dailyStatus, [DAILY_RANKING_ROUTE]: dailyRanking, [WEEKLY_RANKING_ROUTE]: weeklyRanking });
-  return { enabled: true, configured: true, daily: dailyOn, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
+  if (duelsOn) Object.assign(local, { [DUEL_CREATE_ROUTE]: createDuel, [DUEL_START_ROUTE]: startDuel, [DUEL_SUBMIT_ROUTE]: submitDuel, [DUEL_GET_ROUTE]: getDuel });
+  return { enabled: true, configured: true, daily: dailyOn, duels: duelsOn, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
 }
