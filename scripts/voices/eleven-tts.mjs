@@ -133,7 +133,7 @@ export async function tts(key, t) {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-      body: JSON.stringify({ text: t.line.tts, model_id: t.cfg.model, voice_settings: t.cfg.voice_settings }),
+      body: JSON.stringify({ text: t.line.tts, model_id: t.cfg.model, voice_settings: t.cfg.voice_settings, ...(t.languageCode ? { language_code: t.languageCode } : {}) }),
     });
     if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), cost: Number(r.headers.get('character-cost') ?? t.est) };
     const body = (await r.text()).slice(0, 300);

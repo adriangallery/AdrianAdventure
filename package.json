@@ -39,7 +39,7 @@
     "build:campaign-states": "node scripts/funtico/build-campaign-states.mjs",
     "test:lint": "node --test tests/lint-scenes.test.mjs tests/no-emoji-ui.test.mjs tests/no-old-domain.test.mjs tests/achievement-mint-off.test.mjs tests/check-no-funtico.test.mjs",
     "lint:scenes": "node scripts/lint-scenes.mjs",
-    "test:voices": "node --test tests/voice-coverage.test.mjs tests/eleven-voices.test.mjs",
+    "test:voices": "node --test tests/voice-coverage.test.mjs tests/eleven-voices.test.mjs tests/voice-lang.test.mjs",
     "lint:voices": "node scripts/voice-coverage.mjs",
     "test:overlays": "node --test tests/overlay-crop.test.mjs tests/vane-overlay.test.mjs",
     "lint:overlays": "node scripts/crop-overlays.mjs --check",

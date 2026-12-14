@@ -1,0 +1,34 @@
+// F11: voces de la aventura en es/ja (scripts/voices/eleven-tts-lang.mjs + src/systems/VoiceLang.ts).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { adventureKey, ttsLang } from '../scripts/voices/eleven-tts-lang.mjs';
+import * as X from '../scripts/i18n/i18n-extract.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+
+test('adventureKey del generador = la del extractor (y la del juego)', () => {
+  for (const s of ['We\'re closed.', '  Two   spaces ', 'Ünïcödé — ok?', 'You beat Chad? Nobody beats Chad.']) {
+    assert.equal(adventureKey(s), X.adventureKey(s));
+  }
+});
+
+test('ttsLang quita las acotaciones', () => {
+  assert.equal(ttsLang('*examina el sobre* Vale.', 'es'), 'Vale.');
+  assert.equal(ttsLang('＊咳払い＊ どうも。', 'ja'), 'どうも。');
+});
+
+for (const lang of ['es', 'ja']) {
+  test(`voice-lang/${lang}.json: cada clave tiene su mp3 y es una clave del inglés`, () => {
+    const keys = read(`src/config/voice-lang/${lang}.json`);
+    assert.ok(Array.isArray(keys));
+    const en = new Set(read('qa/voices-script.lock.json').lines.map((l) => l.key));
+    for (const k of keys) {
+      assert.ok(en.has(k), `${lang}/${k} no está en el lock inglés`);
+      assert.ok(fs.existsSync(path.join(ROOT, 'assets/audio/voice', lang, `${k}.mp3`)), `falta assets/audio/voice/${lang}/${k}.mp3`);
+    }
+  });
+}
