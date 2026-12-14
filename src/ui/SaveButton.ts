@@ -423,15 +423,37 @@ export class SaveButton {
         setIconLabel(langBtn, 'gear', langLabel(), 12);
         reloadWithoutLangParam();
       };
+      // 14-dic: al pulsar salen TODOS los idiomas a la vez (antes avanzaba uno por pulsación y había que confirmar cada uno)
       const langBtn: HTMLButtonElement = makeBtn(langLabel(), true, () => {
-        const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length];
-        if (!gameState) { change(next); return; }
-        confirmBox(langBtn, {
-          title: localize('Change language to {v}?', 'ui').replace('{v}', LANG_NAME[next]),
-          detail: localize('The game reloads. Your progress is saved: press Continue to keep playing.', 'ui'),
-          yes: localize('Change', 'ui'),
-          onYes: () => change(next),
-        });
+        if (modal.querySelector('.lang-picker')) { modal.querySelector('.lang-picker')?.remove(); return; }
+        modal.querySelector('.save-confirm')?.remove();
+        const box = document.createElement('div');
+        box.className = 'save-confirm lang-picker';
+        box.style.cssText = 'background: #1e1a36; border: 1px solid #5b3a8c; border-radius: 6px; padding: 8px; margin: 0 0 8px;';
+        const cur = getLang();
+        for (const l of LANGS) {
+          const b = document.createElement('button');
+          b.textContent = (l === cur ? '> ' : '') + LANG_NAME[l];
+          b.dataset.lang = l;
+          b.disabled = l === cur;
+          b.style.cssText = `display: block; width: 100%; min-height: 44px; margin-bottom: 6px; border-radius: 4px; font-family: ${LANG_PICKER_FONT}; font-size: 10px; text-align: left; padding: 8px 12px; cursor: ${l === cur ? 'default' : 'pointer'}; background: ${l === cur ? '#3a2a5e' : '#2a2a4e'}; color: ${l === cur ? '#f8e848' : '#e8d5f5'}; border: 1px solid ${l === cur ? '#f8e848' : '#5b3a8c'};`;
+          if (l !== cur) b.onclick = () => { box.remove(); change(l); };
+          box.appendChild(b);
+        }
+        if (gameState) {
+          const d = document.createElement('div');
+          d.textContent = localize('The game reloads. Your progress is saved: press Continue to keep playing.', 'ui');
+          d.style.cssText = 'color: #ccc; font-size: 8px; margin: 2px 0 6px; line-height: 1.6; text-align: center;';
+          box.appendChild(d);
+        }
+        const no = document.createElement('button');
+        no.textContent = localize('Cancel', 'ui');
+        no.dataset.confirm = 'no';
+        no.style.cssText = 'width: 100%; min-height: 40px; font-family: inherit; font-size: 9px; border-radius: 4px; cursor: pointer; background: transparent; color: #ccc; border: 1px solid #666;';
+        no.onclick = () => box.remove();
+        box.appendChild(no);
+        langBtn.after(box);
+        box.scrollIntoView({ block: 'nearest' });
       }, '', 'gear');
       langBtn.dataset.setting = 'lang';
       langBtn.style.fontFamily = LANG_PICKER_FONT;
