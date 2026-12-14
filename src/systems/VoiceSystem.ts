@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { MusicManager } from '@/systems/MusicManager';
-import { voicePath } from '@/config/voice.config';
+import { voiceAsset, installVoiceLang } from '@/systems/VoiceLang';
 import { shouldFetchAudio } from '@/systems/AudioPolicy';
 import { getVoiceLevel, voiceGainFor } from '@/systems/Settings';
 import { voiceClipVolume } from '@/systems/AudioMix';
@@ -54,6 +54,7 @@ export class VoiceSystem {
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
+    void installVoiceLang(); // F11: lista de voces del idioma activo (es/ja); en inglés no baja nada
   }
 
   register(text: string, voiceKey: string): void {
@@ -76,11 +77,13 @@ export class VoiceSystem {
     if (this.soundOff()) return;
 
     const norm = this.normalise(text);
-    const key = explicitKey ?? this.textMap.get(norm);
-    if (!key) {
+    const voiceKey = explicitKey ?? this.textMap.get(norm);
+    if (!voiceKey) {
       if (import.meta.env.DEV) console.warn(`[Voice] No match for: "${norm}"`);
       return;
     }
+    // F11: el clip del idioma activo si lo hay; si no, el inglés (misma clave)
+    const { cacheKey: key, url } = voiceAsset(voiceKey);
 
     // Already cached — play immediately
     if (this.scene.cache.audio.has(key)) {
@@ -92,7 +95,7 @@ export class VoiceSystem {
     this.clip = { key, durationMs: null, loading: true };
     if (this.loading.has(key)) return;
     this.loading.add(key);
-    this.scene.load.audio(key, voicePath(key));
+    this.scene.load.audio(key, url);
     this.scene.load.once('complete', () => {
       this.loading.delete(key);
       if (this.clip.key === key) this.clip.loading = false;
@@ -121,13 +124,14 @@ export class VoiceSystem {
     if (this.soundOff()) return;
 
     this.duckMusic();
-    for (const key of keys) {
+    for (const voiceKey of keys) {
       if (this.sequenceGen !== gen) return; // cancelled
       if (this.soundOff()) break; // sonido apagado a mitad de secuencia: no se piden más clips
 
-      // Lazy load if needed
+      // Lazy load if needed; F11: clip del idioma activo o, si falta, el inglés
+      const { cacheKey: key, url } = voiceAsset(voiceKey);
       if (!this.scene.cache.audio.has(key)) {
-        await this.lazyLoad(key);
+        await this.lazyLoad(key, url);
       }
       if (this.sequenceGen !== gen) return; // cancelled during load
       if (!this.scene.cache.audio.has(key)) continue;
@@ -258,10 +262,10 @@ export class VoiceSystem {
     }
   }
 
-  private lazyLoad(key: string): Promise<void> {
+  private lazyLoad(key: string, url: string): Promise<void> {
     return new Promise<void>((resolve) => {
       if (this.scene.cache.audio.has(key) || this.soundOff()) { resolve(); return; }
-      this.scene.load.audio(key, voicePath(key));
+      this.scene.load.audio(key, url);
       this.scene.load.once('complete', () => resolve());
       this.scene.load.start();
     });
