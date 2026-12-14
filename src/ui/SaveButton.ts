@@ -433,7 +433,7 @@ export class SaveButton {
         const cur = getLang();
         for (const l of LANGS) {
           const b = document.createElement('button');
-          b.textContent = (l === cur ? '\u2713 ' : '') + LANG_NAME[l];
+          b.textContent = (l === cur ? '> ' : '') + LANG_NAME[l];
           b.dataset.lang = l;
           b.disabled = l === cur;
           b.style.cssText = `display: block; width: 100%; min-height: 44px; margin-bottom: 6px; border-radius: 4px; font-family: ${LANG_PICKER_FONT}; font-size: 10px; text-align: left; padding: 8px 12px; cursor: ${l === cur ? 'default' : 'pointer'}; background: ${l === cur ? '#3a2a5e' : '#2a2a4e'}; color: ${l === cur ? '#f8e848' : '#e8d5f5'}; border: 1px solid ${l === cur ? '#f8e848' : '#5b3a8c'};`;
