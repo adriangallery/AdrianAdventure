@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { MusicManager } from '@/systems/MusicManager';
-import { voiceAsset, installVoiceLang } from '@/systems/VoiceLang';
+import { voiceAsset, installVoiceLang, voiceListPending, waitVoiceList, englishAsset, markVoiceFailed } from '@/systems/VoiceLang';
 import { shouldFetchAudio } from '@/systems/AudioPolicy';
 import { getVoiceLevel, voiceGainFor } from '@/systems/Settings';
 import { voiceClipVolume } from '@/systems/AudioMix';
@@ -82,12 +82,26 @@ export class VoiceSystem {
       if (import.meta.env.DEV) console.warn(`[Voice] No match for: "${norm}"`);
       return;
     }
-    // F11: el clip del idioma activo si lo hay; si no, el inglés (misma clave)
+    // F11-menores: si aún no ha llegado la lista de voces del idioma, espera (tope 1,5 s) antes de decidir
+    if (voiceListPending()) {
+      this.clip = { key: null, durationMs: null, loading: true };
+      const gen = this.sequenceGen;
+      void waitVoiceList().then(() => {
+        if (this.sequenceGen !== gen || this.soundOff()) return; // cancelada por stop()/otra frase
+        this.startClip(voiceKey, text.length);
+      });
+      return;
+    }
+    this.startClip(voiceKey, text.length);
+  }
+
+  /** F11: el clip del idioma activo si lo hay; si no, o si falla su carga, el inglés (misma clave). */
+  private startClip(voiceKey: string, textLen: number): void {
     const { cacheKey: key, url } = voiceAsset(voiceKey);
 
     // Already cached — play immediately
     if (this.scene.cache.audio.has(key)) {
-      this.playKey(key, text.length);
+      this.playKey(key, textLen);
       return;
     }
 
@@ -98,10 +112,16 @@ export class VoiceSystem {
     this.scene.load.audio(key, url);
     this.scene.load.once('complete', () => {
       this.loading.delete(key);
-      if (this.clip.key === key) this.clip.loading = false;
       if (this.scene.cache.audio.has(key)) {
-        this.playKey(key, text.length);
+        if (this.clip.key === key) this.clip.loading = false;
+        this.playKey(key, textLen);
+        return;
       }
+      // F11-menores: el mp3 de es/ja no cargó -> reintento con el inglés en vez de quedarse en silencio
+      const en = englishAsset(voiceKey);
+      if (key === en.cacheKey || this.clip.key !== key) { if (this.clip.key === key) this.clip.loading = false; return; }
+      markVoiceFailed(key);
+      this.startClip(voiceKey, textLen);
     });
     this.scene.load.start();
   }
@@ -123,15 +143,26 @@ export class VoiceSystem {
     const gen = this.sequenceGen; // snapshot — if stop() is called, gen changes
     if (this.soundOff()) return;
 
+    // F11-menores: espera (tope 1,5 s) a la lista de voces del idioma antes de decidir qué fichero suena
+    if (voiceListPending()) {
+      await waitVoiceList();
+      if (this.sequenceGen !== gen || this.soundOff()) return;
+    }
     this.duckMusic();
     for (const voiceKey of keys) {
       if (this.sequenceGen !== gen) return; // cancelled
       if (this.soundOff()) break; // sonido apagado a mitad de secuencia: no se piden más clips
 
       // Lazy load if needed; F11: clip del idioma activo o, si falta, el inglés
-      const { cacheKey: key, url } = voiceAsset(voiceKey);
+      let { cacheKey: key, url } = voiceAsset(voiceKey);
       if (!this.scene.cache.audio.has(key)) {
         await this.lazyLoad(key, url);
+        // F11-menores: si el mp3 del idioma no cargó, reintento con el inglés
+        if (this.sequenceGen === gen && !this.scene.cache.audio.has(key) && key !== voiceKey) {
+          markVoiceFailed(key);
+          ({ cacheKey: key, url } = englishAsset(voiceKey));
+          if (!this.scene.cache.audio.has(key)) await this.lazyLoad(key, url);
+        }
       }
       if (this.sequenceGen !== gen) return; // cancelled during load
       if (!this.scene.cache.audio.has(key)) continue;
