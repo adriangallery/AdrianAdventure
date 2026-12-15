@@ -70,6 +70,13 @@ jobs:
           test -f dist-funtico/version.txt || { echo "::error::falta dist-funtico/version.txt"; exit 1; }
           echo "dist-funtico/index.html → $js ($(wc -c < "dist-funtico/$js") bytes)"
 
+      # S1a (plan STEAM), condición dura: el build de Steam (web3 y Funtico a stubs) no lleva viem, WalletConnect,
+      # @reown, firmas, el Diamond, «funtico» ni «opensea» (scripts/check-steam-bundle.mjs)
+      - name: Build Steam limpio (S1a)
+        run: |
+          npm run build:steam
+          npm run check:steam
+
   # F1.2 (plan FUNTICO_ADVENTURE): Triage en el build Funtico. Juega carreras completas con semilla fija en 390x844 (con
   # giro a 844x390 y vuelta), 844x390, 1280x720 y 1920x1080 con toques reales; bounds de UI, tamaños mínimos, sin red a
   # Funtico; capturas como artefacto. Ver docs/progreso/F1.2.md.

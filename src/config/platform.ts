@@ -27,17 +27,25 @@ export const IS_NATIVE = Capacitor.isNativePlatform();
 declare const __IS_FUNTICO__: boolean | undefined;
 export const IS_FUNTICO: boolean = typeof __IS_FUNTICO__ !== 'undefined' && __IS_FUNTICO__ === true;
 
-/** Steam build (Electron wrapper) */
-export const IS_STEAM = IS_ELECTRON;
+/**
+ * S1a (plan STEAM): build de Steam, `vite build --mode steam` → dist-steam/. Constante de compilación como
+ * `__IS_FUNTICO__`: `true` solo con `--mode steam` (ahí además los módulos web3 y Funtico van a stubs, ver
+ * vite.config.ts). Sin `define` (tests de Node) queda `false`.
+ */
+declare const __IS_STEAM__: boolean | undefined;
+export const IS_STEAM_BUILD: boolean = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true;
+
+/** Steam build (Electron wrapper): forzado por `--mode steam`, o detectado por el userAgent de Electron. */
+export const IS_STEAM = IS_STEAM_BUILD || IS_ELECTRON;
 
 /** Regular web browser (Vercel deployment). The Funtico build is not «web» here: like Steam, nothing web3 starts. */
-export const IS_WEB = !IS_NATIVE && !IS_ELECTRON && !IS_FUNTICO;
+export const IS_WEB = !IS_NATIVE && !IS_STEAM && !IS_FUNTICO;
 
 /** Web3 features available (wallet connect, NFT display, gating, saves) */
-export const WEB3_ENABLED = !IS_FUNTICO && (IS_WEB || IS_NATIVE);
+export const WEB3_ENABLED = !IS_FUNTICO && !IS_STEAM && (IS_WEB || IS_NATIVE);
 
 /** Web3 write operations (minting items/achievements on-chain) */
-export const WEB3_WRITES_ENABLED = !IS_FUNTICO && IS_WEB;
+export const WEB3_WRITES_ENABLED = !IS_FUNTICO && !IS_STEAM && IS_WEB;
 
 /**
  * A2.4: hay un ratón o un trackpad (puntero fino que puede pasar por encima). Con él se pintan las teclas de los
