@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// S1a (plan STEAM), condición dura: el build de Steam (dist-steam/) no lleva nada de web3 ni de Funtico. Recorre el
+// directorio y mira todos los archivos de texto (.js, .html, .css, .json, .txt, .webmanifest, .svg, .xml, .csv, .md,
+// .vtt, .srt); se saltan los *.map (llevan el código fuente original) y los binarios.
+// Uso: node scripts/check-steam-bundle.mjs [dir=dist-steam]   (npm run check:steam). rc 0 = limpio, 1 = hay
+// coincidencias (lista archivo:línea y la cadena), 2 = el directorio no existe o no tiene ningún archivo que mirar.
+// Si una coincidencia es legítima (un texto de escena, p. ej.), se quita del bundle de Steam; no se excluye de aquí.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Cadenas prohibidas. `ci`: sin distinguir mayúsculas. `not`: lo que, justo detrás, hace que no cuente.
+ * Única excepción documentada: «walletconnect» no cuenta si sigue «ed» (`ifWalletConnected`, el opcode del motor de
+ * escenas que pregunta si hay cartera; en Steam siempre da «no»). El SDK (`@walletconnect/…`, `WalletConnectProvider`,
+ * walletconnect.com) sí salta. Las ramas holder de las escenas se tratan en S1b.
+ */
+export const NEEDLES = [
+  { s: 'viem', ci: true },
+  { s: 'walletconnect', ci: true, not: 'ed' },
+  { s: '@reown', ci: true },
+  { s: 'eth_requestAccounts', ci: false },
+  { s: 'signMessage', ci: false },
+  { s: '0x542b2B96', ci: true },
+  { s: 'funtico', ci: true },
+  { s: 'opensea', ci: true },
+];
+const EXTS = new Set(['.js', '.mjs', '.cjs', '.html', '.htm', '.css', '.json', '.txt', '.webmanifest', '.svg', '.xml',
+  '.csv', '.md', '.vtt', '.srt']);
+const CONTEXT = 50;
+
+function* walk(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* walk(p);
+    else if (e.isFile()) yield p;
+  }
+}
+
+const dir = path.resolve(process.argv[2] ?? 'dist-steam');
+let isDir = false;
+try { isDir = statSync(dir).isDirectory(); } catch { /* no existe */ }
+if (!isDir) {
+  console.error(`check-steam-bundle: no existe el directorio ${dir}`);
+  process.exit(2);
+}
+
+let scanned = 0;
+const hits = [];
+for (const file of walk(dir)) {
+  if (file.endsWith('.map') || !EXTS.has(path.extname(file).toLowerCase())) continue;
+  scanned++;
+  const text = readFileSync(file, 'utf8');
+  const lower = text.toLowerCase();
+  for (const { s, ci, not } of NEEDLES) {
+    const hay = ci ? lower : text;
+    const needle = ci ? s.toLowerCase() : s;
+    let at = hay.indexOf(needle);
+    while (at >= 0) {
+      if (not && lower.startsWith(not, at + needle.length)) { at = hay.indexOf(needle, at + needle.length); continue; }
+      const ctx = text.slice(Math.max(0, at - CONTEXT), at + needle.length + CONTEXT).replace(/\s+/g, ' ');
+      const line = text.slice(0, at).split('\n').length;
+      hits.push(`${path.relative(dir, file)}:${line}: «${s}» …${ctx}…`);
+      at = hay.indexOf(needle, at + needle.length);
+    }
+  }
+}
+
+if (scanned === 0) {
+  console.error(`check-steam-bundle: ${dir} no tiene archivos de texto que mirar (¿falta el build?)`);
+  process.exit(2);
+}
+if (hits.length) {
+  const files = new Set(hits.map((h) => h.split(':')[0]));
+  console.error(`check-steam-bundle: ${hits.length} coincidencia(s) en ${files.size} archivo(s) de ${dir}:`);
+  for (const h of hits) console.error(`  ${h}`);
+  process.exit(1);
+}
+console.log(`check-steam-bundle: limpio (${scanned} archivos mirados en ${dir})`);

@@ -48,8 +48,10 @@
     "crop:overlays": "node scripts/crop-overlays.mjs",
     "build:android": "npm run build && find dist/assets/scenes -name 'background.png' -delete && find dist/assets/scenes -name 'foreground.png' -delete && npx cap sync android",
     "open:android": "npx cap open android",
-    "build:steam": "npm run build && electron-builder --dir",
-    "dev:steam": "npm run build && electron ."
+    "build:steam": "tsc && vite build --mode steam && cp -r assets dist-steam/",
+    "check:steam": "node scripts/check-steam-bundle.mjs dist-steam",
+    "package:steam": "npm run build:steam && electron-builder --dir",
+    "dev:steam": "npm run build:steam && electron ."
   },
   "dependencies": {
     "@capacitor/android": "^8.3.0",
@@ -79,7 +81,7 @@
       "output": "steam-build"
     },
     "files": [
-      "dist/**/*",
+      "dist-steam/**/*",
       "electron/**/*.cjs",
       "!node_modules/**/*"
     ],

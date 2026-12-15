@@ -159,12 +159,85 @@ function funticoRootHtmlPlugin(): Plugin {
   };
 }
 
+/** S1a (plan STEAM): `vite build --mode steam` → dist-steam/, entrada normal (index.html → src/main.ts). */
+const STEAM_MODE = 'steam';
+
+const WEB3_DIR = path.resolve(__dirname, 'src/web3') + path.sep;
+const FUNTICO_DIR = path.resolve(__dirname, 'src/funtico') + path.sep;
+const STEAM_WEB3_STUBS = path.resolve(__dirname, 'src/steam/stubs/web3');
+/** Módulos de src/web3 sin red, sin cartera y sin cadenas prohibidas: van tal cual (los usan los stubs y la QA). */
+const STEAM_WEB3_PURE = new Set(['dashboardData.ts', 'web3Mock.ts']);
+/** Paquetes que no pueden llegar al bundle de Steam (los traen los módulos web3 reales). */
+const STEAM_FORBIDDEN_PKG = /^(viem|@walletconnect|@reown)(\/|$)/;
+
+/**
+ * S1a (plan STEAM): en `--mode steam` cada módulo de src/web3 se cambia por su stub de src/steam/stubs/web3 (misma
+ * API, «sin wallet / no holder»), salvo los puros de STEAM_WEB3_PURE. Así viem, WalletConnect y los contratos no
+ * entran en dist-steam/. Si algo del juego importa un módulo web3 sin stub, viem/WalletConnect/@reown directamente o
+ * algo de src/funtico, el build falla (mejor que colarlo); scripts/check-steam-bundle.mjs lo vuelve a mirar después.
+ */
+const STEAM_I18N_JSON = path.resolve(__dirname, 'src/i18n/adventure') + path.sep;
+/** Lo que no puede salir en un texto del build de Steam (mismas cadenas que scripts/check-steam-bundle.mjs). */
+const STEAM_FORBIDDEN_TEXT = /viem|walletconnect(?!ed)|@reown|eth_requestAccounts|signMessage|0x542b2B96|funtico|opensea/i;
+/** Páginas de public/ que son solo de la web: la política de privacidad web (wallets) y el editor de hotspots. */
+const STEAM_DROP_PUBLIC = ['privacy.html', 'editor.html'];
+
+function steamStubsPlugin(): Plugin {
+  let outDir = path.resolve(__dirname, 'dist-steam');
+  return {
+    name: 'steam-stubs',
+    enforce: 'pre',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    // Los diccionarios de la aventura (es/ja/en) son enteros: se quitan las entradas que solo usa el build web (p. ej.
+    // los créditos «… · Viem»), para que no viajen en los chunks de idioma de Steam.
+    transform(code, id) {
+      const file = id.split('?')[0];
+      if (!file.startsWith(STEAM_I18N_JSON) || !file.endsWith('.json')) return null;
+      const data = JSON.parse(code) as Record<string, unknown>;
+      const strip = (o: Record<string, unknown>) => {
+        for (const [k, v] of Object.entries(o)) {
+          if (typeof v === 'string' && STEAM_FORBIDDEN_TEXT.test(v)) delete o[k];
+          else if (v && typeof v === 'object' && !Array.isArray(v)) strip(v as Record<string, unknown>);
+        }
+      };
+      strip(data);
+      return { code: JSON.stringify(data), map: null };
+    },
+    closeBundle() {
+      for (const f of STEAM_DROP_PUBLIC) fs.rmSync(path.join(outDir, f), { force: true });
+    },
+    async resolveId(source, importer, options) {
+      if (STEAM_FORBIDDEN_PKG.test(source)) {
+        this.error(`[steam] ${importer ?? '?'} importa «${source}»: no puede ir en el build de Steam`);
+      }
+      const r = await this.resolve(source, importer, { ...options, skipSelf: true });
+      if (!r || r.external) return r;
+      const file = r.id.split('?')[0];
+      if (file.startsWith(FUNTICO_DIR)) {
+        this.error(`[steam] ${importer ?? '?'} importa ${path.relative(__dirname, file)}: Funtico no va en Steam`);
+      }
+      if (!file.startsWith(WEB3_DIR)) return r;
+      const name = path.basename(file);
+      if (STEAM_WEB3_PURE.has(name)) return r;
+      const stub = path.join(STEAM_WEB3_STUBS, name);
+      if (!fs.existsSync(stub)) {
+        this.error(`[steam] falta el stub src/steam/stubs/web3/${name} (lo importa ${importer ?? '?'})`);
+      }
+      return stub;
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const funtico = mode === FUNTICO_MODE;
+  const steam = mode === STEAM_MODE;
   return {
     plugins: [
       brandingPlugin(), editorSavePlugin(), buildHashPlugin(), previewCacheHeadersPlugin(),
       ...(funtico ? [funticoRootHtmlPlugin()] : []),
+      ...(steam ? [steamStubsPlugin()] : []),
     ],
     resolve: {
       alias: {
@@ -184,10 +257,12 @@ export default defineConfig(({ mode }) => {
       __BUILD_HASH__: JSON.stringify(BUILD_HASH),
       // F0.1: IS_FUNTICO de src/config/platform.ts. En el build normal se sustituye por `false` y las ramas se van.
       __IS_FUNTICO__: JSON.stringify(funtico),
+      // S1a (plan STEAM): IS_STEAM de src/config/platform.ts forzado a `true` con `--mode steam`.
+      __IS_STEAM__: JSON.stringify(steam),
     },
     base: './',
     build: {
-      outDir: funtico ? 'dist-funtico' : 'dist',
+      outDir: funtico ? 'dist-funtico' : steam ? 'dist-steam' : 'dist',
       sourcemap: true,
       // A9.17: /stats es una entrada aparte (su JS no entra en el bundle del juego)
       // F0.1: el build funtico solo tiene su propia entrada (sin el juego normal ni /stats)
@@ -197,10 +272,13 @@ export default defineConfig(({ mode }) => {
             funtico: path.resolve(__dirname, FUNTICO_HTML),
             campaign: path.resolve(__dirname, FUNTICO_CAMPAIGN_HTML),
           }
-          : {
-            main: path.resolve(__dirname, 'index.html'),
-            stats: path.resolve(__dirname, 'stats/index.html'),
-          },
+          : steam
+            // S1a: Steam solo lleva el juego (index.html → src/main.ts); /stats conecta wallet y no va.
+            ? { main: path.resolve(__dirname, 'index.html') }
+            : {
+              main: path.resolve(__dirname, 'index.html'),
+              stats: path.resolve(__dirname, 'stats/index.html'),
+            },
       },
     },
   };

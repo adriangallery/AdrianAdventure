@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { achievementRect, achievementStripHeight, type Rect } from './achievementLayout';
 import { FONT } from '@/config/theme';
 import { localize } from '@/platform/Localize';
+import { IS_STEAM_BUILD } from '@/config/platform';
 import { BRANDING } from '@/config/branding';
 import { CREDITS_HOLD_MS, CREDITS_LOCK_MS, ENDING_TAP_GUARD_MS, creditsSkipAllowed, endingTapAllowed, type CreditsInput } from '@/systems/Ending';
 
@@ -385,7 +386,8 @@ export class CinematicOverlay {
 
         // ── Tech ──
         { text: '— BUILT WITH —', color: SUBTLE_COLOR, size: smallSize, gap: 10 },
-        { text: 'Phaser 3  \u00B7  TypeScript  \u00B7  Viem', color: BODY_COLOR, size: bodySize },
+        // S1a (plan STEAM): el build de Steam no nombra la librería web3 (scripts/check-steam-bundle.mjs)
+        { text: IS_STEAM_BUILD ? 'Phaser 3  \u00B7  TypeScript  \u00B7  Electron' : 'Phaser 3  \u00B7  TypeScript  \u00B7  Viem', color: BODY_COLOR, size: bodySize },
         { text: 'Base Chain  \u00B7  EIP-2535 Diamond  \u00B7  Kokoro TTS', color: BODY_COLOR, size: bodySize, gap: 40 },
 
         // ── Fun section ──

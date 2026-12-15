@@ -18,8 +18,8 @@ function createWindow() {
     },
   });
 
-  // Load the built game from dist/
-  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  // Load the built game from dist-steam/ (S1a: `npm run build:steam`, sin web3 ni Funtico)
+  win.loadFile(path.join(__dirname, '..', 'dist-steam', 'index.html'));
 
   // Hide menu bar
   win.setMenuBarVisibility(false);

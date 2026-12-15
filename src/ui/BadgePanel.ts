@@ -11,8 +11,10 @@ import {
 } from '@/web3/contracts';
 import type { Address } from 'viem';
 import { localize } from '@/platform/Localize';
+import { IS_STEAM_BUILD } from '@/config/platform';
 
-const OPENSEA_BASE = 'https://opensea.io/assets/base/0x90546848474fb3c9fda3fdad887969bb244e7e58';
+// S1a (plan STEAM): en el build de Steam no hay enlace al mercado (scripts/check-steam-bundle.mjs)
+const OPENSEA_BASE = IS_STEAM_BUILD ? '' : 'https://opensea.io/assets/base/0x90546848474fb3c9fda3fdad887969bb244e7e58';
 
 /**
  * Full-screen badge panel — brighter design, badge images, OpenSea links.
@@ -198,7 +200,7 @@ export class BadgePanel {
         });
         bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
           p.event.stopPropagation();
-          if (isEarned) {
+          if (isEarned && OPENSEA_BASE) {
             window.open(`${OPENSEA_BASE}/${badge.tokenId}`, '_blank');
           }
         });
