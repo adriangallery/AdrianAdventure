@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import path from 'path';
 import fs from 'fs';
-import { brandHtml } from './src/config/branding';
+import { brandHtml, STEAM_BRANDING } from './src/config/branding';
 
 /** Dev-only plugin: saves scene JSON and global config from the hotspot editor */
 function editorSavePlugin(): Plugin {
@@ -73,10 +73,10 @@ function previewCacheHeadersPlugin(): Plugin {
 }
 
 /** A9.4: nombre y web del juego en index.html, desde src/config/branding.ts (un solo sitio) */
-function brandingPlugin(): Plugin {
+function brandingPlugin(steam = false): Plugin {
   return {
     name: 'branding',
-    transformIndexHtml: { order: 'pre', handler: (html) => brandHtml(html) },
+    transformIndexHtml: { order: 'pre', handler: (html) => (steam ? brandHtml(html, STEAM_BRANDING) : brandHtml(html)) },
   };
 }
 
@@ -178,7 +178,7 @@ const STEAM_FORBIDDEN_PKG = /^(viem|@walletconnect|@reown)(\/|$)/;
  */
 const STEAM_I18N_JSON = path.resolve(__dirname, 'src/i18n/adventure') + path.sep;
 /** Lo que no puede salir en un texto del build de Steam (mismas cadenas que scripts/check-steam-bundle.mjs). */
-const STEAM_FORBIDDEN_TEXT = /viem|walletconnect(?!ed)|@reown|eth_requestAccounts|signMessage|0x542b2B96|funtico|opensea/i;
+const STEAM_FORBIDDEN_TEXT = /\bviem\b|walletconnect(?!ed)|@reown|eth_requestAccounts|signMessage|0x542b2B96|funtico|opensea|save-api|zerothetoken|adrianzero\.com|sendBeacon/i;
 /** Páginas de public/ que son solo de la web: la política de privacidad web (wallets) y el editor de hotspots. */
 const STEAM_DROP_PUBLIC = ['privacy.html', 'editor.html'];
 
@@ -196,13 +196,13 @@ function steamStubsPlugin(): Plugin {
       const file = id.split('?')[0];
       if (!file.startsWith(STEAM_I18N_JSON) || !file.endsWith('.json')) return null;
       const data = JSON.parse(code) as Record<string, unknown>;
-      const strip = (o: Record<string, unknown>) => {
-        for (const [k, v] of Object.entries(o)) {
-          if (typeof v === 'string' && STEAM_FORBIDDEN_TEXT.test(v)) delete o[k];
-          else if (v && typeof v === 'object' && !Array.isArray(v)) strip(v as Record<string, unknown>);
-        }
-      };
-      strip(data);
+      // S1b: se quita la ENTRADA de primer nivel entera (nunca un campo suelto de dentro, que dejaría la entrada a
+      // medias): esa frase sale en inglés, como cualquier texto sin traducir. «viem» va con límites de palabra para no
+      // llevarse palabras normales (p. ej. «viemos»).
+      for (const [k, v] of Object.entries(data)) {
+        const text = typeof v === 'string' ? v : JSON.stringify(v);
+        if (STEAM_FORBIDDEN_TEXT.test(text)) delete data[k];
+      }
       return { code: JSON.stringify(data), map: null };
     },
     closeBundle() {
@@ -235,7 +235,7 @@ export default defineConfig(({ mode }) => {
   const steam = mode === STEAM_MODE;
   return {
     plugins: [
-      brandingPlugin(), editorSavePlugin(), buildHashPlugin(), previewCacheHeadersPlugin(),
+      brandingPlugin(steam), editorSavePlugin(), buildHashPlugin(), previewCacheHeadersPlugin(),
       ...(funtico ? [funticoRootHtmlPlugin()] : []),
       ...(steam ? [steamStubsPlugin()] : []),
     ],

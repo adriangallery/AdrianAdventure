@@ -1,5 +1,10 @@
 import type { GatingRule } from '@/web3/gating';
 
+// S1b (plan STEAM): `true` solo en `vite build --mode steam` (como src/config/steamBuild.ts; aquí sin import para que
+// los tests de Node carguen el módulo tal cual).
+declare const __IS_STEAM__: boolean | undefined;
+const STEAM_BUILD: boolean = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true;
+
 /*
  * Motor de árboles de diálogo. Lógica pura, sin Phaser ni imports de valores: se prueba con
  * `node --experimental-strip-types --test tests/dialogue-system.test.mjs`.
@@ -43,6 +48,8 @@ export interface DialogueChoice {
   text: string;
   /** Nodo al que salta. Opcional solo con `exit: true` (sin `next`, la salida cierra sin más texto). */
   next?: string;
+  /** S1b (plan STEAM): condiciones (como `when`) que en Steam sustituyen a `gate` */
+  steamWhen?: string | string[];
   gate?: GatingRule; // if set and it fails, the choice is shown locked (or hidden with hideIfLocked)
   flag?: string; // if set and the flag is false, the choice is shown locked (or hidden with hideIfLocked)
   setFlag?: string; // set this flag to true when this choice is picked
@@ -281,8 +288,12 @@ export class DialogueSystem {
         }
       }
 
-      // Check web3 gate
-      if (enabled && choice.gate && this.callbacks.checkGating) {
+      // S1b (plan STEAM): en Steam el gate de cartera de una opción se cambia por `steamWhen` (condiciones como
+      // `when`: el sustituto jugable de INFORME_STEAM § 1.4). Sin `steamWhen`, la opción queda cerrada.
+      if (STEAM_BUILD && choice.gate) {
+        if (enabled && !(choice.steamWhen !== undefined && conditionsMet(choice.steamWhen, this.callbacks))) enabled = false;
+      } else if (enabled && choice.gate && this.callbacks.checkGating) {
+        // Check web3 gate
         const passed = await this.callbacks.checkGating(choice.gate);
         if (!passed) enabled = false;
       }

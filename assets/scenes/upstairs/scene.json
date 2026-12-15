@@ -393,6 +393,40 @@
           "USE": [
             {
               "op": "web3Require",
+              "steam": [
+                {
+                  "op": "say",
+                  "text": "The rig asks for a password. The sticky note on the monitor says 'password'. I type 'password'. I'm in."
+                },
+                {
+                  "op": "showDashboard"
+                },
+                {
+                  "op": "ifFlag",
+                  "flag": "rig_dashboard_seen",
+                  "then": [
+                    {
+                      "op": "say",
+                      "text": "Same numbers. Same sticky note. 0301. The rig doesn't do small talk."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "setFlag",
+                      "flag": "rig_dashboard_seen",
+                      "value": true
+                    },
+                    {
+                      "op": "achievement",
+                      "text": "TraitLab Insider — guessed the rig password"
+                    },
+                    {
+                      "op": "say",
+                      "text": "A sysadmin note under the balance: the Ledger PIN is Gerald's birthday. 0301. Adrian's opsec is a sticky note with extra steps."
+                    }
+                  ]
+                }
+              ],
               "rule": {
                 "type": "ZERO_BALANCE",
                 "minBalance": "1000"

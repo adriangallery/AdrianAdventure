@@ -18,8 +18,9 @@ export interface DashboardData {
   simulated: boolean;
 }
 
-/** URL de TraitLab: la web del ecosistema (no se inventan otras). */
-export const TRAITLAB_URL = 'https://adrianzero.com';
+declare const __IS_STEAM__: boolean | undefined;
+/** URL de TraitLab: la web del ecosistema (no se inventan otras). S1b: en el build de Steam no hay enlace (vacía). */
+export const TRAITLAB_URL = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true ? '' : 'https://adrianzero.com';
 
 /** Cuántos nombres de token se enseñan como mucho por lista */
 export const MAX_TOKEN_NAMES = 6;

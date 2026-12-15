@@ -1,4 +1,5 @@
 import { SAVE_API } from '@/config/saveApi';
+import { STEAM_BUILD } from '@/config/steamBuild';
 import { telemetryAllowed, noteChapterMarks, CHAPTER_COUNT, type ChapterSample } from '@/systems/ChapterTiming';
 
 /**
@@ -51,7 +52,8 @@ function envAllowed(): boolean {
   return allowed;
 }
 /** ¿Se puede mandar algo ahora? (entorno de verdad + interruptor encendido) */
-export function statsActive(): boolean { return envAllowed() && playStatsEnabled(); }
+/** S1b (plan STEAM): en Steam nunca (sin red: ni fetch ni sendBeacon). */
+export function statsActive(): boolean { return !STEAM_BUILD && envAllowed() && playStatsEnabled(); }
 
 function sessionId(): string {
   let sid = read(STORE_SID);
@@ -69,7 +71,7 @@ let walletProbe: () => boolean = () => false;
 export function setWalletProbe(fn: () => boolean): void { walletProbe = fn; }
 
 export function trackEvent(t: PlayEvent, extra: { ch?: number; s?: number; scene?: string } = {}, beacon = false): void {
-  if (!statsActive()) return;
+  if (STEAM_BUILD || !statsActive()) return;
   try {
     const ua = navigator.userAgent;
     let w = false;

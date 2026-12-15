@@ -12,6 +12,7 @@ import { resolveEnsMany } from '@/web3/ens';
 import { bindShutdown } from './lifecycle';
 import { BRANDING } from '@/config/branding';
 import { SAVE_API } from '@/config/saveApi';
+import { STEAM_BUILD } from '@/config/steamBuild';
 import { formatPlayTime, isFinishedRun } from '@/systems/Ending';
 import { getLayoutProfile } from '@/platform/LayoutProfile';
 import { localize } from '@/platform/Localize';
@@ -168,7 +169,8 @@ export class MenuScene extends Phaser.Scene {
     const hasSave = !!chosen;
     const btnSize = Math.max(14, Math.min(20, Math.floor(refSize * 0.022)));
     const btnSpacing = Math.max(btnSize * 2.5, 44);
-    const btnCount = hasSave ? 3 : 2; // New Game + Leaderboard + optional Continue
+    // New Game + Leaderboard + optional Continue. S1b (plan STEAM): en Steam no hay Leaderboard (sin save-server)
+    const btnCount = (hasSave ? 3 : 2) - (STEAM_BUILD ? 1 : 0);
     const subSize = Math.max(11, Math.min(14, Math.floor(refSize * 0.014)));
     // F3.2b: con un perfil que juega en vertical (apilado) no se pide girar; con el clásico, como siempre
     const showRotateHint = isPortrait && getLayoutProfile().portraitSceneRatio === null;
@@ -287,8 +289,10 @@ export class MenuScene extends Phaser.Scene {
 
     // Leaderboard button
     const lbY = hasSave ? btnY + btnSpacing * 2 : btnY + btnSpacing;
-    this.createButton(width / 2, lbY, localize('Leaderboard', 'ui'), 'leaderboard', btnSize, () => this.showLeaderboard());
-    this.buildLangRow(width / 2, lbY + btnSpacing / 2 + langRowH / 2, langSize, width);
+    if (!STEAM_BUILD) {
+      this.createButton(width / 2, lbY, localize('Leaderboard', 'ui'), 'leaderboard', btnSize, () => this.showLeaderboard());
+    }
+    this.buildLangRow(width / 2, (STEAM_BUILD ? lbY - btnSpacing : lbY) + btnSpacing / 2 + langRowH / 2, langSize, width);
 
     // Rotate hint in portrait
     if (showRotateHint) {
@@ -413,6 +417,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private async showLeaderboard(): Promise<void> {
+    if (STEAM_BUILD) return;
     const overlay = document.createElement('div');
     overlay.id = 'leaderboard-overlay';
     overlay.style.cssText = `

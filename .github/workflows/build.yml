@@ -371,6 +371,45 @@ jobs:
           name: walkthrough-shots-critica
           path: walkthrough-shots/
 
+  # S1b (plan STEAM): la campaña entera (qa/walkthrough.json) contra el build de Steam, sin cartera: las ramas de holder
+  # van por su sustituto `steam` (INFORME_STEAM § 1.4). La API ?qa=1 solo entra con VITE_STEAM_QA=1 (build de test);
+  # el build que se publica, sin ella, lo vigila «Build Steam limpio» del job build.
+  walkthrough-steam:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.BASE_URL }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Steam de test (con la API de QA)
+        run: VITE_STEAM_QA=1 npm run build:steam
+
+      - name: Servir el build Steam
+        run: |
+          npx vite preview --mode steam --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/ >/dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      - name: Campaña completa en Steam (qa/walkthrough.json)
+        run: npm run test:walkthrough -- qa/walkthrough.json
+        env:
+          BASE_URL: http://127.0.0.1:4173
+          WALKTHROUGH_ARTIFACT: walkthrough-shots-steam
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough-shots-steam
+          path: walkthrough-shots/
+
   # A2.17: revisor de proporción y profundidad (scripts/proportion-sweep.mjs). Desde la fase 2 es PUERTA: --strict falla
   # con cualquier fallo que no esté en qa/proporcion-baseline.json (los que quedan están explicados en
   # docs/progreso/A2.17.md). Para aceptar uno a propósito: --write-baseline y explicarlo en la nota.
@@ -572,7 +611,7 @@ jobs:
   walkthrough:
     # A0.6: check agregado con el nombre de siempre. Corre aunque algo falle (no si se cancela el workflow) y solo es
     # verde si las tres partes (todos los trozos de atajos incluidos) terminaron en success.
-    needs: [walkthrough-critica, walkthrough-atajos, walkthrough-selftest]
+    needs: [walkthrough-critica, walkthrough-atajos, walkthrough-selftest, walkthrough-steam]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -582,6 +621,7 @@ jobs:
           CRITICA: ${{ needs.walkthrough-critica.result }}
           ATAJOS: ${{ needs.walkthrough-atajos.result }}
           SELFTEST: ${{ needs.walkthrough-selftest.result }}
+          STEAM: ${{ needs.walkthrough-steam.result }}
         run: |
           {
             echo '### Walkthrough (A0.6)'
@@ -591,9 +631,12 @@ jobs:
             echo "| walkthrough-critica | $CRITICA |"
             echo "| walkthrough-atajos (todos los trozos) | $ATAJOS |"
             echo "| walkthrough-selftest | $SELFTEST |"
+            echo "| walkthrough-steam (S1b) | $STEAM |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$CRITICA" = success ] && [ "$ATAJOS" = success ] && [ "$SELFTEST" = success ] || {
-            echo "::error::walkthrough: alguna parte no terminó en success (crítica=$CRITICA, atajos=$ATAJOS, selftest=$SELFTEST)"
+          # S1b: walkthrough-steam no corre (skipped) contra una URL desplegada (BASE_URL); ahí no cuenta
+          STEAM_OK=$([ "$STEAM" = success ] || { [ -n "${{ inputs.BASE_URL }}" ] && [ "$STEAM" = skipped ]; } && echo 1 || echo 0)
+          [ "$CRITICA" = success ] && [ "$ATAJOS" = success ] && [ "$SELFTEST" = success ] && [ "$STEAM_OK" = 1 ] || {
+            echo "::error::walkthrough: alguna parte no terminó en success (crítica=$CRITICA, atajos=$ATAJOS, selftest=$SELFTEST, steam=$STEAM)"
             exit 1
           }
 

@@ -470,7 +470,7 @@ export function runScriptDefects(ops) {
       if (!op || typeof op.op !== 'string') { out.push('cada op necesita "op"'); continue; }
       if (RUNSCRIPT_FORBIDDEN.has(op.op)) out.push(`el op «${op.op}» cambia la partida: no vale en runScript`);
       if (op.op === 'setFlag' && !/^qa_/.test(String(op.flag))) out.push(`setFlag «${op.flag}»: en runScript solo flags qa_* (de la prueba)`);
-      for (const k of ['then', 'else']) if (Array.isArray(op[k])) walk(op[k]);
+      for (const k of ['then', 'else', 'steam']) if (Array.isArray(op[k])) walk(op[k]);
     }
   };
   walk(ops);

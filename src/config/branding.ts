@@ -8,18 +8,23 @@
 // ADVENTURES» + «PATIENT ZERO»: queda apuntado en «Arte pendiente». Cambiar el nombre o la web es cambiar UNA línea aquí.
 // Lógica pura, sin imports (se prueba con `node --experimental-strip-types`).
 
-export const BRANDING = {
+declare const __IS_STEAM__: boolean | undefined;
+export interface Branding { name: string; web: string; tagline: string }
+const WEB_BRANDING: Branding = {
   /** Nombre del juego, tal cual en títulos y créditos */
   name: 'ZEROadventure II: Patient Zero',
   /** Web del juego, sin protocolo (lo que se lee en pantalla) */
   web: 'adventure.adrianzero.com',
   /** Subtítulo de la portada y de los créditos */
   tagline: 'A Point & Click Web3 Adventure on Base',
-} as const;
+};
+/** S1b (plan STEAM): en Steam no hay web que anunciar (sin enlaces a webs cripto): `web` vacía. */
+export const STEAM_BRANDING: Branding = { ...WEB_BRANDING, web: '' };
+export const BRANDING: Branding = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true ? STEAM_BRANDING : WEB_BRANDING;
 
 /** URL completa de la web. */
 export function brandUrl(web: string = BRANDING.web): string {
-  return `https://${web}`;
+  return web ? `https://${web}` : '';
 }
 
 /** Escapa un texto para meterlo en HTML (contenido o atributo). */

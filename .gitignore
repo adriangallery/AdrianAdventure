@@ -2,6 +2,7 @@ node_modules
 dist/
 dist-funtico/
 dist-steam/
+dist-steam-qa/
 .env
 .DS_Store
 *.local

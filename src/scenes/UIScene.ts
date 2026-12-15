@@ -16,7 +16,7 @@ import type { InventorySystem } from '@/systems/InventorySystem';
 import type { SceneData, HotspotData, ScriptOp } from '@/types/scene.types';
 import type { Verb, GameState } from '@/types/game.types';
 import type { GameScene } from './GameScene';
-import { WEB3_ENABLED } from '@/config/platform';
+import { WEB3_ENABLED, IS_STEAM_BUILD } from '@/config/platform';
 import { ACHIEVEMENTS, getAchievementByText } from '@/config/achievements.config';
 import { achievementNames, endingSummary } from '@/systems/Ending';
 import { VOICE_TEXT_MAP, NARRATOR_SEQUENCES } from '@/config/voice.config';
@@ -596,9 +596,11 @@ export class UIScene extends Phaser.Scene {
         closeup: nodeData.closeup,
         choices: nodeData.choices?.map((c) => ({
           id: c.id,
-          text: c.text,
+          // S1b (plan STEAM): en Steam, las opciones de holder llevan su texto sin cartera
+          text: IS_STEAM_BUILD && c.steamText ? c.steamText : c.text,
           next: c.next,
           gate: c.gate as import('@/web3/gating').GatingRule | undefined,
+          steamWhen: c.steamWhen,
           flag: c.flag,
           setFlag: c.setFlag,
           when: c.when,
