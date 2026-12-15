@@ -11,6 +11,7 @@
     "trailer:capture": "node scripts/capture-trailer.cjs",
     "build": "tsc && vite build && cp -r assets dist/",
     "build:funtico": "tsc && vite build --mode funtico && cp -r assets dist-funtico/",
+    "check:tienda": "node scripts/steam/check-tienda.mjs",
     "check:no-funtico": "node scripts/check-no-funtico.mjs dist",
     "preview": "vite preview",
     "test:smoke": "node scripts/smoke.mjs",
