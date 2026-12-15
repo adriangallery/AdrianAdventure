@@ -1,0 +1,14 @@
+"DepotBuildConfig"
+{
+	"DepotID" "@DEPOT_LINUX@"
+	"ContentRoot" "@ROOT@/steam-build/linux-unpacked"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.log"
+}
