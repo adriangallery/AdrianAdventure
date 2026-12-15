@@ -2631,6 +2631,8 @@
 "1b7e098a9b8598":{"kinds":["ui"],"speakers":[],"scenes":[],"vars":[],"len":74,"n":2,"where":["src/ui/SaveButton.ts#localize","src/ui/SaveButton.ts#localize"]},
 "1b80d7038feb4f":{"kinds":["response"],"speakers":["player"],"scenes":["outside"],"vars":[],"len":81,"n":1,"where":["assets/scenes/outside/scene.json#regions.hotspots.14.useResponses.keycard.0"]},
 "1b81ccff75bc37":{"kinds":["fail"],"speakers":["player"],"scenes":[],"vars":[],"len":51,"n":1,"where":["assets/config/fail-responses.json#verbDefaults.PULL.1"]},
+"1b8257e3cdf4d3":{"kinds":["ui"],"speakers":[],"scenes":[],"vars":[],"len":25,"n":2,"where":["src/scenes/MenuScene.ts#localize","src/scenes/MenuScene.ts#localize"]},
+"1b8acacb1dfa49":{"kinds":["ui"],"speakers":[],"scenes":[],"vars":[],"len":10,"n":1,"where":["src/ui/CinematicOverlay.ts#showCredits"]},
 "1b93d628f8da08":{"kinds":["combo"],"speakers":["player"],"scenes":["recovery_pool"],"vars":[],"len":151,"n":1,"where":["assets/scenes/recovery_pool/scene.json#combos.1.script.1.text"]},
 "1b9442a5e612c1":{"kinds":["response"],"speakers":["player"],"scenes":["rooftop"],"vars":[],"len":75,"n":1,"where":["assets/scenes/rooftop/scene.json#regions.hotspots.6.useResponses._default.2"]},
 "1b9808e9e616cc":{"kinds":["hint"],"speakers":["player"],"scenes":["journal:chapter-2"],"vars":[],"len":83,"n":1,"where":["assets/journal/chapter-2.json#puzzles.4.hints.1"]},

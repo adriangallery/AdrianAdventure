@@ -24,7 +24,7 @@ function webBranding(): Branding {
   };
 }
 /** S1b (plan STEAM): en Steam no hay web que anunciar (sin enlaces a webs cripto): `web` vacía. */
-export const STEAM_BRANDING: Branding = { name: GAME_NAME, web: '', tagline: GAME_TAGLINE };
+export const STEAM_BRANDING: Branding = { name: GAME_NAME, web: '', tagline: 'A Point & Click Adventure' };
 export const BRANDING: Branding = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true ? STEAM_BRANDING : webBranding();
 
 /** URL completa de la web. */

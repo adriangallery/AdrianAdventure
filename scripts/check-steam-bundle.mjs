@@ -28,6 +28,10 @@ export const NEEDLES = [
   { s: 'zerothetoken', ci: true },
   { s: 'adrianzero.com', ci: true },
   { s: 'sendBeacon', ci: false },
+  // fix(steam): la portada y los créditos no dicen Web3 ni Base
+  { s: 'Web3 Adventure', ci: true },
+  { s: 'on Base', ci: false },
+  { s: 'Base Chain', ci: false },
 ];
 /** S1b: la API de QA (?qa=1) solo entra en el build de test (VITE_STEAM_QA=1), nunca en el que se publica. */
 const FORBIDDEN_FILES = /QaApi/;

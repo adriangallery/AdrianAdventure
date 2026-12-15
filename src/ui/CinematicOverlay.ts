@@ -388,7 +388,7 @@ export class CinematicOverlay {
         { text: '— BUILT WITH —', color: SUBTLE_COLOR, size: smallSize, gap: 10 },
         // S1a (plan STEAM): el build de Steam no nombra la librería web3 (scripts/check-steam-bundle.mjs)
         { text: IS_STEAM_BUILD ? 'Phaser 3  \u00B7  TypeScript  \u00B7  Electron' : 'Phaser 3  \u00B7  TypeScript  \u00B7  Viem', color: BODY_COLOR, size: bodySize },
-        { text: 'Base Chain  \u00B7  EIP-2535 Diamond  \u00B7  Kokoro TTS', color: BODY_COLOR, size: bodySize, gap: 40 },
+        { text: IS_STEAM_BUILD ? 'Kokoro TTS' : 'Base Chain  \u00B7  EIP-2535 Diamond  \u00B7  Kokoro TTS', color: BODY_COLOR, size: bodySize, gap: 40 },
 
         // ── Fun section ──
         { text: '— SPECIAL THANKS —', color: SUBTLE_COLOR, size: smallSize, gap: 10 },

@@ -3,6 +3,7 @@ import { FONT } from '@/config/theme';
 import { createInitialState, type GameState } from '@/types/game.types';
 import type { Player } from '@/objects/Player';
 import { bindShutdown } from './lifecycle';
+import { IS_STEAM_BUILD } from '@/config/platform';
 
 /**
  * 30-second cinematic trailer — orchestrates real GameScene + UIScene.
@@ -302,7 +303,7 @@ export class TrailerScene extends Phaser.Scene {
 
     // Subtitle — slides up
     const subSize = Math.max(10, Math.min(16, Math.floor(refDim * 0.013)));
-    this.slideUpText(this.subText, 'A Web3 Mystery on Base', '#8878a8',
+    this.slideUpText(this.subText, IS_STEAM_BUILD ? 'A Point & Click Mystery' : 'A Web3 Mystery on Base', '#8878a8',
       height * 0.58, subSize);
     await this.wait(1800);
 
