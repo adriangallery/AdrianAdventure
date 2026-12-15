@@ -5,7 +5,7 @@ import type { GameState } from '@/types/game.types';
 import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
 import { LANGS, getLang, setLang, type Lang } from '@/i18n/core';
 import { ensureLangFont } from '@/i18n/font';
-import { IS_FUNTICO } from '@/config/platform';
+import { IS_FUNTICO, IS_STEAM_BUILD } from '@/config/platform';
 import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
 import { savedSpawn } from '@/systems/SaveMigration';
 import { ScummUI } from './ScummUI';
@@ -344,6 +344,14 @@ export class SaveButton {
       }
 
       this.appendExtras(modal, makeBtn, isWallet, address, game, sceneName, (st, what) => performLoad(st, what), confirmBox);
+
+      // S2 (plan STEAM): «Salir» solo en el build de Steam y si el preload de Electron expone quit
+      const desktop = IS_STEAM_BUILD ? (window as unknown as { zaDesktop?: { quit?: () => void } }).zaDesktop : undefined;
+      if (desktop?.quit) {
+        const quitBtn = makeBtn(localize('Quit game', 'ui'), true, () => desktop.quit!(), 'text-align: center; margin-top: 6px;');
+        quitBtn.dataset.action = 'quit';
+        modal.appendChild(quitBtn);
+      }
 
       const closeBtn = makeBtn(localize('Close', 'ui'), true, cleanup, 'text-align: center; background: transparent; color: #aaa; border-color: #444; margin-top: 6px;');
       closeBtn.dataset.action = 'close';

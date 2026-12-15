@@ -2813,6 +2813,7 @@
 "1d53fa5961c66f":{"kinds":["fail"],"speakers":["player"],"scenes":[],"vars":[],"len":88,"n":1,"where":["assets/config/fail-responses.json#itemVerbDefaults.LOOK.0"]},
 "1d5518dbfb7935":{"kinds":["verb-line"],"speakers":["player"],"scenes":["epilogue_outside"],"vars":[],"len":90,"n":1,"where":["assets/scenes/epilogue_outside/scene.json#regions.hotspots.0.scripts.PICK.0.text"]},
 "1d55e4bdad2b21":{"kinds":["verb-line"],"speakers":["player"],"scenes":["outside"],"vars":[],"len":59,"n":1,"where":["assets/scenes/outside/scene.json#regions.hotspots.13.scripts.GIVE.0.text"]},
+"1d581f1dd73cbc":{"kinds":["ui"],"speakers":[],"scenes":[],"vars":[],"len":9,"n":2,"where":["src/ui/SaveButton.ts#localize","src/ui/SaveButton.ts#localize"]},
 "1d5b8d23d78c50":{"kinds":["combo"],"speakers":["Nurse Gwei"],"scenes":["clinic_exterior"],"vars":[],"len":93,"n":1,"where":["assets/scenes/clinic_exterior/scene.json#combos.3.script.0.else.3.text"]},
 "1d5c64b2d82839":{"kinds":["verb-line"],"speakers":["player"],"scenes":["outside"],"vars":[],"len":55,"n":1,"where":["assets/scenes/outside/scene.json#regions.hotspots.3.scripts.PUSH.0.text"]},
 "1d5d7c4d307f31":{"kinds":["choice"],"speakers":["player"],"scenes":["basement"],"vars":[],"len":31,"n":1,"where":["assets/scenes/basement/scene.json#dialogues.ledger_pin.nodes.hub.choices.4.text"]},

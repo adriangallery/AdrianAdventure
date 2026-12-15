@@ -1,0 +1,15 @@
+# S2: prueba del build Linux (steam-build/linux-unpacked/zeroadventure2), 2026-12-15T20:52:59+01:00
+# Sin xvfb en el iMac (no instalado): --ozone-platform=headless --no-sandbox; captura con webContents.capturePage
+# Orden: XDG_CONFIG_HOME=/var/tmp/steam-s2/xdg-final ZA_WINDOWED=1 ZA_SHOT=... ZA_SHOT_DELAY=30000 zeroadventure2 --no-sandbox --ozone-platform=headless --log-net-log=netlog.json
+## log de la app (consola = <userData>/logs/net-blocked.log)
+[2026-12-15T19:52:17.210Z] arranque 0.1.0 userData=/var/tmp/steam-s2/xdg-final/ZEROadventure II empaquetada=true
+[2026-12-15T19:52:47.880Z] captura /var/tmp/steam-s2/portada-final.png 1280x720
+[2026-12-15T19:52:47.881Z] RESUMEN peticiones file permitidas=8 bloqueadas=0
+## net-log de Chromium (todas las peticiones del servicio de red, también las del proceso principal)
+esquemas de URL:  3 "url":"file:;
+URLs http/https/ws/wss: 0
+## sonda (ZA_PROBE_NET=1, mismo binario antes de apagar el corrector): el bloqueo funciona
+[2026-12-15T19:49:02.480Z] BLOQUEADA #1 GET xhr https://example.com/za-probe
+[2026-12-15T19:49:02.482Z] sonda de red: cancelada
+[2026-12-15T19:49:02.642Z] captura /var/tmp/steam-s2/probe.png 1280x720
+[2026-12-15T19:49:02.642Z] RESUMEN peticiones file permitidas=8 bloqueadas=1
