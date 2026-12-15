@@ -9,6 +9,7 @@
 const { app, BrowserWindow, Menu, ipcMain, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { initSteam } = require('./steam.cjs');
 
 const DEV = !app.isPackaged || process.env.ZA_DEV === '1';
 const PRODUCT = 'ZEROadventure II';
@@ -28,8 +29,10 @@ function log(line) {
   console.log(msg);
   if (logFile) {
     try { fs.appendFileSync(logFile, msg + '\n'); } catch { /* sin disco: solo consola */ }
-  }
+  } else if (early) early.push(msg);
 }
+// Líneas de antes de whenReady (p. ej. el arranque de Steam): se vuelcan al fichero en cuanto existe.
+let early = [];
 
 function installNetworkBlock() {
   // Todo lo que no sea file:// (y los esquemas internos que no salen a la red) se cancela.
@@ -115,7 +118,13 @@ function createWindow() {
 
 ipcMain.on('za:quit', () => app.quit());
 
-if (!app.requestSingleInstanceLock()) {
+// S3: Steam (steamworks.js). Antes de whenReady: el overlay añade opciones de Chromium. Sin Steam, `steam.ok` = false
+// y los avisos del juego se ignoran.
+const steam = initSteam(app, log);
+ipcMain.on('za:achievement', (_e, id) => steam.achievement(id));
+ipcMain.on('za:presence', (_e, scene) => steam.presence(scene));
+
+if (steam.quitting || !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -126,6 +135,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     const logDir = path.join(app.getPath('userData'), 'logs');
     try { fs.mkdirSync(logDir, { recursive: true }); logFile = path.join(logDir, 'net-blocked.log'); } catch { logFile = null; }
+    if (logFile && early.length) { try { fs.appendFileSync(logFile, early.join('\n') + '\n'); } catch { /* solo consola */ } }
+    early = null;
     log(`arranque ${app.getVersion()} userData=${app.getPath('userData')} empaquetada=${app.isPackaged}`);
     if (!DEV) Menu.setApplicationMenu(null);
     // El corrector de Chromium baja diccionarios (.bdic) desde el proceso principal, sin pasar por webRequest

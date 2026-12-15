@@ -13,6 +13,7 @@ import { addPlayTime } from '@/systems/Ending';
 import { noteChapters, trackScene } from '@/systems/PlayStats';
 import { sendChapterSamples } from '@/systems/ChapterTelemetry';
 import { emitPlatform } from '@/platform/PlatformHooks';
+import { steamAchievement, steamPresence, steamSyncAchievements } from '@/platform/steamDesktop';
 import type { MusicManager } from '@/systems/MusicManager';
 import { CinematicOverlay } from '@/ui/CinematicOverlay';
 import { Web3VisualSystem } from '@/systems/Web3VisualSystem';
@@ -248,6 +249,8 @@ export class GameScene extends Phaser.Scene {
     this.gameState = migrateGameState((this.registry.get('gameState') as GameState) ?? createInitialState(sceneId));
     this.gameState.currentScene = sceneId;
     trackScene(sceneId); // A9.17: última escena por si el jugador cierra aquí
+    steamPresence(sceneId); // S3: Rich Presence (solo build Steam)
+    steamSyncAchievements(this.gameState.achievements); // S3: logros de partidas anteriores (una vez por sesión)
     // A1.13: id de partida; a una partida vieja (sin id) se le pone uno al cargarla
     if (!isValidRunId(this.gameState.runId)) this.gameState.runId = newRunId(Date.now(), Math.random());
     if (!this.gameState.visited.includes(sceneId)) this.gameState.visited.push(sceneId);
@@ -2001,6 +2004,7 @@ export class GameScene extends Phaser.Scene {
             // F3.1: logro opcional (ni de capítulo ni de holder) conseguido por primera vez
             if (achDef.category === 'explorer' || achDef.category === 'secret') emitPlatform('onOptional', achDef.id);
           }
+          steamAchievement(achDef.id); // S3: logro de Steam (solo build Steam; idempotente)
         }
         sfxOf(this)?.play('achievement', { volume: 0.6 });
         const ui = this.scene.get('UIScene');

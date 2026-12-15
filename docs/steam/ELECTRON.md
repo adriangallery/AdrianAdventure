@@ -59,3 +59,31 @@ Ojo: `leveldb` es una base de datos de varios archivos (incluye `LOCK` y `LOG`);
 cerrado, que es como lo hace Steam. Si diera conflictos, el paso siguiente (fila 13 de `ESTADO_STEAM.md`) es un almacén
 de archivos JSON en `userData/saves` vía preload (`setSaveStorage`), y Auto-Cloud apuntaría a `saves/*.json`.
 No cambies `productName` sin migrar: cambia la carpeta y se “pierden” las partidas.
+
+## Steam (S3): steamworks.js
+
+`electron/steam.cjs` (lo llama `main.cjs` antes de `whenReady`). Todo va en `try/catch`: sin cliente de Steam, sin
+`steamworks.js` o con un appid que no es tuyo, el juego arranca igual y solo deja una línea `steam: aviso, …` en el log
+(`<userData>/logs/net-blocked.log` y consola), nunca un error. `ZA_NO_STEAM=1` lo apaga del todo.
+
+**APP ID** (sin tocar código), por orden:
+
+1. variable de entorno `STEAM_APP_ID`;
+2. `steam_appid.txt` (solo el número) junto al ejecutable (`steam-build/linux-unpacked/`, `steam-build/win-unpacked/`),
+   o en `resources/`, o en la raíz de la app;
+3. por defecto **480** (Spacewar, la app de pruebas de Valve).
+
+Para el depósito real, Adrián pone su appid en `steam_appid.txt` junto al `.exe`/binario (o lo deja fuera: lanzado desde
+Steam, el cliente ya sabe el appid; el fichero solo hace falta fuera de Steam). Con 480 o sin empaquetar nunca se llama a
+`restartAppIfNecessary`; con el appid real y empaquetado, si se abre fuera de Steam, Steam lo relanza y este proceso sale.
+
+| Función | Cómo |
+|---|---|
+| Logros | El juego (`src/platform/steamDesktop.ts`, solo `IS_STEAM_BUILD`) manda `zaDesktop.achievement('CH1_COMPLETE')` al conseguir uno (gancho en `GameScene.showAchievement`) y reenvía los de la partida cargada. El main valida el formato y llama a `achievement.activate`. |
+| Mapeo | `src/platform/steamAchievements.ts` (informe § 3.2): 19 ids, MAYÚSCULAS, los de holder como `COLLECTOR_*`. **No cambiar nunca un id publicado**; `tests/steam-achievements.test.mjs` los congela. Hay que darlos de alta en Steamworks → Achievements con esos API names exactos. |
+| Rich Presence | `zaDesktop.presence(sceneId)` al entrar en cada escena → claves `status` y `scene` (nombre legible) y `steam_display` = `#Status_Scene`. Para que se vea en la lista de amigos, subir en Steamworks el fichero de localización de Rich Presence con `"#Status_Scene" "Exploring %scene%"`. |
+| Overlay | `electronEnableSteamOverlay()` justo tras `init`, solo si Steam respondió. |
+
+Binarios nativos: `node_modules/steamworks.js/dist/{linux64,win64,osx}` van en `files` y en `asarUnpack`
+(`resources/app.asar.unpacked/node_modules/steamworks.js/dist/…`) en los dos builds. `steamworks.js` es dependencia de
+producción. Prueba sin Steam: `docs/steam/capturas/arranque-sin-steam.log`.
