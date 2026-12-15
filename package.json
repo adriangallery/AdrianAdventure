@@ -51,6 +51,8 @@
     "build:steam": "tsc && vite build --mode steam && cp -r assets dist-steam/",
     "check:steam": "node scripts/check-steam-bundle.mjs dist-steam",
     "package:steam": "npm run build:steam && electron-builder --dir",
+    "build:steam:win": "npm run build:steam && electron-builder --win --x64 --dir",
+    "build:steam:linux": "npm run build:steam && electron-builder --linux --x64 --dir",
     "dev:steam": "npm run build:steam && electron ."
   },
   "dependencies": {
@@ -83,18 +85,24 @@
     "files": [
       "dist-steam/**/*",
       "electron/**/*.cjs",
+      "electron/icon.png",
       "!node_modules/**/*"
     ],
     "npmRebuild": false,
     "win": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "electron/icon.png",
+      "signAndEditExecutable": false
     },
     "mac": {
       "target": "dir"
     },
     "linux": {
-      "target": "dir"
-    }
+      "target": "dir",
+      "icon": "electron/icon.png",
+      "executableName": "zeroadventure2"
+    },
+    "icon": "electron/icon.png"
   },
   "overrides": {
     "@reown/appkit": "1.8.19",
