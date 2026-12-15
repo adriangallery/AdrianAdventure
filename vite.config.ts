@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import path from 'path';
 import fs from 'fs';
-import { brandHtml, STEAM_BRANDING } from './src/config/branding';
+import { brandHtml } from './src/config/branding';
+import { STEAM_BRANDING } from './src/config/branding';
 
 /** Dev-only plugin: saves scene JSON and global config from the hotspot editor */
 function editorSavePlugin(): Plugin {
@@ -235,7 +236,7 @@ export default defineConfig(({ mode }) => {
   const steam = mode === STEAM_MODE;
   return {
     plugins: [
-      brandingPlugin(steam), editorSavePlugin(), buildHashPlugin(), previewCacheHeadersPlugin(),
+      (steam ? brandingPlugin(true) : brandingPlugin()), editorSavePlugin(), buildHashPlugin(), previewCacheHeadersPlugin(),
       ...(funtico ? [funticoRootHtmlPlugin()] : []),
       ...(steam ? [steamStubsPlugin()] : []),
     ],

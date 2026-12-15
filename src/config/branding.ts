@@ -10,17 +10,22 @@
 
 declare const __IS_STEAM__: boolean | undefined;
 export interface Branding { name: string; web: string; tagline: string }
-const WEB_BRANDING: Branding = {
-  /** Nombre del juego, tal cual en títulos y créditos */
-  name: 'ZEROadventure II: Patient Zero',
-  /** Web del juego, sin protocolo (lo que se lee en pantalla) */
-  web: 'adventure.adrianzero.com',
-  /** Subtítulo de la portada y de los créditos */
-  tagline: 'A Point & Click Web3 Adventure on Base',
-};
+const GAME_NAME = 'ZEROadventure II: Patient Zero';
+const GAME_TAGLINE = 'A Point & Click Web3 Adventure on Base';
+// S1b: el literal de la web va SOLO dentro de la rama web (la función se descarta entera en el build de Steam).
+function webBranding(): Branding {
+  return {
+    /** Nombre del juego, tal cual en títulos y créditos */
+    name: GAME_NAME,
+    /** Web del juego, sin protocolo (lo que se lee en pantalla) */
+    web: 'adventure.adrianzero.com',
+    /** Subtítulo de la portada y de los créditos */
+    tagline: GAME_TAGLINE,
+  };
+}
 /** S1b (plan STEAM): en Steam no hay web que anunciar (sin enlaces a webs cripto): `web` vacía. */
-export const STEAM_BRANDING: Branding = { ...WEB_BRANDING, web: '' };
-export const BRANDING: Branding = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true ? STEAM_BRANDING : WEB_BRANDING;
+export const STEAM_BRANDING: Branding = { name: GAME_NAME, web: '', tagline: GAME_TAGLINE };
+export const BRANDING: Branding = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true ? STEAM_BRANDING : webBranding();
 
 /** URL completa de la web. */
 export function brandUrl(web: string = BRANDING.web): string {

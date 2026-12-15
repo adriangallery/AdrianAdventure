@@ -138,6 +138,7 @@
       },
       {
         "id": "hs_plant",
+        "keepAfterPick": "La planta de Fernando se queda: el disquete VIP (solo en Steam) estaba metido en la maceta, no dibujado; la flag has_vip_floppy evita cogerlo dos veces",
         "useResponses": {
           "_default": [
             "I'm not putting that in the plant. Plants have feelings. This one looks like a Fernando.",
