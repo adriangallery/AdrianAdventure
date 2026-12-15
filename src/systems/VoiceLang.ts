@@ -21,12 +21,18 @@ const LOADERS: Record<VoiceLang, () => Promise<{ default: string[] }>> = {
 
 const lists: Partial<Record<VoiceLang, ReadonlySet<string>>> = {};
 const pending: Partial<Record<VoiceLang, Promise<void>>> = {};
+/** F11-menores: idiomas cuya lista no se pudo bajar: se deja de esperar y suena el inglés. */
+const listFailed = new Set<VoiceLang>();
 
 function ensure(lang: Lang): Promise<void> {
   if (lang === 'en' || lists[lang]) return Promise.resolve();
   return (pending[lang] ??= LOADERS[lang]()
-    .then((m) => { lists[lang] = new Set(m.default); })
-    .catch((err) => { console.warn('[Voice] lista de voces no cargada', lang, err); delete pending[lang]; }));
+    .then((m) => { lists[lang] = new Set(m.default); listFailed.delete(lang); })
+    .catch((err) => {
+      console.warn('[Voice] lista de voces no cargada', lang, err);
+      delete pending[lang];
+      listFailed.add(lang); // F11-menores: sin lista, inglés directo (no esperar 1,5 s en cada frase)
+    }));
 }
 
 let installed = false;
@@ -39,9 +45,35 @@ export function installVoiceLang(): Promise<void> {
   return ensure(getLang());
 }
 
+/** F11-menores: clips del idioma que no cargaron (404, red): la siguiente vez ya van en inglés. */
+const failed = new Set<string>();
+export function markVoiceFailed(cacheKey: string): void { failed.add(cacheKey); }
+
+/** ¿Falta aún la lista de voces del idioma activo? (en inglés nunca falta) */
+export function voiceListPending(lang: Lang = getLang()): boolean {
+  return lang !== 'en' && !lists[lang] && !listFailed.has(lang);
+}
+
+/**
+ * Espera a la lista del idioma activo con tope (`maxMs`, 1,5 s): así la primera frase no suena en inglés solo porque la
+ * lista no había llegado. Si no llega a tiempo, resuelve igualmente y se usa el inglés.
+ */
+export function waitVoiceList(maxMs = 1500, lang: Lang = getLang()): Promise<void> {
+  if (!voiceListPending(lang)) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, maxMs);
+    void ensure(lang).then(() => { clearTimeout(t); resolve(); });
+  });
+}
+
+/** El clip inglés de `key` (respaldo cuando falla el del idioma). */
+export function englishAsset(key: string): { cacheKey: string; url: string } {
+  return { cacheKey: key, url: voicePath(key) };
+}
+
 /** Clave de caché y URL del clip de `key` en el idioma activo (inglés si ese idioma aún no tiene esa frase). */
 export function voiceAsset(key: string, lang: Lang = getLang()): { cacheKey: string; url: string } {
-  if (lang !== 'en' && lists[lang]?.has(key)) {
+  if (lang !== 'en' && lists[lang]?.has(key) && !failed.has(`voice-${lang}:${key}`)) {
     return { cacheKey: `voice-${lang}:${key}`, url: `assets/audio/voice/${lang}/${key}.mp3${v}` };
   }
   return { cacheKey: key, url: voicePath(key) };

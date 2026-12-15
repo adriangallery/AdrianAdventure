@@ -32,3 +32,29 @@ for (const lang of ['es', 'ja']) {
     }
   });
 }
+
+// F11-menores: respaldo en inglés y espera de la lista (código TS, sin transpilar: se comprueba el contrato en el fuente)
+test('VoiceSystem: si falla el mp3 de es/ja reintenta en inglés y espera a la lista de voces', () => {
+  const sys = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceSystem.ts'), 'utf8');
+  const lang = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceLang.ts'), 'utf8');
+  assert.match(lang, /export function waitVoiceList\(maxMs = 1500/, 'tope de 1,5 s');
+  assert.match(lang, /export function voiceListPending/);
+  assert.match(lang, /!failed\.has\(/, 'un clip que falló no se vuelve a pedir en su idioma');
+  assert.match(sys, /private startClip\(/);
+  assert.equal((sys.match(/markVoiceFailed\(key\)/g) || []).length, 2, 'fallback en play y en playSequence');
+  assert.equal((sys.match(/englishAsset\(voiceKey\)/g) || []).length, 2);
+  assert.match(sys, /await waitVoiceList\(\)/);
+  assert.match(sys, /void waitVoiceList\(\)\.then/);
+});
+
+// F11-menores: apagar el sonido a mitad de secuencia no marca como fallido un clip es/ja que nunca se pidió
+test('VoiceSystem: solo un fallo real de carga marca el clip del idioma (no el omitido por sonido apagado)', () => {
+  const sys = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceSystem.ts'), 'utf8');
+  const lang = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceLang.ts'), 'utf8');
+  assert.match(sys, /private lazyLoad\([^)]*\): Promise<'loaded' \| 'failed' \| 'skipped'>/);
+  assert.match(sys, /if \(this\.soundOff\(\)\) \{ resolve\('skipped'\); return; \}/);
+  assert.match(sys, /res === 'failed' && this\.sequenceGen === gen && key !== voiceKey/);
+  assert.doesNotMatch(sys, /!this\.scene\.cache\.audio\.has\(key\) && key !== voiceKey/);
+  assert.match(lang, /listFailed\.add\(lang\)/, 'si falla el import() de la lista, inglés sin esperar');
+  assert.match(lang, /!listFailed\.has\(lang\)/);
+});
