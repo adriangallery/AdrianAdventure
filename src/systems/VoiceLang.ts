@@ -21,12 +21,18 @@ const LOADERS: Record<VoiceLang, () => Promise<{ default: string[] }>> = {
 
 const lists: Partial<Record<VoiceLang, ReadonlySet<string>>> = {};
 const pending: Partial<Record<VoiceLang, Promise<void>>> = {};
+/** F11-menores: idiomas cuya lista no se pudo bajar: se deja de esperar y suena el inglés. */
+const listFailed = new Set<VoiceLang>();
 
 function ensure(lang: Lang): Promise<void> {
   if (lang === 'en' || lists[lang]) return Promise.resolve();
   return (pending[lang] ??= LOADERS[lang]()
-    .then((m) => { lists[lang] = new Set(m.default); })
-    .catch((err) => { console.warn('[Voice] lista de voces no cargada', lang, err); delete pending[lang]; }));
+    .then((m) => { lists[lang] = new Set(m.default); listFailed.delete(lang); })
+    .catch((err) => {
+      console.warn('[Voice] lista de voces no cargada', lang, err);
+      delete pending[lang];
+      listFailed.add(lang); // F11-menores: sin lista, inglés directo (no esperar 1,5 s en cada frase)
+    }));
 }
 
 let installed = false;
@@ -45,7 +51,7 @@ export function markVoiceFailed(cacheKey: string): void { failed.add(cacheKey); 
 
 /** ¿Falta aún la lista de voces del idioma activo? (en inglés nunca falta) */
 export function voiceListPending(lang: Lang = getLang()): boolean {
-  return lang !== 'en' && !lists[lang];
+  return lang !== 'en' && !lists[lang] && !listFailed.has(lang);
 }
 
 /**

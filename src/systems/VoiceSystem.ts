@@ -84,10 +84,14 @@ export class VoiceSystem {
     }
     // F11-menores: si aún no ha llegado la lista de voces del idioma, espera (tope 1,5 s) antes de decidir
     if (voiceListPending()) {
-      this.clip = { key: null, durationMs: null, loading: true };
+      const pend = { key: null, durationMs: null, loading: true };
+      this.clip = pend;
       const gen = this.sequenceGen;
       void waitVoiceList().then(() => {
-        if (this.sequenceGen !== gen || this.soundOff()) return; // cancelada por stop()/otra frase
+        if (this.sequenceGen !== gen || this.soundOff()) {
+          if (this.clip === pend) pend.loading = false; // cancelada por stop()/sonido apagado: ya no se carga nada
+          return;
+        }
         this.startClip(voiceKey, text.length);
       });
       return;
@@ -98,6 +102,7 @@ export class VoiceSystem {
   /** F11: el clip del idioma activo si lo hay; si no, o si falla su carga, el inglés (misma clave). */
   private startClip(voiceKey: string, textLen: number): void {
     const { cacheKey: key, url } = voiceAsset(voiceKey);
+    const gen = this.sequenceGen;
 
     // Already cached — play immediately
     if (this.scene.cache.audio.has(key)) {
@@ -121,6 +126,7 @@ export class VoiceSystem {
       const en = englishAsset(voiceKey);
       if (key === en.cacheKey || this.clip.key !== key) { if (this.clip.key === key) this.clip.loading = false; return; }
       markVoiceFailed(key);
+      if (this.sequenceGen !== gen || this.soundOff()) { this.clip.loading = false; return; } // stop() mientras cargaba
       this.startClip(voiceKey, textLen);
     });
     this.scene.load.start();
@@ -156,9 +162,9 @@ export class VoiceSystem {
       // Lazy load if needed; F11: clip del idioma activo o, si falta, el inglés
       let { cacheKey: key, url } = voiceAsset(voiceKey);
       if (!this.scene.cache.audio.has(key)) {
-        await this.lazyLoad(key, url);
-        // F11-menores: si el mp3 del idioma no cargó, reintento con el inglés
-        if (this.sequenceGen === gen && !this.scene.cache.audio.has(key) && key !== voiceKey) {
+        const res = await this.lazyLoad(key, url);
+        // F11-menores: si el mp3 del idioma falló de verdad (no 'skipped' por sonido apagado), reintento con el inglés
+        if (res === 'failed' && this.sequenceGen === gen && key !== voiceKey) {
           markVoiceFailed(key);
           ({ cacheKey: key, url } = englishAsset(voiceKey));
           if (!this.scene.cache.audio.has(key)) await this.lazyLoad(key, url);
@@ -293,11 +299,13 @@ export class VoiceSystem {
     }
   }
 
-  private lazyLoad(key: string, url: string): Promise<void> {
-    return new Promise<void>((resolve) => {
-      if (this.scene.cache.audio.has(key) || this.soundOff()) { resolve(); return; }
+  /** F11-menores: 'skipped' = no se pidió (sonido apagado); solo 'failed' es un fallo real de carga. */
+  private lazyLoad(key: string, url: string): Promise<'loaded' | 'failed' | 'skipped'> {
+    return new Promise((resolve) => {
+      if (this.scene.cache.audio.has(key)) { resolve('loaded'); return; }
+      if (this.soundOff()) { resolve('skipped'); return; }
       this.scene.load.audio(key, url);
-      this.scene.load.once('complete', () => resolve());
+      this.scene.load.once('complete', () => resolve(this.scene.cache.audio.has(key) ? 'loaded' : 'failed'));
       this.scene.load.start();
     });
   }

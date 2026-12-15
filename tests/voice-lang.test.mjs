@@ -46,3 +46,15 @@ test('VoiceSystem: si falla el mp3 de es/ja reintenta en inglés y espera a la l
   assert.match(sys, /await waitVoiceList\(\)/);
   assert.match(sys, /void waitVoiceList\(\)\.then/);
 });
+
+// F11-menores: apagar el sonido a mitad de secuencia no marca como fallido un clip es/ja que nunca se pidió
+test('VoiceSystem: solo un fallo real de carga marca el clip del idioma (no el omitido por sonido apagado)', () => {
+  const sys = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceSystem.ts'), 'utf8');
+  const lang = fs.readFileSync(path.join(ROOT, 'src/systems/VoiceLang.ts'), 'utf8');
+  assert.match(sys, /private lazyLoad\([^)]*\): Promise<'loaded' \| 'failed' \| 'skipped'>/);
+  assert.match(sys, /if \(this\.soundOff\(\)\) \{ resolve\('skipped'\); return; \}/);
+  assert.match(sys, /res === 'failed' && this\.sequenceGen === gen && key !== voiceKey/);
+  assert.doesNotMatch(sys, /!this\.scene\.cache\.audio\.has\(key\) && key !== voiceKey/);
+  assert.match(lang, /listFailed\.add\(lang\)/, 'si falla el import() de la lista, inglés sin esperar');
+  assert.match(lang, /!listFailed\.has\(lang\)/);
+});
