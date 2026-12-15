@@ -208,6 +208,7 @@ export class BadgePanel {
         // Mint button for earned. A9.24: con ACHIEVEMENT_MINT_ENABLED apagado sale «SOON» atenuado y tocarlo
         // solo enseña una línea; no consulta la cartera ni llama a mintAchievement.
         if (isEarned && !ACHIEVEMENT_MINT_ENABLED) {
+          if (IS_STEAM_BUILD) return; // S1b: en Steam no hay mint ni «SOON»
           const soonBtn = this.scene.add.text(x, y + 16, 'SOON', {
             fontFamily: FONT.FAMILY, fontSize: `${Math.max(7, nameSize - 1)}px`, color: '#9890a8',
             backgroundColor: '#1c1a28', padding: { x: 6, y: 2 },
@@ -218,6 +219,7 @@ export class BadgePanel {
           });
           this.container.add(soonBtn);
         } else if (isEarned) {
+          if (IS_STEAM_BUILD) return; // S1b (plan STEAM): en Steam no hay mint (los logros serán de Steam)
           const mintBtn = this.scene.add.text(x, y + 16, 'MINT', {
             fontFamily: FONT.FAMILY, fontSize: `${Math.max(7, nameSize - 1)}px`, color: '#48d8e8',
             backgroundColor: '#0c1820', padding: { x: 6, y: 2 },

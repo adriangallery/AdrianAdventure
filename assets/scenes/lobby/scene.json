@@ -138,6 +138,7 @@
       },
       {
         "id": "hs_plant",
+        "keepAfterPick": "La planta de Fernando se queda: el disquete VIP (solo en Steam) estaba metido en la maceta, no dibujado; la flag has_vip_floppy evita cogerlo dos veces",
         "useResponses": {
           "_default": [
             "I'm not putting that in the plant. Plants have feelings. This one looks like a Fernando.",
@@ -176,6 +177,35 @@
                 {
                   "op": "say",
                   "text": "A tall plant in a ceramic pot. It looks thirsty. Really thirsty."
+                }
+              ]
+            },
+            {
+              "op": "ifSteam",
+              "then": [
+                {
+                  "op": "ifFlag",
+                  "flag": "has_vip_floppy",
+                  "else": [
+                    {
+                      "op": "say",
+                      "text": "Something's wedged in Fernando's pot. A floppy disc with a gold label: 'ZERO — VIP ACCESS'. Finders keepers."
+                    },
+                    {
+                      "op": "addItem",
+                      "id": "vip_floppy",
+                      "name": "VIP Floppy Disc"
+                    },
+                    {
+                      "op": "setFlag",
+                      "flag": "has_vip_floppy",
+                      "value": true
+                    },
+                    {
+                      "op": "achievement",
+                      "text": "VIP Floppy Disc — found in Fernando's pot"
+                    }
+                  ]
                 }
               ]
             }
@@ -1012,6 +1042,44 @@
           "LOOK": [
             {
               "op": "ifWalletConnected",
+              "steam": [
+                {
+                  "op": "ifFlag",
+                  "flag": "poster_peeked",
+                  "then": [
+                    {
+                      "op": "say",
+                      "text": "Now I know where to look, the torn bits line up. 'BE REAL. BE ADRIAN.' The whole manifesto, held together by a staple."
+                    },
+                    {
+                      "op": "ifFlag",
+                      "flag": "holder_wall",
+                      "else": [
+                        {
+                          "op": "setFlag",
+                          "flag": "holder_wall",
+                          "value": true
+                        },
+                        {
+                          "op": "achievement",
+                          "text": "Wall Reader — read what the walls were hiding"
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "say",
+                      "text": "A sad, torn poster. The pieces are all still there, just in the wrong order. If I look again, maybe they'll line up."
+                    },
+                    {
+                      "op": "setFlag",
+                      "flag": "poster_peeked",
+                      "value": true
+                    }
+                  ]
+                }
+              ],
               "then": [
                 {
                   "op": "web3Require",
@@ -1091,6 +1159,32 @@
           "USE": [
             {
               "op": "ifWalletConnected",
+              "steam": [
+                {
+                  "op": "say",
+                  "text": "I smooth the torn corner back into place. 'TO THE MOON!' A rocket, pixel-perfect exhaust. Somebody cared."
+                },
+                {
+                  "op": "setFlag",
+                  "flag": "poster_peeked",
+                  "value": true
+                },
+                {
+                  "op": "ifFlag",
+                  "flag": "holder_wall",
+                  "else": [
+                    {
+                      "op": "setFlag",
+                      "flag": "holder_wall",
+                      "value": true
+                    },
+                    {
+                      "op": "achievement",
+                      "text": "Wall Reader — read what the walls were hiding"
+                    }
+                  ]
+                }
+              ],
               "then": [
                 {
                   "op": "web3Require",
@@ -1381,6 +1475,8 @@
             },
             {
               "text": "[Requires AdrianZERO] Show my badge.",
+              "steamText": "Show the VIP floppy.",
+              "steamWhen": "has_vip_floppy",
               "next": "vip",
               "gate": {
                 "type": "ERC721",

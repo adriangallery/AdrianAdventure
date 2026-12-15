@@ -436,7 +436,7 @@ export class CinematicOverlay {
         { text: 'The community builds.', color: BODY_COLOR, size: bodySize, gap: 40 },
         { text: 'Thank you for playing.', color: TITLE_COLOR, size: headingSize, gap: 50 },
         { text: 'BE REAL | BE $ZERO', color: TITLE_COLOR, size: titleSize, gap: 30 },
-        { text: BRANDING.web, color: SUBTLE_COLOR, size: smallSize, gap: 80 },
+        { text: BRANDING.web || BRANDING.name, color: SUBTLE_COLOR, size: smallSize, gap: 80 },
       );
 
       // Create text objects stacked vertically, starting BELOW the screen

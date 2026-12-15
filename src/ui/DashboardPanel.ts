@@ -145,7 +145,8 @@ export class DashboardPanel {
     link.rel = 'noopener noreferrer';
     link.textContent = 'OPEN TRAITLAB >';
     link.addEventListener('click', (e) => e.stopPropagation());
-    foot.appendChild(link);
+    // S1b (plan STEAM): sin enlaces a webs externas en Steam (TRAITLAB_URL vacía)
+    if (TRAITLAB_URL) foot.appendChild(link);
 
     term.append(head, body, foot);
     term.addEventListener('click', (e) => e.stopPropagation());

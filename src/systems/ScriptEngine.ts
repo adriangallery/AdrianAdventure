@@ -3,6 +3,11 @@ import type { GameState } from '@/types/game.types';
 import type { GatingRule } from '@/web3/gating';
 import type { SkipAction, TransitionSpec } from './Cinematics';
 
+// S1b (plan STEAM): `true` solo en `vite build --mode steam` (como src/config/steamBuild.ts; aquí sin import para que
+// los tests de Node carguen el módulo tal cual).
+declare const __IS_STEAM__: boolean | undefined;
+const STEAM_BUILD: boolean = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true;
+
 export interface MintResult {
   status: 'success' | 'pending' | 'failed' | 'not-configured';
   txHash?: string;
@@ -440,6 +445,8 @@ export class ScriptEngine {
         cond = this.ctx.getState().visited.includes(op.sceneId as string);
         break;
       case 'ifWalletConnected':
+        // S1b (plan STEAM): en Steam nunca hay cartera; va por `steam` (sustituto jugable) o, si no lo hay, por `else`
+        if (STEAM_BUILD) return (op.steam ?? op.else) as ScriptOp[] | undefined;
         cond = this.ctx.isWalletConnected?.() ?? false;
         break;
       default:
@@ -654,7 +661,14 @@ export class ScriptEngine {
 
       case 'web3Require': {
         // Check a gating rule; run then/else based on result
-        // { op: "web3Require", rule: { type: "ERC721", contract: "..." }, then: [...], else: [...] }
+        // { op: "web3Require", rule: { type: "ERC721", contract: "..." }, then: [...], else: [...], steam?: [...] }
+        // S1b (plan STEAM): en el build de Steam no se mira ninguna cartera: va por `steam` (el sustituto jugable,
+        // INFORME_STEAM § 1.4) o, si la escena no lo trae, por `else`.
+        if (STEAM_BUILD) {
+          const branch = (op.steam ?? op.else) as ScriptOp[] | undefined;
+          if (branch) await this.runOps(branch, gen);
+          break;
+        }
         if (!this.ctx.checkGating) {
           if (op.else) await this.runOps(op.else as ScriptOp[], gen);
           break;
@@ -666,6 +680,14 @@ export class ScriptEngine {
         } else if (!passed && op.else) {
           await this.runOps(op.else as ScriptOp[], gen);
         }
+        break;
+      }
+
+      case 'ifSteam': {
+        // S1b (plan STEAM): { op: "ifSteam", then: [...], else: [...] } — contenido que solo existe en el build de
+        // Steam (p. ej. la vía sin cartera al vip_floppy) o solo fuera de él.
+        const branch = (STEAM_BUILD ? op.then : op.else) as ScriptOp[] | undefined;
+        if (branch) await this.runOps(branch, gen);
         break;
       }
 

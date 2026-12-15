@@ -238,7 +238,7 @@ regenerar las líneas de § 1.5 (son pocas y entran en el plan actual).
 
 | | Electron | Tauri | NW.js |
 |---|---|---|---|
-| En el repo | **Ya está**: `electron/main.cjs` (ventana de 1280×720, `contextIsolation`, carga `dist/index.html`), `electron ^41.2.0`, `electron-builder ^26.8.1`, scripts `build:steam` y `dev:steam`, `build.files` | Nada | Nada |
+| En el repo | **Ya está**: `electron/main.cjs` (ventana de 1280×720, `contextIsolation`, carga `dist-steam/index.html`), `electron ^41.2.0`, `electron-builder ^26.8.1`, scripts `build:steam` y `dev:steam`, `build.files` | Nada | Nada |
 | Peso | Chromium incluido: decenas de MB más el juego. Los assets pesan 447 MB, que es lo que domina [V `du`; I sobre Chromium] | Mínimo (usa el webview del sistema) | Parecido a Electron |
 | Rendimiento con Phaser/WebGL | El mismo Chromium en todas partes: lo que se prueba es lo que corre [I] | WebView2, WKWebView o WebKitGTK: tres motores distintos [S] | Chromium |
 | Overlay de Steam | Soportado con `electronEnableSteamOverlay()` de steamworks.js [V en el README]; hay incidencias abiertas, sobre todo fuera de Windows [S] | Con WebView2 el overlay «appears to be impossible» [S, blog de Construct] | Sin ventaja |

@@ -170,6 +170,10 @@ export const ACHIEVEMENT_TEXT_TO_ID: Record<string, string> = {
   'VIP ACCESS — Found the holder-only shortcut to the basement': 'vip_access',
   'HOLDER: TraitLab Insider — the rig read your real wallet': 'holder_rig',
   'HOLDER: Wall Reader — the building recognised your wallet': 'holder_wall',
+  // S1b (plan STEAM): los mismos logros por la vía sin cartera (ramas `steam` / `ifSteam` de las escenas)
+  'Wall Reader — read what the walls were hiding': 'holder_wall',
+  'TraitLab Insider — guessed the rig password': 'holder_rig',
+  'VIP Floppy Disc — found in Fernando\'s pot': 'holder_vip_floppy',
   'ARCHIVIST — CRT monitors recognized your Floppy collection': 'archivist',
   'ALPHA LEAK — Found Adrian\'s backup trading strategies': 'alpha_leak',
   'GENESIS MINER — Activated the rig\'s original config': 'genesis_miner',

@@ -1206,6 +1206,8 @@
         },
         {
           "text": "[Requires AdrianZERO] I have VIP access.",
+          "steamText": "I have a VIP floppy.",
+          "steamWhen": "has_vip_floppy",
           "next": "vip_access",
           "when": [
             "!treatment_room_unlocked",

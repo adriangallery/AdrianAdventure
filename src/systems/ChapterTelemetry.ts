@@ -1,4 +1,5 @@
 import { SAVE_API } from '@/config/saveApi';
+import { STEAM_BUILD } from '@/config/steamBuild';
 import { telemetryAllowed, type ChapterSample } from '@/systems/ChapterTiming';
 import { playStatsEnabled } from '@/systems/PlayStats';
 
@@ -28,7 +29,8 @@ function isAllowed(): boolean {
 
 export function sendChapterSamples(samples: ChapterSample[]): void {
   // A9.17: el interruptor de los ajustes también apaga esto
-  if (samples.length === 0 || !isAllowed() || !playStatsEnabled()) return;
+  // S1b (plan STEAM): en Steam no se manda nada
+  if (STEAM_BUILD || samples.length === 0 || !isAllowed() || !playStatsEnabled()) return;
   for (const s of samples) {
     try {
       void fetch(TELEMETRY_URL, {

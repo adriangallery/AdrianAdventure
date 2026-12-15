@@ -1216,6 +1216,44 @@
           "LOOK": [
             {
               "op": "ifWalletConnected",
+              "steam": [
+                {
+                  "op": "ifFlag",
+                  "flag": "bushes_looked",
+                  "then": [
+                    {
+                      "op": "say",
+                      "text": "Overgrown bushes in front of the house. Wait... someone spray-painted 'ZERO WAS HERE' on the wall behind them."
+                    },
+                    {
+                      "op": "ifFlag",
+                      "flag": "holder_wall",
+                      "else": [
+                        {
+                          "op": "setFlag",
+                          "flag": "holder_wall",
+                          "value": true
+                        },
+                        {
+                          "op": "achievement",
+                          "text": "Wall Reader — read what the walls were hiding"
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "op": "say",
+                      "text": "Overgrown bushes. Adrian gardens like he answers email. Something's painted on the wall behind them."
+                    },
+                    {
+                      "op": "setFlag",
+                      "flag": "bushes_looked",
+                      "value": true
+                    }
+                  ]
+                }
+              ],
               "then": [
                 {
                   "op": "web3Require",

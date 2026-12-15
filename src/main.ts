@@ -1,3 +1,4 @@
+import { STEAM_BUILD } from '@/config/steamBuild';
 import Phaser from 'phaser';
 import { GAME_CONFIG, DEFAULT_SCENE_ID } from '@/config/game.config';
 import { IS_NATIVE, IS_WEB } from '@/config/platform';
@@ -89,7 +90,9 @@ function boot(): void {
   (window as unknown as { __game?: Phaser.Game }).__game = game;
 
   // A0.1 (plan SCUMM): API de QA para el recorrido automático (window.__qa). Solo con ?qa=1 y en un chunk aparte.
-  if (new URLSearchParams(window.location.search).get('qa') === '1') {
+  // S1b (plan STEAM): en el build de Steam la API de QA solo entra si se compila con VITE_STEAM_QA=1 (build de test del
+  // walkthrough); el build que se publica no la lleva (el minificador quita la rama y el chunk).
+  if ((!STEAM_BUILD || import.meta.env.VITE_STEAM_QA === '1') && new URLSearchParams(window.location.search).get('qa') === '1') {
     import('@/qa/QaApi').then(({ installQa }) => installQa(game));
   }
 }

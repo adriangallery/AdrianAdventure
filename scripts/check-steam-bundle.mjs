@@ -12,7 +12,7 @@ import path from 'node:path';
  * Cadenas prohibidas. `ci`: sin distinguir mayúsculas. `not`: lo que, justo detrás, hace que no cuente.
  * Única excepción documentada: «walletconnect» no cuenta si sigue «ed» (`ifWalletConnected`, el opcode del motor de
  * escenas que pregunta si hay cartera; en Steam siempre da «no»). El SDK (`@walletconnect/…`, `WalletConnectProvider`,
- * walletconnect.com) sí salta. Las ramas holder de las escenas se tratan en S1b.
+ * walletconnect.com) sí salta. Las ramas holder de las escenas van por su rama `steam` (S1b).
  */
 export const NEEDLES = [
   { s: 'viem', ci: true },
@@ -23,7 +23,14 @@ export const NEEDLES = [
   { s: '0x542b2B96', ci: true },
   { s: 'funtico', ci: true },
   { s: 'opensea', ci: true },
+  // S1b: sin save-server (nube, leaderboard, telemetría) ni webs cripto
+  { s: 'save-api', ci: true },
+  { s: 'zerothetoken', ci: true },
+  { s: 'adrianzero.com', ci: true },
+  { s: 'sendBeacon', ci: false },
 ];
+/** S1b: la API de QA (?qa=1) solo entra en el build de test (VITE_STEAM_QA=1), nunca en el que se publica. */
+const FORBIDDEN_FILES = /QaApi/;
 const EXTS = new Set(['.js', '.mjs', '.cjs', '.html', '.htm', '.css', '.json', '.txt', '.webmanifest', '.svg', '.xml',
   '.csv', '.md', '.vtt', '.srt']);
 const CONTEXT = 50;
@@ -47,6 +54,7 @@ if (!isDir) {
 let scanned = 0;
 const hits = [];
 for (const file of walk(dir)) {
+  if (FORBIDDEN_FILES.test(path.basename(file))) hits.push(`${path.relative(dir, file)}: archivo prohibido (API de QA en el build de Steam)`);
   if (file.endsWith('.map') || !EXTS.has(path.extname(file).toLowerCase())) continue;
   scanned++;
   const text = readFileSync(file, 'utf8');

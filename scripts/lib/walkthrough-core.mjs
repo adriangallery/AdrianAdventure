@@ -470,7 +470,7 @@ export function runScriptDefects(ops) {
       if (!op || typeof op.op !== 'string') { out.push('cada op necesita "op"'); continue; }
       if (RUNSCRIPT_FORBIDDEN.has(op.op)) out.push(`el op «${op.op}» cambia la partida: no vale en runScript`);
       if (op.op === 'setFlag' && !/^qa_/.test(String(op.flag))) out.push(`setFlag «${op.flag}»: en runScript solo flags qa_* (de la prueba)`);
-      for (const k of ['then', 'else']) if (Array.isArray(op[k])) walk(op[k]);
+      for (const k of ['then', 'else', 'steam']) if (Array.isArray(op[k])) walk(op[k]);
     }
   };
   walk(ops);
@@ -486,7 +486,8 @@ export function checkLastChoices(want, st) {
   if (st.lastChoices === undefined) return ['el juego no expone `lastChoices` en el estado (API de QA anterior a A2.6)'];
   if (!st.lastChoices) return ['el paso no pidió elegir ninguna opción de diálogo'];
   const opts = st.lastChoices;
-  const find = (needle) => opts.find((o) => o.text.toLowerCase().includes(String(needle).toLowerCase()));
+  // «a|b» = alternativas (texto normal | texto de la rama steam, p. ej. «Show my badge|Show the VIP floppy»)
+  const find = (needle) => opts.find((o) => String(needle).split('|').some((n) => o.text.toLowerCase().includes(n.toLowerCase())));
   const shown = () => opts.map((o) => `${o.text}${!o.enabled ? ' (bloqueada)' : o.used ? ' (usada)' : ''}`).join(' | ');
   const f = [];
   for (const t of want.used ?? []) {

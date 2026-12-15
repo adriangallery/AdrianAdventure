@@ -376,8 +376,8 @@ export function ambientDefects(raw, sceneId = 'scene') {
   return { ok: ok.slice(0, AMBIENT_MAX_PER_SCENE), problems };
 }
 
-const NESTED_KEYS = ['then', 'else', 'onSuccess', 'onFail'];
-const CONDITIONAL_OPS = new Set(['ifFlag', 'ifHasItem', 'ifVisited', 'ifWalletConnected', 'web3Require', 'mintNFT']);
+const NESTED_KEYS = ['then', 'else', 'onSuccess', 'onFail', 'steam'];
+const CONDITIONAL_OPS = new Set(['ifFlag', 'ifHasItem', 'ifVisited', 'ifWalletConnected', 'web3Require', 'mintNFT', 'ifSteam']);
 const GOTO_OPS = new Set(['gotoScene', 'fadeToScene']);
 const SAY_OPS = new Set(['say', 'sayBrief']);
 const STATE_OPS = new Set(['setFlag', 'addItem', 'removeItem', 'gotoScene', 'fadeToScene', 'achievement', 'mintAchievement', 'setCostume']);

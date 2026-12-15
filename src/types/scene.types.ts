@@ -290,6 +290,10 @@ export interface DialogueChoiceData {
   /** Obligatorio salvo en las salidas (`exit: true`) */
   next?: string;
   gate?: { type: string; contract?: string; tokenId?: number; minBalance?: number | string };
+  /** S1b (plan STEAM): condiciones (gramática `when`) que en el build de Steam sustituyen a `gate` */
+  steamWhen?: string | string[];
+  /** S1b (plan STEAM): texto de la opción en Steam (sin «[Requires AdrianZERO]») */
+  steamText?: string;
   /** Sin cumplir: opción visible y bloqueada (con `hideIfLocked`, oculta) */
   flag?: string;
   setFlag?: string;

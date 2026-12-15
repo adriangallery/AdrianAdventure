@@ -1,4 +1,7 @@
-/** S1a (plan STEAM): stub de src/web3/tx-history.ts. Sin red: el expediente sale siempre «sin wallet». */
+/**
+ * S1a/S1b (plan STEAM): stub de src/web3/tx-history.ts. Sin red ni cartera: el monitor enseña el historial INVENTADO
+ * de Dex (compra en máximos, vende en mínimos), local y fijo.
+ */
 import type { PatientTransfer } from '@/web3/tx-history';
 
 export type { PatientTransfer };
@@ -9,9 +12,14 @@ export function shortAddress(address: string): string {
 }
 export function buildPatientFileLines(_address: string | null, _ensName: string | null, _history: PatientTransfer[] | null): string[] {
   return [
-    '> PATIENT FILE #0',
-    '> NO WALLET CONNECTED.',
-    '> RECORDS SEALED... BUT THE PATTERN IS FAMILIAR.',
+    '> PATIENT FILE #0 — DEX',
+    '> TRADING HISTORY (RECOVERED):',
+    '>  BUY   ALL-TIME HIGH    "this is the bottom"',
+    '>  BUY   ALL-TIME HIGH    "averaging up"',
+    '>  SELL  ALL-TIME LOW     "taking profits"',
+    '>  BUY   RUMOUR           "trust me bro"',
+    '>  SELL  2 MIN BEFORE +400%',
+    '> PATTERN: BUYS THE TOP. SELLS THE BOTTOM.',
     '> DIAGNOSIS: PATIENT ZERO',
   ];
 }

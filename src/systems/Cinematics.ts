@@ -73,7 +73,7 @@ export type SkipAction = 'state' | 'branch' | 'instant' | 'run' | 'end' | 'stop'
 // A2.9: `journalNote` apunta una nota del diario en la partida: es estado
 const STATE_OPS = new Set(['setFlag', 'addItem', 'removeItem', 'gotoScene', 'fadeToScene', 'achievement', 'setCostume', 'journalNote']);
 const BRANCH_OPS = new Set(['ifFlag', 'ifHasItem', 'ifVisited', 'ifWalletConnected']);
-const RUN_OPS = new Set(['mintAchievement', 'dialogue', 'web3Require', 'mintNFT']);
+const RUN_OPS = new Set(['mintAchievement', 'dialogue', 'web3Require', 'mintNFT', 'ifSteam']);
 /** Presentación con estado final que importa (dónde acaba la cámara o un actor, una iris cerrada) */
 const INSTANT_OPS = new Set(CINEMATIC_OPS.filter((o) => o !== 'cameraShake'));
 
