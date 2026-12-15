@@ -1,0 +1,14 @@
+# S3: arranque del build Linux sin Steam (steam-build/linux-unpacked/zeroadventure2), 2026-12-15T21:05:15+01:00
+# Sin cliente de Steam en el iMac; appid por defecto 480. Sin xvfb: --ozone-platform=headless --no-sandbox
+# Orden: XDG_CONFIG_HOME=/var/tmp/steam-s3/xdg ZA_WINDOWED=1 ZA_SHOT=/var/tmp/steam-s3/portada.png ZA_SHOT_DELAY=30000 zeroadventure2 --no-sandbox --ozone-platform=headless  → rc 0
+## log de la app (consola = <userData>/logs/net-blocked.log): ni una línea consola[error]/consola[warning] del juego
+[2026-12-15T20:04:27.215Z] steam: aviso, Steam no está disponible (appid 480, por defecto (480)): Failed to load module '/home/adrian/.steam/sdk64/steamclient.so'; sigue sin Steam
+[2026-12-15T20:04:28.009Z] arranque 0.1.0 userData=/var/tmp/steam-s3/xdg/ZEROadventure II empaquetada=true
+[2026-12-15T20:05:00.716Z] captura /var/tmp/steam-s3/portada.png 1280x720
+[2026-12-15T20:05:00.716Z] RESUMEN peticiones file permitidas=8 bloqueadas=0
+## stderr: líneas del SDK de Steam (libsteam_api, no del juego)
+[S_API] SteamAPI_Init(): SteamAPI_IsSteamRunning() did not locate a running instance of Steam.
+/home/adrian/.steam/sdk64/steamclient.so
+/home/adrian/.steam/sdk64/steamclient.so: no se puede abrir el fichero del objeto compartido: No existe el fichero o el directorio
+[S_API] SteamAPI_Init(): Failed to load module '/home/adrian/.steam/sdk64/steamclient.so'
+## stderr restante: 23 líneas, todas de GL/EGL por no haber pantalla (igual que en S2); consola[error] del renderer: 0
