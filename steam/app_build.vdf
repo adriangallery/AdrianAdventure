@@ -1,0 +1,15 @@
+"AppBuild"
+{
+	"AppID" "@APPID@"
+	"Desc" "@DESC@"
+	"BuildOutput" "@OUT@/output"
+	"ContentRoot" "@ROOT@/steam-build"
+	"SetLive" "@SETLIVE@"
+	"Preview" "0"
+	"Local" ""
+	"Depots"
+	{
+		"@DEPOT_WIN@" "@TMP@/depot_build_win.vdf"
+		"@DEPOT_LINUX@" "@TMP@/depot_build_linux.vdf"
+	}
+}
