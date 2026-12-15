@@ -16,7 +16,9 @@ import { formatPlayTime, isFinishedRun } from '@/systems/Ending';
 import { getLayoutProfile } from '@/platform/LayoutProfile';
 import { localize } from '@/platform/Localize';
 import { needsLanguagePrompt, showLanguagePrompt } from '@/ui/LanguagePrompt';
-import type { Lang } from '@/i18n/core';
+import { LANGS, getLang, type Lang } from '@/i18n/core';
+import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
+import { ensureLangFont } from '@/i18n/font';
 import { installHover, hoverable, GAME_MUTE } from '@/ui/hover';
 import { installTitleMusic } from '@/systems/TitleMusic';
 import { MUTED_STORAGE_KEY } from '@/systems/AudioPolicy';
@@ -51,6 +53,8 @@ export class MenuScene extends Phaser.Scene {
   private resizeHandler: (() => void) | null = null;
   /** F10.4: limpieza de la música de portada (escuchadores del primer gesto y gancho de nivel) */
   private titleMusicCleanup: (() => void) | null = null;
+  /** Fila de idiomas de la portada: DotGothic16 («日本語») se pide una vez y se repinta al llegar */
+  private langFontAsked = false;
 
   constructor() {
     super({ key: 'MenuScene' });
@@ -191,7 +195,10 @@ export class MenuScene extends Phaser.Scene {
     const subBlockH = subtitle.height + subGap * 2;
 
     // Reserve space for subtitle + buttons at the bottom
-    const btnsH = btnCount * btnSpacing + 8;
+    // Fila de idiomas bajo «Leaderboard» (siempre visible: se elige antes de empezar y la intro sale ya en ese idioma)
+    const langSize = Math.max(11, Math.round(btnSize * 0.7));
+    const langRowH = Math.max(44, Math.round(langSize * 3.2));
+    const btnsH = btnCount * btnSpacing + langRowH + 8;
     const bottomZone = btnsH + rotateHintH + 16 + subBlockH;
 
     // Logo image — fills full width, black bg blends with menu bg
@@ -209,7 +216,7 @@ export class MenuScene extends Phaser.Scene {
     const subBottomY = imgBottomY + subBlockH;
 
     // Buttons — centered in the space between subtitle and bottom edge
-    const btnBlockH = btnCount * btnSpacing;
+    const btnBlockH = btnCount * btnSpacing + langRowH;
     const spaceBelow = height - rotateHintH - subBottomY;
     const btnY = subBottomY + (spaceBelow - btnBlockH) / 2 + btnSpacing / 2;
 
@@ -281,6 +288,7 @@ export class MenuScene extends Phaser.Scene {
     // Leaderboard button
     const lbY = hasSave ? btnY + btnSpacing * 2 : btnY + btnSpacing;
     this.createButton(width / 2, lbY, localize('Leaderboard', 'ui'), 'leaderboard', btnSize, () => this.showLeaderboard());
+    this.buildLangRow(width / 2, lbY + btnSpacing / 2 + langRowH / 2, langSize, width);
 
     // Rotate hint in portrait
     if (showRotateHint) {
@@ -595,6 +603,47 @@ export class MenuScene extends Phaser.Scene {
     const h = Math.round(m / 60);
     if (h < 24) return localize('{n} h ago', 'ui').replace('{n}', String(h));
     return localize('{n} d ago', 'ui').replace('{n}', String(Math.round(h / 24)));
+  }
+
+  /**
+   * Selector de idioma en la portada (Adrián, 15-dic): los tres idiomas a la vez, el actual en amarillo. Tocar otro
+   * cambia el idioma sin recargar (`pickLang`) y repinta la portada, así la intro de «New Game» ya sale en ese idioma.
+   */
+  private buildLangRow(cx: number, y: number, size: number, width: number): void {
+    if (!this.langFontAsked) {
+      this.langFontAsked = true;
+      void ensureLangFont('ja').then(() => this.rebuildMenu()).catch(() => {});
+    }
+    const current = getLang();
+    const items = LANGS.map((l) => {
+      const on = l === current;
+      const txt = this.add.text(0, y, LANG_NAME[l], {
+        fontFamily: LANG_PICKER_FONT,
+        fontSize: `${l === 'ja' ? Math.round(size * 1.3) : size}px`,
+        color: on ? TWP.MENU_BTN_HOVER : TWP.MENU_BTN,
+      })
+        .setOrigin(0.5)
+        .setPadding(10, 14)
+        .setName(`menu-lang-${l}`)
+        .setAlpha(on ? 1 : 0.75);
+      if (!on) {
+        txt.setInteractive({ useHandCursor: true });
+        hoverable(txt);
+        txt.on('pointerover', () => txt.setAlpha(1));
+        txt.on('pointerout', () => txt.setAlpha(0.75));
+        txt.on('pointerdown', () => this.pickLang(l));
+      }
+      return txt;
+    });
+    const gap = Math.max(8, Math.round(size * 0.8));
+    const total = items.reduce((a, t) => a + t.width, 0) + gap * (items.length - 1);
+    const k = total > width * 0.95 ? (width * 0.95) / total : 1;
+    let x = cx - (total * k) / 2;
+    for (const t of items) {
+      t.setScale(k);
+      t.setX(x + (t.width * k) / 2);
+      x += t.width * k + gap * k;
+    }
   }
 
   /** F10.3: `id` fija el nombre del objeto (`menu-btn-new-game`…) aunque la etiqueta vaya traducida (los e2e lo buscan). */
