@@ -16,6 +16,7 @@ import { STEAM_BUILD } from '@/config/steamBuild';
 import { formatPlayTime, isFinishedRun } from '@/systems/Ending';
 import { getLayoutProfile } from '@/platform/LayoutProfile';
 import { localize } from '@/platform/Localize';
+import { IS_STEAM_BUILD } from '@/config/platform';
 import { needsLanguagePrompt, showLanguagePrompt } from '@/ui/LanguagePrompt';
 import { LANGS, getLang, type Lang } from '@/i18n/core';
 import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
@@ -180,8 +181,10 @@ export class MenuScene extends Phaser.Scene {
     // subtítulo va DEBAJO del arte (nunca encima). Se crea primero para medir su alto real (con el
     // wordWrap puede ocupar dos líneas en vertical) y reservarle sitio antes de escalar la imagen.
     // F10.3: el lema de siempre pasa por el catálogo; otra marca (Steam, Funtico) sale tal cual si no tiene traducción
-    const tagline = BRANDING.tagline === 'A Point & Click Web3 Adventure on Base'
-      ? localize('A Point & Click Web3 Adventure on Base', 'ui') : localize(BRANDING.tagline, 'ui');
+    // Steam: sin «Web3» ni «on Base» (scripts/check-steam-bundle.mjs)
+    const tagline = IS_STEAM_BUILD ? localize('A Point & Click Adventure', 'ui')
+      : BRANDING.tagline === 'A Point & Click Web3 Adventure on Base'
+        ? localize('A Point & Click Web3 Adventure on Base', 'ui') : localize(BRANDING.tagline, 'ui');
     const subtitle = this.add.text(width / 2, 0, tagline, {
       fontFamily: FONT.FAMILY,
       fontSize: `${subSize}px`,
