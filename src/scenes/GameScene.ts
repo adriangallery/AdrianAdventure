@@ -8,7 +8,7 @@ import { DialogueScriptRunner } from '@/systems/DialogueScripts';
 import { InventorySystem } from '@/systems/InventorySystem';
 import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
 import { migrateGameState } from '@/systems/SaveMigration';
-import { isValidRunId, newRunId } from '@/systems/SaveProgress';
+import { hasProgress, isValidRunId, newRunId } from '@/systems/SaveProgress';
 import { addPlayTime } from '@/systems/Ending';
 import { noteChapters, trackScene } from '@/systems/PlayStats';
 import { sendChapterSamples } from '@/systems/ChapterTelemetry';
@@ -118,6 +118,8 @@ export class GameScene extends Phaser.Scene {
   private saveSystem!: SaveLoadSystem;
   /** A1.12: el último autoguardado se escribió y releyó bien (si no, no se enseña «AUTOSAVED»). */
   private autosaveOk = false;
+  /** F12.1: «Guardar y volver al menú» en curso (fundido). */
+  private exitingToMenu = false;
   /** A1.13: hubo progreso desde el último autoguardado (ver autosaveProgressIfIdle). */
   private progressDirty = false;
   private musicManager!: MusicManager;
@@ -228,6 +230,7 @@ export class GameScene extends Phaser.Scene {
     // A1.10: Phaser no llama a shutdown() solo; sin esto cada cambio de escena dejaba vivos los listeners de resize
     bindShutdown(this);
     this.sceneRun++;
+    this.exitingToMenu = false;
     this.overlayOverrides.clear();
     const sceneId = this.registry.get('currentSceneId') as string;
     // A0.1: la API de QA espera a que termine el cambio de escena y a que pasen onEnter y los triggers de spawn
@@ -2325,6 +2328,32 @@ export class GameScene extends Phaser.Scene {
       if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
       this.scene.start('MenuScene');
     });
+  }
+
+  /**
+   * F12.1 (plan FUNTICO_ADVENTURE): «Guardar y volver al menú» desde Ajustes (panel del disquete). Autoguarda la partida
+   * en el slot 0 (el mismo autoguardado que «Continue» de la portada y que la reanudación del expediente en la Campaign)
+   * y vuelve a «la portada»: MenuScene en el juego normal; en la Campaign, CampaignEntryScene ocupa esa clave y vuelve
+   * al mapa de capítulos. Devuelve false (y no sale) si hay progreso y no se pudo guardar.
+   */
+  saveAndExitToMenu(): boolean {
+    if (this.isTrailer || this.exitingToMenu) return false;
+    this.syncPlayerPosition();
+    this.persistFiredTriggers();
+    this.gameState.savedAt = Date.now();
+    const title = this.sceneDataLoader?.getSceneData()?.title ?? this.gameState.currentScene;
+    const ok = this.saveSystem.autoSave(this.gameState, title);
+    if (!ok && hasProgress(this.gameState)) return false;
+    this.exitingToMenu = true;
+    this.progressDirty = false;
+    this.registry.set('gameState', this.gameState);
+    this.registry.set('exitedToMenu', { at: Date.now(), saved: ok, scene: this.gameState.currentScene });
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
+      this.scene.start('MenuScene');
+    });
+    return true;
   }
 
   qaSyntheticTap(): void {
