@@ -62,7 +62,7 @@ Pasos: `newGame`, `act`, `use`, `give` (A2.18), `pick` (A2.18), `combine`, `talk
 con Tab); `noListenerGrowth` también exige que `state().inputListeners` (teclado y lienzo de GameScene) no crezca. La
 ruta `controles-escritorio` de `walkthrough.json` los usa en el lobby, y el smoke repite Esc, Tab, el doble clic y el
 clic derecho con el teclado y el ratón reales de Chrome. A2.10 añade el paso `runScript` (`ops`, `skipAfterMs`) y
-`expect.cinematic` (`active`, `letterbox`, `chromeHidden`, `following`, `zoom`, `transition`, `skipped`, `covered`, `ducked`,
+`expect.cinematic` (`active`, `layoutShift`, `chromeLocked`, `following`, `zoom`, `transition`, `skipped`, `covered`, `ducked`,
 `endedMin`) y `expect.playerNear` (`{ x, y, tol }`, en %); un `runScript` de una ruta no puede llevar ops que cambien la
 partida (objetos, escena, disfraz, logros, mints, diálogos) y solo pone flags `qa_*`. La ruta `cinematica` ve una
 cinemática entera y luego la misma saltada con Esc y exige el mismo estado final. A2.9 añade los pasos `journal`
@@ -417,7 +417,7 @@ Ops de `src/systems/ScriptEngine.ts`; la cámara, las franjas y los actores los 
   saltar se omite, como siempre.
 - **Watchdog**: los ops de cámara, actores y transiciones terminan solos (tween o tope de tiempo), así que no
   cuentan como cuelgue; un op ajeno colgado dentro de una cinemática sí se rescata, y el rescate cierra la cinemática.
-- **QA**: `__qa.runScript(ops, { skipAfterMs })` y `state().cinematic` = `{ active, letterbox, chromeHidden,
+- **QA**: `__qa.runScript(ops, { skipAfterMs })` y `state().cinematic` = `{ active, layoutShift, chromeLocked,
   camera: { x, y, zoom, following }, transition, covered, skipped, ended, animating, ducked }`. Demo:
   `scripts/demo-a2-10-cinematics.mjs`; ruta `cinematica` de `walkthrough.json`.
 

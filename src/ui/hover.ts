@@ -153,7 +153,10 @@ export function installHover(game: Phaser.Game, opts: HoverOptions): void {
       const now = performance.now();
       if (now - lastSfx > 60 && hoverSfxAllowed(opts.mute, safeStorage()) && scene.cache.audio.exists(HOVER_SFX)) {
         lastSfx = now;
-        try { scene.sound.play(HOVER_SFX, { volume: HOVER_SFX_VOLUME }); } catch { /* sin audio */ }
+        try {
+          const sfx = scene.game?.registry?.get('sfx') as { gain?: () => number } | undefined;
+          scene.sound.play(HOVER_SFX, { volume: HOVER_SFX_VOLUME * (sfx?.gain?.() ?? 1) });
+        } catch { /* sin audio */ }
       }
     };
     const onOut = (_p: Phaser.Input.Pointer, o: Target) => { if (o === over) hide(); };

@@ -23,7 +23,7 @@ import { deviceCanHover, hoverApplies } from './hover';
 
 export const HUD_TUTORIAL_KEY = 'adrian_adventure_hud_tutorial_done';
 export const HUD_TUTORIAL_REPLAY = 'hud-tutorial:replay';
-export type HudIconId = 'save' | 'badges' | 'notes';
+export type HudIconId = 'save' | 'badges' | 'notes' | 'audio';
 
 const LONG_PRESS_MS = 450;
 /** Tooltip de la pulsación larga: se va solo a este tiempo de soltar (suelte donde suelte el dedo). */
@@ -44,6 +44,7 @@ export const HUD_TIPS: Record<HudIconId, () => string> = {
   save: () => localize('Save / Settings', 'ui'),
   badges: () => localize('Achievements', 'ui'),
   notes: () => localize('Notes (clues)', 'ui'),
+  audio: () => localize('Sound', 'ui'),
 };
 
 export function hudVoice(n: number, lang: string = getLang()): { key: string; url: string } {

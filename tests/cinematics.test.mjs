@@ -147,19 +147,6 @@ test('entradas de los cap. 3–5 (A9.2): cinemáticas saltables al mismo estado,
   assert.ok(!JSON.stringify(scene('clinic_interior')).includes('chapter_5_intro_shown'));
 });
 
-// ─── Letterbox ────────────────────────────────────────────────────────────────────────────────────────────
-
-test('letterboxBars: franja superior del 10 % (24–64 px) y la inferior tapa el panel', () => {
-  assert.deepEqual(C.letterboxBars(LAND, 100), { top: 39, bottom: 100 });
-  assert.deepEqual(C.letterboxBars(DESK, 180), { top: 64, bottom: 180 });
-  assert.deepEqual(C.letterboxBars(LAND, 0), { top: 39, bottom: 39 }, 'sin panel, simétricas');
-  assert.deepEqual(C.letterboxBars({ width: 300, height: 120 }, 0), { top: 24, bottom: 24 });
-  const tiny = C.letterboxBars({ width: 200, height: 60 }, 500);
-  assert.ok(tiny.top <= 15 && tiny.bottom <= 30, 'nunca más de un cuarto arriba ni media pantalla abajo');
-  assert.deepEqual(C.letterboxAt({ top: 40, bottom: 100 }, 0.5), { top: 20, bottom: 50 });
-  assert.deepEqual(C.letterboxAt({ top: 40, bottom: 100 }, 7), { top: 40, bottom: 100 });
-});
-
 // ─── Iris y cortinilla ────────────────────────────────────────────────────────────────────────────────────
 
 /** ¿Está p dentro del cuadrilátero convexo q (o en su borde)? */

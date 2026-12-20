@@ -9,6 +9,7 @@ import { VerbWheel } from '@/ui/VerbWheel';
 import { CinematicOverlay } from '@/ui/CinematicOverlay';
 import { BadgePanel } from '@/ui/BadgePanel';
 import { JournalPanel } from '@/ui/JournalPanel';
+import { AudioButton } from '@/ui/AudioPanel';
 import { DialogueSystem, type DialogueTree } from '@/systems/DialogueSystem';
 import { VoiceSystem } from '@/systems/VoiceSystem';
 import { sfxOf } from '@/systems/Sfx';
@@ -55,7 +56,10 @@ export class UIScene extends Phaser.Scene {
   private hudTutorial: HudTutorial | null = null;
   private isMobile = false;
   /** A2.10: objetos de la interfaz que oculta el modo cinemática (y que vuelve a enseñar al salir) */
-  private hiddenChrome: Phaser.GameObjects.GameObject[] | null = null;
+  /** Cinemática en marcha: entradas de la interfaz apagadas (se devuelven al acabar) y velo sobre el panel */
+  private lockedInputs: Set<Phaser.GameObjects.GameObject> | null = null;
+  private panelVeil: Phaser.GameObjects.Rectangle | null = null;
+  private audioButton!: AudioButton;
   /** A2.10: temporizador del subtítulo de cinemática que avanza solo */
   private subtitleTimer: Phaser.Time.TimerEvent | null = null;
 
@@ -117,8 +121,9 @@ export class UIScene extends Phaser.Scene {
         if (node?.screen && gs?.sayOnScreen) {
           return gs.sayOnScreen({ screen: node.screen, text, speaker, display: node.display, closeup: node.closeup === true });
         }
-        this.voiceSystem.play(text);
-        return this.dialogueBox.say(text, speaker);
+        const turn = this.voiceSystem.play(text);
+        // 20-dic: al cerrar la frase se calla su voz (la última de una charla seguía sonando encima de lo siguiente)
+        return this.dialogueBox.say(text, speaker).then(() => this.voiceSystem.stopIf(turn));
       },
       showChoices: (choices) => this.choicePanel.show(choices),
       checkGating: async (rule: GatingRule) => {
@@ -192,12 +197,15 @@ export class UIScene extends Phaser.Scene {
     });
     this.time.addEvent({ delay: 400, loop: true, callback: () => this.journal?.refresh() });
 
+    // 20-dic: volumen de música, efectos y voces a un toque, también durante las conversaciones
+    this.audioButton = new AudioButton(this, 146, 8);
+
     // F10.5b: la primera vez que el HUD queda libre, Dex enseña los tres iconos (guardar, logros, notas); repetible
     // desde Ajustes del disquete. Común a los dos builds.
     this.hudTutorial = new HudTutorial(this, {
-      target: (id) => (id === 'save' ? this.saveButton.iconBounds() : id === 'badges' ? this.badgePanel.iconBounds() : this.journal.iconBounds()),
+      target: (id) => (id === 'save' ? this.saveButton.iconBounds() : id === 'badges' ? this.badgePanel.iconBounds() : id === 'audio' ? this.audioButton.iconBounds() : this.journal.iconBounds()),
       ready: () => this.journalBlockedReason() === null && !this.journal.isOpen() && !this.badgePanel.isVisible()
-        && !document.getElementById('save-load-overlay'),
+        && !document.getElementById('save-load-overlay') && !document.getElementById('audio-panel'),
       floor: () => this.scale.height - this.scummUI.getPanelHeight(),
     });
 
@@ -234,7 +242,8 @@ export class UIScene extends Phaser.Scene {
     this.registry.set('dialogueShowing', false);
     this.registry.set('dialogueActive', false);
     this.registry.set('cinematicActive', 0);
-    this.hiddenChrome = null;
+    this.lockedInputs = null;
+    this.panelVeil = null;
     this.subtitleTimer = null;
 
     // Hotspot tapped → execute selected verb (SCUMM style)
@@ -275,19 +284,20 @@ export class UIScene extends Phaser.Scene {
     this.events.on('say', (text: string, speaker?: string, resolve?: () => void, discreet?: boolean) => {
       // A2.9: un texto hablado (p. ej. un trigger con temporizador) cierra el diario: el móvil no tapa a quien habla
       this.journal?.close();
-      this.voiceSystem.play(text);
+      const turn = this.voiceSystem.play(text);
       // A2.19: `discreet` = la línea también sale escrita en la pantalla de la máquina (subtítulo menor)
       const shown = this.dialogueBox.say(text, speaker, discreet === true);
       // A2.10: en cinemática el texto avanza solo al ritmo de su voz (o por caracteres); un toque lo adelanta
       if (this.registry.get('cinematicMode')) this.autoAdvance(text, shown);
       shown.then(() => {
-        this.voiceSystem.stop();
+        this.voiceSystem.stopIf(turn);
         resolve?.();
       });
     });
 
     // Brief say (auto-dismiss, no click)
     this.events.on('sayBrief', (text: string, durationMs?: number, speaker?: string, resolve?: () => void, discreet?: boolean) => {
+      this.voiceSystem.stop(); // no tiene voz: que no siga la de la frase anterior
       this.dialogueBox.sayBrief(text, durationMs, speaker, discreet === true).then(() => resolve?.());
     });
 
@@ -441,39 +451,58 @@ export class UIScene extends Phaser.Scene {
   }
 
   /**
-   * A2.10: modo cinemática. `hidden` oculta toda la interfaz de esta escena (panel SCUMM, botones Save/Wallet,
-   * trofeos, rueda de verbos) salvo el texto hablado, las elecciones de diálogo, las cinemáticas a pantalla
-   * completa (profundidad ≥ 1000) y lo que pase en `keep` (franjas, iris). Al quitarlo vuelve a enseñar solo lo que
-   * ocultó. Lo oculto no recibe toques (Phaser no da entrada a objetos invisibles). Idempotente.
+   * 20-dic: en cinemática la interfaz NO desaparece (antes se ocultaba el panel, salían franjas negras y la pantalla
+   * «cambiaba de formato» con cada intro): se queda en su sitio, con un velo sobre el panel y sin recibir toques. El
+   * botón del sonido sigue activo: es cuando más falta hace. Idempotente.
    */
-  setCinematicChrome(hidden: boolean, keep: Phaser.GameObjects.GameObject[] = []): void {
-    if (hidden) {
+  setCinematicChrome(locked: boolean): void {
+    if (locked) {
       // A2.9: el diario no se queda abierto encima de una cinemática
       this.journal?.close();
-      if (this.hiddenChrome) return;
-      const skip = new Set<Phaser.GameObjects.GameObject>([...keep, ...(this.dialogueBox?.getObjects() ?? [])]);
-      const root = this.choicePanel?.getRoot();
-      if (root) skip.add(root);
-      const out: Phaser.GameObjects.GameObject[] = [];
-      for (const o of this.children.list) {
-        const v = o as unknown as { visible?: boolean; depth?: number; setVisible?: (b: boolean) => unknown };
-        if (skip.has(o) || !v.visible || !v.setVisible || (v.depth ?? 0) >= 1000) continue;
-        v.setVisible(false);
-        out.push(o);
-      }
-      this.hiddenChrome = out;
+      this.verbWheel?.hide();
+      if (this.lockedInputs) return;
+      this.lockedInputs = new Set();
+      this.panelVeil = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0, 0).setScrollFactor(0).setDepth(505).setAlpha(0);
+      this.tweens.add({ targets: this.panelVeil, alpha: 1, duration: 250 });
+      this.lockChromeInputs();
+      // El panel se rehace al girar el móvil o al entrar un objeto: se repasa en cada frame mientras dure
+      this.events.on('preupdate', this.lockChromeInputs, this);
       return;
     }
-    const list = this.hiddenChrome;
-    this.hiddenChrome = null;
-    for (const o of list ?? []) {
-      if (o.active) (o as unknown as { setVisible: (b: boolean) => unknown }).setVisible(true);
-    }
+    const list = this.lockedInputs;
+    if (!list) return;
+    this.lockedInputs = null;
+    this.events.off('preupdate', this.lockChromeInputs, this);
+    for (const o of list) if (o.active && o.input) o.input.enabled = true;
+    const veil = this.panelVeil;
+    this.panelVeil = null;
+    if (veil) this.tweens.add({ targets: veil, alpha: 0, duration: 200, onComplete: () => veil.destroy() });
   }
 
-  /** A2.10: ¿está la interfaz oculta por una cinemática? (QA) */
-  isChromeHidden(): boolean {
-    return !!this.hiddenChrome;
+  private lockChromeInputs(): void {
+    const list = this.lockedInputs;
+    if (!list) return;
+    const skip = new Set<Phaser.GameObjects.GameObject | null | undefined>([
+      ...(this.dialogueBox?.getObjects() ?? []), this.choicePanel?.getRoot(),
+    ]);
+    const visit = (objs: Phaser.GameObjects.GameObject[]): void => {
+      for (const o of objs) {
+        if (skip.has(o) || o.getData('keepsSpeech') || ((o as unknown as { depth?: number }).depth ?? 0) >= 1000) continue;
+        if (o.input?.enabled) {
+          o.input.enabled = false;
+          list.add(o);
+        }
+        if (o instanceof Phaser.GameObjects.Container) visit(o.list);
+      }
+    };
+    visit(this.children.list);
+    const h = this.scummUI.getPanelHeight();
+    this.panelVeil?.setPosition(0, this.scale.height - h).setSize(this.scale.width, h);
+  }
+
+  /** ¿Está la interfaz bloqueada por una cinemática? (QA) */
+  isChromeLocked(): boolean {
+    return !!this.lockedInputs;
   }
 
   /** A2.10: salto de cinemática: cierra el texto hablado en pantalla al momento. */
@@ -494,6 +523,7 @@ export class UIScene extends Phaser.Scene {
     if (this.saveButton?.contains(x, y)) return 'el botón Save';
     if (this.walletButton?.contains(x, y)) return 'el botón Wallet';
     if (this.journal?.containsButton(x, y)) return 'el botón del diario';
+    if (this.audioButton?.contains(x, y)) return 'el botón del sonido';
     return null;
   }
 
@@ -559,7 +589,7 @@ export class UIScene extends Phaser.Scene {
 
   /** A2.9: por qué no se puede abrir el diario ahora (null = se puede). */
   private journalBlockedReason(): string | null {
-    if (this.hiddenChrome || this.registry.get('cinematicMode') || ((this.registry.get('cinematicActive') as number | undefined) ?? 0) > 0) return 'cinemática';
+    if (this.lockedInputs || this.registry.get('cinematicMode') || ((this.registry.get('cinematicActive') as number | undefined) ?? 0) > 0) return 'cinemática';
     if (this.registry.get('dialogueActive') || this.choicePanel?.isAwaitingChoice()) return 'diálogo';
     if (this.registry.get('dialogueShowing')) return 'texto en pantalla';
     if (this.registry.get('sceneTransition')) return 'cambio de escena';
@@ -638,7 +668,10 @@ export class UIScene extends Phaser.Scene {
     this.achievementPumping = false;
     this.subtitleTimer?.remove();
     this.subtitleTimer = null;
-    this.hiddenChrome = null;
+    this.events.off('preupdate', this.lockChromeInputs, this);
+    this.lockedInputs = null;
+    this.panelVeil = null;
+    this.audioButton?.destroy();
     this.voiceSystem?.destroy();
     this.scummUI?.destroy();
     this.verbWheel?.destroy();

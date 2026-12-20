@@ -390,7 +390,7 @@ export function checkEnding(want, st) {
 }
 
 /**
- * A2.10: `expect.cinematic` contra `st.cinematic`: booleanos `active`, `letterbox`, `chromeHidden`, `following`
+ * A2.10: `expect.cinematic` contra `st.cinematic`: booleanos `active`, `layoutShift`, `chromeLocked`, `following`
  * (cámara), `skipped`, `covered` y `ducked`; `zoom` (número, ±0,01); `transition` (none|iris|wipe); `endedMin`
  * (cinemáticas terminadas en la escena, como mínimo).
  */
@@ -399,7 +399,7 @@ export function checkCinematic(want, st) {
   if (c === undefined) return ['el juego no expone `cinematic` en state() (API de QA anterior a A2.10)'];
   if (!c) return ['sin estado de cinemáticas (no hay escena de juego)'];
   const f = [];
-  for (const k of ['active', 'letterbox', 'chromeHidden', 'skipped', 'covered', 'ducked']) {
+  for (const k of ['active', 'layoutShift', 'chromeLocked', 'skipped', 'covered', 'ducked']) {
     if (want[k] !== undefined && Boolean(c[k]) !== want[k]) f.push(`cinemática: ${k} = ${Boolean(c[k])}, se esperaba ${want[k]}`);
   }
   if (want.following !== undefined && Boolean(c.camera?.following) !== want.following) {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { playStatsEnabled, setPlayStatsEnabled } from '@/systems/PlayStats';
-import { TEXT_SPEEDS, TEXT_SPEED_LABEL, MUSIC_LEVEL_LABEL, getTextSpeed, setTextSpeed, getMusicLevel, setMusicLevel, musicVolumeFor, getVoiceLevel, setVoiceLevel, nextLevel } from '@/systems/Settings';
+import { TEXT_SPEEDS, TEXT_SPEED_LABEL, getTextSpeed, setTextSpeed } from '@/systems/Settings';
 import type { GameState } from '@/types/game.types';
 import { SaveLoadSystem } from '@/systems/SaveLoadSystem';
 import { LANGS, getLang, setLang, type Lang } from '@/i18n/core';
@@ -20,6 +20,8 @@ import { TWP } from '@/config/theme';
 import { setTouchInteractive, touchContains } from './touchTarget';
 import { iconTexture, setIconLabel, type IconName } from './icons';
 import { localize } from '@/platform/Localize';
+import { openAudioPanel } from './AudioPanel';
+import { skipIntroOnce } from '@/scenes/introGate';
 import { hudPress, HUD_TUTORIAL_REPLAY } from './HudTutorial';
 
 /** 7-dic: aviso de guardado traducido (saveErrorMessage da el inglés; el código HTTP va aparte). */
@@ -374,7 +376,7 @@ export class SaveButton {
     const sepSettings = document.createElement('hr');
     sepSettings.style.cssText = 'border: none; border-top: 1px solid #333; margin: 10px 0;';
     modal.appendChild(sepSettings);
-    const music = this.scene.game.registry.get('musicManager') as { toggleMute(): boolean; isMuted(): boolean; setMusicVolume(v: number): void; unlockFromGesture(): void } | null;
+    const music = this.scene.game.registry.get('musicManager') as { toggleMute(): boolean; isMuted(): boolean; unlockFromGesture(): void } | null;
     const speedLabel = () => localize('Text speed: {v}', 'ui').replace('{v}', uiWord(TEXT_SPEED_LABEL[getTextSpeed()]));
     const speedBtn: HTMLButtonElement = makeBtn(speedLabel(), true, () => {
       const next = TEXT_SPEEDS[(TEXT_SPEEDS.indexOf(getTextSpeed()) + 1) % TEXT_SPEEDS.length];
@@ -395,24 +397,13 @@ export class SaveButton {
       }, '', muteIcon());
       muteBtn.dataset.setting = 'music';
       modal.appendChild(muteBtn);
-      // A4.8: por defecto High (antes Low); la música y las voces tienen cada una su ajuste
-      const volLabel = () => localize('Music volume: {v}', 'ui').replace('{v}', uiWord(MUSIC_LEVEL_LABEL[getMusicLevel()]));
-      const volBtn: HTMLButtonElement = makeBtn(volLabel(), true, () => {
-        const next = nextLevel(getMusicLevel());
-        setMusicLevel(next);
-        music.setMusicVolume(musicVolumeFor(next));
-        setIconLabel(volBtn, 'speaker', volLabel(), 12);
+      // 20-dic: los volúmenes están en el panel del altavoz (el mismo que abre el botón de arriba)
+      const volBtn: HTMLButtonElement = makeBtn(localize('Music, effects and voices', 'ui'), true, () => {
+        document.getElementById('save-load-overlay')?.remove();
+        openAudioPanel(this.scene.game);
       }, '', 'speaker');
       volBtn.dataset.setting = 'volume';
       modal.appendChild(volBtn);
-      const voiceLabel = () => localize('Voices: {v}', 'ui').replace('{v}', uiWord(MUSIC_LEVEL_LABEL[getVoiceLevel()]));
-      const voiceBtn: HTMLButtonElement = makeBtn(voiceLabel(), true, () => {
-        setVoiceLevel(nextLevel(getVoiceLevel()));
-        (this.scene.game.registry.get('voiceSystem') as { applyVoiceLevel?: () => void } | undefined)?.applyVoiceLevel?.();
-        setIconLabel(voiceBtn, 'speaker', voiceLabel(), 12);
-      }, '', 'speaker');
-      voiceBtn.dataset.setting = 'voices';
-      modal.appendChild(voiceBtn);
     }
 
     // F10.3: idioma del texto (las voces siguen en inglés). Cambiarlo guarda la partida en el autoguardado y recarga:
@@ -572,5 +563,6 @@ function reloadWithoutLangParam(): void {
     url.searchParams.delete('lang');
     window.history.replaceState(null, '', url.toString());
   } catch { /* URL rara: se recarga tal cual */ }
+  skipIntroOnce();
   window.location.reload();
 }

@@ -86,7 +86,7 @@ console.log(`Portada (música + hover) contra ${BASE}`);
   await sleep(300);
   const h = await page.evaluate(() => window.__hover?.state() ?? null);
   check(h?.enabled && h.active === 'menu-btn-new-game' && h.cursor === 'pointer', `[${size}] hover en New Game: activo «${h?.active}», cursor «${h?.cursor}» (enabled ${h?.enabled})`);
-  await page.mouse.move(5, 5);
+  await page.mouse.move(1275, 360); // zona vacía: arriba a la izquierda está el altavoz
   await sleep(200);
   const h2 = await page.evaluate(() => window.__hover.state());
   check(h2.active === null, `[${size}] hover fuera: sin resalte`);
@@ -174,7 +174,7 @@ console.log(`Portada (música + hover) contra ${BASE}`);
 {
   const size = '390x844';
   const { ctx, page } = await openMenu({ size, mobile: true });
-  await page.touchscreen.tap(5, 5);
+  await page.touchscreen.tap(385, 5); // zona vacía
   await sleep(200);
   const h = await page.evaluate(() => window.__hover?.state() ?? null);
   check(h && !h.enabled && h.count === 0 && h.active === null, `[${size}] táctil: hover apagado (enabled ${h?.enabled}, ${h?.count} hovers)`);

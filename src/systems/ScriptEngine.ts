@@ -185,6 +185,30 @@ interface QueuedScript {
 interface Frame {
   ops: ScriptOp[];
   index: number;
+  /** Ops ya aplicadas por adelantado (`rewardsAhead`): al llegar a ellas se pasan de largo */
+  done: Set<number>;
+}
+
+/** Ops que se pueden adelantar junto con un `addItem` sin cambiar el resultado del script */
+const isReward = (op: ScriptOp): boolean => op.op === 'addItem' || op.op === 'setFlag';
+const isLine = (op: ScriptOp): boolean => op.op === 'say' || op.op === 'sayBrief';
+
+/**
+ * 20-dic: los objetos entran en el bolsillo con la PRIMERA frase, no al acabar todas. Dada la frase `ops[from]`, índices
+ * de los `addItem`/`setFlag` que vienen detrás de ella y de las frases que la siguen. Se para en cualquier otro op
+ * (esperas, quitar un objeto, ramas, sonidos: ahí el orden sí cuenta algo). Sin ningún `addItem`, nada se adelanta.
+ */
+export function rewardsAhead(ops: readonly ScriptOp[], from: number): number[] {
+  const out: number[] = [];
+  let end = -1;
+  for (let i = from + 1; i < ops.length; i++) {
+    if (isReward(ops[i])) {
+      out.push(i);
+      // las flags pegadas al objeto van con él; las que siguen a otra frase posterior, no
+      if (ops[i].op === 'addItem' || end === i - 1) end = i;
+    } else if (!isLine(ops[i])) break;
+  }
+  return out.filter((i) => i <= end);
 }
 
 export class ScriptEngine {
@@ -208,6 +232,8 @@ export class ScriptEngine {
   /** A1.1: pila de bloques del script en curso (el último es el más interno) */
   private frames: Frame[] = [];
   private currentLabel = '';
+  /** Frases dichas por el script en curso */
+  private lines = 0;
   /** A1.1: tiempo parado sin nada en pantalla; vuelve a cero al empezar o terminar cada op */
   private stallMs = 0;
   /**
@@ -233,6 +259,11 @@ export class ScriptEngine {
 
   isRunning(): boolean {
     return this.running;
+  }
+
+  /** El script en curso va ya por su segunda frase o más. */
+  inChain(): boolean {
+    return this.running && this.lines > 1;
   }
 
   setFastForward(on: boolean): void {
@@ -329,7 +360,7 @@ export class ScriptEngine {
       // Resto del script en curso, del bloque más interno al más externo; el op colgado no se repite
       for (let i = this.frames.length - 1; i >= 0; i--) {
         const frame = this.frames[i];
-        current.push(frame.ops.slice(frame.index + 1));
+        current.push(frame.ops.filter((_, j) => j > frame.index && !frame.done.has(j)));
       }
     }
     const queued = this.pendingQueue;
@@ -465,6 +496,7 @@ export class ScriptEngine {
     this.running = true;
     this.stopped = false;
     this.currentLabel = label;
+    this.lines = 0;
     this.stallMs = 0;
 
     // A1.10: si forceReset abandona esta ejecución, la promesa se resuelve igual (el op colgado puede no
@@ -488,12 +520,13 @@ export class ScriptEngine {
   /** El script y después los que llegaron a la cola mientras tanto (FIFO), mientras siga siendo la generación viva. */
   private async drain(ops: ScriptOp[], gen: number): Promise<void> {
     await this.runOps(ops, gen);
-    // A2.10: un script que abre una cinemática y no la cierra no deja las franjas a los que vienen en cola
+    // A2.10: un script que abre una cinemática y no la cierra no deja la interfaz bloqueada a los que vienen en cola
     if (gen === this.generation) this.endCinematic(false);
     while (gen === this.generation && this.pendingQueue.length > 0) {
       this.stopped = false;
       const next = this.pendingQueue.shift()!;
       this.currentLabel = next.label;
+      this.lines = 0;
       await this.runOps(next.ops, gen);
       if (gen === this.generation) this.endCinematic(false);
     }
@@ -503,13 +536,23 @@ export class ScriptEngine {
     // A1.10: una ejecución abandonada que entra en una rama tras resolverse lo que esperaba (web3Require, mintNFT)
     // no apila su bloque en la pila de la generación viva: el watchdog y el rescate de forceReset lo leerían
     if (gen !== this.generation) return;
-    const frame: Frame = { ops, index: 0 };
+    const frame: Frame = { ops, index: 0, done: new Set() };
     this.frames.push(frame);
     try {
       for (; frame.index < ops.length; frame.index++) {
         if (this.stopped || gen !== this.generation) break;
+        if (frame.done.has(frame.index)) continue;
         this.stallMs = 0;
-        await this.runOp(ops[frame.index], gen);
+        const op = ops[frame.index];
+        if (isLine(op)) {
+          this.lines++;
+          for (const i of rewardsAhead(ops, frame.index)) {
+            if (frame.done.has(i)) continue;
+            frame.done.add(i);
+            this.applyStateOp(ops[i]);
+          }
+        }
+        await this.runOp(op, gen);
         if (gen === this.generation) this.stallMs = 0;
       }
     } finally {

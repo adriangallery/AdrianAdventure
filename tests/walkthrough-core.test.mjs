@@ -379,10 +379,10 @@ test('A2.10: paso runScript: descripción, ops válidos y sin atajos que cambien
 });
 
 test('A2.10: expect.cinematic y expect.playerNear', () => {
-  const cinematic = { active: false, letterbox: false, chromeHidden: false, camera: { x: 0, y: 0, zoom: 1, following: true }, transition: 'none', covered: false, skipped: true, ended: 2, animating: false, ducked: false };
-  const want = { active: false, letterbox: false, following: true, zoom: 1, transition: 'none', skipped: true, endedMin: 2, ducked: false };
+  const cinematic = { active: false, layoutShift: false, chromeLocked: false, camera: { x: 0, y: 0, zoom: 1, following: true }, transition: 'none', covered: false, skipped: true, ended: 2, animating: false, ducked: false };
+  const want = { active: false, layoutShift: false, following: true, zoom: 1, transition: 'none', skipped: true, endedMin: 2, ducked: false };
   assert.deepEqual(check({ cinematic: want }, st({ cinematic })), []);
-  const midway = { ...cinematic, active: true, letterbox: true, camera: { x: 120, y: 30, zoom: 2, following: false }, transition: 'iris', skipped: false, ended: 1 };
+  const midway = { ...cinematic, active: true, layoutShift: true, camera: { x: 120, y: 30, zoom: 2, following: false }, transition: 'iris', skipped: false, ended: 1 };
   const f = checkCinematic(want, st({ cinematic: midway }));
   assert.equal(f.length, 7);
   assert.ok(f.some((m) => /zoom de la cámara 2, se esperaba 1/.test(m)));
@@ -413,7 +413,7 @@ test('A2.10: la ruta cinematica ve la cinemática entera y saltada con Esc y exi
   assert.equal(skipped.expect.cinematic.skipped, true);
   for (const e of [full.expect, skipped.expect]) {
     assert.equal(e.cinematic.active, false);
-    assert.equal(e.cinematic.letterbox, false);
+    assert.equal(e.cinematic.layoutShift, false);
     assert.equal(e.cinematic.following, true);
     assert.equal(e.cinematic.zoom, 1);
   }
