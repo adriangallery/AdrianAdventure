@@ -8,16 +8,16 @@ import type { CoordSystem } from './CoordSystem';
 import type { MusicManager } from './MusicManager';
 import type { CinemaHooks } from './ScriptEngine';
 import {
-  CAMERA_MS, CINEMATIC_OPS, IRIS_MS, LETTERBOX_MS, WIPE_MS,
+  CAMERA_MS, CINEMATIC_OPS, IRIS_MS, WIPE_MS,
   cameraFocusOf, cameraScrollFor, clampZoom, durationOf, easeName, irisMaxRadius, irisQuads, irisRadiusAt, isActorFacing,
-  isPoint, letterboxAt, letterboxBars, lerpPoint, parseTransition, skipActionFor, slideDurationMs, wipeRect, worldToScreen,
+  isPoint, lerpPoint, parseTransition, skipActionFor, slideDurationMs, wipeRect, worldToScreen,
   type CameraView, type Point, type Rect, type TransitionMode, type TransitionSpec, type WipeDir,
 } from './Cinematics';
 
-/** Lo que el director necesita de UIScene (franjas, iris y el texto hablado se pintan ahí: sin el zoom de la cámara). */
+/** Lo que el director necesita de UIScene (iris y el texto hablado se pintan ahí: sin el zoom de la cámara). */
 export interface CinematicUi extends Phaser.Scene {
-  setCinematicChrome(hidden: boolean, keep?: Phaser.GameObjects.GameObject[]): void;
-  isChromeHidden(): boolean;
+  setCinematicChrome(locked: boolean): void;
+  isChromeLocked(): boolean;
   skipSpeech(): void;
 }
 
@@ -43,9 +43,10 @@ export interface CinematicQaState {
   /** Modo cinemática abierto */
   active: boolean;
   /** Franjas puestas (o entrando) */
-  letterbox: boolean;
+  /** La cámara cambió de tamaño por la cinemática (nunca debe pasar) */
+  layoutShift: boolean;
   /** Interfaz de UIScene oculta */
-  chromeHidden: boolean;
+  chromeLocked: boolean;
   /** Cámara principal: scroll, zoom y si sigue al jugador (fuera de cinemática: true, la cámara es la de siempre) */
   camera: { x: number; y: number; zoom: number; following: boolean };
   /** Transición en pantalla y si deja la pantalla tapada (iris o cortinilla cerrada) */
@@ -55,7 +56,7 @@ export interface CinematicQaState {
   skipped: boolean;
   /** Cinemáticas terminadas en esta escena */
   ended: number;
-  /** Hay animaciones del director en marcha (franjas, cámara, actores, transición) */
+  /** Hay animaciones del director en marcha (cámara, actores, transición) */
   animating: boolean;
   /** La música está bajada por la cinemática */
   ducked: boolean;
@@ -67,21 +68,20 @@ interface Anim {
 
 type Actor = { kind: 'player'; player: Player } | { kind: 'npc'; npc: NPC };
 
-const BARS_DEPTH = 590; // por encima del panel SCUMM (500) y de las elecciones (510), por debajo del texto (600)
-const TRANSITION_DEPTH_CINEMATIC = 595; // en cinemática, el texto (600) se ve sobre la iris cerrada
+const TRANSITION_DEPTH_CINEMATIC = 450; // en cinemática, por debajo del panel (500) y del texto (600): cierra la escena, no la interfaz
 const TRANSITION_DEPTH = 995; // fuera de cinemática, por encima de toda la interfaz (salvo CinematicOverlay)
 const HINT_DEPTH = 597;
 const FOLLOW_LERP = 0.15;
 
 /**
  * A2.10 (plan SCUMM): director de cinemáticas de GameScene. Ejecuta los ops de cámara, transiciones y actores que le
- * pasa el ScriptEngine (`CinemaHooks`) y lleva el modo cinemática: franjas negras (letterbox) con tween, interfaz
- * oculta (y por tanto sin entrada), música bajada y, al salir, todo como estaba (cámara incluida). La lógica pura
+ * pasa el ScriptEngine (`CinemaHooks`) y lleva el modo cinemática: la interfaz se queda en su
+ * sitio pero sin entrada (20-dic: ni franjas negras ni panel que desaparece), música bajada y, al salir, todo como estaba (cámara incluida). La lógica pura
  * (geometría, cámara, salto) está en `Cinematics.ts`.
  *
  * - Todo lo que anima va por `animate`/`waitUntil` y queda en `anims`: el salto (`finishAll`) lo termina de golpe en
  *   su estado final, y `destroy` (SHUTDOWN) lo suelta sin tocar objetos ya destruidos. Ningún op se queda colgado.
- * - Franjas, iris, cortinilla y aviso de salto se pintan en UIScene (su cámara no tiene zoom); si UIScene aún no está
+ * - Iris, cortinilla y aviso de salto se pintan en UIScene (su cámara no tiene zoom); si UIScene aún no está
  *   (la transición de entrada de una escena), la transición va en GameScene sin scroll.
  * - Una escena nueva arranca siempre limpia: el director es de la escena y UIScene se recrea en cada cambio.
  */
@@ -99,11 +99,6 @@ export class CinematicDirector {
   private focus: Point | null = null;
   private zoom = 1;
   private following = false;
-
-  // Franjas
-  private barsG: Phaser.GameObjects.Graphics | null = null;
-  private barsTarget = { top: 0, bottom: 0 };
-  private barsShown = { top: 0, bottom: 0 };
 
   // Transición (iris / cortinilla)
   private transG: Phaser.GameObjects.Graphics | null = null;
@@ -158,17 +153,9 @@ export class CinematicDirector {
     this.following = false;
 
     const ui = this.host.ui();
-    this.barsTarget = letterboxBars(this.scene.scale, this.host.panelHeight());
-    this.scene.registry.set('cinematicBand', { ...this.barsTarget });
     if (ui) {
-      this.barsG?.destroy();
-      this.barsG = ui.add.graphics().setDepth(BARS_DEPTH).setScrollFactor(0);
-      const keep: Phaser.GameObjects.GameObject[] = [this.barsG];
-      if (this.transG) keep.push(this.transG);
-      ui.setCinematicChrome(true, keep);
+      ui.setCinematicChrome(true);
       if (this.transG && this.transG.scene === ui) this.transG.setDepth(TRANSITION_DEPTH_CINEMATIC);
-      const target = { ...this.barsTarget };
-      void this.animate(LETTERBOX_MS, 'Sine.easeOut', (p) => this.drawBars(letterboxAt(target, p)), false);
     }
     this.host.music()?.setDuck('cinematic', true);
   }
@@ -181,22 +168,10 @@ export class CinematicDirector {
     this.endedCount++;
     const instant = opts.instant;
     this.scene.registry.set('cinematicMode', false);
-    this.scene.registry.set('cinematicBand', null);
     this.host.music()?.setDuck('cinematic', false);
     this.host.ui()?.setCinematicChrome(false);
     this.hint?.destroy();
     this.hint = null;
-
-    // Franjas fuera
-    const from = { ...this.barsShown };
-    this.barsTarget = { top: 0, bottom: 0 };
-    const bars = this.barsG;
-    void this.animate(instant ? 0 : LETTERBOX_MS, 'Sine.easeIn', (p) => { if (this.barsG === bars) this.drawBars(letterboxAt(from, 1 - p)); }, false).then(() => {
-      // Si entretanto empezó otra cinemática, sus franjas son otras: estas ya las quitó begin()
-      if (this.barsG !== bars) return;
-      bars?.destroy();
-      this.barsG = null;
-    });
 
     // Una iris o cortinilla que dejó la pantalla tapada se abre (o se quita, si es al momento)
     if (this.trans && this.trans.mode === 'out') {
@@ -285,13 +260,12 @@ export class CinematicDirector {
     if (!ui) return;
     const label = touch ? 'HOLD TO SKIP' : 'ESC / HOLD TO SKIP';
     if (!this.hint || !this.hint.active) {
-      const y = Math.max(6, (this.barsTarget.top - 12) / 2);
-      this.hint = ui.add.text(ui.scale.width - 10, y, label, {
+      this.hint = ui.add.text(0, 0, label, {
         fontFamily: FONT.FAMILY, fontSize: '11px', color: '#c8c0e0',
-      }).setOrigin(1, 0).setDepth(HINT_DEPTH).setScrollFactor(0).setAlpha(0);
+      }).setOrigin(1, 1).setDepth(HINT_DEPTH).setScrollFactor(0).setAlpha(0);
     }
     const hint = this.hint;
-    hint.setText(label);
+    hint.setText(label).setPosition(ui.scale.width - 10, ui.scale.height - this.host.panelHeight() - 8);
     ui.tweens.killTweensOf(hint);
     ui.tweens.add({ targets: hint, alpha: 0.9, duration: 150, hold: 1500, yoyo: true });
   }
@@ -300,8 +274,8 @@ export class CinematicDirector {
     const cam = this.scene.cameras?.main;
     return {
       active: this.active,
-      letterbox: this.active && this.barsTarget.top > 0,
-      chromeHidden: this.host.ui()?.isChromeHidden() ?? false,
+      layoutShift: this.active && !!cam && cam.height !== this.scene.scale.height,
+      chromeLocked: this.host.ui()?.isChromeLocked() ?? false,
       camera: {
         x: cam ? Math.round(cam.scrollX * 100) / 100 : 0,
         y: cam ? Math.round(cam.scrollY * 100) / 100 : 0,
@@ -326,16 +300,14 @@ export class CinematicDirector {
     this.scene.events.off('update', this.onUpdate, this);
     this.scene.scale.off('resize', this.onResize, this);
     this.scene.registry.set('cinematicMode', false);
-    this.scene.registry.set('cinematicBand', null);
     this.host.music()?.setDuck('cinematic', false);
     if (this.active) {
       try { this.host.ui()?.setCinematicChrome(false); } catch { /* UIScene ya cerrada */ }
     }
     this.active = false;
-    for (const o of [this.barsG, this.transG, this.hint]) {
+    for (const o of [this.transG, this.hint]) {
       try { if (o?.active) o.destroy(); } catch { /* ya destruido con su escena */ }
     }
-    this.barsG = null;
     this.transG = null;
     this.hint = null;
     this.trans = null;
@@ -349,7 +321,7 @@ export class CinematicDirector {
 
   private view(): CameraView {
     const cam = this.cam();
-    return { width: cam.width, height: cam.height, top: this.barsTarget.top, bottom: this.barsTarget.bottom };
+    return { width: cam.width, height: cam.height, top: 0, bottom: this.host.panelHeight() };
   }
 
   private bounds(): Rect {
@@ -484,26 +456,8 @@ export class CinematicDirector {
 
   private onResize(): void {
     if (!this.alive) return;
-    if (this.active) {
-      this.barsTarget = letterboxBars(this.scene.scale, this.host.panelHeight());
-      this.scene.registry.set('cinematicBand', { ...this.barsTarget });
-      this.drawBars(this.barsTarget);
-    }
     this.applyCamera();
     this.drawTransition();
-  }
-
-  // ─── Franjas ───────────────────────────────────────────────────────────────────────────────────────────
-
-  private drawBars(b: { top: number; bottom: number }): void {
-    this.barsShown = { top: b.top, bottom: b.bottom };
-    const g = this.barsG;
-    if (!this.alive || !g?.active) return;
-    const { width, height } = g.scene.scale;
-    g.clear();
-    g.fillStyle(0x000000, 1);
-    if (b.top > 0) g.fillRect(0, 0, width, Math.ceil(b.top));
-    if (b.bottom > 0) g.fillRect(0, height - Math.ceil(b.bottom), width, Math.ceil(b.bottom));
   }
 
   // ─── Iris y cortinilla ─────────────────────────────────────────────────────────────────────────────────

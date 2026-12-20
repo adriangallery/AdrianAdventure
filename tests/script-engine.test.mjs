@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { ScriptEngine, WATCHDOG_MS, flickerPattern } = await import(process.env.SCRIPT_ENGINE_PATH ?? '../src/systems/ScriptEngine.ts');
+const { ScriptEngine, WATCHDOG_MS, flickerPattern, rewardsAhead } = await import(process.env.SCRIPT_ENGINE_PATH ?? '../src/systems/ScriptEngine.ts');
 // A1.9: onEnter de los nodos de diálogo
 const { DialogueSystem } = await import(process.env.DIALOGUE_SYSTEM_PATH ?? '../src/systems/DialogueSystem.ts');
 const { DialogueScriptRunner } = await import(process.env.DIALOGUE_SCRIPTS_PATH ?? '../src/systems/DialogueScripts.ts');
@@ -958,4 +958,39 @@ test('A9.13: cifras de Founder Mode — formato, fallo de red, corte de tiempo, 
   assert.equal(d.founderMissing(d.simulatedFounderStats(true)), 5);
   assert.equal(d.formatZeroWhole(999n * 10n ** 17n), '99');
   assert.equal(d.percentOf(1n, 0n), null);
+});
+
+test('20-dic: los objetos entran en el bolsillo con la primera frase, una sola vez, y el resto sigue en orden', async () => {
+  const ctx = makeCtx();
+  const engine = new ScriptEngine(ctx);
+  const done = engine.execute([
+    { op: 'say', text: 'uno' }, { op: 'say', text: 'dos' }, { op: 'setFlag', flag: 'cogido', value: true },
+    { op: 'addItem', id: 'reloj', name: 'Reloj' }, { op: 'say', text: 'tres' }, { op: 'setFlag', flag: 'fin', value: true },
+  ]);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(ctx.log, ['addItem reloj', 'say uno']);
+  assert.equal(ctx.getState().flags.cogido, true);
+  assert.equal(ctx.getState().flags.fin, undefined, 'lo que va detrás del objeto y de otra frase no se adelanta');
+  assert.equal(engine.inChain(), false);
+  ctx.says[0].resolve();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(engine.inChain(), true);
+  ctx.says[1].resolve();
+  await new Promise((r) => setTimeout(r, 5));
+  ctx.says[2].resolve();
+  await done;
+  assert.deepEqual(ctx.log, ['addItem reloj', 'say uno', 'say dos', 'say tres']);
+  assert.equal(ctx.getState().flags.fin, true);
+  assert.equal(engine.inChain(), false);
+});
+
+test('20-dic: rewardsAhead no cruza esperas, ramas ni entregas, y sin objeto no adelanta nada', () => {
+  const say = { op: 'say', text: 'a' };
+  const item = { op: 'addItem', id: 'x', name: 'X' };
+  const flag = { op: 'setFlag', flag: 'f', value: true };
+  assert.deepEqual(rewardsAhead([say, flag, say], 0), []);
+  assert.deepEqual(rewardsAhead([say, flag, item, flag, say, flag], 0), [1, 2, 3]);
+  assert.deepEqual(rewardsAhead([say, { op: 'removeItem', id: 'y' }, item], 0), []);
+  assert.deepEqual(rewardsAhead([say, { op: 'wait', ms: 10 }, item], 0), []);
+  assert.deepEqual(rewardsAhead([say, { op: 'ifFlag', flag: 'f', then: [item] }], 0), []);
 });

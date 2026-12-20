@@ -157,7 +157,8 @@ export class DialogueBox {
       let canDismiss = false;
       const minReadTime = Math.min(1200, 300 + this.fullMessage.length * 15);
 
-      const handler = () => {
+      const handler = (_p: Phaser.Input.Pointer, over?: Phaser.GameObjects.GameObject[]) => {
+        if (over?.some((o) => o.getData('keepsSpeech'))) return; // el botón del sonido no pasa la frase
         if (this.displayedChars < this.fullMessage.length) {
           // Skip typewriter — show full text
           this.typewriterTimer?.remove();
@@ -241,13 +242,12 @@ export class DialogueBox {
     const base = wideM !== null && anchor ? fullSpeechWrap(vp, wideM) : speechWrapWidth(vp, anchor ? 'head' : 'top');
     const wrap = cur.wide > 0 ? cur.wide : anchor && cur.narrow > 0 ? Math.min(base, cur.narrow) : base;
     if (cur.wrap !== wrap) this.measure(wrap);
-    // A2.10: en cinemática el panel está oculto bajo la franja inferior, que es la banda de subtítulos
-    const band = (this.scene.registry.get('cinematicBand') as { top: number; bottom: number } | null | undefined) ?? null;
-    const panelH = band ? 0 : ((this.scene.registry.get('scummPanelHeight') as number | undefined) ?? 0);
-    // A7.2 (J-5): fuera de cinemática, la franja de los botones de arriba no se pisa (en cinemática se esconden)
-    const topInset = band ? 0 : TOP_UI_INSET;
+    // 20-dic: en cinemática el panel y los botones de arriba siguen en su sitio, así que el texto va donde siempre
+    const panelH = (this.scene.registry.get('scummPanelHeight') as number | undefined) ?? 0;
+    // A7.2 (J-5): la franja de los botones de arriba no se pisa
+    const topInset = TOP_UI_INSET;
     const nameH = this.speakerText.text ? this.speakerText.height + 4 : 0;
-    const place = () => placeSpeech({ head: anchor, vp, textW: cur.w, textH: cur.h, bottomInset: panelH, band, topInset, nameH });
+    const place = () => placeSpeech({ head: anchor, vp, textW: cur.w, textH: cur.h, bottomInset: panelH, topInset, nameH });
     let p = place();
     if (wideM === null && p.wantWrap && anchor && p.wantWrap < cur.wrap) {
       cur.narrow = p.wantWrap;
@@ -255,13 +255,13 @@ export class DialogueBox {
       p = place();
     }
     if (wideM !== null && anchor && p.mode === 'head') {
-      const area = speechArea(vp, { bottomInset: panelH, band, topInset, margin: wideM });
+      const area = speechArea(vp, { bottomInset: panelH, topInset, margin: wideM });
       const w = placeWideSpeech({ head: anchor, area, textW: cur.w, textH: cur.h });
       p = { mode: 'head', x: w.x, y: w.y, clamped: p.clamped };
     }
     // F3.2b: con el perfil apilado, el bloque entero siempre dentro de la zona visible de la escena (con el clásico no entra)
     if (getLayoutProfile().portraitSceneRatio !== null) {
-      const area = speechArea(vp, { bottomInset: panelH, band, topInset: topInset + (p.mode === 'head' ? 0 : nameH) });
+      const area = speechArea(vp, { bottomInset: panelH, topInset: topInset + (p.mode === 'head' ? 0 : nameH) });
       let fit = fitSpeechBlock({ x: p.x, y: p.y, textW: cur.w, textH: cur.h, area });
       const full = fullSpeechWrap(vp);
       if (!fit.fits && cur.wrap < full) {
@@ -296,13 +296,9 @@ export class DialogueBox {
   private layoutCaption(cur: Current, vp: { width: number; height: number }): void {
     const wrap = speechWrapWidth(vp, 'top');
     if (cur.wrap !== wrap) this.measure(wrap);
-    const band = (this.scene.registry.get('cinematicBand') as { top: number; bottom: number } | null | undefined) ?? null;
-    // En cinemática, en la franja inferior como todo subtítulo (ya no tapa la escena)
     const panelH = (this.scene.registry.get('scummPanelHeight') as number | undefined) ?? 0;
     const avoid = (this.scene.registry.get('screenCaptionAvoid') as CaptionRect[] | undefined) ?? [];
-    const p = band
-      ? placeSpeech({ head: null, vp, textW: cur.w, textH: cur.h, band })
-      : placeCaption({ vp, textW: cur.w, textH: cur.h, bottomInset: panelH, topInset: TOP_UI_INSET, avoid });
+    const p = placeCaption({ vp, textW: cur.w, textH: cur.h, bottomInset: panelH, topInset: TOP_UI_INSET, avoid });
     cur.mode = p.mode;
     cur.head = null;
     this.speakerText.setVisible(false);

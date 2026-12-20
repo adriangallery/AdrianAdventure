@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { getMusicLevel, musicVolumeFor } from '@/systems/Settings';
+import { getMix } from '@/systems/Settings';
 import { localize } from '@/platform/Localize';
 import { SFX_GAIN, masterLimiter, type MasterChain } from '@/systems/AudioMix';
 import { MUTED_STORAGE_KEY, mutedFromStored, phaserStillLocked, shouldFetchAudio, shouldResumeOnGesture, shouldShowSoundNotice } from '@/systems/AudioPolicy';
@@ -149,7 +149,7 @@ export class MusicManager {
   private fadingTrack: ManagedTrack | null = null;
   private currentKey: string | null = null;
   /** A4.8: por defecto High (0,9); antes, sin nada guardado, 0,25 */
-  private musicVolume = musicVolumeFor(getMusicLevel());
+  private musicVolume = getMix().music;
   private muted = false;
   private unlockedThisSession = false;
 
@@ -1042,7 +1042,7 @@ export class MusicManager {
     const g = this.context.createGain();
     // va por masterGain (volumen de la música, silencio y ducking): se compensa para que suene como un stinger de A4.5
     // (A4.8: que van por el maestro de Phaser, a SFX_GAIN)
-    g.gain.value = Math.min(4, (STINGER_VOLUME * SFX_GAIN) / Math.max(this.musicVolume, 0.05));
+    g.gain.value = Math.min(4, (STINGER_VOLUME * SFX_GAIN * getMix().effects) / Math.max(this.musicVolume, 0.05));
     src.connect(g);
     g.connect(this.masterGain);
     src.start(at);

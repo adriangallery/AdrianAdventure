@@ -93,4 +93,46 @@ export function nextLevel(cur: MusicLevel): MusicLevel {
 }
 
 export const TEXT_SPEED_LABEL: Record<TextSpeed, string> = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'Instant' };
-export const MUSIC_LEVEL_LABEL: Record<MusicLevel, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+
+/**
+ * 20-dic: mezcla a mano (botón del altavoz): música, efectos y voces de 0 a 100 cada uno. Mientras el jugador no toque
+ * nada valen los niveles de antes (`getMusicLevel`, `getVoiceLevel`) y los efectos van al máximo.
+ */
+export type MixChannel = 'music' | 'effects' | 'voice';
+export type Mix = Record<MixChannel, number>;
+export const STORE_MIX = 'adrian_adventure_mix';
+export const MIX_CHANNELS: MixChannel[] = ['music', 'effects', 'voice'];
+export const ONLY_VOICES: Mix = { music: 0, effects: 0, voice: 100 };
+export const FULL_MIX: Mix = { music: 100, effects: 100, voice: 100 };
+const MIX_MAX: Mix = { music: LEVEL_VOLUME.high, effects: 1, voice: VOICE_LEVEL_GAIN.high };
+
+/** Posición del mando (0–100) → ganancia. Al cuadrado: a mitad de recorrido se oye «la mitad», no casi igual. */
+export function mixGain(channel: MixChannel, pct: number): number {
+  const p = Math.min(100, Math.max(0, pct)) / 100;
+  return Math.round(p * p * MIX_MAX[channel] * 1000) / 1000;
+}
+
+function storedMix(): Mix | null {
+  try {
+    const m = JSON.parse(read(STORE_MIX) ?? 'null') as Partial<Mix> | null;
+    return m && MIX_CHANNELS.every((c) => Number.isFinite(m[c])) ? (m as Mix) : null;
+  } catch { return null; }
+}
+
+/** Ganancias que valen ahora */
+export function getMix(): Mix {
+  const m = storedMix();
+  return m
+    ? { music: mixGain('music', m.music), effects: mixGain('effects', m.effects), voice: mixGain('voice', m.voice) }
+    : { music: musicVolumeFor(getMusicLevel()), effects: 1, voice: voiceGainFor(getVoiceLevel()) };
+}
+
+/** Posición de los mandos (0–100) */
+export function getMixPct(): Mix {
+  const pct = (c: MixChannel, gain: number) => Math.round(Math.sqrt(gain / MIX_MAX[c]) * 100);
+  const g = getMix();
+  return storedMix() ?? { music: pct('music', g.music), effects: 100, voice: pct('voice', g.voice) };
+}
+export function setMixPct(patch: Partial<Mix>): void {
+  write(STORE_MIX, JSON.stringify({ ...getMixPct(), ...patch }));
+}

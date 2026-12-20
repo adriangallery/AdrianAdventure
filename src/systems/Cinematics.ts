@@ -121,32 +121,6 @@ export function planSkip(
   return { applied, ended: r === 'end', stopped: r === 'stop' };
 }
 
-// ─── Letterbox ────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Franja superior: 10 % del alto, entre 24 y 64 px */
-export const LETTERBOX_RATIO = 0.1;
-export const LETTERBOX_MIN = 24;
-export const LETTERBOX_MAX = 64;
-/** Entrada y salida de las franjas */
-export const LETTERBOX_MS = 350;
-
-/**
- * Alto de las franjas negras en pantalla. La de abajo tapa además el panel SCUMM (`panelH`, oculto durante la
- * cinemática) y es la banda de los subtítulos de quien no está en pantalla.
- */
-export function letterboxBars(vp: Viewport, panelH = 0): { top: number; bottom: number } {
-  const bar = Math.round(Math.min(LETTERBOX_MAX, Math.max(LETTERBOX_MIN, vp.height * LETTERBOX_RATIO)));
-  const top = Math.min(bar, Math.floor(vp.height / 4));
-  const bottom = Math.min(Math.max(bar, Math.round(panelH)), Math.floor(vp.height / 2));
-  return { top, bottom };
-}
-
-/** Franjas a mitad de animación (`p` de 0 a 1). */
-export function letterboxAt(bars: { top: number; bottom: number }, p: number): { top: number; bottom: number } {
-  const t = clamp01(p);
-  return { top: bars.top * t, bottom: bars.bottom * t };
-}
-
 // ─── Iris y cortinilla ────────────────────────────────────────────────────────────────────────────────────
 
 /** `out` = se cierra (acaba en negro), `in` = se abre (acaba viendo la escena). */

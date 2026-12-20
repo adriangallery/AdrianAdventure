@@ -284,6 +284,20 @@ export const RECIPES = {
     }
     return normalize(out, 0.65);
   },
+  /** Intro del estudio (StudioIntroScene): disquete, cuatro notas que suben (Z-E-R-O), acorde y pato de goma al final */
+  studio_logo(random) {
+    const out = silence(secs(2.95));
+    const note = (f, len, tau) => {
+      const n = secs(len);
+      return mulIn(lowpass(mix(osc('square', f, n), mulIn(osc('square', f * 2.005, n), 0.35)), 3200), decay(n, tau));
+    };
+    placeIn(out, RECIPES.floppy_insert(random), 0, 0.5);
+    [261.63, 329.63, 392, 523.25].forEach((f, k) => placeIn(out, note(f, 0.22, 0.07), secs(0.62 + k * 0.12), 0.4));
+    placeIn(out, thump(random, { freq: 70, tau: 0.09, noiseCut: 900, len: 0.35 }), secs(1.12), 0.9);
+    [130.81, 261.63, 392, 523.25, 659.26].forEach((f, k) => placeIn(out, note(f, 1.1, 0.28), secs(1.12 + k * 0.012), 0.26));
+    placeIn(out, RECIPES.duck_squeak(random), secs(2.45), 0.5);
+    return normalize(room(out, 0.03, 0.2), 0.75);
+  },
   coin_ping(random) {
     const n = secs(0.5);
     const out = silence(n);

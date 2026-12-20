@@ -66,7 +66,7 @@ async function stageFrame(caption) {
 async function installProbe(sceneId) {
   await page.evaluate((sceneId) => {
     if (window.__probeTimer) clearInterval(window.__probeTimer);
-    const P = { start: null, end: null, startPlayer: null, lines: [], card: null, seen: { letterbox: false, chromeHidden: false, samples: 0, speechOut: [], speechOnCard: [], dexHeadOff: [], dexHeadSamples: 0 } };
+    const P = { start: null, end: null, startPlayer: null, lines: [], card: null, seen: { layoutShift: false, chromeLocked: false, samples: 0, speechOut: [], speechOnCard: [], dexHeadOff: [], dexHeadSamples: 0 } };
     window.__probe = P;
     let cur = null;
     window.__probeTimer = setInterval(() => {
@@ -87,8 +87,8 @@ async function installProbe(sceneId) {
       }
       if (!c?.active) return;
       P.seen.samples++;
-      if (c.letterbox) P.seen.letterbox = true;
-      if (c.chromeHidden) P.seen.chromeHidden = true;
+      if (c.layoutShift) P.seen.layoutShift = true;
+      if (c.chromeLocked) P.seen.chromeLocked = true;
       const cardOn = (g.registry.get('cinematicActive') ?? 0) > 0;
       if (cardOn && !P.card) P.card = { at: now, until: null };
       if (!cardOn && P.card && P.card.until === null) P.card.until = now;
@@ -201,7 +201,7 @@ function checkFinal(label, scene, st, P) {
   if (st.scene !== scene.id) problems.push(`${label}: escena ${st.scene}`);
   if (!st.flags[scene.flag]) problems.push(`${label}: falta ${scene.flag}`);
   const c = st.cinematic;
-  if (!c || c.active || c.letterbox || c.chromeHidden || !c.camera.following || Math.abs(c.camera.zoom - 1) > 0.01 || c.ducked) {
+  if (!c || c.active || c.layoutShift || c.chromeLocked || !c.camera.following || Math.abs(c.camera.zoom - 1) > 0.01 || c.ducked) {
     problems.push(`${label}: la cinemática no dejó todo como estaba (interfaz/cámara): ${JSON.stringify(c)}`);
   }
   if (st.busy?.length) problems.push(`${label}: el juego no quedó libre (${st.busy.join(', ')})`);
@@ -238,8 +238,8 @@ async function summarize(label, scene, P) {
   const s = P?.seen;
   if (!s) problems.push(`${label}: sin datos de la sonda`);
   else {
-    if (!s.letterbox) problems.push(`${label}: no se vieron las franjas`);
-    if (!s.chromeHidden) problems.push(`${label}: la interfaz no se ocultó`);
+    if (s.layoutShift) problems.push(`${label}: la escena cambió de tamaño`);
+    if (!s.chromeLocked) problems.push(`${label}: la interfaz no se bloqueó`);
     if (s.speechOut.length) problems.push(`${label}: subtítulos fuera de pantalla: ${JSON.stringify(s.speechOut)}`);
     if (s.speechOnCard.length) problems.push(`${label}: subtítulos sobre la tarjeta del capítulo: ${JSON.stringify(s.speechOnCard)}`);
     if (s.dexHeadOff.length) problems.push(`${label}: Dex habla fuera del encuadre: ${JSON.stringify(s.dexHeadOff)}`);

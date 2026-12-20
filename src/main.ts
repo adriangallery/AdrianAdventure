@@ -60,12 +60,14 @@ function boot(): void {
     if (sceneParam) {
       game.registry.set('currentSceneId', sceneParam);
       game.scene.stop('MenuScene');
+      game.scene.stop('StudioIntroScene');
       game.scene.start('PreloadScene');
     }
     // ?skip — bypass menu, load default scene
     else if (params.has('skip')) {
       game.registry.set('currentSceneId', DEFAULT_SCENE_ID);
       game.scene.stop('MenuScene');
+      game.scene.stop('StudioIntroScene');
       game.scene.start('PreloadScene');
     }
 

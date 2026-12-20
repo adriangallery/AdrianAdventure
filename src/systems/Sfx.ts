@@ -8,6 +8,7 @@
  */
 import type Phaser from 'phaser';
 import { DUCK_LEVEL } from '@/systems/Cinematics';
+import { getMix } from '@/systems/Settings';
 import { sfxFallbacks, duckedVolume } from '@/systems/sfxFallback';
 
 export interface SfxOptions {
@@ -51,11 +52,16 @@ export class SfxPlayer {
     this.game = game;
   }
 
+  /** Volumen de los efectos que ha puesto el jugador (0–1) */
+  gain(): number {
+    return getMix().effects;
+  }
+
   /** Toca un efecto si está en caché. Devuelve si sonó (o sonaría: en silencio Phaser está en mute). */
   play(key: string, opts: SfxOptions = {}): boolean {
     // A8.4: el mismo ducking que la música (bajo la voz y en cinemática); el volumen de cada efecto no cambia
     const mm = this.game.registry.get('musicManager') as { getDuckSources?: () => string[] } | undefined;
-    const volume = duckedVolume(opts.volume ?? 0.7, mm?.getDuckSources?.() ?? [], DUCK_LEVEL);
+    const volume = duckedVolume((opts.volume ?? 0.7) * this.gain(), mm?.getDuckSources?.() ?? [], DUCK_LEVEL);
     const detune = opts.detune ?? 0;
     // A8.4: si el mp3 nuevo no cargó, el respaldo (otra variante del mismo pie, el sintetizado…)
     const playKey = this.game.cache.audio.has(key) ? key : sfxFallbacks(key).find((k) => this.game.cache.audio.has(k));

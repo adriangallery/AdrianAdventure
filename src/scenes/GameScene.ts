@@ -792,7 +792,13 @@ export class GameScene extends Phaser.Scene {
       dialogueActive: !!this.registry.get('dialogueActive'),
       awaitingChoice: this.awaitingChoice(),
       scriptRunning: this.scriptEngine.isRunning(),
+      chained: this.scriptEngine.inChain(),
     });
+    if (policy === 'skip-text') {
+      this.deferredTap = null;
+      if (this.registry.get('dialogueShowing')) this.skipBark();
+      return;
+    }
     if (policy === 'skip-and-execute') {
       if (this.registry.get('dialogueShowing')) this.skipBark();
       this.deferredTap = { wx: pointer.worldX, wy: pointer.worldY, sy: pointer.y, touch: pointer.wasTouch, button: pointer.button, at: this.time.now };
@@ -2691,15 +2697,14 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * A2.19b: caja de una pantalla (px del mundo) en px del viewport, y el rectángulo del viewport que enseña la cámara sin el
-   * panel SCUMM (en cinemática el panel no está).
+   * panel SCUMM.
    */
   private screenViewRects(rect: { x: number; y: number; w: number; h: number }): { screenRect: ViewRect; view: ViewRect } {
     const cam = this.cameras.main;
     const zoom = cam.zoom || 1;
     const wv = cam.worldView;
     const screenRect = { x: cam.x + (rect.x - wv.x) * zoom, y: cam.y + (rect.y - wv.y) * zoom, w: rect.w * zoom, h: rect.h * zoom };
-    const band = this.registry.get('cinematicBand') as { top: number; bottom: number } | null | undefined;
-    const panelH = band ? 0 : this.getEffectivePanelHeight();
+    const panelH = this.getEffectivePanelHeight();
     const bottom = Math.min(cam.y + cam.height, this.scale.height - panelH);
     const right = Math.min(cam.x + cam.width, this.scale.width);
     const view = { x: Math.max(0, cam.x), y: Math.max(0, cam.y), w: 0, h: 0 };
@@ -2726,7 +2731,7 @@ export class GameScene extends Phaser.Scene {
 
   shutdown(): void {
     // A1.4: corta un flicker en marcha (el contexto ya no toca overlays de la escena que viene). A2.10: y cierra la
-    // cinemática de estos motores; el director suelta sus animaciones (la escena nueva arranca sin franjas)
+    // cinemática de estos motores; el director suelta sus animaciones (la escena nueva arranca limpia)
     this.cinema?.destroy();
     this.cinema = undefined;
     // A3.10: el dashboard del rig se cierra con la escena (su script, si sigue vivo, continúa y lo corta el cambio)

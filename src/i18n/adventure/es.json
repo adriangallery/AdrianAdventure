@@ -430,7 +430,6 @@
   "04ea605a315f75": "La trampilla no acepta regalos. Acepta una tarjeta, una llave y una veleta girada. Es muy exigente.",
   "04ef25d4bc359d": "lenta",
   "04f1155e036d94": "Satoshi leyó el sobre de Adrian: el volante de derivación original. El nombre del paciente está bajo una mancha de café.",
-  "04f2691dbfc7aa": "Volumen música: {v}",
   "04f4bc7257c33a": "La mesa tiene un cajoncito. Dentro: un boli, un clip y un pósit que dice «RECUERDA: EL PACIENTE ERES TÚ». Muy útil.",
   "04f84cb38d285c": "Toca un hueco para CARGARLO. Antes se te pregunta.",
   "04fa1ba5db5a06": "Algo largo llegaría a ese nido. La valla del extremo izquierdo tiene una tabla colgando de un clavo.",
@@ -2959,7 +2958,6 @@
   "1ec659ac973f13": "Abro un panel lateral. Solo gestión de cables. Gestión de cables impecable.",
   "1ec9f4fb0393e6": "El dispensador de agua burbujea. Un cartel con celo: «Un vaso por paciente. Los estamos contando. — La Dirección.»",
   "1ecc3447a38806": "Arranco la etiqueta. «Agua de manantial - No es asesoramiento financiero». Je.",
-  "1ecdb9e6ecc6bb": "Voces: {v}",
   "1ece1920647409": "Sótano de AdrianLAB",
   "1ecf7f1981c0fb": "Está todo conectado. Desenchufar una cosa es desenchufarlo todo. A mí incluido.",
   "1ecf8a7f3e4186": "El llavero tiene una juntura. Hago palanca: dentro, un microchip. Interesante.",
@@ -3074,6 +3072,19 @@
   "1ff7a1837984b4": "Le enseño a PZ-BOT una hoja en blanco. «SIN SEÑAL.» Justo. Primero tengo que escribir algo.",
   "1ff8e477cb2e32": "Un rack muerto con la etiqueta «AdrianAuctions». Sin luces, sin zumbido, con una quemadura enorme. Frito en plena guerra de pujas.",
   "1ffcee3a1fbf04": "Ledger de Adrian",
-  "1fff3267e8b98e": "Aún falta: una llave hardware. Adrian guarda la suya en algún sitio obvio. Los detalles no son lo suyo."
+  "1fff3267e8b98e": "Aún falta: una llave hardware. Adrian guarda la suya en algún sitio obvio. Los detalles no son lo suyo.",
+  "05682e6f3b696d": "Solo voces",
+  "05b031161eb9e6": "Activar sonido",
+  "06aecbd4611e80": "Voces",
+  "0fb648e25774bf": "Jugar con sonido",
+  "101e0e5285b3f9": "Pulsa para empezar",
+  "10a5fbb2ff3d29": "Silenciar",
+  "147fde847833ea": "Música",
+  "16becd0d786cac": "Música, efectos y voces",
+  "1a0c85c7537f21": "Efectos",
+  "1ca0a71910497c": "Creado por @HalfxTiger y Adrian",
+  "1d1c46f5cc650b": "Sonido",
+  "1eb32f9c91c3f1": "Uno lo dibuja. El otro lo rompe.",
+  "1ec6729a7fc745": "Jugar sin sonido"
  }
 }

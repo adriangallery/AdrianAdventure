@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { MusicManager } from '@/systems/MusicManager';
 import { voiceAsset, installVoiceLang, voiceListPending, waitVoiceList, englishAsset, markVoiceFailed } from '@/systems/VoiceLang';
 import { shouldFetchAudio } from '@/systems/AudioPolicy';
-import { getVoiceLevel, voiceGainFor } from '@/systems/Settings';
+import { getMix } from '@/systems/Settings';
 import { voiceClipVolume } from '@/systems/AudioMix';
 
 /**
@@ -68,13 +68,23 @@ export class VoiceSystem {
   /**
    * Play voice for a dialogue line. Lazy-loads the audio if needed.
    * Only ducks music for lines longer than DUCK_THRESHOLD characters.
+   * Devuelve el turno de esta frase para `stopIf`: así, quien la cierra no corta la voz de la siguiente.
    */
-  play(text: string, explicitKey?: string): void {
+  play(text: string, explicitKey?: string): number {
+    this.stop();
     this.clip = { key: null, durationMs: null, loading: false };
     this.clipText = text;
-    if (!this.enabled) return;
-    this.stop();
-    if (this.soundOff()) return;
+    const turn = this.sequenceGen;
+    if (this.enabled && !this.soundOff()) this.startLine(text, explicitKey);
+    return turn;
+  }
+
+  /** Corta la voz solo si sigue siendo el turno que dio `play` (nadie ha hablado después). */
+  stopIf(turn: number): void {
+    if (this.sequenceGen === turn) this.stop();
+  }
+
+  private startLine(text: string, explicitKey?: string): void {
 
     const norm = this.normalise(text);
     const voiceKey = explicitKey ?? this.textMap.get(norm);
@@ -118,8 +128,10 @@ export class VoiceSystem {
     this.scene.load.once('complete', () => {
       this.loading.delete(key);
       if (this.scene.cache.audio.has(key)) {
+        // 20-dic: si el clip llega con la frase ya cerrada o con otra hablando, no suena (antes se solapaban)
+        const wanted = this.clip.key === key && this.clip.loading && !this.soundOff();
         if (this.clip.key === key) this.clip.loading = false;
-        this.playKey(key, textLen);
+        if (wanted) this.playKey(key, textLen);
         return;
       }
       // F11-menores: el mp3 de es/ja no cargó -> reintento con el inglés en vez de quedarse en silencio
@@ -135,6 +147,7 @@ export class VoiceSystem {
   /** Stop currently playing voice clip AND cancel any running sequence. */
   stop(): void {
     this.sequenceGen++; // cancel any playSequence loop
+    this.clip.loading = false; // un clip a medio descargar ya no debe sonar
     if (this.currentSound) {
       this.currentSound.stop();
       this.currentSound.destroy();
@@ -193,7 +206,7 @@ export class VoiceSystem {
 
   /** A4.8: volumen de cada clip de voz según el ajuste «Voices» (High = ganancia 1,0 × VOICE_BOOST) */
   private clipVolume(): number {
-    this.lastClipVolume = voiceClipVolume(voiceGainFor(getVoiceLevel()));
+    this.lastClipVolume = voiceClipVolume(getMix().voice);
     return this.lastClipVolume;
   }
 

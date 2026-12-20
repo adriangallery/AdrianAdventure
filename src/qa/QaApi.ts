@@ -29,7 +29,7 @@ import { failResponses } from '@/systems/FailResponsesData';
 import type { AdaptiveQaState, MusicManager, MusicQaState } from '@/systems/MusicManager';
 import type { SfxPlayer, SfxQaState } from '@/systems/Sfx';
 import { stingerLog, type StingerEvent } from '@/systems/StingerPlayer';
-import { getMusicLevel, getVoiceLevel, voiceGainFor, type MusicLevel } from '@/systems/Settings';
+import { getMix, getMusicLevel, getVoiceLevel, type MusicLevel } from '@/systems/Settings';
 import { SFX_GAIN, VOICE_BOOST, voiceClipVolume } from '@/systems/AudioMix';
 import { DUCK_LEVEL } from '@/systems/Cinematics';
 import { qaFakeWallet } from '@/web3/wallet';
@@ -122,7 +122,7 @@ export interface QaState {
    */
   inputListeners: number;
   /**
-   * A2.10: cinemáticas: `active` (modo cinemática), `letterbox` (franjas), `chromeHidden` (interfaz oculta), `camera`
+   * A2.10: cinemáticas: `active` (modo cinemática), `layoutShift` (la escena cambió de tamaño: nunca), `chromeLocked` (interfaz sin entrada), `camera`
    * (`x`/`y` scroll, `zoom`, `following`: fuera de cinemática true = la cámara de siempre), `transition`
    * (none|iris|wipe) y `covered` (pantalla tapada), `skipped` (la última se saltó), `ended` (terminadas en esta
    * escena), `animating` y `ducked` (música bajada por la cinemática). null fuera de la partida.
@@ -231,6 +231,8 @@ export interface AudioMixQaState {
   musicLevel: MusicLevel;
   musicVolume: number;
   voiceLevel: MusicLevel;
+  /** Volumen de los efectos que ha puesto el jugador (0–1) */
+  effectsGain: number;
   voiceGain: number;
   voiceClipVolume: number;
   lastVoiceClipVolume: number | null;
@@ -675,8 +677,9 @@ export function installQa(game: Phaser.Game): void {
       musicLevel: getMusicLevel(),
       musicVolume: mm.getMusicVolume(),
       voiceLevel,
-      voiceGain: voiceGainFor(voiceLevel),
-      voiceClipVolume: voiceClipVolume(voiceGainFor(voiceLevel)),
+      voiceGain: getMix().voice,
+      effectsGain: getMix().effects,
+      voiceClipVolume: voiceClipVolume(getMix().voice),
       lastVoiceClipVolume: voice?.qaClipVolume?.() ?? null,
       sfxGain: SFX_GAIN,
       phaserVolume: Math.round(game.sound.volume * 1000) / 1000,

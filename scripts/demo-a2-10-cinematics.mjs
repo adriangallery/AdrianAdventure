@@ -1,6 +1,6 @@
 // Demo de A2.10 (regla visual del plan SCUMM): sistema de cinemáticas.
 // En el lobby (?qa=1, 844x390 táctil) lanza por `__qa.runScript` una cinemática de ejemplo:
-//   franjas (letterbox) y la interfaz fuera → pan a la recepcionista → zoom ×2 → subtítulo del narrador en la franja
+//   la interfaz quieta en su sitio y sin entrada → pan a la recepcionista → zoom ×2 → subtítulo del narrador en la franja
 //   inferior → la cámara vuelve al jugador y lo sigue → el jugador anda (pathfinding A2.1) → se gira a la izquierda →
 //   dice una frase (texto sobre su cabeza, con el zoom) → sacudida → iris que se cierra sobre él → fin.
 // Comprueba por `state().cinematic` que durante la cinemática hay franjas, interfaz oculta y cámara movida (zoom y
@@ -52,7 +52,7 @@ async function filmScript(ops, opts, label) {
   await page.evaluate((o, op) => {
     window.__demoRun = window.__qa.runScript(o, op).then(() => null, (e) => String(e?.message || e));
   }, ops, opts);
-  const seen = { letterbox: false, chromeHidden: false, zoomMax: 1, scrollMoved: false, band: false, head: false, iris: false, ducked: false, frames: 0 };
+  const seen = { layoutShift: false, chromeLocked: false, zoomMax: 1, scrollMoved: false, band: false, head: false, iris: false, ducked: false, frames: 0 };
   const t0 = Date.now();
   let start = null;
   let stillDone = false;
@@ -67,8 +67,8 @@ async function filmScript(ops, opts, label) {
     const c = r.st.cinematic;
     if (c) {
       if (!start) start = c.camera;
-      if (c.active && c.letterbox) seen.letterbox = true;
-      if (c.active && c.chromeHidden) seen.chromeHidden = true;
+      if (c.active && c.layoutShift) seen.layoutShift = true;
+      if (c.active && c.chromeLocked) seen.chromeLocked = true;
       if (c.active && c.ducked) seen.ducked = true;
       seen.zoomMax = Math.max(seen.zoomMax, c.camera.zoom);
       if (c.active && (Math.abs(c.camera.x - start.x) > 5 || Math.abs(c.camera.y - start.y) > 5)) seen.scrollMoved = true;
@@ -92,8 +92,8 @@ function checkRestored(st, label) {
   const c = st.cinematic;
   if (!c) { problems.push(`${label}: sin state().cinematic`); return; }
   if (c.active) problems.push(`${label}: la cinemática sigue activa al terminar`);
-  if (c.letterbox) problems.push(`${label}: quedan las franjas`);
-  if (c.chromeHidden) problems.push(`${label}: la interfaz sigue oculta`);
+  if (c.layoutShift) problems.push(`${label}: la escena cambió de tamaño`);
+  if (c.chromeLocked) problems.push(`${label}: la interfaz sigue bloqueada`);
   if (Math.abs(c.camera.zoom - 1) > 0.01) problems.push(`${label}: zoom ${c.camera.zoom} al terminar (se esperaba 1)`);
   if (!c.camera.following) problems.push(`${label}: la cámara no volvió a la de siempre`);
   if (c.transition !== 'none') problems.push(`${label}: queda una transición en pantalla (${c.transition})`);
@@ -104,8 +104,8 @@ function checkRestored(st, label) {
 const full = await filmScript(OPS, {}, 'entera');
 console.log(`entera: ${JSON.stringify(full.seen)} · final ${JSON.stringify(full.st.cinematic)} · jugador ${fmt(full.st.player)} mira ${full.st.facing}`);
 if (full.error) problems.push(`entera: runScript falló: ${full.error}`);
-if (!full.seen.letterbox) problems.push('entera: no se vieron las franjas con la cinemática activa');
-if (!full.seen.chromeHidden) problems.push('entera: la interfaz no se ocultó');
+if (full.seen.layoutShift) problems.push('entera: la escena cambió de tamaño con la cinemática');
+if (!full.seen.chromeLocked) problems.push('entera: la interfaz no se bloqueó');
 if (full.seen.zoomMax < 1.9) problems.push(`entera: el zoom no llegó a 2 (máximo ${full.seen.zoomMax})`);
 if (!full.seen.scrollMoved) problems.push('entera: la cámara no se movió (scroll igual que al empezar)');
 if (!full.seen.band) problems.push('entera: el narrador no habló en la franja inferior (speech.mode band)');
@@ -131,7 +131,7 @@ for (let i = 0; i < 4; i++) await demo.shot();
 const skip = await filmScript(OPS, { skipAfterMs: 1500 }, 'saltada');
 console.log(`saltada: ${JSON.stringify(skip.seen)} · final ${JSON.stringify(skip.st.cinematic)} · jugador ${fmt(skip.st.player)} mira ${skip.st.facing}`);
 if (skip.error) problems.push(`saltada: runScript falló: ${skip.error}`);
-if (!skip.seen.letterbox) problems.push('saltada: no llegó a verse la cinemática antes del salto');
+if (!skip.seen.chromeLocked) problems.push('saltada: no llegó a verse la cinemática antes del salto');
 checkRestored(skip.st, 'saltada');
 if (!skip.st.cinematic?.skipped) problems.push('saltada: state().cinematic.skipped no es true');
 if (skip.seen.frames > 60) problems.push(`saltada: tardó demasiado (${skip.seen.frames} fotogramas): el salto no fue de golpe`);

@@ -75,6 +75,19 @@ test('voces: por defecto High = ganancia 1,0, independiente del ajuste de músic
   assert.equal(S.nextLevel('low'), 'medium');
 });
 
+test('mezcla a mano: sin tocar nada valen los niveles guardados; luego cada mando va por su lado', () => {
+  fakeStorage({ [S.STORE_MUSIC_LEVEL]: 'medium', [S.STORE_MUSIC_MIGRATED]: '1' });
+  assert.deepEqual(S.getMix(), { music: 0.55, effects: 1, voice: 1 });
+  assert.deepEqual(S.getMixPct(), { music: 78, effects: 100, voice: 100 });
+  S.setMixPct({ effects: 50 });
+  assert.equal(S.getMix().effects, 0.25);
+  assert.ok(Math.abs(S.getMix().music - 0.55) < 0.01, 'la música no se mueve al tocar los efectos');
+  S.setMixPct(S.ONLY_VOICES);
+  assert.deepEqual(S.getMix(), { music: 0, effects: 0, voice: 1 });
+  fakeStorage({ [S.STORE_MIX]: '{roto', [S.STORE_MUSIC_MIGRATED]: '1' });
+  assert.deepEqual(S.getMix(), { music: 0.9, effects: 1, voice: 1 }, 'guardado roto = lo de siempre');
+});
+
 // Medidas de docs/progreso/A4.8.md (mediana de la muestra)
 const VOICE_LUFS = -25.6;
 const MUSIC_LUFS = -14.5;

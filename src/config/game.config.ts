@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from '@/scenes/BootScene';
+import { StudioIntroScene } from '@/scenes/StudioIntroScene';
 import { MenuScene } from '@/scenes/MenuScene';
 import { PreloadScene } from '@/scenes/PreloadScene';
 import { GameScene } from '@/scenes/GameScene';
@@ -22,7 +23,7 @@ export const GAME_CONFIG: Phaser.Types.Core.GameConfig = {
     width: '100%',
     height: '100%',
   },
-  scene: [BootScene, MenuScene, PreloadScene, GameScene, UIScene, TrailerScene],
+  scene: [BootScene, StudioIntroScene, MenuScene, PreloadScene, GameScene, UIScene, TrailerScene],
   audio: {
     disableWebAudio: false,
   },

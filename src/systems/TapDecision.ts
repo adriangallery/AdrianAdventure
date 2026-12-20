@@ -77,6 +77,8 @@ export interface TextTapState {
   awaitingChoice: boolean;
   /** Script en marcha (ScriptEngine) */
   scriptRunning: boolean;
+  /** El script ya va por su segunda frase o más: quien toca está pasando la conversación, no pulsando la escena */
+  chained?: boolean;
 }
 
 export type TextTapPolicy =
@@ -84,12 +86,14 @@ export type TextTapPolicy =
   | 'execute'
   /** Saltar la frase (si sigue en pantalla) y ejecutar el toque en cuanto el juego quede libre */
   | 'skip-and-execute'
+  /** Saltar la frase y nada más: el toque que cierra la última de varias no pulsa además lo que haya debajo */
+  | 'skip-text'
   /** Solo avanzar / ignorar (cinemática, diálogo, elección, script sin texto) */
   | 'skip-only';
 
 export function textTapPolicy(s: TextTapState): TextTapPolicy {
   if (s.cinematic || s.dialogueActive || s.awaitingChoice) return 'skip-only';
-  if (s.textShowing || s.justDismissed) return 'skip-and-execute';
+  if (s.textShowing || s.justDismissed) return s.chained ? 'skip-text' : 'skip-and-execute';
   if (s.scriptRunning) return 'skip-only';
   return 'execute';
 }

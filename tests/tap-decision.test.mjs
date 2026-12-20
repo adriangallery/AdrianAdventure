@@ -46,6 +46,12 @@ test('toque durante una frase suelta = la salta y se ejecuta (también si la fra
   assert.equal(T.textTapPolicy({ ...free, justDismissed: true, scriptRunning: true }), 'skip-and-execute');
 });
 
+test('toque en la segunda frase o posterior = solo la salta: no pulsa además lo que hay debajo', () => {
+  assert.equal(T.textTapPolicy({ ...free, textShowing: true, scriptRunning: true, chained: true }), 'skip-text');
+  assert.equal(T.textTapPolicy({ ...free, justDismissed: true, scriptRunning: true, chained: true }), 'skip-text');
+  assert.equal(T.textTapPolicy({ ...free, chained: true }), 'execute', 'sin texto en pantalla no cambia nada');
+});
+
 test('cinemática, diálogo con opciones o script sin texto = solo avanzar', () => {
   assert.equal(T.textTapPolicy({ ...free, textShowing: true, cinematic: true }), 'skip-only');
   assert.equal(T.textTapPolicy({ ...free, textShowing: true, dialogueActive: true }), 'skip-only');

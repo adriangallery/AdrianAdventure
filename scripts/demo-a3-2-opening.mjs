@@ -55,7 +55,7 @@ async function stageFrame(caption) {
 async function installProbe() {
   await page.evaluate(() => {
     if (window.__probeTimer) clearInterval(window.__probeTimer);
-    const P = { start: null, end: null, endedAt: null, lines: [], card: null, seen: { letterbox: false, chromeHidden: false, band: false, head: false, playerOnScreen: 0, samples: 0, camXMin: Infinity, camXMax: -Infinity, speechOut: [] } };
+    const P = { start: null, end: null, endedAt: null, lines: [], card: null, seen: { layoutShift: false, chromeLocked: false, band: false, head: false, playerOnScreen: 0, samples: 0, camXMin: Infinity, camXMax: -Infinity, speechOut: [] } };
     window.__probe = P;
     let cur = null;
     window.__probeTimer = setInterval(() => {
@@ -69,8 +69,8 @@ async function installProbe() {
       if (P.start !== null && P.end === null && c && !c.active && c.ended >= 1) { P.end = now; P.endedAt = { ...c }; }
       if (c?.active) {
         P.seen.samples++;
-        if (c.letterbox) P.seen.letterbox = true;
-        if (c.chromeHidden) P.seen.chromeHidden = true;
+        if (c.layoutShift) P.seen.layoutShift = true;
+        if (c.chromeLocked) P.seen.chromeLocked = true;
         P.seen.camXMin = Math.min(P.seen.camXMin, c.camera.x);
         P.seen.camXMax = Math.max(P.seen.camXMax, c.camera.x);
         const gs = g.scene.getScene('GameScene');
@@ -207,8 +207,8 @@ async function summarize(label, scene, P) {
 
 function checkSeen(label, s, { wantPlayer = true } = {}) {
   if (!s) { problems.push(`${label}: sin datos de la sonda`); return; }
-  if (!s.letterbox) problems.push(`${label}: no se vieron las franjas`);
-  if (!s.chromeHidden) problems.push(`${label}: la interfaz no se ocultó`);
+  if (s.layoutShift) problems.push(`${label}: la escena cambió de tamaño`);
+  if (!s.chromeLocked) problems.push(`${label}: la interfaz no se bloqueó`);
   if (!s.band) problems.push(`${label}: el narrador no habló en la franja`);
   if (!s.head) problems.push(`${label}: nadie habló sobre su cabeza`);
   if (s.camXMax - s.camXMin < 20) problems.push(`${label}: la cámara no se movió (scroll x ${s.camXMin}..${s.camXMax})`);
@@ -220,7 +220,7 @@ function checkFinalOutside(label, st) {
   if (st.scene !== 'outside') problems.push(`${label}: escena ${st.scene}`);
   if (!st.flags.premise_shown || !st.flags.chapter_1_intro_shown) problems.push(`${label}: faltan premise_shown/chapter_1_intro_shown`);
   const c = st.cinematic;
-  if (!c || c.active || c.letterbox || c.chromeHidden || !c.camera.following || Math.abs(c.camera.zoom - 1) > 0.01 || c.ducked) {
+  if (!c || c.active || c.layoutShift || c.chromeLocked || !c.camera.following || Math.abs(c.camera.zoom - 1) > 0.01 || c.ducked) {
     problems.push(`${label}: la cinemática no dejó todo como estaba: ${JSON.stringify(c)}`);
   }
   if (!st.player || Math.hypot(st.player.x - DEX_END.x, st.player.y - DEX_END.y) > 1.5) problems.push(`${label}: Dex acabó en ${fmt(st.player)}, no junto a la puerta (${DEX_END.x},${DEX_END.y})`);
