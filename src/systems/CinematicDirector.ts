@@ -42,10 +42,9 @@ export interface CinematicHost {
 export interface CinematicQaState {
   /** Modo cinemática abierto */
   active: boolean;
-  /** Franjas puestas (o entrando) */
   /** La cámara cambió de tamaño por la cinemática (nunca debe pasar) */
   layoutShift: boolean;
-  /** Interfaz de UIScene oculta */
+  /** Interfaz de UIScene a la vista pero sin entrada */
   chromeLocked: boolean;
   /** Cámara principal: scroll, zoom y si sigue al jugador (fuera de cinemática: true, la cámara es la de siempre) */
   camera: { x: number; y: number; zoom: number; following: boolean };
@@ -76,8 +75,8 @@ const FOLLOW_LERP = 0.15;
 /**
  * A2.10 (plan SCUMM): director de cinemáticas de GameScene. Ejecuta los ops de cámara, transiciones y actores que le
  * pasa el ScriptEngine (`CinemaHooks`) y lleva el modo cinemática: la interfaz se queda en su
- * sitio pero sin entrada (20-dic: ni franjas negras ni panel que desaparece), música bajada y, al salir, todo como estaba (cámara incluida). La lógica pura
- * (geometría, cámara, salto) está en `Cinematics.ts`.
+ * sitio pero sin entrada (20-dic: ni franjas negras ni panel que desaparece), música bajada y, al salir, todo como
+ * estaba (cámara incluida). La lógica pura (geometría, cámara, salto) está en `Cinematics.ts`.
  *
  * - Todo lo que anima va por `animate`/`waitUntil` y queda en `anims`: el salto (`finishAll`) lo termina de golpe en
  *   su estado final, y `destroy` (SHUTDOWN) lo suelta sin tocar objetos ya destruidos. Ningún op se queda colgado.

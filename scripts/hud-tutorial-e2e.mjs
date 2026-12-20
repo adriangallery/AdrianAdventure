@@ -206,7 +206,8 @@ for (const size of SIZES) {
     await waitFor(page, () => window.__hudTutorial && window.__game?.scene?.isActive('UIScene'), 90000);
     await sleep(4000);
     if ((await st(page))?.active) fail(`[${tag}] volvió a salir tras «no volver a mostrar»`); else ok('no vuelve a salir al recargar');
-    await waitFor(page, () => !!window.__game.scene.getScene('UIScene').saveButton?.iconBounds(), 20000);
+    // la barra sigue a la vista en la cinemática de apertura, pero no responde hasta que acaba
+    await waitFor(page, () => { const u = window.__game.scene.getScene('UIScene'); return !!u.saveButton?.iconBounds() && !u.isChromeLocked(); }, 60000);
     const saveRect = await page.evaluate(() => window.__game.scene.getScene('UIScene').saveButton.iconBounds());
     if (!saveRect) { fail(`[${tag}] sin icono del disquete tras recargar`); await ctx.close(); continue; }
     await tapRect(page, saveRect);

@@ -28,7 +28,8 @@ const CSS = `
 #audio-panel .ap-btns{display:flex;gap:8px;margin-top:6px}
 #audio-panel button{flex:1;min-height:44px;font:inherit;color:#e8d5f5;background:#2a2a4e;border:1px solid #5b3a8c;border-radius:4px;cursor:pointer;padding:6px}
 #audio-panel button[aria-pressed=true]{color:#08080f;background:#f8e848;border-color:#f8e848}
-#audio-panel :focus-visible{outline:2px solid #48d8e8;outline-offset:1px}
+#audio-panel .ap-box:focus{outline:none}
+#audio-panel .ap-box :focus-visible{outline:2px solid #48d8e8;outline-offset:1px}
 `;
 
 const ICON: Record<MixChannel, IconName> = { music: 'note', effects: 'gear', voice: 'speaker' };
@@ -133,7 +134,8 @@ export function openAudioPanel(game: Phaser.Game, anchor: { x: number; y: number
   const r = box.getBoundingClientRect();
   box.style.left = `${Math.max(8, Math.min(anchor.x, window.innerWidth - r.width - 8))}px`;
   box.style.top = `${Math.max(8, Math.min(anchor.y, window.innerHeight - r.height - 8))}px`;
-  rows.music.input.focus({ preventScroll: true });
+  box.tabIndex = -1; // el foco entra en el panel (Esc lo cierra) sin marcar ningún mando
+  box.focus({ preventScroll: true });
 }
 
 /** Botón del altavoz (30×24, como los demás de la barra). */

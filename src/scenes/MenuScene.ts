@@ -23,6 +23,7 @@ import { LANG_NAME, LANG_PICKER_FONT } from '@/i18n/names';
 import { ensureLangFont } from '@/i18n/font';
 import { installHover, hoverable, GAME_MUTE } from '@/ui/hover';
 import { installTitleMusic } from '@/systems/TitleMusic';
+import { AudioButton } from '@/ui/AudioPanel';
 import { MUTED_STORAGE_KEY } from '@/systems/AudioPolicy';
 
 /** Fila del leaderboard del save-server (GET /save-api/leaderboard) */
@@ -295,6 +296,7 @@ export class MenuScene extends Phaser.Scene {
     if (!STEAM_BUILD) {
       this.createButton(width / 2, lbY, localize('Leaderboard', 'ui'), 'leaderboard', btnSize, () => this.showLeaderboard());
     }
+    new AudioButton(this, 8, 8);
     this.buildLangRow(width / 2, (STEAM_BUILD ? lbY - btnSpacing : lbY) + btnSpacing / 2 + langRowH / 2, langSize, width);
 
     // Rotate hint in portrait

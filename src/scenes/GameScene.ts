@@ -2157,7 +2157,17 @@ export class GameScene extends Phaser.Scene {
       wordWrap: { width: place.wrapW },
     }).setOrigin(0.5, 0).setDepth(100).setAlpha(0).setScrollFactor(0);
     this.sceneTitleText = text;
-    this.tweens.add({ targets: text, alpha: { from: 0, to: 1 }, duration: 500, hold: 2000, yoyo: true, onComplete: () => text.destroy() });
+    // 20-dic: sale donde habla el narrador: con cinemática o con un texto ahí arriba, el título cede el sitio
+    const makeRoom = () => {
+      const ui = this.scene.isActive('UIScene') ? (this.scene.get('UIScene') as UIScene) : null;
+      text.setVisible(!this.registry.get('cinematicMode') && ui?.getSpeech()?.mode !== 'top');
+    };
+    this.tweens.add({
+      targets: text, alpha: { from: 0, to: 1 }, duration: 500, hold: 2000, yoyo: true,
+      onComplete: () => { this.events.off('update', makeRoom); text.destroy(); },
+    });
+    this.events.on('update', makeRoom);
+    this.events.once('shutdown', () => this.events.off('update', makeRoom));
   }
 
   private drawDebugBounds(sceneData: SceneData): void {
