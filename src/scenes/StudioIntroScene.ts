@@ -1,26 +1,64 @@
 /**
- * 20-dic: intro del estudio antes de la portada (~4,5 s, se salta con un toque o una tecla). ZERO cae en su cuadro verde,
- * se escribe «ZERO STUDIO», sale quién lo ha hecho y ZERO mira de reojo al remate.
+ * 20-dic: intro del estudio (~4,5 s, se salta con un toque o una tecla), común al juego normal y al build hermano. Entran
+ * los corchetes, se enciende [ZERO] letra a letra, sale «STUDIO» con el golpe y debajo quién lo ha hecho. Siempre en
+ * inglés (decisión de Adrián): estos textos no pasan por `localize`.
  *
  * El navegador no deja sonar nada antes de un gesto: si el audio está parado se pide uno primero. En la primera visita
- * ese toque es ya la elección de sonido (la de «Enable Sound»), así la portada no vuelve a preguntar. Quien eligió
- * silencio la ve muda y no descarga ningún audio.
+ * del juego normal ese toque es ya la elección de sonido (la de «Enable Sound»), así la portada no vuelve a preguntar.
+ * Quien eligió silencio la ve muda y no descarga ningún audio.
  */
 import Phaser from 'phaser';
 import { FONT } from '@/config/theme';
-import { localize } from '@/platform/Localize';
-import { fontStack } from '@/i18n/font';
 import { MUTED_STORAGE_KEY } from '@/systems/AudioPolicy';
 import type { MusicManager } from '@/systems/MusicManager';
-import { sfxOf } from '@/systems/Sfx';
+import { getMix } from '@/systems/Settings';
 import { setIconLabel } from '@/ui/icons';
 import studioFontUrl from './studio/ZeroStudio.woff2?url';
-import zeroUrl from './studio/zero.png?url';
+
+/** De dónde sale el sonido en cada juego y a qué escena se pasa al acabar. */
+export interface StudioIntroHost {
+  next: string;
+  /** Lo que ya eligió el jugador; 'ask' = primera visita, se pregunta en el primer toque */
+  choice(game: Phaser.Game): 'on' | 'off' | 'ask';
+  /** Dentro del gesto del jugador: desbloquea el audio y guarda la elección */
+  choose(game: Phaser.Game, sound: boolean): void;
+  /** Volumen de los efectos que ha puesto el jugador (0–1) */
+  volume(): number;
+}
+
+const readMuted = (): string | null => { try { return localStorage.getItem(MUTED_STORAGE_KEY); } catch { return null; } };
+
+/** Juego normal: MusicManager y `adrian_adventure_muted`. */
+export const GAME_INTRO_HOST: StudioIntroHost = {
+  next: 'MenuScene',
+  choice: () => { const v = readMuted(); return v === null ? 'ask' : v === 'true' ? 'off' : 'on'; },
+  choose: (game, sound) => {
+    const mm = game.registry.get('musicManager') as MusicManager | null;
+    if (sound) mm?.unlockFromGesture();
+    if (mm && mm.isMuted() === sound) mm.toggleMute();
+    else try { localStorage.setItem(MUTED_STORAGE_KEY, String(!sound)); } catch { /* el ajuste dura la sesión */ }
+  },
+  volume: () => getMix().effects,
+};
+
+/** Logo de ZERO, un carácter por píxel */
+const LOGO = [
+  '##.#.............##',
+  '#.###.###.###.###.#',
+  '#...#.....#.#.#.#.#',
+  '#..#..###.##..#.#.#',
+  '#.#.......#.#.#.#.#',
+  '#.###.###.#.#.###.#',
+  '##.#.............##',
+];
+const LOGO_COLOR = 0xedff00;
+/** Columnas de cada pieza: corchete, Z, E, R, O, corchete */
+const PIECES: Array<[number, number]> = [[0, 1], [2, 4], [6, 8], [10, 12], [14, 16], [17, 18]];
 
 const STUDIO_FONT = 'Zero Studio';
 const SFX = 'studio_logo';
 /** Tiempos casados con la receta `studio_logo` (scripts/audio/sfx-recipes.mjs) */
-const T = { letters: 620, letterGap: 120, hit: 1120, credit: 1500, gag: 2350, look: 2450, end: 4600 } as const;
+const T = { letters: 620, letterGap: 120, hit: 1120, credit: 1500, gag: 2350, honk: 2450, end: 4600 } as const;
 
 export class StudioIntroScene extends Phaser.Scene {
   private gate: HTMLDivElement | null = null;
@@ -28,12 +66,8 @@ export class StudioIntroScene extends Phaser.Scene {
   private startedAt = 0;
   private built: Phaser.GameObjects.GameObject[] = [];
 
-  constructor() {
+  constructor(private readonly host: StudioIntroHost = GAME_INTRO_HOST) {
     super({ key: 'StudioIntroScene' });
-  }
-
-  preload(): void {
-    this.load.spritesheet('studio-zero', zeroUrl, { frameWidth: 37, frameHeight: 37 });
   }
 
   create(): void {
@@ -55,23 +89,14 @@ export class StudioIntroScene extends Phaser.Scene {
   }
 
   private begin(): void {
-    let stored: string | null = null;
-    try { stored = localStorage.getItem(MUTED_STORAGE_KEY); } catch { /* sin almacenamiento */ }
-    const mm = this.game.registry.get('musicManager') as MusicManager | null;
+    const choice = this.host.choice(this.game);
     const ctx = (this.sound as unknown as { context?: AudioContext }).context;
-    if (stored === 'true' || !mm || !ctx) { this.play(false); return; }
-    if (stored === 'false' && ctx.state === 'running') { void this.loadSfx().then(() => this.play(true)); return; }
-    this.showGate(stored === null, (sound) => {
-      if (!sound) {
-        if (!mm.isMuted()) mm.toggleMute();
-        else try { localStorage.setItem(MUTED_STORAGE_KEY, 'true'); } catch { /* el ajuste dura la sesión */ }
-        this.play(false);
-        return;
-      }
-      mm.unlockFromGesture();
-      if (mm.isMuted()) mm.toggleMute();
-      else try { localStorage.setItem(MUTED_STORAGE_KEY, 'false'); } catch { /* el ajuste dura la sesión */ }
-      void this.loadSfx().then(() => this.play(true));
+    if (choice === 'off' || !ctx) { this.play(false); return; }
+    if (choice === 'on' && ctx.state === 'running') { void this.loadSfx().then(() => this.play(true)); return; }
+    this.showGate(choice === 'ask', (sound) => {
+      this.host.choose(this.game, sound);
+      if (sound) void this.loadSfx().then(() => this.play(true));
+      else this.play(false);
     });
   }
 
@@ -90,7 +115,7 @@ export class StudioIntroScene extends Phaser.Scene {
   private showGate(firstVisit: boolean, done: (sound: boolean) => void): void {
     const gate = document.createElement('div');
     gate.id = 'studio-intro-gate';
-    gate.style.cssText = `position:fixed;inset:0;z-index:9000;background:#000;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-family:${fontStack()};-webkit-tap-highlight-color:transparent;`;
+    gate.style.cssText = `position:fixed;inset:0;z-index:9000;background:#000;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-family:${FONT.FAMILY};-webkit-tap-highlight-color:transparent;`;
     let acted = false;
     const act = (sound: boolean) => () => {
       if (acted) return;
@@ -112,8 +137,8 @@ export class StudioIntroScene extends Phaser.Scene {
       gate.append(b);
       return b;
     };
-    const main = button('intro-sound', 'note', firstVisit ? localize('Play with sound', 'ui') : localize('Press to start', 'ui'), true, true);
-    if (firstVisit) button('intro-silent', 'mute', localize('Play without sound', 'ui'), false, false);
+    const main = button('intro-sound', 'note', firstVisit ? 'Play with sound' : 'Press to start', true, true);
+    if (firstVisit) button('intro-silent', 'mute', 'Play without sound', false, false);
     document.body.append(gate);
     main.focus({ preventScroll: true });
     this.gate = gate;
@@ -122,7 +147,7 @@ export class StudioIntroScene extends Phaser.Scene {
   private play(sound: boolean): void {
     if (this.leaving || this.startedAt || !this.sys.isActive()) return;
     this.startedAt = this.time.now;
-    if (sound) sfxOf(this)?.play(SFX, { volume: 0.5 });
+    if (sound && this.cache.audio.has(SFX)) this.sound.play(SFX, { volume: 0.5 * this.host.volume() });
     this.build();
     this.scale.on('resize', this.build, this);
     this.input.on('pointerdown', this.leave, this);
@@ -140,58 +165,77 @@ export class StudioIntroScene extends Phaser.Scene {
     const keep = <O extends Phaser.GameObjects.GameObject>(o: O): O => { this.built.push(o); return o; };
     const cx = Math.round(width / 2);
 
-    const px = Math.max(2, Math.floor(Math.min(width * 0.42, height * 0.34) / 37));
-    const tile = px * 37;
-    const title = Math.round(Math.min(width * 0.1, height * 0.13, 84));
+    const cols = LOGO[0].length;
+    const px = Math.max(3, Math.floor(Math.min((width * 0.62) / cols, (height * 0.34) / LOGO.length, 40)));
+    const logoH = px * LOGO.length;
+    const title = Math.round(px * 2.6);
     const small = Math.max(10, Math.min(16, Math.round(width * 0.013)));
-    const gap = Math.round(height * 0.045);
-    const top = Math.round((height - (tile + gap + title + gap + small * 4.5)) / 2);
+    const gap = Math.round(height * 0.05);
+    const left = Math.round(cx - (px * cols) / 2);
+    const top = Math.round((height - (logoH + gap + title + gap + small * 4.5)) / 2);
 
-    // ZERO cae en su cuadro y rebota
-    const zero = keep(this.add.sprite(cx, top, 'studio-zero', 0).setOrigin(0.5, 0).setScale(px));
-    zero.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    if (t < T.letters) {
-      zero.setY(-tile);
-      this.tweens.add({ targets: zero, y: top, duration: T.letters - t, ease: 'Bounce.easeOut' });
-    }
-    const alive = (fn: () => void) => () => { if (zero.active) fn(); };
-    at(T.look, alive(() => zero.setFrame(1)));
-    at(T.look + 900, alive(() => zero.setFrame(0)));
-
-    // «ZERO» letra a letra y «STUDIO» con el golpe
-    const ty = top + tile + gap;
-    const style = { fontFamily: `"${STUDIO_FONT}", ${FONT.FAMILY}`, fontSize: `${title}px`, color: '#f8e848' };
-    const word = 'ZERO STUDIO';
-    const glyphs = [...word].map((ch) => keep(this.add.text(0, ty, ch, style).setOrigin(0, 0).setVisible(false)));
-    const space = Math.round(title * 0.45);
-    const widths = glyphs.map((g, i) => (word[i] === ' ' ? space : g.width));
-    let x = Math.round(cx - widths.reduce((a, b) => a + b, 0) / 2);
-    glyphs.forEach((g, i) => {
-      g.setX(x);
-      x += widths[i];
-      if (i > 4) g.setColor('#ffffff');
-      at(i < 4 ? T.letters + i * T.letterGap : T.hit, () => { if (g.active) g.setVisible(true); });
+    // [ZERO]: cada pieza es un dibujo suyo; los corchetes entran por los lados y las letras, una por nota
+    const pieces = PIECES.map(([from, to]) => {
+      const g = keep(this.add.graphics({ x: left, y: top }));
+      g.fillStyle(LOGO_COLOR, 1);
+      LOGO.forEach((row, y) => {
+        for (let x = from; x <= to; x++) if (row[x] === '#') g.fillRect(x * px, y * px, px, px);
+      });
+      return g;
     });
-    at(T.hit, alive(() => { if (this.time.now - this.startedAt < T.hit + 100) this.cameras.main.shake(140, 0.006); }));
+    const [open, close] = [pieces[0], pieces[5]];
+    if (t < T.letters) {
+      for (const [g, dx] of [[open, -width], [close, width]] as const) {
+        g.setX(left + dx);
+        this.tweens.add({ targets: g, x: left, duration: T.letters - t, ease: 'Cubic.easeIn' });
+      }
+    }
+    const fresh = (when: number) => this.time.now - this.startedAt < when + 100;
+    pieces.slice(1, 5).forEach((g, i) => {
+      const when = T.letters + i * T.letterGap;
+      g.setVisible(false);
+      at(when, () => {
+        if (!g.active) return;
+        g.setVisible(true);
+        if (fresh(when)) { g.setY(top - px); this.tweens.add({ targets: g, y: top, duration: 90 }); }
+      });
+    });
+    // Con el pato, los corchetes dan un apretón
+    at(T.honk, () => {
+      if (!open.active || !fresh(T.honk)) return;
+      this.tweens.add({ targets: open, x: left - px, duration: 90, yoyo: true });
+      this.tweens.add({ targets: close, x: left + px, duration: 90, yoyo: true });
+    });
+
+    // «STUDIO» con el golpe
+    const ty = top + logoH + gap;
+    const studio = keep(this.add.text(cx, ty, 'STUDIO', {
+      fontFamily: `"${STUDIO_FONT}", ${FONT.FAMILY}`, fontSize: `${title}px`, color: '#ffffff',
+    }).setOrigin(0.5, 0).setVisible(false));
+    at(T.hit, () => {
+      if (!studio.active) return;
+      studio.setVisible(true);
+      if (fresh(T.hit)) this.cameras.main.shake(140, 0.006);
+    });
 
     // Quién lo ha hecho
     const line = (y: number, text: string, color: string, when: number) => {
       const o = keep(this.add.text(cx, y, text, {
-        fontFamily: fontStack(), fontSize: `${small}px`, color, align: 'center', lineSpacing: Math.round(small * 0.5),
+        fontFamily: FONT.FAMILY, fontSize: `${small}px`, color, align: 'center', lineSpacing: Math.round(small * 0.5),
         wordWrap: { width: width * 0.9 },
       }).setOrigin(0.5, 0).setVisible(false));
       at(when, () => { if (o.active) o.setVisible(true); });
       return o;
     };
-    const by = line(ty + title + gap, localize('Created by @HalfxTiger and Adrian', 'ui'), '#e8d5f5', T.credit);
-    line(by.y + by.height + small, localize('One draws it. The other one breaks it.', 'ui'), '#48d8e8', T.gag);
+    const by = line(ty + title + gap, 'Created by @HalfxTiger and Adrian', '#e8d5f5', T.credit);
+    line(by.y + by.height + small, 'One draws it. The other one breaks it.', '#48d8e8', T.gag);
   }
 
   private leave(): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(250, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('MenuScene'));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.host.next));
   }
 
   private cleanup(): void {
