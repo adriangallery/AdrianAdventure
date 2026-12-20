@@ -4,6 +4,7 @@ import { MusicManager } from '@/systems/MusicManager';
 import { SfxPlayer } from '@/systems/Sfx';
 import { AnaglyphPipeline } from '@/shaders/AnaglyphPipeline';
 import { gameUrlParams } from '@/config/debugParams';
+import { IS_FUNTICO } from '@/config/platform';
 import { introAllowed } from '@/scenes/introGate';
 
 export class BootScene extends Phaser.Scene {
@@ -50,7 +51,7 @@ export class BootScene extends Phaser.Scene {
       this.registry.set('currentSceneId', sceneParam);
       this.scene.start('PreloadScene');
     } else {
-      this.scene.start(introAllowed() && !params.has('skip') ? 'StudioIntroScene' : 'MenuScene');
+      this.scene.start(!IS_FUNTICO && introAllowed() && !params.has('skip') ? 'StudioIntroScene' : 'MenuScene');
     }
   }
 }

@@ -31,9 +31,26 @@ import { ensureLangFont } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { installLobbyMusic } from './lobby/LobbyMusic';
 import { installHover } from './hover';
+import { StudioIntroScene } from '@/scenes/StudioIntroScene';
+import { introAllowed } from '@/scenes/introGate';
+import { LOBBY } from './lobby/Screen';
+import { TRIAGE_MUTED_KEY } from './audioUnlock';
 
 /** F1.5: pantallas del lobby (Hall of Fame, Mis resultados, How to play, Ajustes). */
 const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene, LanguageScene];
+
+/** Intro del estudio antes del lobby (no al volver de un expediente ni al abrir un duelo). */
+function studioIntro(): Phaser.Scene[] {
+  const q = new URLSearchParams(location.search);
+  if (q.has('view') || q.has('duel') || !introAllowed()) return [];
+  return [new StudioIntroScene({
+    next: LOBBY,
+    // Aquí el sonido viene encendido salvo que se apague en Ajustes: no se pregunta
+    choice: () => { try { return localStorage.getItem(TRIAGE_MUTED_KEY) === '1' ? 'off' : 'on'; } catch { return 'on'; } },
+    choose: (game) => TriageAudio.for(game).mm.unlockFromGesture(),
+    volume: () => 1, // el de Ajustes ya va en el volumen general (bindAudioSettings)
+  })];
+}
 
 function start(): void {
   const game = new Phaser.Game({
@@ -50,7 +67,7 @@ function start(): void {
     // F3.2a: `?view=campaign` (vuelta desde un expediente) abre directamente el mapa de campaña
     scene: new URLSearchParams(location.search).get('view') === 'campaign'
       ? [CampaignMapScene, LobbyScene, TriageStartScene, TriageScene, TriageResultScene, ...LOBBY_SCREENS]
-      : [LobbyScene, TriageStartScene, TriageScene, TriageResultScene, CampaignMapScene, ...LOBBY_SCREENS],
+      : [...studioIntro(), LobbyScene, TriageStartScene, TriageScene, TriageResultScene, CampaignMapScene, ...LOBBY_SCREENS],
   });
   // F1.5: último volumen maestro escrito en Phaser (evento GLOBAL_VOLUME). El getter `sound.volume` lee
   // `masterVolumeNode.gain.value`, que Chrome solo refresca mientras el nodo se procesa (algo sonando): con todo en

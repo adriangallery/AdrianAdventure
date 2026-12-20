@@ -1,6 +1,4 @@
 /** Cuándo sale la intro del estudio (StudioIntroScene). */
-import { IS_FUNTICO } from '@/config/platform';
-
 const SKIP_ONCE = 'adrian_adventure_skip_intro';
 
 /** Cambiar de idioma recarga la página: esa recarga no repite la intro. */
@@ -18,5 +16,5 @@ export function introAllowed(): boolean {
   } catch { /* sin almacenamiento */ }
   const forced = new URLSearchParams(window.location.search).get('intro');
   if (forced !== null) return forced !== '0';
-  return !IS_FUNTICO && navigator.webdriver !== true;
+  return navigator.webdriver !== true;
 }
