@@ -228,7 +228,7 @@ export class StudioIntroScene extends Phaser.Scene {
       return o;
     };
     const by = line(ty + title + gap, 'Created by @HalfxTiger and Adrian', '#e8d5f5', T.credit);
-    line(by.y + by.height + small, 'One draws it. The other one breaks it.', '#48d8e8', T.gag);
+    line(by.y + by.height + small, width < 480 ? 'One draws it.\nThe other one breaks it.' : 'One draws it. The other one breaks it.', '#48d8e8', T.gag);
   }
 
   private leave(): void {
