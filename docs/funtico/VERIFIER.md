@@ -40,7 +40,7 @@ by the client.
 An array of strings. The first one is a header; then one string per tap, in order:
 
 ```json
-["{\"triage\":2,\"catalog\":\"2:41911987988b\"}",
+["{\"triage\":2,\"catalog\":\"2:a3d5b675cf42\"}",
  "{\"t\":1840,\"est\":0,\"obj\":\"<target id>\",\"x\":41.27,\"y\":63.5}",
  "..."]
 ```
@@ -83,9 +83,9 @@ From that seed, client and server build the same run (same code, same content, s
 - 3 scenes out of a pool of 11, then 2 targets per scene (one easy/medium/hard mix: each difficulty appears exactly
   twice per run, one "find the crop" and one "find the description" per difficulty).
 - Each "find the description" station shows one of 2–3 phrasings of that target (chosen by the seed).
-- 3 RELAPSE rounds out of 24, with the four answers shuffled.
+- 3 RELAPSE rounds out of 96, with the four answers shuffled.
 
-Content size: 101 targets (19 easy, 45 medium, 37 hard) over 11 scenes, 24 RELAPSE rounds, 302 phrasings.
+Content size: 101 targets (19 easy, 45 medium, 37 hard) over 11 scenes, 96 RELAPSE rounds, 302 phrasings.
 
 **Measured overlap** (`scripts/funtico/triage-overlap.mjs`, 50 seeds, mean over all 1,225 pairs of runs; a test
 fails above 25 %):
@@ -93,7 +93,16 @@ fails above 25 %):
 | | before (v1) | now (v2) |
 |---|---|---|
 | targets shared between two runs | 25.8 % | 9.8 % |
-| RELAPSE rounds shared between two runs | 100 % | 13.5 % |
+| RELAPSE rounds shared between two runs | 100 % | 3.0 % (13.5 % before the 96-round pool) |
+
+**Frequent players in 5-player rooms** (`scripts/funtico/triage-room-variety.mjs`: 1,000 players, 20 rooms in a row, one
+seed per room; share of room 21 the player has already seen, where another phrasing or crop of a target counts as seen).
+The limit is 50 % for each family:
+
+| | before | now |
+|---|---|---|
+| RELAPSE rounds already seen | 93.0 % | 46.1 % |
+| scene targets already seen | 74.6 % | 74.6 % (pending: more targets per scene) |
 
 **Server-side replay checks.** On top of section 4, the server replays the taps against its own copy of the run and
 rejects (HTTP 422, logged with the code and the tap index):

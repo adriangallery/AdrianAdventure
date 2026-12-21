@@ -70,9 +70,9 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálog
     ['sample', 'clinic_interior:hs_treatment_door', 'easy', 1500, { x: 25.4, y: 50.63, w: 8.2, h: 26.42 }],
     ['symptom', 'basement:hs_wall_notes', 'medium', 5400, null],
     // RELAPSE por sorteo puro (la voz de entrada fija la pone TriageScene)
-    ['relapse', 'chad_fud:x02', 2, 7600],
-    ['relapse', 'chad_fud:x03', 3, 7100],
-    ['relapse', 'chad_fud:i5', 1, 6600],
+    ['relapse', 'chad_fud:x91', 1, 6700],
+    ['relapse', 'chad_fud:x14', 3, 7000],
+    ['relapse', 'chad_fud:x86', 1, 6600],
   ]);
   // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
   assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
@@ -341,7 +341,7 @@ test('F8.1: RELAPSE por sorteo puro — la primera ronda no es siempre una con v
     const first = run.stations.find((s) => s.kind === 'relapse');
     if (first.fudVoice) firstVoiced++;
   }
-  // con 3 rondas con voz de 24, ~1/8 de las carreras; delante a la fuerza serían todas
+  // con 3 rondas con voz de 96 (F12.5), ~1/32 de las carreras; delante a la fuerza serían todas
   assert.ok(firstVoiced < N / 2, `la primera ronda de RELAPSE tiene voz en ${firstVoiced}/${N} carreras`);
   const audioTs = fs.readFileSync(new URL('../src/funtico/triage/TriageAudio.ts', import.meta.url), 'utf8');
   const key = audioTs.match(/export const VOICE_RELAPSE = '([^']+)'/)?.[1];

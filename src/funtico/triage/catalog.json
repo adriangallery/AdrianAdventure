@@ -5226,12 +5226,12 @@
             "voice": null
           },
           {
-            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "text": "I got a few licks in. You were left holding the cone.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "text": "He pays rent in fish. Your tenants are all hackers.",
             "learn": null,
             "voice": null
           },
@@ -5250,7 +5250,7 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "Late is fine. You showed up early and still missed the party.",
+            "text": "I called a plumber. You called it a 'liquidity event'.",
             "learn": null,
             "voice": null
           },
@@ -5279,27 +5279,27 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "At least I got somewhere. Your tank's been empty since breakfast.",
-            "learn": null,
-            "voice": null
-          },
-          {
             "text": "Then read the sunscreen. You're getting burned on every trade.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Late is fine. You showed up early and still missed the party.",
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Still tougher than your paper hands, which dissolved in the pool.",
+            "text": "I made friends at the pond. The frogs blocked your number.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good. Yours made your accountant cry, and it has no layers.",
             "learn": null,
             "voice": null
           }
         ],
-        "correct": 1,
+        "correct": 0,
         "source": "triage"
       },
       {
@@ -5313,7 +5313,7 @@
             "voice": null
           },
           {
-            "text": "Late is fine. You showed up early and still missed the party.",
+            "text": "I got a castle out of it. You're still looking for the bucket.",
             "learn": null,
             "voice": null
           },
@@ -5337,27 +5337,27 @@
         "fudVoice": null,
         "options": [
           {
+            "text": "Mine's paper, at least. You jumped without a backpack.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Nice. In your show, the rabbit left and took the hat.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          },
+          {
             "text": "And your portfolio still uses that thimble as a swimming pool.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "Then read the sunscreen. You're getting burned on every trade.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "At least I eat. You paid for the buffet and left with napkins.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "And you're still on the diving board, testing the water with a toe.",
             "learn": null,
             "voice": null
           }
         ],
-        "correct": 0,
+        "correct": 3,
         "source": "triage"
       },
       {
@@ -5376,12 +5376,12 @@
             "voice": null
           },
           {
-            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "text": "Good. Yours made your accountant cry, and it has no layers.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "text": "One potato is dinner. Your farm got foreclosed by a crow.",
             "learn": null,
             "voice": null
           }
@@ -5395,7 +5395,7 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "text": "A goldfish has a bowl. You got scammed out of the castle too.",
             "learn": null,
             "voice": null
           },
@@ -5410,7 +5410,7 @@
             "voice": null
           },
           {
-            "text": "Good, they'll color it better than you ever read it.",
+            "text": "It survives a drought. Yours wilted when someone looked at it.",
             "learn": null,
             "voice": null
           }
@@ -5424,7 +5424,12 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's still loyal. Yours ran off with the mailman.",
             "learn": null,
             "voice": null
           },
@@ -5434,17 +5439,12 @@
             "voice": null
           },
           {
-            "text": "Better than yours, which couldn't even light a birthday cake.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "Late is fine. You showed up early and still missed the party.",
+            "text": "Lavender, actually. Yours smells like burnt homework.",
             "learn": null,
             "voice": null
           }
         ],
-        "correct": 1,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5468,7 +5468,7 @@
             "voice": null
           },
           {
-            "text": "And you're still on the diving board, testing the water with a toe.",
+            "text": "Safety first. You sprinted off in the wrong direction.",
             "learn": null,
             "voice": null
           }
@@ -5482,6 +5482,16 @@
         "fudVoice": null,
         "options": [
           {
+            "text": "Mine's paper, at least. You jumped without a backpack.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
             "text": "Late is fine. You showed up early and still missed the party.",
             "learn": null,
             "voice": null
@@ -5490,19 +5500,9 @@
             "text": "And you sell so fast, you ate the seeds.",
             "learn": null,
             "voice": null
-          },
-          {
-            "text": "And you're still on the diving board, testing the water with a toe.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "It'll meet yours in group therapy. They mostly talk about you.",
-            "learn": null,
-            "voice": null
           }
         ],
-        "correct": 0,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5511,12 +5511,17 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "That flamingo still flew higher than your rocket ever did.",
+            "text": "You trade by day, and your account still has no blood in it.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Good, they'll color it better than you ever read it.",
+            "text": "I'm in the bunker. You lost the ball in the car park.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They asked for one more song. They unplugged your microphone.",
             "learn": null,
             "voice": null
           },
@@ -5524,14 +5529,9 @@
             "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
             "learn": null,
             "voice": null
-          },
-          {
-            "text": "At least I eat. You paid for the buffet and left with napkins.",
-            "learn": null,
-            "voice": null
           }
         ],
-        "correct": 2,
+        "correct": 3,
         "source": "triage"
       },
       {
@@ -5540,17 +5540,17 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "text": "I sold two glasses. You bought the lemons at the top.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Late is fine. You showed up early and still missed the party.",
+            "text": "It predicted winter, and I was ready. You bought shorts in January.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "text": "It'll bounce one day. You scored an own goal with yours.",
             "learn": null,
             "voice": null
           },
@@ -5579,12 +5579,12 @@
             "voice": null
           },
           {
-            "text": "That turtle also overtook your career, and it was napping.",
+            "text": "I guessed it on the third try. You mailed yours to a prince.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Still more detail than your exit plan.",
+            "text": "My ball is moving. Yours rolled back and hit you.",
             "learn": null,
             "voice": null
           }
@@ -5598,17 +5598,12 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "text": "My ball is moving. Yours rolled back and hit you.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "Then read the sunscreen. You're getting burned on every trade.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "text": "Those artists have a future. Yours signed with an 'X'.",
             "learn": null,
             "voice": null
           },
@@ -5616,9 +5611,14 @@
             "text": "Then grab your goggles. That's where you keep your savings.",
             "learn": null,
             "voice": null
+          },
+          {
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
+            "learn": null,
+            "voice": null
           }
         ],
-        "correct": 3,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5627,17 +5627,17 @@
         "fudVoice": null,
         "options": [
           {
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A parrot gets paid in crackers. That beats your yearly returns.",
+            "learn": null,
+            "voice": null
+          },
+          {
             "text": "Smart move. Your savings froze long before mine did.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "And your portfolio still uses that thimble as a swimming pool.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
             "learn": null,
             "voice": null
           },
@@ -5647,7 +5647,7 @@
             "voice": null
           }
         ],
-        "correct": 0,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5666,12 +5666,12 @@
             "voice": null
           },
           {
-            "text": "And you sell so fast, you ate the seeds.",
+            "text": "He pays rent in fish. Your tenants are all hackers.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "That turtle also overtook your career, and it was napping.",
+            "text": "I get a bite and leave. You flew into the lamp.",
             "learn": null,
             "voice": null
           }
@@ -5685,7 +5685,12 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "At least I got somewhere. Your tank's been empty since breakfast.",
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's in the workshop. Yours was repossessed at the launch pad.",
             "learn": null,
             "voice": null
           },
@@ -5695,17 +5700,12 @@
             "voice": null
           },
           {
-            "text": "Fine, but you're the one hiding your losses under that carpet.",
-            "learn": null,
-            "voice": null
-          },
-          {
-            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "text": "Lavender, actually. Yours smells like burnt homework.",
             "learn": null,
             "voice": null
           }
         ],
-        "correct": 1,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5724,12 +5724,12 @@
             "voice": null
           },
           {
-            "text": "Smart move. Your savings froze long before mine did.",
+            "text": "And you sold the bottom so often, they gave you a loyalty card.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "And you sold the bottom so often, they gave you a loyalty card.",
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
             "learn": null,
             "voice": null
           }
@@ -5742,6 +5742,11 @@
         "fud": "You FOMO'd in so fast, you jumped into the empty pool.",
         "fudVoice": null,
         "options": [
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          },
           {
             "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
             "learn": null,
@@ -5756,14 +5761,9 @@
             "text": "At least I eat. You paid for the buffet and left with napkins.",
             "learn": null,
             "voice": null
-          },
-          {
-            "text": "And you sold the bottom so often, they gave you a loyalty card.",
-            "learn": null,
-            "voice": null
           }
         ],
-        "correct": 1,
+        "correct": 2,
         "source": "triage"
       },
       {
@@ -5777,7 +5777,819 @@
             "voice": null
           },
           {
+            "text": "A parrot gets paid in crackers. That beats your yearly returns.",
+            "learn": null,
+            "voice": null
+          },
+          {
             "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x22",
+        "fud": "Your trading bot is a toaster, and it burned both slices.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Still more detail than your exit plan.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine's paper, at least. You jumped without a backpack.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I met nice people. You've been queuing for the toilet since May.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x23",
+        "fud": "You repeat every influencer's calls like a parrot.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still more detail than your exit plan.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's in the workshop. Yours was repossessed at the launch pad.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A parrot gets paid in crackers. That beats your yearly returns.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x24",
+        "fud": "Your bull run was a snail with a head start.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I found an X on it. You dug up your own garden.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mummies last four thousand years. Yours lasted until lunch.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x25",
+        "fud": "Your altcoin is a boomerang. It always comes back to zero.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine comes back, at least. Your money left without saying goodbye.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Smart move. Your savings froze long before mine did.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x26",
+        "fud": "You built your portfolio like a sandcastle at high tide.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Still more detail than your exit plan.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One in the air is a show. You got hit by all ten.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They asked for one more song. They unplugged your microphone.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x27",
+        "fud": "Your alarm clock rings for every dip, and you still oversleep.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I hit snooze. You hit sell, every single morning.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You'll feel better after. I've already pulled your worst takes.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I can spell 'profit' with it. You found three letters: L, O, L.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x28",
+        "fud": "You play the market like a piano with boxing gloves on.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One in the air is a show. You got hit by all ten.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still a better tune than yours. You're playing the lid.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x29",
+        "fud": "You think it's chess, but you've been eating the pawns.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I ate the pawns. You traded your queen for a JPEG of a yawn.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x30",
+        "fud": "Your profits are a magic trick. Now you see them, now you don't.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "A boot is a start. You're the one who swallowed the hook.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "He pays rent in fish. Your tenants are all hackers.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Nice. In your show, the rabbit left and took the hat.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "He got a fair price. Yours asked for a refund.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x31",
+        "fud": "Your parachute is a printed tweet that says 'trust me'.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still enough shade to cover your entire profit.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine's paper, at least. You jumped without a backpack.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x32",
+        "fud": "You went fishing for gems and caught an old boot.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I made friends at the pond. The frogs blocked your number.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A boot is a start. You're the one who swallowed the hook.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x33",
+        "fud": "Your GPS says 'to the moon', and you parked behind a supermarket.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I found parking. You're still going round the roundabout.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got potassium out of it. You bought the peel as an NFT.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Better than yours, which couldn't even light a birthday cake.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x34",
+        "fud": "Your exit liquidity is a leaky bucket.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It leaks slowly. Yours was sold to you as a sieve.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Attics hide antiques. Yours only has the ladder.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One in the air is a show. You got hit by all ten.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x35",
+        "fud": "Your gains melted faster than ice cream in August.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "There's one every ten minutes. Yours was going to the scrapyard.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a few licks in. You were left holding the cone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x36",
+        "fud": "Your wifi drops every time you should sell.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It's still loyal. Yours ran off with the mailman.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Safety first. You sprinted off in the wrong direction.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It said 'ask again later'. Yours said 'please stop asking'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My router blinks. Your brain has been buffering since 2017.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x37",
+        "fud": "You heat up old memes in the microwave and call it alpha.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Leftovers beat what you serve. Yours is still frozen in the middle.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Sardines travel in company. Your group chat is just you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x38",
+        "fud": "Your investment plan is a lottery ticket from last year.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "He's never lost a case. Yours pleaded guilty for you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a few licks in. You were left holding the cone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine had numbers on it. You scratched a parking fine.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I never needed it. Yours wore out the minus key in a week.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x39",
+        "fud": "Your wallet belongs in a museum, next to the other ruins.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I sold two glasses. You bought the lemons at the top.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Leftovers beat what you serve. Yours is still frozen in the middle.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "People pay to visit ruins. Nobody's asked for a tour of yours.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Then read the sunscreen. You're getting burned on every trade.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x40",
+        "fud": "Your price predictions are worse than the weather forecast.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My router blinks. Your brain has been buffering since 2017.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Better than yours, which couldn't even light a birthday cake.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x41",
+        "fud": "Your portfolio is a jigsaw with half the pieces missing.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "They're warm, and they match. Check your feet, Chad.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Half a picture is plenty. You framed the empty box.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And you sell so fast, you ate the seeds.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine ran out. Yours only ever printed the test page.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x42",
+        "fud": "You ride the trend like a bicycle with no wheels.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "People pay to visit ruins. Nobody's asked for a tour of yours.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "No wheels, no crash. You went over the handlebars twice.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I found parking. You're still going round the roundabout.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x43",
+        "fud": "You missed the bus on every coin since 2013.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Mummies last four thousand years. Yours lasted until lunch.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "There's one every ten minutes. Yours was going to the scrapyard.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x44",
+        "fud": "You keep your savings under the mattress, and it's an air bed.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I sleep fine on it. Yours has been up all night with the springs.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got potassium out of it. You bought the peel as an NFT.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good, they'll color it better than you ever read it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x45",
+        "fud": "Your token is a cactus. Nobody wants to hold it.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It survives a drought. Yours wilted when someone looked at it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They asked for one more song. They unplugged your microphone.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x46",
+        "fud": "Life gave you lemons, and you put them all in one stand.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I got a few licks in. You were left holding the cone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "The plant votes. Your bots asked to leave the group.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I sold two glasses. You bought the lemons at the top.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x47",
+        "fud": "You paid ten thousand coins for a pizza and forgot to eat it.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Mine comes back, at least. Your money left without saying goodbye.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Safety first. You sprinted off in the wrong direction.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Cold pizza is still breakfast. You paid for the box.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x48",
+        "fud": "You bring popcorn to every crash, and it's your own movie.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "One potato is dinner. Your farm got foreclosed by a crow.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You'll feel better after. I've already pulled your worst takes.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Those artists have a future. Yours signed with an 'X'.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x49",
+        "fud": "You shill like you sing karaoke: loud and off-key.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "They asked for one more song. They unplugged your microphone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
             "learn": null,
             "voice": null
           },
@@ -5787,15 +6599,1291 @@
             "voice": null
           },
           {
-            "text": "Unlike yours, my portfolio still has a pulse.",
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x50",
+        "fud": "You do your maths on a calculator with no minus key.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They're warm, and they match. Check your feet, Chad.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I never needed it. Yours wore out the minus key in a week.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x51",
+        "fud": "Your money printer is out of ink.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "No wheels, no crash. You went over the handlebars twice.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine ran out. Yours only ever printed the test page.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x52",
+        "fud": "Your password is 'password', and you still got locked out.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I met nice people. You've been queuing for the toilet since May.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I guessed it on the third try. You mailed yours to a prince.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They asked for one more song. They unplugged your microphone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
             "learn": null,
             "voice": null
           }
         ],
         "correct": 1,
         "source": "triage"
+      },
+      {
+        "id": "x53",
+        "fud": "You read charts with your glasses upside down.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Upside down, yours almost looks profitable.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "People pay to visit ruins. Nobody's asked for a tour of yours.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x54",
+        "fud": "That haircut on your bags went down to the scalp.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It'll grow back. You paid for the haircut and tipped the scissors.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You'll feel better after. I've already pulled your worst takes.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x55",
+        "fud": "You buzz around every new coin like a mosquito.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "One in the air is a show. You got hit by all ten.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x56",
+        "fud": "You bought a dog coin, and it doesn't even fetch.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It's still loyal. Yours ran off with the mailman.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And that snail left a longer trail than your track record.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine comes back, at least. Your money left without saying goodbye.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x57",
+        "fud": "You have the memory of a goldfish. Same scam, every week.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "A goldfish has a bowl. You got scammed out of the castle too.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I called a plumber. You called it a 'liquidity event'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It survives a drought. Yours wilted when someone looked at it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Sardines travel in company. Your group chat is just you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x58",
+        "fud": "Your coin is a dinosaur. It just hasn't noticed the meteor.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "She gives milk. You've been trying to milk a bear.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It leaks slowly. Yours was sold to you as a sieve.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Dinosaurs had a good run. Yours never got out of the egg.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x59",
+        "fud": "You wrapped your tokens so much, you made a mummy.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It'll meet yours in group therapy. They mostly talk about you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It leaks slowly. Yours was sold to you as a sieve.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mummies last four thousand years. Yours lasted until lunch.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My router blinks. Your brain has been buffering since 2017.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x60",
+        "fud": "You trade only at night, like a vampire with no taste.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Unlike yours, my portfolio still has a pulse.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Half a picture is plenty. You framed the empty box.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "She gives milk. You've been trying to milk a bear.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You trade by day, and your account still has no blood in it.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x61",
+        "fud": "Your project's dev team is a ghost.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A parrot gets paid in crackers. That beats your yearly returns.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine had numbers on it. You scratched a parking fine.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x62",
+        "fud": "Your treasure map was drawn on the back of a menu.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "My router blinks. Your brain has been buffering since 2017.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "He pays rent in fish. Your tenants are all hackers.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I met nice people. You've been queuing for the toilet since May.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I found an X on it. You dug up your own garden.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x63",
+        "fud": "You're a crypto cowboy, and your horse sold you.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "He got a fair price. Yours asked for a refund.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I ate the pawns. You traded your queen for a JPEG of a yawn.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "And your portfolio still uses that thimble as a swimming pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x64",
+        "fud": "Your trades are like your golf: all sand.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I'm in the bunker. You lost the ball in the car park.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Leftovers beat what you serve. Yours is still frozen in the middle.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still a better tune than yours. You're playing the lid.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It predicted winter, and I was ready. You bought shorts in January.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x65",
+        "fud": "It's a marathon, and you're tying your shoelaces.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Safety first. You sprinted off in the wrong direction.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x66",
+        "fud": "You bowl like you invest: straight into the gutter.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Smart move. Your savings froze long before mine did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I guessed it on the third try. You mailed yours to a prince.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Sardines travel in company. Your group chat is just you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My ball is moving. Yours rolled back and hit you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x67",
+        "fud": "Watching you trade is like visiting the dentist.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Still enough shade to cover your entire profit.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You'll feel better after. I've already pulled your worst takes.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Still tougher than your paper hands, which dissolved in the pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x68",
+        "fud": "Your smart contract has more leaks than a broken tap.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It said 'ask again later'. Yours said 'please stop asking'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "She gives milk. You've been trying to milk a bear.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I called a plumber. You called it a 'liquidity event'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x69",
+        "fud": "Your tokenomics are alphabet soup.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "People pay to visit ruins. Nobody's asked for a tour of yours.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A boot is a start. You're the one who swallowed the hook.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I can spell 'profit' with it. You found three letters: L, O, L.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I found an X on it. You dug up your own garden.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x70",
+        "fud": "Your strategy has so many layers, it's an onion. It makes me cry.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "The plant votes. Your bots asked to leave the group.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good. Yours made your accountant cry, and it has no layers.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Leftovers beat what you serve. Yours is still frozen in the middle.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x71",
+        "fud": "You slipped on the same banana three times this quarter.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My ball is moving. Yours rolled back and hit you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got potassium out of it. You bought the peel as an NFT.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x72",
+        "fud": "Your wallet has more dust than my grandmother's attic.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Mine's paper, at least. You jumped without a backpack.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It predicted winter, and I was ready. You bought shorts in January.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Attics hide antiques. Yours only has the ladder.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x73",
+        "fud": "You're the kind of whale that fits in a sardine tin.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Sardines travel in company. Your group chat is just you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine comes back, at least. Your money left without saying goodbye.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x74",
+        "fud": "Your bull market is a cow with cardboard horns.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "She gives milk. You've been trying to milk a bear.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I get a bite and leave. You flew into the lamp.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x75",
+        "fud": "Your mining rig is a hamster on a wheel.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I met nice people. You've been queuing for the toilet since May.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I said cloudy. You packed for sunshine and got the hurricane.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "He found a block. Yours formed a union and walked out.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x76",
+        "fud": "You wear a suit to the video call and pyjamas to the market.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I hit snooze. You hit sell, every single morning.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "There's one every ten minutes. Yours was going to the scrapyard.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least my staircase has steps. You fell down the elevator shaft.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x77",
+        "fud": "You bought a virtual island, and it has no beach.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Better than yours, which couldn't even light a birthday cake.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Safety first. You sprinted off in the wrong direction.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x78",
+        "fud": "Your financial advisor is a magic eight ball.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least mine float. Yours sank in a kiddie pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Good. Yours made your accountant cry, and it has no layers.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A boot is a start. You're the one who swallowed the hook.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It said 'ask again later'. Yours said 'please stop asking'.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x79",
+        "fud": "Your startup is a garage band with no garage.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I ate the pawns. You traded your queen for a JPEG of a yawn.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A parrot gets paid in crackers. That beats your yearly returns.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x80",
+        "fud": "You swapped so many times, you ended up with someone else's socks.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "They're warm, and they match. Check your feet, Chad.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One potato is dinner. Your farm got foreclosed by a crow.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Cold pizza is still breakfast. You paid for the box.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x81",
+        "fud": "Your NFT collection looks like a fridge door in a kindergarten.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least I eat. You paid for the buffet and left with napkins.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I guessed it on the third try. You mailed yours to a prince.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Those artists have a future. Yours signed with an 'X'.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x82",
+        "fud": "Your cold wallet is so cold, a penguin moved in.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "He pays rent in fish. Your tenants are all hackers.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Those artists have a future. Yours signed with an 'X'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "A ghost still shows up at midnight. Yours only haunts the payroll.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x83",
+        "fud": "You keep pumping that coin like a flat football.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One potato is dinner. Your farm got foreclosed by a crow.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It'll bounce one day. You scored an own goal with yours.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x84",
+        "fud": "Your community is three bots and a houseplant.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Mine comes back, at least. Your money left without saying goodbye.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "You'll feel better after. I've already pulled your worst takes.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "That flamingo still flew higher than your rocket ever did.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "The plant votes. Your bots asked to leave the group.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x85",
+        "fud": "You kissed every frog coin, and still no prince.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I made friends at the pond. The frogs blocked your number.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Safety first. You sprinted off in the wrong direction.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Those artists have a future. Yours signed with an 'X'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I can spell 'profit' with it. You found three letters: L, O, L.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
+      },
+      {
+        "id": "x86",
+        "fud": "Your yield farm grew one potato.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I can spell 'profit' with it. You found three letters: L, O, L.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One potato is dinner. Your farm got foreclosed by a crow.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x87",
+        "fud": "Your crystal ball is a snow globe.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I sleep fine on it. Yours has been up all night with the springs.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I made friends at the pond. The frogs blocked your number.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It predicted winter, and I was ready. You bought shorts in January.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "We've got a fan. Your drummer is suing you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x88",
+        "fud": "Your lawyer is a cardboard cutout.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Upside down, yours almost looks profitable.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Late is fine. You showed up early and still missed the party.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "He's never lost a case. Yours pleaded guilty for you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 3,
+        "source": "triage"
+      },
+      {
+        "id": "x89",
+        "fud": "You juggle ten coins, and nine are on the floor.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "At least it's a hit. Yours went straight to the bargain bin.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "One in the air is a show. You got hit by all ten.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Those artists have a future. Yours signed with an 'X'.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Pyjamas are honest. You rented that tie by the hour.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 1,
+        "source": "triage"
+      },
+      {
+        "id": "x90",
+        "fud": "Your backup phrase is tattooed on you, with a typo.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "My toaster still pops up now and then. Your trades never do.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Ink can be fixed. You got yours done where you can't read it.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Dinosaurs had a good run. Yours never got out of the egg.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x91",
+        "fud": "You were first in line for the wrong queue.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "The plant votes. Your bots asked to leave the group.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Mine ran out. Yours only ever printed the test page.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I met nice people. You've been queuing for the toilet since May.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "She gives milk. You've been trying to milk a bear.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x92",
+        "fud": "Your rocket emoji needs a mechanic.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "I got a castle out of it. You're still looking for the bucket.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "I got a few licks in. You were left holding the cone.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "It's in the workshop. Yours was repossessed at the launch pad.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "My ball is moving. Yours rolled back and hit you.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 2,
+        "source": "triage"
+      },
+      {
+        "id": "x93",
+        "fud": "You light a scented one for every coin you lose. It smells of regret.",
+        "fudVoice": null,
+        "options": [
+          {
+            "text": "Lavender, actually. Yours smells like burnt homework.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "At least I throw darts. You threw the whole board in the pool.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "There's one every ten minutes. Yours was going to the scrapyard.",
+            "learn": null,
+            "voice": null
+          },
+          {
+            "text": "Fine, but you're the one hiding your losses under that carpet.",
+            "learn": null,
+            "voice": null
+          }
+        ],
+        "correct": 0,
+        "source": "triage"
       }
     ]
   },
-  "hash": "41911987988bac2459641b24a77ae44e347df7748c2ace5231e44ebdf1e74e2f"
+  "hash": "a3d5b675cf42c13da4ae2229e603cc5032374e50e8c93f91fb81d1fdf3de6604"
 }
