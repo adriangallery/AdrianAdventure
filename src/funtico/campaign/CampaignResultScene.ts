@@ -24,6 +24,7 @@ import { computeStars, formatTime, mockRules, parFor, starRuleLines, tierChecks 
 import {
   UNLOCKS, caseState, loadProgress, recordResult, saveProgressTo, PLAYABLE_CASES, type RecordOutcome,
 } from './progress';
+import { GUEST_ID, guestCaseState } from './progress';
 import { StarRow } from './widgets';
 import { campaignHook, chapterUrl, go, mapUrl } from './context';
 
@@ -71,6 +72,10 @@ export class CampaignResultScene extends Phaser.Scene {
     this.starCount = computeStars(chapter, metrics);
     const before = loadProgress(localStorage, userId);
     this.outcome = recordResult(before, chapter, this.starCount, metrics.time_s);
+    // F12.2: el invitado solo juega GUEST_CASES; nada de «expediente abierto» fuera de ellos
+    if (userId === GUEST_ID && this.outcome.unlockedCase !== null && guestCaseState('open', this.outcome.unlockedCase) !== 'open') {
+      this.outcome = { ...this.outcome, unlockedCase: null };
+    }
     saveProgressTo(localStorage, userId, this.outcome.progress);
     this.data0.onRecorded?.();
     const hook = campaignHook();
@@ -101,7 +106,8 @@ export class CampaignResultScene extends Phaser.Scene {
     for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
     this.news = txt(this, news.join('\n'), MIN_TEXT, C.green, 'center').setOrigin(0.5, 0);
     const nextCase = chapter + 1;
-    const nextOpen = PLAYABLE_CASES.includes(nextCase) && caseState(this.outcome.progress, nextCase) === 'open';
+    const nextState = caseState(this.outcome.progress, nextCase);
+    const nextOpen = PLAYABLE_CASES.includes(nextCase) && (userId === GUEST_ID ? guestCaseState(nextState, nextCase) : nextState) === 'open';
     this.next = new Button(this, 'next', t('cres.next'), () => go(chapterUrl(nextCase)), { fill: 0x2a2450 }).setEnabled(nextOpen);
     this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
     this.retry = new Button(this, 'retry', t('cres.retry'), () => go(chapterUrl(chapter)));

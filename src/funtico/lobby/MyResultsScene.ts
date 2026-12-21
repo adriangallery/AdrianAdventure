@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import { C, MIN_TEXT, textBound, txt, type UiBound } from '../ui';
 import { bestScore, loadTriageHistory, shortDate } from '../history';
 import { CASE_COUNT, PLAYABLE_CASES, caseRecord, loadProgress } from '../campaign/progress';
+import { campaignUserId, isGuestSearch, migrateGuest, storageKeys } from '../campaign/progress';
 import { StarRow } from '../campaign/widgets';
 import { Screen, ScrollList, type Row } from './Screen';
 import { Tabs, loadUser } from './widgets';
@@ -78,7 +79,10 @@ export class MyResultsScene extends Screen {
       });
       this.empty.setText(rows.length ? '' : t('results.empty'));
     } else {
-      const p = loadProgress(localStorage, this.userId);
+      // F12.2: invitado con sus claves; con jugador, lo del invitado pasa a él antes de leer
+      const guest = isGuestSearch(location.search);
+      if (!guest) migrateGuest(localStorage, this.userId, storageKeys(localStorage));
+      const p = loadProgress(localStorage, campaignUserId(guest, this.userId));
       for (let ch = 1; ch <= CASE_COUNT; ch++) {
         if (!PLAYABLE_CASES.includes(ch)) continue;
         const rec = caseRecord(p, ch);

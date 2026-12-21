@@ -802,6 +802,21 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4175
 
+      # F12.2: Campaign como invitado (sin token) → entra con token (simulado): estrellas y partida pasan al jugador;
+      # y un progreso mejor del jugador no se pisa
+      - name: Campaign de invitado y paso al jugador (F12.2)
+        if: ${{ !cancelled() }}
+        run: npm run test:funtico:guest-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funtico-guest
+          if-no-files-found: ignore
+          path: guest-e2e/
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -847,9 +862,14 @@ jobs:
       - name: GIF de la Campaign (vertical y horizontal)
         if: ${{ !cancelled() }}
         continue-on-error: true
+        # F12.2: en el run 50833548758 `apt-get update` se colgó 25 min (sin salida) y tumbó el job por tiempo: tope
+        # del paso y de apt (con reintentos y timeout de red); el GIF nunca puede tirar el job
+        timeout-minutes: 8
         run: |
-          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
-          bash scripts/funtico/campaign-gif.sh
+          APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          command -v ffmpeg >/dev/null || { echo "instalando ffmpeg…"; sudo timeout 120 apt-get $APT update -qq && sudo timeout 180 apt-get $APT install -y -qq ffmpeg; }
+          echo "ffmpeg: $(command -v ffmpeg)"
+          timeout 300 bash scripts/funtico/campaign-gif.sh
           mkdir -p funtico-campaign-gif && cp campaign-gif-work/campaign-*.gif funtico-campaign-gif/
         env:
           BASE_URL: http://127.0.0.1:4175

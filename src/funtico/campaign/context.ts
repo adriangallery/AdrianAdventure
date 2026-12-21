@@ -4,7 +4,7 @@
  */
 
 /** Parámetros que se conservan al navegar (token y modo del puente, QA del e2e). */
-const KEEP = ['token', 'mock', 'qa'];
+const KEEP = ['token', 'mock', 'qa', 'guest']; // F12.2: `guest` (invitado a propósito)
 
 function carried(extra: Record<string, string>): string {
   const now = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
