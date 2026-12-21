@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { VERB_KEYS, keyAction } from '../src/systems/DesktopControls.ts';
 import {
   BUTTON_MAP, DEADZONE, DPAD_SPEED, STICK_SPEED, RAMP_MS, deadzone, cursorVelocity, moveCursor, scrollVelocity,
-  readPressed, edges, isActive, nextVerbKey, rangeValue,
+  readPressed, edges, isActive, nextVerbKey, rangeValue, releaseEvents, tabEdge, highlightHeld, usablePads,
 } from '../src/steam/gamepadCore.ts';
 
 const pad = (down = [], axes = [0, 0, 0, 0], mapping = 'standard') => ({
@@ -106,4 +106,35 @@ test('deslizador: la x del cursor da el valor, con su paso y sus topes', () => {
   assert.equal(rangeValue(151.9, 100, 100, 0, 100, 5), 50);
   assert.equal(rangeValue(0, 100, 100, 0, 100, 5), 0);
   assert.equal(rangeValue(900, 100, 100, 0, 100, 5), 100);
+});
+
+test('soltar: con el pointerdown cancelado (preventDefault) no hay mouseup, pero sí click', () => {
+  assert.deepEqual(releaseEvents(0, false, false), ['pointerup', 'mouseup', 'click']);
+  assert.deepEqual(releaseEvents(0, true, false), ['pointerup', 'click']);
+  assert.deepEqual(releaseEvents(2, false, false), ['pointerup', 'mouseup', 'contextmenu']);
+  assert.deepEqual(releaseEvents(2, true, false), ['pointerup', 'contextmenu']);
+});
+
+test('soltar por pérdida de foco o desconexión: se anula, sin click ni menú contextual', () => {
+  for (const b of [0, 2]) {
+    assert.deepEqual(releaseEvents(b, false, true), ['pointercancel', 'mouseup']);
+    assert.deepEqual(releaseEvents(b, true, true), ['pointercancel']);
+  }
+});
+
+test('LT y RT comparten Tab: se pulsa con el primero y se suelta con el último', () => {
+  const s = (...i) => new Set(i);
+  assert.equal(tabEdge(s(), s(6)), 'keydown');
+  assert.equal(tabEdge(s(6), s(6, 7)), null);
+  assert.equal(tabEdge(s(6, 7), s(7)), null);
+  assert.equal(tabEdge(s(6), s(7)), null);
+  assert.equal(tabEdge(s(7), s()), 'keyup');
+  assert.equal(highlightHeld(s(0, 7)), true);
+  assert.equal(highlightHeld(s(0)), false);
+});
+
+test('solo cuentan los mandos conectados con mapa «standard»', () => {
+  const p = (mapping, connected = true) => ({ mapping, connected });
+  const ok = p('standard');
+  assert.deepEqual(usablePads([null, p(''), p('xr-standard'), p('standard', false), ok]), [ok]);
 });

@@ -20,6 +20,7 @@ export const BUTTON_MAP: Readonly<Record<number, PadAction>> = {
 };
 const DPAD = { up: 12, down: 13, left: 14, right: 15 } as const;
 const TRIGGERS: ReadonlySet<number> = new Set([6, 7]);
+const HIGHLIGHT = Object.keys(BUTTON_MAP).map(Number).filter((i) => BUTTON_MAP[i] === 'highlight');
 
 export const DEADZONE = 0.18;
 /** px/s con la ventana a 800 px de alto (Steam Deck); se escala con el alto. */
@@ -87,6 +88,33 @@ export function dpadVector(pressed: ReadonlySet<number>): Vec {
 /** Botones que acaban de pulsarse y de soltarse entre dos lecturas. */
 export function edges(prev: ReadonlySet<number>, now: ReadonlySet<number>): { down: number[]; up: number[] } {
   return { down: [...now].filter((i) => !prev.has(i)), up: [...prev].filter((i) => !now.has(i)) };
+}
+
+/** Solo mandos conectados con el mapa «standard»: en los demás los índices no son los de BUTTON_MAP. */
+export function usablePads<T extends { connected: boolean; mapping: string }>(list: readonly (T | null)[]): T[] {
+  return list.filter((p): p is T => !!p && p.connected && p.mapping === 'standard');
+}
+
+export function highlightHeld(pressed: ReadonlySet<number>): boolean {
+  return HIGHLIGHT.some((i) => pressed.has(i));
+}
+
+/** Tab del resaltado, que comparten LT y RT: se pulsa con el primero y se suelta con el último. */
+export function tabEdge(prev: ReadonlySet<number>, now: ReadonlySet<number>): 'keydown' | 'keyup' | null {
+  const is = highlightHeld(now);
+  if (is === highlightHeld(prev)) return null;
+  return is ? 'keydown' : 'keyup';
+}
+
+/**
+ * Eventos al soltar un botón del ratón, en orden. `quiet`: su `pointerdown` se canceló (preventDefault) y, como en el
+ * navegador, esa pulsación no lleva eventos mouse de compatibilidad. `cancel`: no la suelta quien juega (sin foco,
+ * mando desconectado, ratón de verdad), así que se anula sin `click` ni `contextmenu`.
+ */
+export function releaseEvents(button: 0 | 2, quiet: boolean, cancel: boolean): string[] {
+  const mouseup = quiet ? [] : ['mouseup'];
+  if (cancel) return ['pointercancel', ...mouseup];
+  return ['pointerup', ...mouseup, button === 0 ? 'click' : 'contextmenu'];
 }
 
 /** ¿Se está usando el mando? (algún botón o un stick fuera de la zona muerta; la deriva no cuenta) */

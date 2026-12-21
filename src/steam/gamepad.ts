@@ -8,7 +8,7 @@ import type Phaser from 'phaser';
 import { VERB_KEYS } from '@/systems/DesktopControls';
 import {
   BUTTON_MAP, cursorVelocity, deadzone, dpadVector, edges, isActive, moveCursor, nextVerbKey, rangeValue, readPressed,
-  scrollVelocity, type PadAction, type Vec,
+  scrollVelocity, releaseEvents, tabEdge, highlightHeld, usablePads, type PadAction, type Vec,
 } from './gamepadCore';
 
 const CURSOR_ID = 'gamepad-cursor';
@@ -25,6 +25,9 @@ interface UiBits {
   saveButton?: { iconBounds(): { x: number; y: number; w: number; h: number } | null };
 }
 
+/** Fuera de la ventana: al anular una pulsación, ahí no hay nada del juego que la pueda recibir. */
+const NOWHERE: Vec = { x: -10000, y: -10000 };
+
 const KEYCODES: Readonly<Record<string, number>> = { Tab: 9, Escape: 27 };
 
 export function installGamepad(game: Phaser.Game): void {
@@ -39,21 +42,24 @@ export function installGamepad(game: Phaser.Game): void {
   let downOn: Element | null = null;
   let slider: HTMLInputElement | null = null;
   let mouseButtons = 0;
+  /** El `pointerdown` de la pulsación en curso se canceló: sin eventos mouse hasta soltar. */
+  let quiet = false;
   let backFrom: Vec | null = null;
   let realMouse: Vec | null = null;
 
-  const pads = (): Gamepad[] => [...navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected);
+  const pads = (): Gamepad[] => usablePads([...navigator.getGamepads()]);
   const under = (): Element => document.elementFromPoint(pos.x, pos.y) ?? document.body;
 
   // ─── Eventos sintéticos ───
 
-  const mouse = (el: Element, type: string, button = 0, bubbles = true): void => {
+  /** Devuelve false si alguien canceló el evento (preventDefault). */
+  const mouse = (el: Element, type: string, button = 0, bubbles = true, at: Vec = pos): boolean => {
     const init: PointerEventInit = {
-      bubbles, cancelable: true, composed: true, view: window, clientX: pos.x, clientY: pos.y,
-      screenX: window.screenX + pos.x, screenY: window.screenY + pos.y, button, buttons: mouseButtons,
+      bubbles, cancelable: true, composed: true, view: window, clientX: at.x, clientY: at.y,
+      screenX: window.screenX + at.x, screenY: window.screenY + at.y, button, buttons: mouseButtons,
       detail: type === 'click' ? 1 : 0,
     };
-    el.dispatchEvent(type.startsWith('pointer')
+    return el.dispatchEvent(type.startsWith('pointer')
       ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }) : new MouseEvent(type, init));
   };
 
@@ -83,7 +89,7 @@ export function installGamepad(game: Phaser.Game): void {
     if (cursor) cursor.style.transform = `translate(${Math.round(pos.x)}px,${Math.round(pos.y)}px)`;
     const el = syncHover();
     mouse(el, 'pointermove');
-    mouse(el, 'mousemove');
+    if (!quiet) mouse(el, 'mousemove');
     if (slider) slide();
   };
 
@@ -103,9 +109,14 @@ export function installGamepad(game: Phaser.Game): void {
       downOn = el;
       slider = el instanceof HTMLInputElement && el.type === 'range' && !el.disabled ? el : null;
     }
-    mouse(el, 'pointerdown', button);
-    mouse(el, 'mousedown', button);
+    if (!mouse(el, 'pointerdown', button)) quiet = true;
+    if (!quiet) mouse(el, 'mousedown', button);
     slide();
+  };
+
+  const endSlide = (): void => {
+    slider?.dispatchEvent(new Event('change', { bubbles: true }));
+    slider = null;
   };
 
   const release = (button: 0 | 2): void => {
@@ -113,16 +124,31 @@ export function installGamepad(game: Phaser.Game): void {
     if (!(mouseButtons & bit)) return;
     mouseButtons &= ~bit;
     const el = syncHover();
-    mouse(el, 'pointerup', button);
-    mouse(el, 'mouseup', button);
-    if (button === 2) { mouse(el, 'contextmenu', 2); return; }
-    slider?.dispatchEvent(new Event('change', { bubbles: true }));
-    slider = null;
-    // Como el navegador: el click sale en el elemento común a pulsar y soltar (si el panel se cerró entremedias, no)
-    let target = downOn;
-    downOn = null;
-    while (target && !target.contains(el)) target = target.parentElement;
-    if (target?.isConnected && target !== document.body && target !== document.documentElement) mouse(target, 'click');
+    const events = releaseEvents(button, quiet, false);
+    if (!mouseButtons) quiet = false;
+    for (const type of events) {
+      if (type !== 'click') { mouse(el, type, button); continue; }
+      endSlide();
+      // Como el navegador: el click sale en el elemento común a pulsar y soltar (si el panel se cerró entremedias, no)
+      let target = downOn;
+      downOn = null;
+      while (target && !target.contains(el)) target = target.parentElement;
+      if (target?.isConnected && target !== document.body && target !== document.documentElement) mouse(target, 'click');
+    }
+  };
+
+  /**
+   * Anula una pulsación sin que cuente como clic. El `mouseup` (Phaser necesita verlo para dar el botón por suelto)
+   * va con coordenadas fuera de la ventana: ningún hotspot, verbo ni opción lo recibe.
+   */
+  const cancel = (button: 0 | 2): void => {
+    const bit = button === 0 ? 1 : 2;
+    if (!(mouseButtons & bit)) return;
+    mouseButtons &= ~bit;
+    const el = button === 0 && downOn?.isConnected ? downOn : game.canvas;
+    for (const type of releaseEvents(button, quiet, true)) mouse(el, type, button, true, NOWHERE);
+    if (!mouseButtons) quiet = false;
+    if (button === 0) { endSlide(); downOn = null; }
   };
 
   // ─── Botones ───
@@ -178,7 +204,6 @@ export function installGamepad(game: Phaser.Game): void {
   const onAction = (a: PadAction, down: boolean): void => {
     if (a === 'click') { if (down) press(0); else release(0); return; }
     if (a === 'rightClick') { if (down) press(2); else release(2); return; }
-    if (a === 'highlight') { key('Tab', down ? 'keydown' : 'keyup'); return; }
     if (!down) return;
     switch (a) {
       case 'back': back(); break;
@@ -225,10 +250,15 @@ export function installGamepad(game: Phaser.Game): void {
     document.documentElement.classList.remove(ACTIVE_CLASS);
   };
 
-  /** Suelta lo que esté pulsado (ventana sin foco o mando desconectado): nada se queda enganchado. */
-  const releaseAll = (): void => {
-    for (const i of pressed) { const a = BUTTON_MAP[i]; if (a) onAction(a, false); }
-    pressed = new Set();
+  /**
+   * Anula lo que esté pulsado (ventana sin foco, mando desconectado o ratón de verdad): nada se queda enganchado.
+   * `keepPressed`: los botones siguen apretados en el mando; se recuerdan para no contarlos como pulsación nueva.
+   */
+  const releaseAll = (keepPressed = false): void => {
+    cancel(0);
+    cancel(2);
+    if (highlightHeld(pressed)) key('Tab', 'keyup');
+    if (!keepPressed) pressed = new Set();
     movingSince = 0;
   };
 
@@ -245,6 +275,7 @@ export function installGamepad(game: Phaser.Game): void {
     if (isActive(pad)) show();
     const nowPressed = readPressed(pad);
     const e = edges(pressed, nowPressed);
+    const tab = tabEdge(pressed, nowPressed);
     pressed = nowPressed;
 
     const v0 = deadzone(pad.axes[0], pad.axes[1]);
@@ -259,6 +290,7 @@ export function installGamepad(game: Phaser.Game): void {
     if (s) scroll((s * Math.min(dt, 50)) / 1000);
     for (const i of e.up) { const a = BUTTON_MAP[i]; if (a) onAction(a, false); }
     for (const i of e.down) { const a = BUTTON_MAP[i]; if (a) onAction(a, true); }
+    if (tab) key('Tab', tab);
   };
 
   const start = (): void => {
@@ -274,7 +306,7 @@ export function installGamepad(game: Phaser.Game): void {
     const still = e.type === 'mousemove' && (!realMouse || (realMouse.x === e.screenX && realMouse.y === e.screenY));
     realMouse = { x: e.screenX, y: e.screenY };
     if (still) return;
-    if (shown) releaseAll();
+    if (shown) releaseAll(true);
     hide();
     pos = { x: e.clientX, y: e.clientY };
   };

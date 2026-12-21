@@ -79,7 +79,7 @@ try {
 
   const wait = async (fn, what, ms = 20_000, ...a) => { await page.waitForFunction(fn, { timeout: ms, polling: 100 }, ...a).catch(() => { throw new Error(`no llega: ${what}`); }); };
   const btn = (i, ms) => page.evaluate((b, m) => __btn(b, m), i, ms ?? 0);
-  const state = () => page.evaluate(() => { const s = window.__qa.state(); return { scene: s.scene, busy: s.busy, verb: s.verb, sentence: s.sentence, hi: s.highlightedHotspots, log: s.logTotal, last: s.log.slice(-3), flags: s.flags, journal: !!s.journal?.open, choices: s.choices?.map((c) => c.text) ?? null }; });
+  const state = () => page.evaluate(() => { const s = window.__qa.state(); return { scene: s.scene, busy: s.busy, verb: s.verb, player: s.player, walk: s.walkTarget, sentence: s.sentence, hi: s.highlightedHotspots, log: s.logTotal, last: s.log.slice(-3), flags: s.flags, journal: !!s.journal?.open, choices: s.choices?.map((c) => c.text) ?? null }; });
   const steer = async (p, what) => { if (!p) throw new Error(`no encuentro ${what}`); if (!await page.evaluate((x, y) => __steer(x, y), p.x, p.y)) throw new Error(`el cursor no llega a ${what}`); };
   const clickAt = async (p, what) => { await steer(p, what); await btn(B.A); };
   const dom = (sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; }, sel);
@@ -133,6 +133,10 @@ try {
   if (await dom('#audio-prompt-overlay button')) await clickAt(await dom('#audio-prompt-overlay button'), 'el aviso de sonido');
   await wait(() => window.__qa.state().scene === 'outside', 'la primera escena', 40_000);
   ok('portada → partida con el mando');
+  const enMarcha = ['cinematic', 'script', 'dialogue', 'text'];
+  await wait((m) => window.__qa.state().busy.some((b) => m.includes(b)), 'la apertura en marcha', 10_000, enMarcha);
+  check((await state()).busy.some((b) => enMarcha.includes(b)), 'la apertura sigue en marcha al pulsar B');
+  await btn(B.B);
   await settle('la apertura');
   ok('B salta la apertura');
 
@@ -155,11 +159,13 @@ try {
   await wait((n) => window.__qa.state().logTotal > n, 'la respuesta de LOOK', 15_000, log);
   check(true, `verbo LOOK sobre la puerta: ${JSON.stringify((await state()).last.at(-1)).slice(0, 90)}`);
   await settle('LOOK');
-  log = (await state()).log;
+  // Con TALK elegido, un clic izquierdo hablaría al felpudo; el derecho usa el verbo del propio hotspot
+  await toVerb('TALK');
   await steer(await hotspot('hs_doormat'), 'el felpudo');
   await btn(B.X);
-  await wait((n) => window.__qa.state().logTotal > n, 'la respuesta del clic derecho', 15_000, log);
-  ok('X = verbo por defecto');
+  await wait(() => window.__qa.state().walkTarget?.target === 'hs_doormat', 'la respuesta del clic derecho', 15_000);
+  const verboX = (await state()).walk.verb;
+  check(verboX !== 'TALK', `X = clic derecho, verbo por defecto (${verboX}) y no el elegido (TALK)`);
   await settle('clic derecho');
 
   // Preparación (no es el mando): la nota del PIN
@@ -186,17 +192,41 @@ try {
   await page.screenshot({ path: join(OUT, 'ajustes.png') });
   await btn(B.B);
   check(!await dom('#save-load-overlay'), 'Start abre guardar/ajustes y B lo cierra');
-  await btn(B.START); await btn(B.START);
+  await btn(B.START);
+  await wait(() => !!document.querySelector('#save-load-overlay [data-action="close"]'), 'el panel de Start otra vez', 5000);
+  await btn(B.START);
   check(!await dom('#save-load-overlay'), 'Start también lo cierra');
 
-  await clickAt(await page.evaluate(() => { const b = window.__game.scene.getScene('UIScene').audioButton.iconBounds(); return b && { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }), 'el botón de sonido');
-  await wait(() => !!document.querySelector('#audio-panel input[type=range]'), 'el panel de sonido', 5000);
+  const openSound = async () => {
+    await clickAt(await page.evaluate(() => { const b = window.__game.scene.getScene('UIScene').audioButton.iconBounds(); return b && { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }), 'el botón de sonido');
+    await wait(() => !!document.querySelector('#audio-panel input[type=range]'), 'el panel de sonido', 5000);
+  };
+  await openSound();
   const s0 = await page.evaluate(() => { const i = document.querySelector('#audio-panel input[type=range]'); const r = i.getBoundingClientRect(); return { v: i.value, x: r.x + r.width * 0.3, y: r.y + r.height / 2 }; });
   await clickAt(s0, 'el deslizador');
   const v1 = await page.evaluate(() => Number(document.querySelector('#audio-panel input[type=range]').value));
   check(v1 >= 25 && v1 <= 35, `el deslizador de sonido se mueve con A (${s0.v} → ${v1})`);
   await btn(B.B);
   check(!await dom('#audio-panel'), 'B cierra el panel de sonido');
+
+  // Cerrarlo pulsando fuera, sobre el suelo: esa pulsación no llega al juego; la siguiente, ya sin panel, sí
+  await settle('antes del clic fuera');
+  await btn(B.B); // sin verbo: un clic en el suelo anda
+  await openSound();
+  const from = (await state()).player;
+  const floor = await page.evaluate((p) => {
+    const g = window.__game; const s = g.scene.getScene('GameScene'); const c = g.canvas.getBoundingClientRect();
+    const q = s.qaPoint(p.x > 50 ? p.x - 25 : p.x + 25, p.y);
+    return { x: c.left + ((q.wx - s.cameras.main.scrollX) * c.width) / g.scale.width, y: c.top + (q.sy * c.height) / g.scale.height };
+  }, from);
+  const moved = async () => { const p = (await state()).player; return Math.hypot(p.x - from.x, p.y - from.y); };
+  await clickAt(floor, 'el suelo, fuera del panel');
+  await sleep(1200);
+  check(!await dom('#audio-panel') && await moved() < 0.5, 'A fuera del panel de sonido lo cierra y el personaje no se mueve');
+  await btn(B.A);
+  await sleep(1200);
+  check(await moved() > 2, 'sin panel, A en el mismo punto sí lo lleva allí (Phaser recibe el clic)');
+  await settle('el paseo');
 
   await btn(B.VIEW);
   await sleep(500);
