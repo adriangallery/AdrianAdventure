@@ -5,24 +5,28 @@ Todo lo técnico está hecho y en el repo: el build de Steam sin web3, Electron,
 overlay), la subida por SteamPipe, los gráficos, las capturas, los textos en/es/ja y el tráiler. Lo que queda son
 los pasos que solo puedes hacer tú con tu cuenta y tu dinero.
 
-**Lo más lento va primero.** Desde que pagas el alta hay que esperar **30 días** para poder lanzar, la verificación
-de identidad tarda **15–30 días**, y la página «Próximamente» tiene que estar visible **al menos 2 semanas** antes
-del lanzamiento. Si empiezas hoy, lo antes posible es finales de enero.
+**Ya está hecho (15-dic-2026):** acuerdo firmado, 100 $ pagados y banco e impuestos enviados. No hay que repetir nada.
+
+**Cuándo se puede lanzar.** Mandan tres plazos de Steam:
+
+| Plazo | Cuánto | Fecha |
+|---|---|---|
+| Espera desde el pago | 21 días | cumplida el **5-ene-2027** |
+| Verificación de identidad | hasta 45 días laborables | tope hacia **mediados o finales de febrero de 2027** |
+| Página «Próximamente» visible | 2 semanas como mínimo, después de que aprueben la tienda (3–5 días laborables) | cuenta desde que la publiques |
+
+Por el pago, la fecha más temprana sería el 5 de enero, pero en la práctica manda la identidad: desde que la aprueben,
+calcula **unas 3–4 semanas** hasta el lanzamiento. Si agota el plazo, sería hacia **mediados o finales de marzo**. No
+prometas fecha en público hasta tener la identidad aprobada.
 
 ---
 
-## 1. Darte de alta en Steamworks (item del Mando `steam-alta`)
+## 1. Esperar la identidad y crear la app
 
-1. Entra en https://partner.steamgames.com/newpartner con tu cuenta de Steam.
-2. **Elige a nombre de quién**: tú o la SL. Háblalo antes con la gestoría, porque no se cambia fácil.
-3. Rellena el nombre legal y la dirección, y **firma el acuerdo** (Steam Distribution Agreement).
-4. **Paga 100 $ (Steam Direct)**. Te los devuelven cuando el juego pase de 1.000 $ brutos.
-5. **Datos del banco** (IBAN y SWIFT).
-6. **Entrevista de impuestos**: W-8BEN si va a tu nombre, W-8BEN-E si va a nombre de la SL. España tiene convenio:
-   la retención baja del 30 % al tratado.
-7. **Verifica tu identidad** (documento y, a veces, una llamada o un código por correo).
-
-Resultado: tienes acceso a https://partner.steamgames.com y una app creada con su **AppID**.
+1. **Espera el correo de Steam.** Si piden otro documento, respóndeles cuanto antes; no se puede acelerar de otra forma.
+2. Con la identidad aprobada, entra en https://partner.steamgames.com y **crea la app** con el crédito de los 100 $
+   que ya pagaste. Tipo: juego. Nombre: `ZEROadventure II: Patient Zero`.
+3. **Apunta el AppID** en el item `steam-alta` del Mando. Hasta entonces el build usa 480, el de pruebas de Valve.
 
 ## 2. Crear los depósitos y pasarnos los números
 
@@ -41,7 +45,7 @@ CH1_COMPLETE · CH2_COMPLETE · CH3_COMPLETE · CH4_COMPLETE · PATIENT_ZERO · 
 VIP_ACCESS · COLLECTOR_RIG · COLLECTOR_WALL · ARCHIVIST · ALPHA_LEAK · GENESIS_MINER · SECTOR_ZERO ·
 MEDICAL_RECORDS · PRESERVED · SIGNAL_BOOST · DIAMOND_HANDS · MEME_ACHIEVEMENT
 
-Cada uno pide nombre visible, descripción y dos iconos de 64×64 (en color y en gris). Si quieres, te los preparamos
+Cada uno pide nombre visible, descripción y dos iconos cuadrados, mejor de 256×256 (en color y en gris). Si quieres, te los preparamos
 en un lote aparte: dilo en el Mando. Al terminar, **Publish**.
 
 **Rich Presence** (opcional): App Admin → **Rich Presence** → sube un fichero de localización con el token
@@ -87,9 +91,8 @@ Steamworks → **Store Admin**. Todo está en el repo, listo para pegar o subir:
 
 **Precio**: Store Admin → **Pricing** → propón **0,99 USD**. Steam te sugiere los precios por región: acéptalos.
 
-**Antes de enviar la tienda**, cierra la lista «Sin confirmar» de `docs/steam/LICENCIAS.md`: plan de ElevenLabs,
-pistas de música antiguas sin origen, términos de uso comercial de PixelLab, SpriteCook y Gemini, y el OFL.txt de
-las fuentes. La declaración de IA es veraz, pero la licencia comercial de cada herramienta está sin comprobar.
+**Licencias**: el 15-dic confirmaste que todo se hizo con planes comerciales, así que aquí no tienes nada pendiente.
+Los avisos de las fuentes y librerías (OFL, MIT) se incluyen en el ejecutable por nuestra parte.
 
 ## 7. Revisión y «Próximamente»
 
@@ -99,7 +102,7 @@ las fuentes. La declaración de IA es veraz, pero la licencia comercial de cada 
 
 ## 8. Lanzar
 
-Cuando todo el checklist de **Release** esté en verde (30 días desde el pago, 2 semanas en Próximamente, tienda y build
+Cuando todo el checklist de **Release** esté en verde (21 días desde el pago, 2 semanas en Próximamente, tienda y build
 aprobados): pon el build en **default** y pulsa **Release app**. Elige un martes o jueves por la tarde (hora de
 EE. UU.), que es cuando más se ve.
 
