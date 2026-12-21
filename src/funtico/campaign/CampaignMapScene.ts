@@ -20,6 +20,7 @@ import {
   CASE_COUNT, PLAYABLE_CASES, UNLOCKS, caseRecord, chapterSaveStore, caseState, isActive, isUnlocked, loadProgress, saveProgressTo, toggleCosmetic,
   totalStars, type CampaignProgress, type CaseState, type CosmeticId,
 } from './progress';
+import { campaignUserId, guestCaseState, isGuestSearch, migrateGuest, storageKeys } from './progress';
 import { StarRow } from './widgets';
 import { campaignHook, chapterUrl, go } from './context';
 import { savedState } from './resume';
@@ -56,6 +57,9 @@ export class CampaignMapScene extends Phaser.Scene {
   private back!: Button;
   private progress: CampaignProgress = loadProgress({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, null);
   private userId: number | string | null = null;
+  /** F12.2: página de invitado (sin token): progreso propio y solo GUEST_CASES. */
+  private readonly guest = isGuestSearch(location.search);
+  private guestMigration: ReturnType<typeof migrateGuest> | null = null;
   private ready = false;
   private confirm!: Confirm;
   private confirmFor: number | null = null;
@@ -130,6 +134,9 @@ export class CampaignMapScene extends Phaser.Scene {
       confirming: () => this.confirmFor,
       /** F3.4: live: el mapa del servidor; aviso abierto (texto) o null. */
       server: () => this.server,
+      /** F12.2: invitado y el paso de su progreso al jugador (null si no hubo). */
+      guest: () => this.guest,
+      guestMigration: () => this.guestMigration,
       notice: () => (this.notice ? this.confirm.text.text : null),
       toggle: (id: CosmeticId) => this.toggle(id),
     };
@@ -142,7 +149,9 @@ export class CampaignMapScene extends Phaser.Scene {
       await bridge.init();
       const u = await bridge.getUser();
       if (!this.sys.isActive()) return;
-      this.userId = u.ok ? u.value.UserId : null;
+      // F12.2: invitado (sin token) con sus claves; con jugador, lo del invitado pasa a él sin pisar nada mejor
+      this.userId = campaignUserId(this.guest, u.ok ? u.value.UserId : null);
+      if (!this.guest) this.guestMigration = migrateGuest(localStorage, this.userId, storageKeys(localStorage));
       if (bridge.mode === 'live') {
         const r = await bridge.getCampaignLevels(false);
         if (!this.sys.isActive()) return;
@@ -173,7 +182,7 @@ export class CampaignMapScene extends Phaser.Scene {
   /** F3.4: estado de un expediente: el del servidor en live, el del progreso local en simulado. */
   private stateOf(n: number): CaseState {
     if (this.server) return this.server.cases[n - 1]?.state ?? 'soon';
-    return caseState(this.progress, n);
+    return this.guest ? guestCaseState(caseState(this.progress, n), n) : caseState(this.progress, n);
   }
 
   /** F3.4: aviso con un solo botón (BACK → menú), sobre la capa de confirmación. */

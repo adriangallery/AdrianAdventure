@@ -31,6 +31,7 @@ import './guide/Guide'; // F10.5b: la guía común (tutorial del HUD) con la pal
 import { CampaignEntryScene, CAMPAIGN_CTX, type CampaignCtx } from './campaign/CampaignEntryScene';
 import { CampaignResultScene, type ResultData } from './campaign/CampaignResultScene';
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
+import { campaignUserId, guestCaseState, isGuestSearch, migrateGuest, storageKeys } from './campaign/progress';
 import { campaignHook, chapterParam, go, mapUrl, menuUrl } from './campaign/context';
 import { liveMetrics, prepareLevel, type LiveFail, type PrepareResult } from './campaign/live';
 import { STATE_CHAPTERS } from './campaign/states';
@@ -55,11 +56,16 @@ async function start(): Promise<void> {
   // F5.1b: traductor de la aventura (catálogo es/ja por import() solo si ese idioma está activo; espera ≤ 3 s)
   await installAdventureLocalize();
   const u = await bridge.getUser();
-  const userId = u.ok ? u.value.UserId : null;
+  // F12.2: sin token = invitado (claves propias, solo GUEST_CASES); con jugador, lo del invitado pasa a él sin pisar nada
+  const guest = isGuestSearch(location.search);
+  const userId = campaignUserId(guest, u.ok ? u.value.UserId : null);
+  const guestMigration = guest ? null : migrateGuest(localStorage, userId, storageKeys(localStorage));
+  Object.assign(campaignHook(), { guest, guestMigration });
   const progress = loadProgress(localStorage, userId);
   // F3.4: en live manda el servidor (bloqueos, datos del nivel); el progreso local solo decide en simulado
   const live = bridge.mode === 'live';
-  if (!live && caseState(progress, chapter) !== 'open') {
+  const state = caseState(progress, chapter);
+  if (!live && (guest ? guestCaseState(state, chapter) : state) !== 'open') {
     go(mapUrl());
     return;
   }

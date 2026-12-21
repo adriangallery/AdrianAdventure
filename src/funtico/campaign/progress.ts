@@ -189,3 +189,117 @@ export function chapterSaveStore(store: KV, userId: string | number | null | und
     removeItem: (k) => store.removeItem(map(k)),
   };
 }
+
+/**
+ * F12.2 (plan FUNTICO_ADVENTURE): Campaign como INVITADO (sin token) y paso de su progreso al jugador al entrar con token.
+ * Probada en Node (tests/funtico-campaign-guest.test.mjs).
+ *
+ * - Invitado = la página sin `?token=` y sin `?mock=` (lo que abre el portal de Funtico en un nivel «guest»), o
+ *   `?guest=1` a propósito (e2e y pruebas). `?guest=0` lo apaga. Con `?mock=1` y sin `guest`, como antes: el usuario
+ *   de prueba del puente simulado (los e2e de siempre no cambian).
+ * - El invitado juega solo los expedientes de `GUEST_CASES` con progreso local en sus propias claves
+ *   (`adrian_adventure_funtico_campaign_guest_…`); nunca toca las de un jugador.
+ * - Al abrir Campaign con un jugador (token, o el usuario simulado), `migrateGuest` pasa el progreso del invitado al
+ *   jugador SIN pisar nada mejor: por expediente gana la mayor cantidad de estrellas, el mejor tiempo y más
+ *   terminaciones (así el capítulo más avanzado se conserva); la partida en curso del invitado de un capítulo solo se
+ *   copia si el jugador no tiene una propia de ese capítulo. Después se borran TODAS las claves del invitado.
+ *   No sabemos todavía si Funtico avisa del registro (evento o token nuevo, pregunta en para-funtico.md): por eso el
+ *   paso se hace al cargar con un jugador, sin depender de ningún evento.
+ */
+
+/** Id de las claves del invitado (los ids de Funtico son números: no choca). */
+export const GUEST_ID = 'guest';
+/** Expedientes que puede jugar el invitado. */
+export const GUEST_CASES: readonly number[] = [1];
+
+/** ¿La página es de un invitado? (ver cabecera). Pura. */
+export function isGuestSearch(search: string): boolean {
+  const p = new URLSearchParams(search);
+  const g = p.get('guest');
+  if (g !== null) return g !== '0' && g.toLowerCase() !== 'false';
+  return !(p.get('token') ?? '').trim() && p.get('mock') === null;
+}
+
+/** El id con el que se guarda el progreso de Campaign: el del invitado o el del jugador del puente. */
+export function campaignUserId(guest: boolean, userId: number | string | null): number | string | null {
+  return guest ? GUEST_ID : userId;
+}
+
+/** Estado de un expediente para el invitado: fuera de GUEST_CASES, cerrado. */
+export function guestCaseState(state: CaseState, chapter: number): CaseState {
+  if (state === 'open' && !GUEST_CASES.includes(chapter)) return 'locked';
+  return state;
+}
+
+/** Une dos progresos sin perder lo mejor de ninguno (`base` manda en los cosméticos activos si tiene algo). */
+export function mergeProgress(base: CampaignProgress, extra: CampaignProgress): CampaignProgress {
+  const out: CampaignProgress = { v: 1, cases: {}, active: { ...base.active } };
+  for (let ch = 1; ch <= CASE_COUNT; ch++) {
+    const k = String(ch);
+    if (!base.cases[k] && !extra.cases[k]) continue;
+    const a = caseRecord(base, ch);
+    const b = caseRecord(extra, ch);
+    const times = [a.bestTimeS, b.bestTimeS].filter((t): t is number => t !== null);
+    out.cases[k] = {
+      stars: Math.max(a.stars, b.stars),
+      bestTimeS: times.length ? Math.min(...times) : null,
+      completions: Math.max(a.completions, b.completions),
+    };
+  }
+  if (!Object.keys(base.active).length && !Object.keys(base.cases).length) out.active = { ...extra.active };
+  return out;
+}
+
+export interface GuestMigration {
+  /** Había algo del invitado y se ha pasado (y borrado). */
+  migrated: boolean;
+  /** El progreso del jugador después del paso. */
+  progress: CampaignProgress;
+  /** Capítulos cuya partida en curso del invitado se ha copiado al jugador. */
+  copiedSaves: number[];
+  /** Claves del invitado borradas. */
+  removed: string[];
+}
+
+/**
+ * Pasa el progreso del invitado al jugador `userId` y borra las claves del invitado. `keys` = las claves que hay en el
+ * almacén (`Object.keys(localStorage)`). Sin jugador, o sin nada del invitado, no hace nada. Nunca lanza.
+ */
+export function migrateGuest(store: KV, userId: number | string | null, keys: readonly string[]): GuestMigration {
+  const none = (p: CampaignProgress): GuestMigration => ({ migrated: false, progress: p, copiedSaves: [], removed: [] });
+  if (userId === null || userId === GUEST_ID) return none(emptyProgress());
+  const prefix = campaignKey(GUEST_ID, '');
+  const guestKeys = keys.filter((k) => k.startsWith(prefix));
+  const mine = loadProgress(store, userId);
+  if (!guestKeys.length) return none(mine);
+  const guest = loadProgress(store, GUEST_ID);
+  const progress = mergeProgress(mine, guest);
+  if (!saveProgressTo(store, userId, progress)) return none(mine); // sin poder guardar no se borra nada del invitado
+  // Partidas en curso por capítulo (`ch<N>_<x>`): se copian en bloque solo si el jugador no tiene `ch<N>_save`
+  const copiedSaves: number[] = [];
+  for (let ch = 1; ch <= CASE_COUNT; ch++) {
+    const chPrefix = `${prefix}ch${ch}_`;
+    const group = guestKeys.filter((k) => k.startsWith(chPrefix));
+    if (!group.some((k) => k === `${chPrefix}save`)) continue;
+    let hasOwn = true;
+    try { hasOwn = store.getItem(campaignKey(userId, `ch${ch}_save`)) !== null; } catch { /* sin almacén: no copiar */ }
+    if (hasOwn) continue;
+    try {
+      for (const k of group) {
+        const v = store.getItem(k);
+        if (v !== null) store.setItem(campaignKey(userId, k.slice(prefix.length)), v);
+      }
+      copiedSaves.push(ch);
+    } catch { /* se queda sin copiar */ }
+  }
+  const removed: string[] = [];
+  for (const k of guestKeys) {
+    try { store.removeItem(k); removed.push(k); } catch { /* sigue */ }
+  }
+  return { migrated: true, progress, copiedSaves, removed };
+}
+
+/** Claves de `localStorage` (vacío si no hay o falla). */
+export function storageKeys(store: Storage | null | undefined): string[] {
+  try { return store ? Object.keys(store) : []; } catch { return []; }
+}
