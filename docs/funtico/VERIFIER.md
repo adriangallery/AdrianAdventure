@@ -40,7 +40,7 @@ by the client.
 An array of strings. The first one is a header; then one string per tap, in order:
 
 ```json
-["{\"triage\":2,\"catalog\":\"2:a3d5b675cf42\"}",
+["{\"triage\":2,\"catalog\":\"2:3bddda139d78\"}",
  "{\"t\":1840,\"est\":0,\"obj\":\"<target id>\",\"x\":41.27,\"y\":63.5}",
  "..."]
 ```

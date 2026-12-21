@@ -172,3 +172,10 @@ test('áreas: 200 semillas → cada SAMPLE ≤ 1/7 al azar en vertical, caja alr
   }
   assert.ok(worst > 0.05, 'las cajas de SAMPLE no se han quedado diminutas');
 });
+
+test('el build Funtico no habla de NFT ni de $ZERO: ni el catálogo ni sus traducciones es/ja', () => {
+  for (const file of [CATALOG_FILE, 'src/funtico/i18n/triage/es.json', 'src/funtico/i18n/triage/ja.json']) {
+    const hits = fs.readFileSync(path.join(ROOT, file), 'utf8').match(/[^"\n]*(?:NFT|\$ZERO)[^"\n]*/gi) ?? [];
+    assert.deepEqual(hits, [], file);
+  }
+});

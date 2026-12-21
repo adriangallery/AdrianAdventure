@@ -11069,12 +11069,12 @@
         "fudVoice": null,
         "options": [
           {
-            "text": "At least I found parking. You're still going round the roundabout.",
+            "text": "I got potassium out of it. You bought the peel at auction.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "I got potassium out of it. You bought the peel as an NFT.",
+            "text": "At least I found parking. You're still going round the roundabout.",
             "learn": null,
             "voice": null
           },
@@ -11089,7 +11089,7 @@
             "voice": null
           }
         ],
-        "correct": 0,
+        "correct": 1,
         "source": "triage"
       },
       {
@@ -11393,12 +11393,12 @@
             "voice": null
           },
           {
-            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
+            "text": "I got potassium out of it. You bought the peel at auction.",
             "learn": null,
             "voice": null
           },
           {
-            "text": "I got potassium out of it. You bought the peel as an NFT.",
+            "text": "It's quiet there. Yours turned out to be a puddle with a flag.",
             "learn": null,
             "voice": null
           },
@@ -12171,6 +12171,11 @@
         "fudVoice": null,
         "options": [
           {
+            "text": "I got potassium out of it. You bought the peel at auction.",
+            "learn": null,
+            "voice": null
+          },
+          {
             "text": "Late is fine. You showed up early and still missed the party.",
             "learn": null,
             "voice": null
@@ -12181,17 +12186,12 @@
             "voice": null
           },
           {
-            "text": "I got potassium out of it. You bought the peel as an NFT.",
-            "learn": null,
-            "voice": null
-          },
-          {
             "text": "At least mine's inflated. Yours got liquidated in the shallow end.",
             "learn": null,
             "voice": null
           }
         ],
-        "correct": 2,
+        "correct": 0,
         "source": "triage"
       },
       {
@@ -12457,7 +12457,7 @@
       },
       {
         "id": "x81",
-        "fud": "Your NFT collection looks like a fridge door in a kindergarten.",
+        "fud": "Your art collection looks like a fridge door in a kindergarten.",
         "fudVoice": null,
         "options": [
           {
@@ -12834,5 +12834,5 @@
       }
     ]
   },
-  "hash": "6708fd69f8c16e74b7575d6fbe58a0955301e9e7ef3519b523d1dcf7fecf681d"
+  "hash": "3bddda139d78d8f32c53c54ac3dc687853e77237d4c2c9b458e2308f0070bc12"
 }
