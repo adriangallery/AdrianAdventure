@@ -5145,6 +5145,547 @@
       "bucket": "hard"
     },
     {
+      "id": "clinic_interior:ex_drainpipe",
+      "scene": "clinic_interior",
+      "hotspot": "ex_drainpipe",
+      "name": "Drainpipe",
+      "bounds": {
+        "x": 5,
+        "y": 26.7,
+        "w": 4.1,
+        "h": 72.3
+      },
+      "hotspotBounds": {
+        "x": 5,
+        "y": 26.7,
+        "w": 4.1,
+        "h": 72.3
+      },
+      "look": [
+        "A grey metal tube running down the outside of the building, left of everything. The rain has its own exit.",
+        "Long, thin and outdoors, next to the old bricks. I've entered buildings that way. Not proud."
+      ],
+      "phrase": "A grey metal tube running down the outside of the building, left of everything. The rain has its own exit.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A grey metal tube running down the outside of the building, left of everything. The rain has its own exit.",
+          "voice": null
+        },
+        {
+          "text": "Long, thin and outdoors, next to the old bricks. I've entered buildings that way. Not proud.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3091,
+      "effective": 0.3091,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_outer_dark",
+      "scene": "clinic_interior",
+      "hotspot": "ex_outer_dark",
+      "name": "Outer Darkness",
+      "bounds": {
+        "x": 93.9,
+        "y": 19.5,
+        "w": 6,
+        "h": 62.6
+      },
+      "hotspotBounds": {
+        "x": 93.9,
+        "y": 19.5,
+        "w": 6,
+        "h": 62.6
+      },
+      "look": [
+        "Past the last post on the right there's nothing. Just black. The budget ended there.",
+        "A tall slab of night, on the other side of the wall behind the computer."
+      ],
+      "phrase": "Past the last post on the right there's nothing. Just black. The budget ended there.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Past the last post on the right there's nothing. Just black. The budget ended there.",
+          "voice": null
+        },
+        {
+          "text": "A tall slab of night, on the other side of the wall behind the computer.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3479,
+      "effective": 0.3479,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_status_board",
+      "scene": "clinic_interior",
+      "hotspot": "ex_status_board",
+      "name": "Status Board",
+      "bounds": {
+        "x": 82.5,
+        "y": 30,
+        "w": 7.8,
+        "h": 22.2
+      },
+      "hotspotBounds": {
+        "x": 82.5,
+        "y": 30,
+        "w": 7.8,
+        "h": 22.2
+      },
+      "look": [
+        "A black panel with bars and little pies, all about who's being treated. Nobody's bar is winning.",
+        "White and pink figures on a dark background, up behind the computer. Mint control, it says."
+      ],
+      "phrase": "A black panel with bars and little pies, all about who's being treated. Nobody's bar is winning.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A black panel with bars and little pies, all about who's being treated. Nobody's bar is winning.",
+          "voice": null
+        },
+        {
+          "text": "White and pink figures on a dark background, up behind the computer. Mint control, it says.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2362,
+      "effective": 0.1417,
+      "similar": [
+        "clinic_interior:hs_filing_cabinet",
+        "clinic_interior:ex_right_brace"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_low_table",
+      "scene": "clinic_interior",
+      "hotspot": "ex_low_table",
+      "name": "Low Table",
+      "bounds": {
+        "x": 38.6,
+        "y": 70.2,
+        "w": 7.1,
+        "h": 18.9
+      },
+      "hotspotBounds": {
+        "x": 38.6,
+        "y": 70.2,
+        "w": 7.1,
+        "h": 18.9
+      },
+      "look": [
+        "Four legs and two heaps of old magazines. The crossword is already done. Wrong.",
+        "Something to read while you wait, left of the seats. All of it predicted a hundred K."
+      ],
+      "phrase": "Four legs and two heaps of old magazines. The crossword is already done. Wrong.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Four legs and two heaps of old magazines. The crossword is already done. Wrong.",
+          "voice": null
+        },
+        {
+          "text": "Something to read while you wait, left of the seats. All of it predicted a hundred K.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2079,
+      "effective": 0.2079,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_stone_base",
+      "scene": "clinic_interior",
+      "hotspot": "ex_stone_base",
+      "name": "Stone Blocks",
+      "bounds": {
+        "x": 0,
+        "y": 80.5,
+        "w": 6.4,
+        "h": 19.5
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 80.5,
+        "w": 6.4,
+        "h": 19.5
+      },
+      "look": [
+        "Heavy grey masonry in the bottom left corner, outside. It's the only solid backing around here.",
+        "Cold rock at the foot of the building, stacked in rows. No windows, no comment."
+      ],
+      "phrase": "Heavy grey masonry in the bottom left corner, outside. It's the only solid backing around here.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Heavy grey masonry in the bottom left corner, outside. It's the only solid backing around here.",
+          "voice": null
+        },
+        {
+          "text": "Cold rock at the foot of the building, stacked in rows. No windows, no comment.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2005,
+      "effective": 0.2005,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_left_brace",
+      "scene": "clinic_interior",
+      "hotspot": "ex_left_brace",
+      "name": "Slanted Beam",
+      "bounds": {
+        "x": 9.2,
+        "y": 8.6,
+        "w": 7.1,
+        "h": 20.9
+      },
+      "hotspotBounds": {
+        "x": 9.2,
+        "y": 8.6,
+        "w": 7.1,
+        "h": 20.9
+      },
+      "look": [
+        "A diagonal piece of timber in the top left corner, above the water. It's holding the roof and a grudge.",
+        "Dark wood leaning between the ceiling and the left wall. I lean like that after midnight."
+      ],
+      "phrase": "A diagonal piece of timber in the top left corner, above the water. It's holding the roof and a grudge.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A diagonal piece of timber in the top left corner, above the water. It's holding the roof and a grudge.",
+          "voice": null
+        },
+        {
+          "text": "Dark wood leaning between the ceiling and the left wall. I lean like that after midnight.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2187,
+      "effective": 0.1312,
+      "similar": [
+        "clinic_interior:ex_top_beam"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_right_brace",
+      "scene": "clinic_interior",
+      "hotspot": "ex_right_brace",
+      "name": "Corner Strut",
+      "bounds": {
+        "x": 84.1,
+        "y": 8.6,
+        "w": 7.9,
+        "h": 21.4
+      },
+      "hotspotBounds": {
+        "x": 84.1,
+        "y": 8.6,
+        "w": 7.9,
+        "h": 21.4
+      },
+      "look": [
+        "Chunky timber at an angle, over the black panel with the charts. The only support in this market.",
+        "Top right, where the wall meets the ceiling: one plank doing all the work."
+      ],
+      "phrase": "Chunky timber at an angle, over the black panel with the charts. The only support in this market.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Chunky timber at an angle, over the black panel with the charts. The only support in this market.",
+          "voice": null
+        },
+        {
+          "text": "Top right, where the wall meets the ceiling: one plank doing all the work.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2334,
+      "effective": 0.14,
+      "similar": [
+        "clinic_interior:hs_reception_computer",
+        "clinic_interior:ex_status_board",
+        "clinic_interior:ex_flaky_corner"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_red_tiles",
+      "scene": "clinic_interior",
+      "hotspot": "ex_red_tiles",
+      "name": "Reddened Tiles",
+      "bounds": {
+        "x": 20.4,
+        "y": 86.1,
+        "w": 17.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 20.4,
+        "y": 86.2,
+        "w": 17.9,
+        "h": 12.3
+      },
+      "look": [
+        "A pool of scarlet light at the foot of the door. It's not blood. I asked.",
+        "The ground in front of the door is blushing. Looks like my portfolio."
+      ],
+      "phrase": "A pool of scarlet light at the foot of the door. It's not blood. I asked.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A pool of scarlet light at the foot of the door. It's not blood. I asked.",
+          "voice": null
+        },
+        {
+          "text": "The ground in front of the door is blushing. Looks like my portfolio.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2685,
+      "effective": 0.1611,
+      "similar": [
+        "clinic_interior:hs_posters",
+        "clinic_interior:ex_top_beam"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_peeling",
+      "scene": "clinic_interior",
+      "hotspot": "ex_peeling",
+      "name": "Peeling Plaster",
+      "bounds": {
+        "x": 70,
+        "y": 25.1,
+        "w": 7.8,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 70,
+        "y": 25.1,
+        "w": 7.8,
+        "h": 12.7
+      },
+      "look": [
+        "A grey drip shape spreading above the metal cabinet. Either damp or abstract art.",
+        "The wall is coming off up there, right over the patient records. Nobody files a complaint."
+      ],
+      "phrase": "A grey drip shape spreading above the metal cabinet. Either damp or abstract art.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A grey drip shape spreading above the metal cabinet. Either damp or abstract art.",
+          "voice": null
+        },
+        {
+          "text": "The wall is coming off up there, right over the patient records. Nobody files a complaint.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1787,
+      "effective": 0.1072,
+      "similar": [
+        "clinic_interior:hs_reception_computer"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_flaky_corner",
+      "scene": "clinic_interior",
+      "hotspot": "ex_flaky_corner",
+      "name": "Flaky Corner",
+      "bounds": {
+        "x": 20.9,
+        "y": 56.3,
+        "w": 4,
+        "h": 26.7
+      },
+      "hotspotBounds": {
+        "x": 20.9,
+        "y": 56.3,
+        "w": 4,
+        "h": 26.7
+      },
+      "look": [
+        "Paint giving up between the water and the door. It's been in rehab longer than anyone.",
+        "Jagged grey patches just left of the door frame, one above the rail and more below."
+      ],
+      "phrase": "Paint giving up between the water and the door. It's been in rehab longer than anyone.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Paint giving up between the water and the door. It's been in rehab longer than anyone.",
+          "voice": null
+        },
+        {
+          "text": "Jagged grey patches just left of the door frame, one above the rail and more below.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1855,
+      "effective": 0.1113,
+      "similar": [
+        "clinic_interior:ex_right_brace"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_top_beam",
+      "scene": "clinic_interior",
+      "hotspot": "ex_top_beam",
+      "name": "Top Beam",
+      "bounds": {
+        "x": 35.7,
+        "y": 0,
+        "w": 21.7,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 35.7,
+        "y": 0,
+        "w": 21.7,
+        "h": 11.9
+      },
+      "look": [
+        "A long dark timber running over the middle light. It carries the roof and never talks about it.",
+        "Straight, wooden and as high as you can look. Above it, only black."
+      ],
+      "phrase": "A long dark timber running over the middle light. It carries the roof and never talks about it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A long dark timber running over the middle light. It carries the roof and never talks about it.",
+          "voice": null
+        },
+        {
+          "text": "Straight, wooden and as high as you can look. Above it, only black.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2956,
+      "effective": 0.1774,
+      "similar": [
+        "clinic_interior:hs_reception_desk",
+        "clinic_interior:hs_posters",
+        "clinic_interior:ex_left_brace",
+        "clinic_interior:ex_red_tiles"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_floor_stain",
+      "scene": "clinic_interior",
+      "hotspot": "ex_floor_stain",
+      "name": "Floor Stain",
+      "bounds": {
+        "x": 70.01,
+        "y": 87.5,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 70.5,
+        "y": 93.2,
+        "w": 2.9,
+        "h": 4.3
+      },
+      "look": [
+        "A pale smudge on the tiles by the foot of the desk. Coffee, tears or both.",
+        "Someone spilled something just left of the desk and walked away whistling."
+      ],
+      "phrase": "A pale smudge on the tiles by the foot of the desk. Coffee, tears or both.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A pale smudge on the tiles by the foot of the desk. Coffee, tears or both.",
+          "voice": null
+        },
+        {
+          "text": "Someone spilled something just left of the desk and walked away whistling.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.125,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_interior:ex_scaffold",
+      "scene": "clinic_interior",
+      "hotspot": "ex_scaffold",
+      "name": "Outside Timbers",
+      "bounds": {
+        "x": 2.9,
+        "y": 0.8,
+        "w": 3.9,
+        "h": 22.2
+      },
+      "hotspotBounds": {
+        "x": 2.9,
+        "y": 0.8,
+        "w": 3.9,
+        "h": 22.2
+      },
+      "look": [
+        "Bare posts and a crossbar out in the dark, top left. Construction stopped at the last halving.",
+        "A wooden frame with no wall in it, high up on the other side of the drain."
+      ],
+      "phrase": "Bare posts and a crossbar out in the dark, top left. Construction stopped at the last halving.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Bare posts and a crossbar out in the dark, top left. Construction stopped at the last halving.",
+          "voice": null
+        },
+        {
+          "text": "A wooden frame with no wall in it, high up on the other side of the drain.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.167,
+      "effective": 0.167,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "memelab:hs_meme_virus_screen",
       "scene": "memelab",
       "hotspot": "hs_meme_virus_screen",
@@ -10039,5 +10580,5 @@
       }
     ]
   },
-  "hash": "bd0b0bb3c588e9964840ad9a1a5ae37c54219832ec0fa5169c659fb3af75df99"
+  "hash": "3efd35ab67a6d3c655f68a37452bfdb6eea712892312d6ae5c1cfdd3b56e3d2c"
 }
