@@ -31,6 +31,9 @@ Donde no consta, pone «sin confirmar». Estado a fecha 15-dic-2026 (base: `main
 
 ## Dudas para Adrián
 
+> Respuesta de Adrián (15-dic-2026): todo se generó con plan comercial; se sigue adelante. La lista queda como
+> referencia. Pendiente técnico: que los avisos OFL y MIT viajen en el ejecutable.
+
 1. Plan de ElevenLabs vigente cuando se generaron voces, música y efectos (Creator u otro) y si alguna voz es de la Voice Library con condiciones propias: sin confirmar.
 2. Si la licencia comercial de ElevenLabs sigue válida tras dar de baja el plan: sin confirmar.
 3. Si el plan «individual» de ElevenLabs Music cubre la explotación desde una SL, o si hay que publicar como persona.
