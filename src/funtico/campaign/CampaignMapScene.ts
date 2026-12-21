@@ -12,7 +12,7 @@
  *
  * F12.3: cada expediente enseña las recompensas de Funtico por estrellas (1★/2★/3★) de su nivel, leídas de
  * `GetCampaignLevels` (en live y en simulado); si el nivel no trae `Rewards`, la tarjeta no cambia (ni hueco). Con
- * recompensas, si el mapa no cabe se aprieta por pasos (`Density`) y, si ni así, se desplaza con BACK siempre a la vista.
+ * recompensas (o con textos largos), si el mapa no cabe se aprieta por pasos (`Density`) y, si ni así, se desplaza con BACK siempre a la vista.
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
@@ -470,9 +470,10 @@ export class CampaignMapScene extends Phaser.Scene {
     this.total.setFontSize(base);
     this.extrasTitle.setFontSize(base);
     let gap = Math.max(6, Math.round(base * 0.5));
-    // F12.3: sin recompensas, el mapa de siempre; con ellas, la primera densidad que cabe
+    // F12.3: la primera densidad que cabe (si cabe la de siempre, el mapa de siempre)
     const withRewards = this.cards.some((c) => c.rewards.visible);
-    const densities: Density[] = withRewards ? ['full', 'compact', 'tight'] : ['full'];
+    // (sin recompensas solo se aprieta si no cabe: en es los textos son largos)
+    const densities: Density[] = ['full', 'compact', 'tight'];
     let density: Density = 'full';
     this.scrollMax = 0;
     this.footer.setVisible(false);
@@ -516,7 +517,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const grow = total < ah && cardsH > 0 ? Math.min(0.45, ((ah - total) * 0.75) / cardsH) : 0;
       if (grow > 0) total = place(ay, grow);
       if (total < ah) place(ay + Math.round((ah - total) / 2), grow);
-      else if (withRewards && total > ah) {
+      else if (total > ah) {
         // ni apretado cabe: lo de arriba se desplaza y BACK se queda abajo, sobre una banda opaca
         const by = ay + ah - this.back.bg.height;
         this.back.place(x, by, w, MIN_TOUCH + 4, base);
@@ -565,7 +566,7 @@ export class CampaignMapScene extends Phaser.Scene {
         top += h + gap;
       });
       // ni apretado cabe: se desplazan los expedientes; el panel de la izquierda (con BACK) se queda quieto
-      if (withRewards && blockH > ah) this.scrollMax = Math.ceil(blockH - ah);
+      if (blockH > ah) this.scrollMax = Math.ceil(blockH - ah);
     }
     const keep = Math.min(this.scrollY, this.scrollMax);
     this.scrollY = 0;
