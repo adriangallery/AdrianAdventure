@@ -56,6 +56,28 @@ export function rewardsLine(tiers: readonly RewardTier[]): string {
   return tiers.map((tr) => `${tr.stars}★ ${tr.entries.map((e) => e.label).join(' + ')}`).join('  ·  ');
 }
 
+/**
+ * Los escalones en las menos líneas posibles sin partir ninguno (el mapa). `fits` mide una línea con la fuente real;
+ * `prefix` («REWARDS: ») solo va si cabe delante del primero. Un escalón que no cabe solo se deja entero (lo parte el
+ * ajuste de línea) o, con `cut`, se acorta con «...» (el nombre completo sale en el resultado).
+ */
+export function packRewards(tiers: readonly RewardTier[], fits: (line: string) => boolean, opts: { prefix?: string; cut?: boolean } = {}): string {
+  const lines: string[] = [];
+  for (const tr of tiers) {
+    let part = rewardsLine([tr]);
+    if (opts.cut && !fits(part)) {
+      const chars = [...part];
+      while (chars.length > 4 && !fits(`${chars.join('').trimEnd()}...`)) chars.pop();
+      part = `${chars.join('').trimEnd()}...`;
+    }
+    const last = lines.length - 1;
+    if (last >= 0 && fits(`${lines[last]} · ${part}`)) lines[last] += ` · ${part}`;
+    else lines.push(part);
+  }
+  if (lines.length && opts.prefix && fits(opts.prefix + lines[0])) lines[0] = opts.prefix + lines[0];
+  return lines.join('\n');
+}
+
 export interface RewardStatus extends RewardTier {
   /** Las mejores estrellas del nivel (después de la partida) llegan a este escalón. */
   earned: boolean;

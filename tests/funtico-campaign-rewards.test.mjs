@@ -85,3 +85,19 @@ test('live: el parámetro de QA no cambia de plataforma (con token sigue siendo 
   assert.equal(B.resolveMode('?token=abc&qa=1&rewards=1'), 'live');
   assert.equal(B.wantsQaRewards('?token=abc&qa=1&rewards=1'), true); // pero createBridge solo lo mira en simulado
 });
+
+test('F12.3 mapa: los escalones van en las menos líneas sin partirse; prefijo solo si cabe; `cut` acorta los largos', () => {
+  const tiers = R.parseRewards([
+    { Type: 'PLAYR', Amount: 10, RequiredStars: 1 },
+    { Type: 'Item', Amount: 1, Name: 'QA Gift Box', RequiredStars: 2 },
+    { Type: 'PLAYR', Amount: 25, RequiredStars: 3 },
+  ]);
+  const w = (n) => (s) => [...s].length <= n;
+  const opts = { prefix: 'REWARDS: ' };
+  assert.equal(R.packRewards(tiers, w(80), opts), 'REWARDS: 1★ 10 PLAYR · 2★ QA Gift Box · 3★ 25 PLAYR');
+  assert.equal(R.packRewards(tiers, w(25), opts), 'REWARDS: 1★ 10 PLAYR\n2★ QA Gift Box\n3★ 25 PLAYR');
+  assert.equal(R.packRewards(tiers, w(18), opts), '1★ 10 PLAYR\n2★ QA Gift Box\n3★ 25 PLAYR');
+  assert.equal(R.packRewards(tiers, w(12), { cut: true }), '1★ 10 PLAYR\n2★ QA Gif...\n3★ 25 PLAYR');
+  assert.equal(R.packRewards(tiers, w(12)), '1★ 10 PLAYR\n2★ QA Gift Box\n3★ 25 PLAYR');
+  assert.equal(R.packRewards([], w(80), opts), '');
+});

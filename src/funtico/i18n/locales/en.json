@@ -124,6 +124,7 @@
   "map.stars": "STARS {n}/{max}",
   "map.soon": "COMING SOON",
   "map.locked": "LOCKED: CASE {n} FIRST",
+  "map.lockedShort": "BEAT CASE {n}",
   "map.bestResume": "BEST {time}  RESUME",
   "map.resume": "RESUME",
   "map.bestPlay": "BEST {time}  PLAY",

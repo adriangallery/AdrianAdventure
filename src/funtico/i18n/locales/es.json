@@ -124,6 +124,7 @@
   "map.stars": "ESTRELLAS {n}/{max}",
   "map.soon": "PRÓXIMAMENTE",
   "map.locked": "ANTES: CASO {n}",
+  "map.lockedShort": "TRAS CASO {n}",
   "map.bestResume": "RÉCORD {time}  SEGUIR",
   "map.resume": "SEGUIR",
   "map.bestPlay": "RÉCORD {time}  JUGAR",

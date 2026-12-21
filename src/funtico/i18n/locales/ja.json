@@ -124,6 +124,7 @@
   "map.stars": "星 {n}/{max}",
   "map.soon": "近日公開",
   "map.locked": "ロック中：先に事件 {n}",
+  "map.lockedShort": "先に事件 {n}",
   "map.bestResume": "ベスト {time}  再開",
   "map.resume": "再開",
   "map.bestPlay": "ベスト {time}  プレイ",
