@@ -7418,6 +7418,628 @@
       "bucket": "medium"
     },
     {
+      "id": "treatment_room:ex_wallpaper",
+      "scene": "treatment_room",
+      "hotspot": "ex_wallpaper",
+      "name": "Torn Wallpaper",
+      "bounds": {
+        "x": 95.5,
+        "y": 1,
+        "w": 4.5,
+        "h": 63
+      },
+      "hotspotBounds": {
+        "x": 95.5,
+        "y": 1,
+        "w": 4.5,
+        "h": 63
+      },
+      "look": [
+        "Old stripes and faded flowers hanging in strips, to the right of the door. Grandma's taste, haunted.",
+        "The last bit of the room on the right. Somebody decorated it once, then somebody regretted it."
+      ],
+      "phrase": "Old stripes and faded flowers hanging in strips, to the right of the door. Grandma's taste, haunted.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Old stripes and faded flowers hanging in strips, to the right of the door. Grandma's taste, haunted.",
+          "voice": null
+        },
+        {
+          "text": "The last bit of the room on the right. Somebody decorated it once, then somebody regretted it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3022,
+      "effective": 0.3022,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_steel_panel",
+      "scene": "treatment_room",
+      "hotspot": "ex_steel_panel",
+      "name": "Steel Panel",
+      "bounds": {
+        "x": 0,
+        "y": 16.4,
+        "w": 5.9,
+        "h": 51.3
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 16.4,
+        "w": 5.9,
+        "h": 51.3
+      },
+      "look": [
+        "Bare riveted metal on the far left, before the broken window. Nothing to see. They made sure.",
+        "A big blank sheet of grey, all bolts and no answers."
+      ],
+      "phrase": "Bare riveted metal on the far left, before the broken window. Nothing to see. They made sure.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Bare riveted metal on the far left, before the broken window. Nothing to see. They made sure.",
+          "voice": null
+        },
+        {
+          "text": "A big blank sheet of grey, all bolts and no answers.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3123,
+      "effective": 0.3123,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_old_armchair",
+      "scene": "treatment_room",
+      "hotspot": "ex_old_armchair",
+      "name": "Old Armchair",
+      "bounds": {
+        "x": 18.2,
+        "y": 45.8,
+        "w": 8.5,
+        "h": 26.1
+      },
+      "hotspotBounds": {
+        "x": 18.2,
+        "y": 45.8,
+        "w": 8.5,
+        "h": 26.1
+      },
+      "look": [
+        "A saggy brown thing behind the broken glass, soft and ruined. Whoever sat there watched everything.",
+        "The comfy one, in the other room. No straps, just stains."
+      ],
+      "phrase": "A saggy brown thing behind the broken glass, soft and ruined. Whoever sat there watched everything.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A saggy brown thing behind the broken glass, soft and ruined. Whoever sat there watched everything.",
+          "voice": null
+        },
+        {
+          "text": "The comfy one, in the other room. No straps, just stains.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2674,
+      "effective": 0.2674,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_ghost_screen",
+      "scene": "treatment_room",
+      "hotspot": "ex_ghost_screen",
+      "name": "Ghost Screen",
+      "bounds": {
+        "x": 6.9,
+        "y": 27.7,
+        "w": 5.7,
+        "h": 23
+      },
+      "hotspotBounds": {
+        "x": 6.9,
+        "y": 27.7,
+        "w": 5.7,
+        "h": 23
+      },
+      "look": [
+        "A hooded green outline glowing in the dark on the far side of the glass. Same face, wrong side.",
+        "At the left end of the window, a dim green rectangle looks back at me. I blinked first."
+      ],
+      "phrase": "A hooded green outline glowing in the dark on the far side of the glass. Same face, wrong side.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A hooded green outline glowing in the dark on the far side of the glass. Same face, wrong side.",
+          "voice": null
+        },
+        {
+          "text": "At the left end of the window, a dim green rectangle looks back at me. I blinked first.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2055,
+      "effective": 0.2055,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_grey_cabinets",
+      "scene": "treatment_room",
+      "hotspot": "ex_grey_cabinets",
+      "name": "Grey Cabinets",
+      "bounds": {
+        "x": 28.1,
+        "y": 42.1,
+        "w": 4.1,
+        "h": 29.8
+      },
+      "hotspotBounds": {
+        "x": 28.1,
+        "y": 42.1,
+        "w": 4.1,
+        "h": 29.8
+      },
+      "look": [
+        "Metal drawers stacked crooked at the right end of the broken window. Alphabetical order is dead.",
+        "A leaning tower of files next to the worn-out recliner, half hidden by cracked glass."
+      ],
+      "phrase": "Metal drawers stacked crooked at the right end of the broken window. Alphabetical order is dead.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Metal drawers stacked crooked at the right end of the broken window. Alphabetical order is dead.",
+          "voice": null
+        },
+        {
+          "text": "A leaning tower of files next to the worn-out recliner, half hidden by cracked glass.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1984,
+      "effective": 0.1984,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_chart_lamp",
+      "scene": "treatment_room",
+      "hotspot": "ex_chart_lamp",
+      "name": "Long Lamp",
+      "bounds": {
+        "x": 39,
+        "y": 10.15,
+        "w": 16.4,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 39,
+        "y": 13.3,
+        "w": 16.4,
+        "h": 6.2
+      },
+      "look": [
+        "A white tube hanging right over the medical posters. Those stomachs deserve better lighting.",
+        "Bright, straight and hung from two rods, in the middle of the room. It hums in B flat."
+      ],
+      "phrase": "A white tube hanging right over the medical posters. Those stomachs deserve better lighting.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A white tube hanging right over the medical posters. Those stomachs deserve better lighting.",
+          "voice": null
+        },
+        {
+          "text": "Bright, straight and hung from two rods, in the middle of the room. It hums in B flat.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.257,
+      "effective": 0.1542,
+      "similar": [
+        "treatment_room:hs_floor_cables",
+        "treatment_room:ex_inner_light"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_inner_light",
+      "scene": "treatment_room",
+      "hotspot": "ex_inner_light",
+      "name": "Light Behind Glass",
+      "bounds": {
+        "x": 10.4,
+        "y": 17.85,
+        "w": 12.1,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 10.4,
+        "y": 20.7,
+        "w": 12.1,
+        "h": 6.8
+      },
+      "look": [
+        "It still shines in the wrecked room next door. Someone keeps paying that bill.",
+        "A tilted tube, seen through the spider web of cracks. The ruins have power."
+      ],
+      "phrase": "It still shines in the wrecked room next door. Someone keeps paying that bill.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "It still shines in the wrecked room next door. Someone keeps paying that bill.",
+          "voice": null
+        },
+        {
+          "text": "A tilted tube, seen through the spider web of cracks. The ruins have power.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2208,
+      "effective": 0.1325,
+      "similar": [
+        "treatment_room:ex_chart_lamp"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_impact",
+      "scene": "treatment_room",
+      "hotspot": "ex_impact",
+      "name": "Impact Hole",
+      "bounds": {
+        "x": 9.7,
+        "y": 53.4,
+        "w": 4.5,
+        "h": 13.6
+      },
+      "hotspotBounds": {
+        "x": 9.7,
+        "y": 53.4,
+        "w": 4.5,
+        "h": 13.6
+      },
+      "look": [
+        "A small black star low on the window, with cracks shooting out all around. Something hit it hard.",
+        "The lower of the two bullseyes in the glass. Second attempt, better aim."
+      ],
+      "phrase": "A small black star low on the window, with cracks shooting out all around. Something hit it hard.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A small black star low on the window, with cracks shooting out all around. Something hit it hard.",
+          "voice": null
+        },
+        {
+          "text": "The lower of the two bullseyes in the glass. Second attempt, better aim.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1404,
+      "effective": 0.0843,
+      "similar": [
+        "treatment_room:ex_wood_drawers"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_paper_pile",
+      "scene": "treatment_room",
+      "hotspot": "ex_paper_pile",
+      "name": "Stacked Folders",
+      "bounds": {
+        "x": 20.5,
+        "y": 34.55,
+        "w": 5.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 20.5,
+        "y": 36.1,
+        "w": 5.5,
+        "h": 9.4
+      },
+      "look": [
+        "Yellowing paperwork heaped on top of the green cabinet, behind the glass. Unread since the merge.",
+        "Someone's to-do list, up high, just above the ruined armchair."
+      ],
+      "phrase": "Yellowing paperwork heaped on top of the green cabinet, behind the glass. Unread since the merge.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Yellowing paperwork heaped on top of the green cabinet, behind the glass. Unread since the merge.",
+          "voice": null
+        },
+        {
+          "text": "Someone's to-do list, up high, just above the ruined armchair.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1488,
+      "effective": 0.0893,
+      "similar": [
+        "treatment_room:ex_yellow_folder"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_wood_drawers",
+      "scene": "treatment_room",
+      "hotspot": "ex_wood_drawers",
+      "name": "Orange Drawers",
+      "bounds": {
+        "x": 15.2,
+        "y": 51.7,
+        "w": 3.9,
+        "h": 15.2
+      },
+      "hotspotBounds": {
+        "x": 15.2,
+        "y": 51.7,
+        "w": 3.9,
+        "h": 15.2
+      },
+      "look": [
+        "A little wooden unit left of the ruined armchair, with crumpled papers on top.",
+        "The only furniture in the wrecked room with any colour left."
+      ],
+      "phrase": "A little wooden unit left of the ruined armchair, with crumpled papers on top.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A little wooden unit left of the ruined armchair, with crumpled papers on top.",
+          "voice": null
+        },
+        {
+          "text": "The only furniture in the wrecked room with any colour left.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1382,
+      "effective": 0.0829,
+      "similar": [
+        "treatment_room:ex_impact"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_yellow_folder",
+      "scene": "treatment_room",
+      "hotspot": "ex_yellow_folder",
+      "name": "Dropped Folder",
+      "bounds": {
+        "x": 25.66,
+        "y": 64,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 25.7,
+        "y": 64.1,
+        "w": 3.8,
+        "h": 12.3
+      },
+      "look": [
+        "Bright yellow, lying flat on the ground behind the glass. Someone ran and didn't pick it up.",
+        "A single file on the floor by the armchair's feet. It's always the one that matters."
+      ],
+      "phrase": "Bright yellow, lying flat on the ground behind the glass. Someone ran and didn't pick it up.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Bright yellow, lying flat on the ground behind the glass. Someone ran and didn't pick it up.",
+          "voice": null
+        },
+        {
+          "text": "A single file on the floor by the armchair's feet. It's always the one that matters.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "treatment_room:ex_paper_pile",
+        "treatment_room:ex_window_socket"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_window_socket",
+      "scene": "treatment_room",
+      "hotspot": "ex_window_socket",
+      "name": "Double Socket",
+      "bounds": {
+        "x": 31.36,
+        "y": 70.35,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 32.1,
+        "y": 73.5,
+        "w": 2.4,
+        "h": 6.2
+      },
+      "look": [
+        "Two thick plugs in the wall, just under the right corner of the broken window. That's where the recliner drinks.",
+        "The power starts here, low on the wall, left of the recliner."
+      ],
+      "phrase": "Two thick plugs in the wall, just under the right corner of the broken window. That's where the recliner drinks.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two thick plugs in the wall, just under the right corner of the broken window. That's where the recliner drinks.",
+          "voice": null
+        },
+        {
+          "text": "The power starts here, low on the wall, left of the recliner.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "treatment_room:ex_yellow_folder"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_far_outlet",
+      "scene": "treatment_room",
+      "hotspot": "ex_far_outlet",
+      "name": "Lonely Outlet",
+      "bounds": {
+        "x": 72.36,
+        "y": 66.65,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 73.3,
+        "y": 69.4,
+        "w": 2,
+        "h": 7
+      },
+      "look": [
+        "A small square in the dark, low on the wall between the trolley and the peeling corner. One fat wire goes in.",
+        "If I pulled this, the big screen would forget my name. Tempting."
+      ],
+      "phrase": "A small square in the dark, low on the wall between the trolley and the peeling corner. One fat wire goes in.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A small square in the dark, low on the wall between the trolley and the peeling corner. One fat wire goes in.",
+          "voice": null
+        },
+        {
+          "text": "If I pulled this, the big screen would forget my name. Tempting.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "treatment_room:hs_adrian_note"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_bracket",
+      "scene": "treatment_room",
+      "hotspot": "ex_bracket",
+      "name": "Metal Bracket",
+      "bounds": {
+        "x": 58.1,
+        "y": 34.1,
+        "w": 4.7,
+        "h": 13.8
+      },
+      "hotspotBounds": {
+        "x": 58.1,
+        "y": 34.1,
+        "w": 4.7,
+        "h": 13.8
+      },
+      "look": [
+        "The grey arm on the left that keeps the big screen off the floor. Overworked, like me.",
+        "A box on the wall between the posters and the screen, with two bars sticking out."
+      ],
+      "phrase": "The grey arm on the left that keeps the big screen off the floor. Overworked, like me.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The grey arm on the left that keeps the big screen off the floor. Overworked, like me.",
+          "voice": null
+        },
+        {
+          "text": "A box on the wall between the posters and the screen, with two bars sticking out.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1446,
+      "effective": 0.0867,
+      "similar": [
+        "treatment_room:hs_side_table"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "treatment_room:ex_wires",
+      "scene": "treatment_room",
+      "hotspot": "ex_wires",
+      "name": "Dangling Wires",
+      "bounds": {
+        "x": 67.7,
+        "y": 55.05,
+        "w": 7.7,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 67.7,
+        "y": 56.9,
+        "w": 7.7,
+        "h": 8.8
+      },
+      "look": [
+        "Black loops hanging under the big screen. Nobody owns a zip tie in this clinic.",
+        "Its guts are showing, right below the green glow."
+      ],
+      "phrase": "Black loops hanging under the big screen. Nobody owns a zip tie in this clinic.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Black loops hanging under the big screen. Nobody owns a zip tie in this clinic.",
+          "voice": null
+        },
+        {
+          "text": "Its guts are showing, right below the green glow.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1761,
+      "effective": 0.1057,
+      "similar": [
+        "treatment_room:hs_side_table"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "upstairs:hs_boxes",
       "scene": "upstairs",
       "hotspot": "hs_boxes",
@@ -10580,5 +11202,5 @@
       }
     ]
   },
-  "hash": "3efd35ab67a6d3c655f68a37452bfdb6eea712892312d6ae5c1cfdd3b56e3d2c"
+  "hash": "a8262555843d5cefffc8c35f0b75a9daf9334f6c5ff40791aaad790b65de6117"
 }
