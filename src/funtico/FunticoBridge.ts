@@ -30,6 +30,9 @@ import type {
   CompletePracticeOptions,
   HallOfFamePlayerEntry,
   HallOfFameResponse,
+  Prize,
+  RoomLeaderboardViewModel,
+  RoomTier,
   SavedSessionResponse,
   UnfinishedSessionsResponse,
   UserData,
@@ -105,12 +108,66 @@ export interface TriageRunTicket {
   durationS: number;
   expiresAt: number;
   /** F9.2: solo en la carrera del día. F9.4: 'duel' en la de un duelo. */
-  mode?: 'daily' | 'duel';
+  mode?: 'daily' | 'duel' | 'room';
   day?: string;
   /** F9.4: solo en la carrera de un duelo. */
   duelId?: string;
   role?: 'creator' | 'rival';
+  /** F12.6a: solo en la carrera de una sala. `startedAt` es el del intento: al reanudar, el reloj no se reinicia. */
+  roomId?: string;
+  sessionId?: string;
+  startedAt?: number;
+  resumed?: boolean;
 }
+
+/** F12.6a: solo se juegan salas de 5 plazas, cada uno por su cuenta (roomType 0). */
+export const ROOM_SIZE = 5;
+export const ROOM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** F12.6a: niveles de sala de Funtico (valores de `RoomTier`): 0 Contender, 1 Challenger, 2 Champion, 3 Explorer (gratis). */
+export type RoomTierId = 0 | 1 | 2 | 3;
+/** F12.6a: premio de un puesto. `amount` = parte del bote en la moneda de la entrada (null si es gratis o no reparte). */
+export interface RoomPrizePlace { place: number; amount: number | null; prizes: Prize[] }
+/** F12.6a: sala de la lista. Las cantidades son SIEMPRE las que responde Funtico; aquí no se calcula ninguna tarifa. */
+export interface RoomInfo {
+  id: string;
+  name: string;
+  tier: RoomTierId;
+  size: number;
+  entryFee: number;
+  isFree: boolean;
+  /** Bote que se reparte (ya sin la comisión de la plataforma). */
+  prizePool: number;
+  /** Reparto por puestos; null si no se pudo leer (la sala se puede enseñar igual). */
+  prizes: RoomPrizePlace[] | null;
+  /** La entrada ya está pagada (`/Rooms/pre-paid`). */
+  prePaid: boolean;
+  /** El jugador tiene un vale de este nivel: solo se gasta si `joinRoom` lleva `useVoucher: true`. */
+  canUseVoucher: boolean;
+}
+/**
+ * F12.6a: confirmación EXPLÍCITA del jugador para entrar. `entryFee` es la entrada que se le enseñó: si Funtico ya pide
+ * otra, `joinRoom` falla sin cobrar (`fee_changed`). También en las gratis (entryFee 0).
+ */
+export interface RoomEntryConfirmation { confirmed: true; entryFee: number; useVoucher?: boolean }
+export interface RoomSession { roomId: string; sessionId: string }
+/** F12.6a: `GET <apiBaseUrl>/room/<id>`: en qué punto está ESTE jugador en la sala. */
+export interface RoomState {
+  roomId: string;
+  joined: boolean;
+  sessionId: string | null;
+  started: boolean;
+  startedAt: number | null;
+  expiresAt: number | null;
+  serverTime: number;
+  /** El servidor ya validó la carrera. Con `submitted: false`, falta entregarla a Funtico: repetir `submitRoom`. */
+  validated: boolean;
+  submitted: boolean;
+  score: number | null;
+  /** Código del rechazo del replay (carrera no válida), o null. */
+  rejected: string | null;
+}
+/** F12.6a: `score` = la que calculó el servidor. */
+export interface RoomSubmitResult { score: number; alreadySent: boolean }
 
 /** F9.4: `POST <apiBaseUrl>/duel/create` (solo con FUNTICO_DUELS_ENABLED). `link` = '?duel=<id>'. */
 export interface DuelCreated { duelId: string; code: string; link: string; expiresAt: number }
@@ -207,6 +264,20 @@ export interface FunticoPlatform {
   getDuel(duelId: string): Promise<DuelState>;
   startDuelRun(duelId: string): Promise<TriageRunTicket>;
   submitDuel(duelId: string, runId: string, gameEvents: string[]): Promise<DuelState>;
+  /** F12.6a: ¿hay salas? live: `GET /rooms/status` (404 = apagadas → false); simulado: true. */
+  getRoomsEnabled(): Promise<boolean>;
+  /** F12.6a: salas de 5 plazas sin contraseña (`GetRooms(0, limit)` + `GetPrizePoolDistribution`). */
+  listRooms(limit?: number): Promise<RoomInfo[]>;
+  /** F12.6a: `JoinRoom`: COBRA la entrada y abre la sesión en Funtico. Exige la confirmación del jugador. */
+  joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession>;
+  /** F12.6a: estado del jugador en la sala (`GET /room/<id>`). */
+  getRoomState(roomId: string): Promise<RoomState>;
+  /** F12.6a: semilla y reloj (`POST /room/<id>/start`), tras entrar. Repetirla reanuda el MISMO intento. */
+  startRoom(roomId: string): Promise<TriageRunTicket>;
+  /** F12.6a: `EndRoomSP`. Si falla con code 'network', se puede repetir (tras recargar, con `gameEvents` vacío). */
+  submitRoom(roomId: string, score: number, gameEvents: string[]): Promise<RoomSubmitResult>;
+  /** F12.6a: `GetLeaderboard`; hay que haber entrado. `IsPending` mientras falten jugadores o el reparto. */
+  getRoomLeaderboard(roomId: string): Promise<RoomLeaderboardViewModel>;
   /** `GetHallOfFame(mode, page, limit, gameMode)`. */
   getHallOfFame(query?: HallOfFameQuery): Promise<HallOfFameResponse>;
   /** `CreateSession_Client(json, gameType, eventId, saveSessionId)`. */
@@ -258,6 +329,14 @@ export interface FunticoBridge {
   getDuel(duelId: string): Promise<FunticoResult<DuelState>>;
   startDuelRun(duelId: string): Promise<FunticoResult<TriageRunTicket>>;
   submitDuel(duelId: string, runId: string, gameEvents: string[]): Promise<FunticoResult<DuelState>>;
+  /** F12.6a: salas de Funtico (ver FunticoPlatform). */
+  getRoomsEnabled(): Promise<FunticoResult<boolean>>;
+  listRooms(limit?: number): Promise<FunticoResult<RoomInfo[]>>;
+  joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<FunticoResult<RoomSession>>;
+  getRoomState(roomId: string): Promise<FunticoResult<RoomState>>;
+  startRoom(roomId: string): Promise<FunticoResult<TriageRunTicket>>;
+  submitRoom(roomId: string, score: number, gameEvents: string[]): Promise<FunticoResult<RoomSubmitResult>>;
+  getRoomLeaderboard(roomId: string): Promise<FunticoResult<RoomLeaderboardViewModel>>;
   getHallOfFame(query?: HallOfFameQuery): Promise<FunticoResult<HallOfFameResponse>>;
   createSession(json: string, gameType: FunticoGameType, eventId: string, saveSessionId: string): Promise<FunticoResult<SavedSessionResponse>>;
   updateSession(json: string): Promise<FunticoResult<boolean>>;
@@ -385,6 +464,12 @@ class SafeStore {
     }
   }
 
+  /** Como `getJSON`, pero releyendo el `storage` (otra pestaña u otro jugador simulado pudo escribirlo). */
+  freshJSON<T>(name: string, fallback: T): T {
+    this.mem.delete(STORAGE_PREFIX + name);
+    return this.getJSON(name, fallback);
+  }
+
   setJSON(name: string, value: unknown): void {
     this.set(name, JSON.stringify(value));
   }
@@ -443,6 +528,50 @@ class MockCampaignError extends Error {
   }
 }
 
+/**
+ * F12.6a: salas DE EJEMPLO del simulado, una por nivel. Las cantidades son inventadas y solo existen con `?mock=1`; en
+ * live salen siempre de Funtico.
+ */
+export const MOCK_ROOMS: readonly RoomInfo[] = ([
+  ['00000000-0000-4000-8000-0000000000a0', 'Contender Room', 0, 250],
+  ['00000000-0000-4000-8000-0000000000a1', 'Challenger Room', 1, 1000],
+  ['00000000-0000-4000-8000-0000000000a2', 'Champion Room', 2, 2500],
+  ['00000000-0000-4000-8000-0000000000a3', 'Explorer Room', 3, 0],
+] as const).map(([id, name, tier, entryFee]) => {
+  const prizePool = entryFee * ROOM_SIZE * 0.8;
+  return {
+    id, name, tier, size: ROOM_SIZE, entryFee, isFree: entryFee === 0, prizePool,
+    prizes: [0.5, 0.3, 0.2].map((share, i) => ({ place: i + 1, amount: entryFee ? prizePool * share : null, prizes: [] })),
+    prePaid: false, canUseVoucher: false,
+  };
+});
+
+/** F12.6a: dos jugadores simulados fijos (`?mock=1&mockUser=a|b`) que, con el mismo storage, comparten salas. */
+export const MOCK_ROOM_USERS: Readonly<Record<string, { UserId: number; Name: string }>> = {
+  a: { UserId: 7001, Name: 'Room Pilot A' },
+  b: { UserId: 7002, Name: 'Room Pilot B' },
+};
+export function mockUserFrom(search: string): 'a' | 'b' | undefined {
+  const u = new URLSearchParams(search).get('mockUser');
+  return u === 'a' || u === 'b' ? u : undefined;
+}
+
+interface MockSeat { name: string; sessionId: string; runId?: string; startedAt?: number; score?: number; sentAt?: number }
+type MockSeats = Record<string, Record<string, MockSeat>>;
+const MOCK_ROOM_DURATION_S = 180;
+const MOCK_ROOM_WINDOW_MS = (MOCK_ROOM_DURATION_S + 180) * 1000;
+
+/** Hex determinista (FNV-1a) para ids y semillas simuladas. No es seguridad: en live la semilla la da el servidor. */
+function mockHex(text: string, chars: number): string {
+  let out = '';
+  for (let i = 0; out.length < chars; i++) {
+    let h = 0x811c9dc5;
+    for (const c of `${i}:${text}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    out += (h >>> 0).toString(16).padStart(8, '0');
+  }
+  return out.slice(0, chars);
+}
+
 function monthStartUtc(ms: number): number {
   const d = new Date(ms);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
@@ -466,6 +595,8 @@ export interface MockPlatformOptions {
    * staging. Solo las pone el e2e (`?mock=1&qa=1&rewards=1`, ver `QA_MOCK_REWARDS`); en live no existe.
    */
   rewards?: ReadonlyArray<readonly CampaignRewardViewModel[]>;
+  /** F12.6a: jugador fijo de `MOCK_ROOM_USERS` en vez del usuario de prueba guardado. */
+  user?: 'a' | 'b';
 }
 
 /**
@@ -494,9 +625,12 @@ export class MockPlatform implements FunticoPlatform {
   private activeSessionId: string | null = null;
   private sessionCounter = 0;
   private readonly rewards: ReadonlyArray<readonly CampaignRewardViewModel[]>;
+  private readonly fixedUser: FunticoUser | null;
 
   constructor(options: MockPlatformOptions = {}) {
     this.rewards = options.rewards ?? [];
+    const fixed = options.user ? MOCK_ROOM_USERS[options.user] : null;
+    this.fixedUser = fixed ? { ...fixed, PlatformId: fixed.UserId, AvatarUrl: null } : null;
     this.store = new SafeStore(options.storage ?? null);
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -507,6 +641,7 @@ export class MockPlatform implements FunticoPlatform {
   }
 
   private loadOrCreateUser(): FunticoUser {
+    if (this.fixedUser) return { ...this.fixedUser };
     const saved = this.store.getJSON<{ UserId?: unknown; Name?: unknown } | null>('user', null);
     if (saved && typeof saved.UserId === 'number' && typeof saved.Name === 'string') {
       return { UserId: saved.UserId, PlatformId: saved.UserId, Name: saved.Name, AvatarUrl: null };
@@ -585,6 +720,108 @@ export class MockPlatform implements FunticoPlatform {
 
   async submitDuel(): Promise<DuelState> {
     throw new BridgeFailure('invalid', 'duels need the live server');
+  }
+
+  // ── F12.6a: salas de ejemplo (mismo recorrido y códigos de error que el servidor, sin red) ──
+
+  private room(roomId: string): RoomInfo {
+    const room = MOCK_ROOMS.find((x) => x.id === roomId.toLowerCase());
+    if (!room) throw new BridgeFailure('rejected', 'room_unknown', 404, 'room_unknown');
+    return room;
+  }
+
+  private seat(roomId: string): MockSeat | undefined {
+    return this.store.freshJSON<MockSeats>('rooms', {})[this.room(roomId).id]?.[this.requireUser().UserId];
+  }
+
+  private saveSeat(roomId: string, seat: MockSeat): void {
+    const all = this.store.freshJSON<MockSeats>('rooms', {});
+    (all[roomId.toLowerCase()] ??= {})[this.requireUser().UserId] = seat;
+    this.store.setJSON('rooms', all);
+  }
+
+  async getRoomsEnabled(): Promise<boolean> {
+    return true;
+  }
+
+  async listRooms(limit = 20): Promise<RoomInfo[]> {
+    return MOCK_ROOMS.slice(0, limit).map((room) => {
+      const seat = this.seat(room.id);
+      return { ...structuredClone(room), prePaid: !!seat && seat.score === undefined };
+    });
+  }
+
+  async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
+    const room = this.room(roomId);
+    checkFee(room.entryFee, confirmation);
+    if (confirmation.useVoucher) throw new BridgeFailure('invalid', 'voucher_unavailable', undefined, 'voucher_unavailable');
+    const seat = this.seat(roomId);
+    if (seat && (seat.score !== undefined || (seat.startedAt !== undefined && this.now() > seat.startedAt + MOCK_ROOM_WINDOW_MS))) {
+      throw new BridgeFailure('rejected', 'room_already_played', 409, 'room_already_played');
+    }
+    if (seat) return { roomId: room.id, sessionId: seat.sessionId };
+    const user = this.requireUser();
+    const sessionId = `mock-room-${mockHex(`${room.id}:${user.UserId}:${this.now()}`, 16)}`;
+    this.saveSeat(room.id, { name: user.Name, sessionId });
+    return { roomId: room.id, sessionId };
+  }
+
+  async getRoomState(roomId: string): Promise<RoomState> {
+    const room = this.room(roomId);
+    const seat = this.seat(roomId);
+    return {
+      roomId: room.id, joined: !!seat, sessionId: seat?.sessionId ?? null, started: seat?.startedAt !== undefined,
+      startedAt: seat?.startedAt ?? null, expiresAt: seat?.startedAt === undefined ? null : seat.startedAt + MOCK_ROOM_WINDOW_MS,
+      serverTime: this.now(), validated: seat?.score !== undefined, submitted: seat?.sentAt !== undefined, score: seat?.score ?? null, rejected: null,
+    };
+  }
+
+  /** `catalog`/`catalogHash` van vacíos: en simulado no hay servidor con otra versión contra la que comparar. */
+  async startRoom(roomId: string): Promise<TriageRunTicket> {
+    const room = this.room(roomId);
+    const seat = this.seat(roomId);
+    if (!seat) throw new BridgeFailure('rejected', 'room_not_joined', 403, 'room_not_joined');
+    if (seat.score !== undefined) throw new BridgeFailure('rejected', 'room_already_played', 409, 'room_already_played');
+    const now = this.now();
+    const resumed = seat.startedAt !== undefined;
+    const startedAt = seat.startedAt ?? now;
+    if (now > startedAt + MOCK_ROOM_WINDOW_MS) throw new BridgeFailure('rejected', 'run_expired', 410, 'run_expired');
+    const runId = seat.runId ?? mockHex(`run:${seat.sessionId}`, 32);
+    if (!resumed) this.saveSeat(room.id, { ...seat, runId, startedAt });
+    return {
+      runId, seed: mockHex(`mock-room:${room.id}`, 64), serverTime: now, v: 1, catalog: '', catalogHash: '', durationS: MOCK_ROOM_DURATION_S,
+      expiresAt: startedAt + MOCK_ROOM_WINDOW_MS, mode: 'room', roomId: room.id, sessionId: seat.sessionId, startedAt, resumed,
+    };
+  }
+
+  /** Sin servidor no hay replay: vale la puntuación del cliente (la primera). */
+  async submitRoom(roomId: string, score: number): Promise<RoomSubmitResult> {
+    const seat = this.seat(roomId);
+    if (!seat) throw new BridgeFailure('rejected', 'room_not_joined', 403, 'room_not_joined');
+    if (seat.score !== undefined) return { score: seat.score, alreadySent: true };
+    if (seat.startedAt === undefined) throw new BridgeFailure('rejected', 'room_not_started', 409, 'room_not_started');
+    const now = this.now();
+    if (now > seat.startedAt + MOCK_ROOM_WINDOW_MS) throw new BridgeFailure('rejected', 'run_expired', 410, 'run_expired');
+    this.saveSeat(roomId, { ...seat, score: Math.trunc(score), sentAt: now });
+    this.events = [];
+    return { score: Math.trunc(score), alreadySent: false };
+  }
+
+  async getRoomLeaderboard(roomId: string): Promise<RoomLeaderboardViewModel> {
+    const room = this.room(roomId);
+    if (!this.seat(roomId)) throw new BridgeFailure('rejected', 'room_not_joined', 403, 'room_not_joined');
+    const rows = Object.entries(this.store.getJSON<MockSeats>('rooms', {})[room.id] ?? {})
+      .filter(([, x]) => x.score !== undefined)
+      .sort(([, x], [, y]) => (y.score ?? 0) - (x.score ?? 0) || (x.sentAt ?? 0) - (y.sentAt ?? 0));
+    const items = rows.map(([id, x], i) => ({ Place: i + 1, PlayerName: x.name, Score: x.score ?? 0, UserId: Number(id) }));
+    const pending = items.length < ROOM_SIZE;
+    const mine = items.find((x) => x.UserId === this.requireUser().UserId);
+    const won = room.prizes?.find((x) => x.place === mine?.Place)?.amount ?? 0;
+    return {
+      State: pending ? 0 : 1, IsPending: pending, ClosedUnsuccessfully: false, RoomName: room.name, RoomTier: room.tier as RoomTier,
+      IsFree: room.isFree, YourTicoEarnings: won, Multiplier: room.entryFee ? won / room.entryFee : 0,
+      UserPlace: String(mine?.Place ?? 0), LeaderboardItems: items,
+    };
   }
 
   async getHallOfFame(query: HallOfFameQuery = {}): Promise<HallOfFameResponse> {
@@ -1008,6 +1245,82 @@ export class LivePlatform implements FunticoPlatform {
     return { ...body, duelId };
   }
 
+  // ── F12.6a: salas. Las rutas /Rooms/* las llama el SDK y pasan por el relay, que es quien apunta la entrada. ──
+
+  async getRoomsEnabled(): Promise<boolean> {
+    try {
+      const b = await this.relay('GET', '/rooms/status') as { enabled?: unknown; size?: unknown } | null;
+      return b?.enabled === true && b.size === ROOM_SIZE;
+    } catch (e) {
+      if (e instanceof BridgeFailure && e.status === 404) return false;
+      throw e;
+    }
+  }
+
+  async listRooms(limit = 20): Promise<RoomInfo[]> {
+    const sdk = this.s();
+    const rooms = (await sdk.GetRooms(0, limit)).filter((x) => x.RoomSize === ROOM_SIZE && x.HasPassword !== true && ROOM_ID_RE.test(x.Guid));
+    return Promise.all(rooms.map(async (x): Promise<RoomInfo> => {
+      let prizes: RoomPrizePlace[] | null = null;
+      try {
+        const pool = await sdk.GetPrizePoolDistribution(x.Guid);
+        // el SDK da el premio como múltiplo de la entrada (RewardFeeRatio = premio / entrada)
+        prizes = pool.PrizePlaces.map((p) => ({ place: p.Place, amount: p.RewardFeeRatio > 0 ? Math.round(p.RewardFeeRatio * x.EntryFee) : null, prizes: p.Prizes ?? [] }));
+      } catch { /* sin reparto: la sala se enseña igual */ }
+      return {
+        id: x.Guid, name: x.Name, tier: x.Tier as RoomTierId, size: ROOM_SIZE, entryFee: x.EntryFee, isFree: x.IsFree, prizePool: x.TotalPrize,
+        prizes, prePaid: x.IsPrePaid, canUseVoucher: x.UserCanJoinWithVoucher,
+      };
+    }));
+  }
+
+  async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
+    const sdk = this.s();
+    checkFee((await sdk.GetRoom(roomId)).EntryFee, confirmation);
+    // siempre explícito: sin el segundo argumento, el SDK decide él solo gastar un vale
+    const joined = await sdk.JoinRoom(roomId, confirmation.useVoucher === true);
+    return { roomId, sessionId: joined.SessionOrMatchId };
+  }
+
+  async getRoomState(roomId: string): Promise<RoomState> {
+    const body = await this.relay('GET', `/room/${roomId}`) as RoomState | null;
+    if (!body || typeof body.joined !== 'boolean' || typeof body.submitted !== 'boolean') throw new BridgeFailure('rejected', 'room: malformed response', 200);
+    return body;
+  }
+
+  async startRoom(roomId: string): Promise<TriageRunTicket> {
+    const body = await this.relay('POST', `/room/${roomId}/start`);
+    if (!isTicket(body) || body.mode !== 'room' || !Number.isFinite(body.startedAt)) throw new BridgeFailure('rejected', 'room/start: malformed response', 200);
+    return body;
+  }
+
+  private async roomSession(roomId: string): Promise<string> {
+    const { sessionId } = await this.getRoomState(roomId);
+    if (!sessionId) throw new BridgeFailure('rejected', 'room_not_joined', 403, 'room_not_joined');
+    return sessionId;
+  }
+
+  async submitRoom(roomId: string, score: number, gameEvents: string[]): Promise<RoomSubmitResult> {
+    const sdk = this.s();
+    const sessionId = await this.roomSession(roomId);
+    const { UserId } = await sdk.GetUserData(true);
+    let body: Partial<RoomSubmitResult> | null;
+    try {
+      body = await sdk.EndRoomSP(roomId, sessionId, score, UserId, undefined, gameEvents) as Partial<RoomSubmitResult> | null;
+    } catch (e) {
+      // el SDK aplana el estado HTTP: se separa lo que se puede repetir (la partida está guardada) de lo que no
+      const code = serverCodeOf(messageOf(e));
+      if (code && ROOM_RETRYABLE.has(code)) throw new BridgeFailure('network', `room submit: ${code}`, undefined, code);
+      throw e;
+    }
+    if (!body || !Number.isFinite(body.score)) throw new BridgeFailure('rejected', 'end-room-sp: malformed response', 200);
+    return { score: body.score as number, alreadySent: body.alreadySent === true };
+  }
+
+  async getRoomLeaderboard(roomId: string): Promise<RoomLeaderboardViewModel> {
+    return this.s().GetLeaderboard(roomId, await this.roomSession(roomId));
+  }
+
   /**
    * Rutas propias del save-server (`<apiBaseUrl><path>`) con el token de juego del SDK (el mismo `Authorization` que
    * usa el SDK con el relay). 2xx → cuerpo JSON; si no, `rejected` (o `network` si ≥ 500) con `status`/`serverCode`.
@@ -1120,6 +1433,16 @@ class BridgeFailure extends Error {
   }
 }
 
+/** F12.6a: fallos de `submitRoom` que se arreglan repitiendo la llamada. */
+const ROOM_RETRYABLE: ReadonlySet<string> = new Set(['funtico_unavailable', 'storage_unavailable', 'room_submit_in_progress']);
+
+/** F12.6a: la entrada que confirmó el jugador tiene que ser la que Funtico pide AHORA. */
+function checkFee(entryFee: number, confirmation: RoomEntryConfirmation): void {
+  if (entryFee !== confirmation.entryFee) {
+    throw new BridgeFailure('invalid', `fee_changed: the entry is now ${entryFee}, not ${confirmation.entryFee}`, undefined, 'fee_changed');
+  }
+}
+
 /** Código `{"error":"<código>"}` del save-server dentro de un texto (cuerpo o mensaje de error del SDK). */
 export function serverCodeOf(text: string): string | null {
   const m = /"error"\s*:\s*"([A-Za-z0-9_]{1,64})"/.exec(text);
@@ -1191,6 +1514,8 @@ function defaultOrigin(): string {
 export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBridge {
   let initPromise: Promise<FunticoResult<FunticoMode>> | null = null;
   let ready = false;
+  /** F12.6a: entradas a medias por sala: un doble toque no puede pagar dos veces. */
+  const joins = new Map<string, Promise<FunticoResult<RoomSession>>>();
 
   const notReady = (): FunticoResult<never> => ({
     ok: false,
@@ -1204,6 +1529,13 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     } catch (e) {
       return { ok: false, error: toError(e, token) };
     }
+  }
+
+  function roomCall<T>(roomId: string, fn: () => Promise<T>): Promise<FunticoResult<T>> {
+    return call(() => {
+      if (typeof roomId !== 'string' || !ROOM_ID_RE.test(roomId)) throw new BridgeFailure('invalid', 'bad room id');
+      return fn();
+    });
   }
 
   function quiet<T>(fn: () => T, fallback: T): T {
@@ -1247,6 +1579,30 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     getDuel: (duelId) => call(() => platform.getDuel(duelId)),
     startDuelRun: (duelId) => call(() => platform.startDuelRun(duelId)),
     submitDuel: (duelId, runId, gameEvents) => call(() => platform.submitDuel(duelId, runId, gameEvents)),
+    getRoomsEnabled: () => call(() => platform.getRoomsEnabled()),
+    listRooms: (limit) => call(() => platform.listRooms(limit)),
+    joinRoom: (roomId, confirmation) => {
+      const key = String(roomId).toLowerCase();
+      const pending = joins.get(key);
+      if (pending) return pending;
+      const p = roomCall(roomId, async () => {
+        // los tipos no bastan: nadie paga por una llamada sin confirmar
+        const c = confirmation as Partial<RoomEntryConfirmation> | undefined;
+        if (c?.confirmed !== true || typeof c.entryFee !== 'number' || !Number.isFinite(c.entryFee)) {
+          throw new BridgeFailure('invalid', 'joinRoom needs the player\'s explicit confirmation of the entry fee', undefined, 'not_confirmed');
+        }
+        return platform.joinRoom(roomId, confirmation);
+      }).finally(() => joins.delete(key));
+      joins.set(key, p);
+      return p;
+    },
+    getRoomState: (roomId) => roomCall(roomId, () => platform.getRoomState(roomId)),
+    startRoom: (roomId) => roomCall(roomId, () => platform.startRoom(roomId)),
+    submitRoom: (roomId, score, gameEvents) => roomCall(roomId, async () => {
+      if (!validScore(score)) throw new BridgeFailure('invalid', `score must be a finite number that fits a 32-bit integer, got ${score}`);
+      return platform.submitRoom(roomId, score, gameEvents);
+    }),
+    getRoomLeaderboard: (roomId) => roomCall(roomId, () => platform.getRoomLeaderboard(roomId)),
     getHallOfFame: (query) => call(() => platform.getHallOfFame(query)),
     createSession: (json, gameType, eventId, saveSessionId) => call(() => platform.createSession(json, gameType, eventId, saveSessionId)),
     updateSession: (json) => call(() => platform.updateSession(json)),
@@ -1285,7 +1641,7 @@ export function createBridge(options: CreateBridgeOptions = {}): FunticoBridge {
   if (mode === 'mock') {
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
     const rewards = wantsQaRewards(search) ? QA_MOCK_REWARDS : undefined;
-    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards }));
+    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards, user: mockUserFrom(search) }));
   }
   const token = (new URLSearchParams(search).get('token') ?? '').trim();
   const origin = options.origin ?? defaultOrigin();

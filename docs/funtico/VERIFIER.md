@@ -123,3 +123,24 @@ its verdict carries the flag `fast_reaction`.
 **Repeated perfect runs** are not rejected: the verdict of a perfect run carries `perfectRuns` (the player's count)
 and, from the second one on, the flag `repeat_perfect`, for manual review together with the other review flags.
 
+
+## 7. Rooms (5 players, single player; switched off by default)
+
+Behind `FUNTICO_ROOMS_ENABLED` on our server. Off: every `/Rooms/*` call through the relay answers 404, as before.
+
+- **What we accept:** single-player rooms (`roomType` 0) of exactly 5 seats, no password, free or with a currency
+  entry. The relay reads the room before forwarding `join-room`, so any other room is refused before it can charge.
+- **Same run for everyone:** the seed is HMAC(server secret, room label + `EventId`). All players of a room get the same
+  stations in the same order, each in their own language; practice, daily and duel runs use other seed spaces.
+- **The seed is only given after entry:** the relay must have seen Funtico accept the entry of that player (identified
+  from the token): `join-room` returning a session, or `start-room-sp` for the quote it saw. Otherwise: 403
+  `room_not_joined`.
+- **One attempt per player and room.** Reloading resumes the same attempt on the same clock. A player who already played
+  a room cannot join it again (refused before `join-room`).
+- **Result:** `end-room-sp` goes through the same replay and anti-bot checks as Practice (sections 4 and 6). The relay
+  sends the server's score and the token's `UserId`; `GameEvents` carries only the content-version header, because the
+  taps name the targets and other players of the room may not have played yet. The taps stay in our log.
+- **Retries:** the validated score is stored before sending. If Funtico does not answer, the player can retry later with
+  that same score. A retry first checks `get-history`, and nothing is sent again once Funtico has the score.
+- **Content updates:** do not deploy a new content version while rooms are open. If it happens, new entries to rooms
+  already being played are refused (`room_catalog_changed`); a paid player with an unfinished attempt gets a new one.

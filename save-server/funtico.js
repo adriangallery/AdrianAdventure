@@ -11,6 +11,7 @@
 //   descifra con el relleno, se valida la forma (y el validador enganchado, F2.2) y se re-cifra/firma con la real.
 // - Nunca calcula ni devuelve X-Server-Key, nunca copia cabeceras de Funtico al cliente, el host no lo elige el
 //   cliente, y ni las claves ni los cuerpos descifrados van a los logs. Timeout o red caída → 502 genérico.
+// - F12.6a: salas (ROOM_ROUTES) solo con FUNTICO_ROOMS_ENABLED (apagado por defecto: 404 como cualquier ruta que no está).
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +36,8 @@ const MAX_EVENTS = 2000;
 const MAX_EVENT_CHARS = 2048;
 const ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 const BEARER_RE = /^Bearer [A-Za-z0-9._~+/=-]{1,8192}$/;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NOT_FOUND = Object.freeze({ status: 404, body: '404 Not Found', contentType: 'text/plain; charset=UTF-8' });
 const json = (status, body) => ({ status, body: JSON.stringify(body), contentType: 'application/json' });
@@ -98,6 +101,23 @@ export const ROUTES = Object.freeze({
   'POST /Session/update-session': { kind: 'signed' },                                  // UpdateSession_Client
 });
 
+// F12.6a: salas. Aparte de ROUTES porque solo existen con FUNTICO_ROOMS_ENABLED. `query` = nombre → forma; todos son
+// obligatorios salvo los de `optional`. kind: read = reenvío · join/start/end = además pasan por funtico-triage-rooms.js.
+const isId = (v) => ID_RE.test(v);
+const isUuid = (v) => UUID_RE.test(v);
+const oneOf = (...xs) => (v) => xs.includes(v);
+export const ROOM_ROUTES = Object.freeze({
+  'GET /Rooms/tiers': { kind: 'read', query: {} },                                                  // GetTiers
+  'GET /Rooms/get-rooms': { kind: 'read', query: { roomType: oneOf('0'), limit: (v) => /^[1-9]\d?$/.test(v) } }, // GetRooms(0, ≤ 99)
+  'GET /Rooms/get-room': { kind: 'read', query: { roomId: isUuid } },                                // GetRoom, GetPrizePoolDistribution
+  'GET /Rooms/pre-paid': { kind: 'read', query: {} },                                               // GetPrePaid
+  'GET /Rooms/leaders': { kind: 'read', query: { eventId: isUuid, session_or_match_id: isId, matchId: isId }, optional: ['matchId'] }, // GetLeaderboard
+  'GET /Rooms/get-history': { kind: 'read', query: { sessionId: isId, withEvent: oneOf('true', 'false') } }, // GetLeaderboard
+  'POST /Rooms/join-room': { kind: 'join', query: { idempotencyKey: isId, getLobbyQuote: oneOf('true') } },  // JoinRoom
+  'POST /Rooms/start-room-sp': { kind: 'start', query: { eventId: isUuid, sessionOrMatchId: isId, isLobby: oneOf('true', 'false') } }, // StartRoomSP
+  'POST /Rooms/end-room-sp': { kind: 'end', query: { eventId: isUuid, gameSessionIrOrMatchId: isId } },      // EndRoomSP
+});
+
 class Reject extends Error {
   constructor(status, error) { super(error); this.status = status; this.error = error; }
 }
@@ -138,6 +158,20 @@ function checkCampaignPayload(p, attemptId) {
   checkEvents(p.GameEvents);
 }
 
+/** Forma del texto que cifra `EndRoomSP`. `Collected` y `Ip` se admiten (los pone el SDK) pero no se reenvían. */
+function checkRoomPayload(p) {
+  if (!isObj(p) || !onlyKeys(p, ['Score', 'UserId', 'Ip', 'GameEvents', 'Collected'])) throw bad('Invalid payload');
+  if (!int32(p.Score)) throw bad('Invalid Score');
+  checkEvents(p.GameEvents);
+}
+
+/** Cuerpo de `JoinRoom`: sin contraseña ni comunidad, y con el vale decidido por el cliente. */
+function checkJoinBody(b) {
+  if (!isObj(b) || !onlyKeys(b, ['tournamentId', 'communityId', 'password', 'UseVoucher'])) throw bad();
+  if (typeof b.tournamentId !== 'string' || !UUID_RE.test(b.tournamentId)) throw bad('Invalid tournamentId');
+  if (b.communityId !== null || b.password !== '' || typeof b.UseVoucher !== 'boolean') throw bad();
+}
+
 function parseJson(text) {
   try { return JSON.parse(text); } catch { throw bad('Invalid JSON'); }
 }
@@ -156,11 +190,12 @@ const tokenHash = (auth) => createHash('sha256').update(auth).digest('hex');
  * @param {Record<string,Function>} [o.validators]       'POST /User/complete-practice' → (payload, ctx) (F2.2)
  * @param {Record<string,Function>} [o.local]            rutas propias del save-server (F2.2: 'POST /run/start'), con el
  *                                                       jugador ya identificado: ({ userId, bodyText, now }) → { status, body }
+ * @param {object|null} [o.rooms]                        F12.6a: `createTriageRuns().rooms`; solo con FUNTICO_ROOMS_ENABLED
  * @param {{warn:Function,error:Function}} [o.log]
  * @param {number} [o.timeoutMs]
  * @returns {(req:{method:string,path:string,search?:string,headers?:Record<string,string|undefined>,bodyText?:string}) => Promise<{status:number,body:string,contentType:string}>}
  */
-export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
+export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, rooms = null, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
   const loaded = loadFunticoConfig(env);
   if (!loaded.enabled) {
     const off = async () => NOT_FOUND;
@@ -179,6 +214,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     return unavailable;
   }
   const cfg = loaded.config;
+  const roomsOn = isEnabled(env.FUNTICO_ROOMS_ENABLED);
+  const joining = new Set();   // `${userId}:${eventId}` con una entrada a medias: dos a la vez podrían cobrar dos veces
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -317,6 +354,125 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     return out.length ? '?' + out.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&') : '';
   }
 
+  // ─── F12.6a: salas ───
+  /** Consulta estricta: solo los nombres previstos, una vez, con su forma, y ninguno obligatorio de menos. */
+  function roomQuery(search, route) {
+    const q = {};
+    for (const [k, v] of new URLSearchParams(search || '')) {
+      if (!Object.hasOwn(route.query, k) || Object.hasOwn(q, k) || !route.query[k](v)) throw bad('Invalid query');
+      q[k] = v;
+    }
+    for (const k of Object.keys(route.query)) if (!Object.hasOwn(q, k) && !route.optional?.includes(k)) throw bad('Invalid query');
+    return q;
+  }
+  const orReject = (r) => { if (r) throw new Reject(r.status, r.error); };
+  const ok2xx = (r) => r.status >= 200 && r.status < 300;
+  const jsonOr502 = (text) => {
+    let v;
+    try { v = JSON.parse(text); } catch { /* abajo */ }
+    if (!isObj(v)) throw new Reject(502, 'Upstream unavailable');
+    return v;
+  };
+  const passThrough = (r) => ({ status: r.status, body: r.text, contentType: r.contentType });
+
+  async function joinRoom(qs, auth, bodyText) {
+    const b = parseJson(bodyText);
+    checkJoinBody(b);
+    const eventId = b.tournamentId;
+    const userId = await userIdFor(auth);
+    const key = `${userId}:${eventId.toLowerCase()}`;
+    if (joining.has(key)) throw new Reject(409, 'room_join_in_progress');
+    joining.add(key);
+    try {
+      orReject(rooms.beforeJoin({ userId, eventId }));
+      const room = await upstream('GET', '/Rooms/get-room', `?roomId=${eventId}`, auth);
+      if (!ok2xx(room)) throw new Reject(room.status === 401 || room.status === 404 ? room.status : 502, 'room_unavailable');
+      if (!rooms.supported(jsonOr502(room.text), eventId)) throw new Reject(409, 'room_unsupported');
+      const r = await upstream('POST', '/Rooms/join-room', qs, auth, JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher: b.UseVoucher }));
+      record('POST /Rooms/join-room', r.status);
+      if (!ok2xx(r)) return passThrough(r);
+      const j = jsonOr502(r.text);
+      const existing = typeof j.game_session_id_or_match_id === 'string' ? j.game_session_id_or_match_id.trim() : '';
+      const sessionId = ID_RE.test(existing) ? existing : null;
+      const quoteId = !existing && typeof j.lobby_quote?.id === 'string' && ID_RE.test(j.lobby_quote.id) ? j.lobby_quote.id : null;
+      if (!sessionId && !quoteId) throw new Reject(502, 'Upstream unavailable');
+      orReject(rooms.joined({ userId, eventId, quoteId, sessionId }));
+      return passThrough(r);
+    } finally {
+      joining.delete(key);
+    }
+  }
+
+  async function startRoom(q, qs, auth) {
+    const userId = await userIdFor(auth);
+    orReject(rooms.beforeStart({ userId, eventId: q.eventId, id: q.sessionOrMatchId, isLobby: q.isLobby === 'true' }));
+    const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);
+    record('POST /Rooms/start-room-sp', r.status);
+    if (!ok2xx(r)) return passThrough(r);
+    const { id } = jsonOr502(r.text);
+    if (typeof id !== 'string' || !ID_RE.test(id)) throw new Reject(502, 'Upstream unavailable');
+    orReject(rooms.started({ userId, eventId: q.eventId, sessionId: id }));
+    return passThrough(r);
+  }
+
+  /**
+   * ¿Tiene ya Funtico la puntuación de esta sesión? Solo se pregunta al reintentar. Sin respuesta clara → lanza 502; si
+   * la cerró con OTRA puntuación (p. ej. por tiempo), 409: no se puede decir al jugador que su resultado cuenta.
+   */
+  async function alreadyScored(sessionId, score, auth) {
+    const r = await upstream('GET', '/Rooms/get-history', `?sessionId=${encodeURIComponent(sessionId)}&withEvent=false`, auth);
+    if (r.status === 404) return false;
+    if (!ok2xx(r)) throw new Reject(502, 'funtico_unavailable');
+    const s = jsonOr502(r.text).game_session;
+    if (!isObj(s) || (!s.scored_at && !(s.score > 0))) return false;
+    if (Number.isFinite(s.score) && s.score !== score) throw new Reject(409, 'funtico_rejected');
+    return true;
+  }
+
+  async function endRoom(q, qs, auth, bodyText) {
+    const b = parseJson(bodyText);
+    if (!isObj(b) || !onlyKeys(b, ['TournamentId', 'Hash', 'EncryptedData']) || typeof b.EncryptedData !== 'string') throw bad();
+    if (b.TournamentId !== q.eventId) throw bad('TournamentId mismatch');
+    if (!verifyHmac(b.EncryptedData, signKey(cfg.padKey), b.Hash)) throw bad('Bad signature');
+    const sessionId = q.gameSessionIrOrMatchId;
+    const userId = await userIdFor(auth);
+    const p = parseJson(decryptOr400(b.EncryptedData, attemptKey(sessionId, cfg.padKey)));
+    checkRoomPayload(p);
+    const sentReply = (score, alreadySent) => json(200, { ok: true, score, alreadySent });
+    const run = rooms.beginEnd({ userId, eventId: q.eventId, sessionId, gameEvents: p.GameEvents, clientScore: p.Score });
+    if (!run.ok) throw new Reject(run.status, run.error);
+    if (run.done) return sentReply(run.score, true);
+    let sent = false;
+    try {
+      if (run.retry && await alreadyScored(sessionId, run.score, auth)) { sent = true; return sentReply(run.score, true); }
+      // puntuación del replay y usuario del token; Ip = el valor por defecto del SDK
+      const plain = JSON.stringify({ Score: run.score, UserId: userId, Ip: '127.0.0.1', GameEvents: run.events });
+      const EncryptedData = encrypt(plain, attemptKey(sessionId, cfg.privateKey));
+      const r = await upstream('POST', '/Rooms/end-room-sp', qs, auth, JSON.stringify({ TournamentId: q.eventId, Hash: hmacSha256(EncryptedData, signKey(cfg.privateKey)), EncryptedData }));
+      record('POST /Rooms/end-room-sp', r.status);
+      if (ok2xx(r)) { sent = true; return sentReply(run.score, false); }
+      throw r.status >= 500 ? new Reject(502, 'funtico_unavailable') : new Reject(r.status === 401 ? 401 : 409, 'funtico_rejected');
+    } catch (err) {
+      if (err instanceof Reject && err.status === 502) throw new Reject(502, 'funtico_unavailable');
+      throw err;
+    } finally {
+      rooms.finishEnd({ userId, eventId: q.eventId, sent });
+    }
+  }
+
+  async function handleRoom(route, { path, search, auth, bodyText }) {
+    if (!rooms?.configured) throw new Reject(503, 'triage_unconfigured');
+    if (!auth) throw new Reject(401, 'Unauthorized');
+    const q = roomQuery(search, route);
+    const pairs = Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+    const qs = pairs.length ? `?${pairs.join('&')}` : '';
+    if (route.kind === 'join') return joinRoom(qs, auth, bodyText);
+    if (route.kind === 'end') return endRoom(q, qs, auth, bodyText);
+    if (bodyText) throw bad('Unexpected body');
+    if (route.kind === 'start') return startRoom(q, qs, auth);
+    return passThrough(await upstream('GET', path, qs, auth));
+  }
+
   // F9.4: claves de `local` con ':id' → patrón (id = 1..64 de [A-Za-z0-9_-]; el handler comprueba su forma)
   const localPatterns = Object.entries(local).filter(([k]) => k.includes('/:id')).map(([k, fn]) => [{
     re: new RegExp('^' + k.split(':id').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([A-Za-z0-9_-]{1,64})') + '$'),
@@ -325,6 +481,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   const handle = async function handle({ method, path, search = '', headers = {}, bodyText = '' }) {
     const routeKey = `${String(method).toUpperCase()} ${path}`;
     const route = Object.hasOwn(ROUTES, routeKey) ? ROUTES[routeKey] : null;
+    const roomRoute = roomsOn && Object.hasOwn(ROOM_ROUTES, routeKey) ? ROOM_ROUTES[routeKey] : null;
     // Rutas propias (F2.2): no salen a Funtico salvo para saber el UserId del token; nunca tapan una de la lista blanca.
     let own = !route && Object.hasOwn(local, routeKey) && typeof local[routeKey] === 'function' ? local[routeKey] : null;
     // F9.4: rutas propias con un parámetro (`'GET /duel/:id'`): solo si no hay coincidencia exacta; el id va en params
@@ -335,12 +492,13 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (m && typeof fn === 'function') { own = fn; params = { id: m[1] }; break; }
       }
     }
-    if (!route && !own) return NOT_FOUND;
+    if (!route && !own && !roomRoute) return NOT_FOUND;
     try {
       if (Buffer.byteLength(bodyText || '') > MAX_BODY_BYTES) return json(413, { error: 'Too large' });
       const rawAuth = headers.authorization ?? headers.Authorization;
       const auth = typeof rawAuth === 'string' && BEARER_RE.test(rawAuth) ? rawAuth : null;
       if (rawAuth && !auth) throw new Reject(401, 'Unauthorized');
+      if (roomRoute) return await handleRoom(roomRoute, { path, search, auth, bodyText });
       if (own) {
         if (!auth) throw new Reject(401, 'Unauthorized');
         if (search && search !== '?') throw bad('Invalid query');

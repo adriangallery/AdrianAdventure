@@ -39,6 +39,8 @@
 //   - `GET /duel/:id`: estado; con los dos resultados (o caducado) da el ganador: más puntos, luego menos fallos,
 //     luego menos tiempo (endMs); igual en todo → empate. Una carrera rechazada por el replay pierde.
 //   Pendiente: emparejamiento por nivel (aquí solo reto por enlace/código).
+//
+// F12.6a (detrás de FUNTICO_ROOMS_ENABLED, APAGADO por defecto): salas de Funtico, en funtico-triage-rooms.js.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, unlinkSync, existsSync, renameSync, statSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +48,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { generateRun, scoreRun, validateTaps, catalogId, RUN_VERSION, RULES } from './funtico-triage/triage.js';
 import { isEnabled } from './funtico.js';
 import { antibotCheck, ANTIBOT } from './funtico-triage-antibot.js';
+import { createTriageRooms, unconfiguredRooms } from './funtico-triage-rooms.js';
 
 export const START_ROUTE = 'POST /run/start';
 export const PRACTICE_ROUTE = 'POST /User/complete-practice';
@@ -220,12 +223,14 @@ function botFlags(score) {
  */
 export function createTriageRuns({ env = process.env, dataDir, now = () => Date.now(), log = console, catalog, limits = {} } = {}) {
   // Interruptor apagado: no se lee ninguna otra variable ni se toca el volumen (como el relay).
-  if (!isEnabled(env.FUNTICO_ENABLED)) return { enabled: false, configured: false, local: {}, validators: {} };
+  if (!isEnabled(env.FUNTICO_ENABLED)) return { enabled: false, configured: false, local: {}, validators: {}, rooms: null };
   const L = { ...LIMITS, ...limits };
   // F9.2: semilla diaria, apagada por defecto. Apagada: ni rutas nuevas ni directorio nuevo (idéntico a F2.2).
   const dailyOn = isEnabled(env.FUNTICO_DAILY_ENABLED);
   // F9.4: duelos, apagados por defecto. Apagados: ni rutas ni directorio.
   const duelsOn = isEnabled(env.FUNTICO_DUELS_ENABLED);
+  // F12.6a: salas de Funtico, apagadas por defecto. Apagadas: ni rutas ni directorio.
+  const roomsOn = isEnabled(env.FUNTICO_ROOMS_ENABLED);
   const salt = typeof env.FUNTICO_SEED_SALT === 'string' ? env.FUNTICO_SEED_SALT : '';
   const unconfigured = salt.length < L.minSaltChars || salt !== salt.trim();
   let baseDir = null;
@@ -237,6 +242,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       mkdirSync(join(baseDir, 'players'), { recursive: true });
       if (dailyOn) mkdirSync(join(baseDir, 'daily'), { recursive: true });
       if (duelsOn) mkdirSync(join(baseDir, 'duels'), { recursive: true });
+      if (roomsOn) mkdirSync(join(baseDir, 'rooms'), { recursive: true });
     } catch { log.error('[funtico-triage] no se pudo crear el directorio de datos'); baseDir = null; }
   }
   if (unconfigured || !baseDir) {
@@ -245,10 +251,12 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       : '[funtico-triage] sin directorio de datos: run/start y CompletePractice responden 503.');
     const off = async () => reject(503, 'triage_unconfigured');
     const off503 = async () => ({ status: 503, body: { error: 'triage_unconfigured' } });
+    const offRooms = roomsOn ? unconfiguredRooms() : null;
     return {
       enabled: true,
       configured: false,
-      local: { [START_ROUTE]: off503, ...(dailyOn ? { [DAILY_SUBMIT_ROUTE]: off503, [DAILY_STATUS_ROUTE]: off503, [DAILY_RANKING_ROUTE]: off503, [WEEKLY_RANKING_ROUTE]: off503 } : {}), ...(duelsOn ? { [DUEL_CREATE_ROUTE]: off503, [DUEL_START_ROUTE]: off503, [DUEL_SUBMIT_ROUTE]: off503, [DUEL_GET_ROUTE]: off503 } : {}) },
+      rooms: offRooms?.rooms ?? null,
+      local: { [START_ROUTE]: off503, ...(dailyOn ? { [DAILY_SUBMIT_ROUTE]: off503, [DAILY_STATUS_ROUTE]: off503, [DAILY_RANKING_ROUTE]: off503, [WEEKLY_RANKING_ROUTE]: off503 } : {}), ...(duelsOn ? { [DUEL_CREATE_ROUTE]: off503, [DUEL_START_ROUTE]: off503, [DUEL_SUBMIT_ROUTE]: off503, [DUEL_GET_ROUTE]: off503 } : {}), ...(offRooms?.local ?? {}) },
       validators: { [PRACTICE_ROUTE]: off },
     };
   }
@@ -284,6 +292,10 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       const s = JSON.parse(readFileSync(openFile(id), 'utf8'));
       return isObj(s) && s.runId === id && Number.isSafeInteger(s.userId) ? s : null;
     } catch { return null; }
+  }
+  function isRoomRun(id) {
+    if (!roomsOn) return false;
+    try { return JSON.parse(readFileSync(logFile(id), 'utf8').split('\n', 1)[0]).mode === 'room'; } catch { return false; }
   }
   /** Cierra una carrera abierta. true solo para quien de verdad la borra (atómico entre peticiones y procesos). */
   function claim(id) {
@@ -348,6 +360,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     const t = Number.isFinite(ctx.now) ? ctx.now : now();
     if (!RUN_ID_RE.test(id)) return reject(404, 'run_unknown');
     const s = open.get(id) ?? readOpen(id);
+    // F12.6a: las carreras de sala no viven en open/; aquí solo se las distingue de una ya cerrada
+    if (!s && isRoomRun(id)) return reject(400, 'room_not_practice');
     if (!s) return reject(existsSync(logFile(id)) ? 409 : 404, existsSync(logFile(id)) ? 'run_closed' : 'run_unknown');
     if (s.userId !== userId) {
       // no la quema: el dueño la puede seguir enviando
@@ -432,6 +446,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       scoreMismatch: clientScore !== null && clientScore !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
       ...(s.mode === 'daily' ? { mode: 'daily', day: s.day } : {}),
       ...(s.mode === 'duel' ? { mode: 'duel', duelId: s.duelId, role: s.role } : {}),
+      ...(s.mode === 'room' ? { mode: 'room', roomId: s.roomId } : {}),
     });
     return { ok: true, score, flags };
   }
@@ -785,5 +800,10 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   const local = { [START_ROUTE]: start };
   if (dailyOn) Object.assign(local, { [DAILY_SUBMIT_ROUTE]: submitDaily, [DAILY_STATUS_ROUTE]: dailyStatus, [DAILY_RANKING_ROUTE]: dailyRanking, [WEEKLY_RANKING_ROUTE]: weeklyRanking });
   if (duelsOn) Object.assign(local, { [DUEL_CREATE_ROUTE]: createDuel, [DUEL_START_ROUTE]: startDuel, [DUEL_SUBMIT_ROUTE]: submitDuel, [DUEL_GET_ROUTE]: getDuel });
-  return { enabled: true, configured: true, daily: dailyOn, duels: duelsOn, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
+  const triageRooms = roomsOn ? createTriageRooms({
+    dir: join(baseDir, 'rooms'), salt, now, log, catId, catHash: cat.hash, version: RUN_VERSION, durationMs, expiryMarginMs: L.expiryMarginMs,
+    maxTaps: 64, replay, parseEvents: parseGameEvents, logRun,
+  }) : null;
+  if (triageRooms) Object.assign(local, triageRooms.local);
+  return { enabled: true, configured: true, daily: dailyOn, duels: duelsOn, rooms: triageRooms?.rooms ?? null, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };
 }

@@ -1,0 +1,483 @@
+// F12.6a: salas de Funtico (5 plazas, singleplayer) para Triage en el save-server, detrás de FUNTICO_ROOMS_ENABLED.
+// Sin red: Funtico es un fetch simulado con salas, sesiones por jugador y fallos a voluntad.
+//   npm run test:funtico-server
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createFunticoRelay, DEFAULT_CLIENT_PAD_KEY, ROOM_ROUTES } from '../save-server/funtico.js';
+import { createTriageRuns, loadServerCatalog, seedFor, dailySeedFor, duelSeedFor, START_ROUTE } from '../save-server/funtico-triage-runs.js';
+import { roomSeedFor } from '../save-server/funtico-triage-rooms.js';
+import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, signKey } from '../save-server/funtico-crypto.js';
+import { generateRun, scoreRun, catalogId, RUN_VERSION } from '../save-server/funtico-triage/triage.js';
+
+const realKey = ['Real', 'Test', 'Key-'].join('') + 'xyz-' + randomBytes(8).toString('hex');
+const publicKey = ['pub', 'lic'].join('') + '-test-' + 'g'.repeat(10);
+const padKey = DEFAULT_CLIENT_PAD_KEY;
+const USERS = { 'Bearer tok-ana': 101, 'Bearer tok-bob': 202, 'Bearer tok-cai': 303 };
+const ANA = 'Bearer tok-ana'; const BOB = 'Bearer tok-bob'; const CAI = 'Bearer tok-cai';
+const R1 = '11111111-aaaa-4aaa-8aaa-111111111111';
+const R2 = '22222222-bbbb-4bbb-8bbb-222222222222';
+const BIG = '33333333-cccc-4ccc-8ccc-333333333333';
+const ITEM = '44444444-dddd-4ddd-8ddd-444444444444';
+const catalog = loadServerCatalog();
+const T0 = Date.parse('2026-12-22T10:00:00.000Z');
+const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+
+function fakeFuntico(clock) {
+  const seen = [];                       // toda petición salvo get-full-data
+  const ends = [];                       // end-room-sp que llegaron a Funtico (cuerpo descifrado con la clave real)
+  const fail = {};                       // 'POST /Rooms/…' → 'net' | 'lost' (Funtico lo aplica y se pierde la respuesta) | nº de estado
+  const sessions = new Map();            // sessionId → { userId, eventId, scoredAt, score }
+  const quotes = new Map();
+  const cfg = (id, over = {}) => ({
+    id, type: 'singleplayer', size: 5, ticket: { type: 1, currency_amount: 250, item_id: null, item: null },
+    computed: { stake: 1250, deposit_stake: 1250, platform_fee: 250 }, prize_distribution: [], details: { name: 'x', tier: 0, has_password: false }, ...over,
+  });
+  const rooms = { [R1]: cfg(R1), [R2]: cfg(R2), [BIG]: cfg(BIG, { size: 50 }), [ITEM]: cfg(ITEM, { ticket: { type: 2, currency_amount: null, item_id: 9, item: null } }) };
+  const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const handle = (key, u, init, userId) => {
+    const q = u.searchParams;
+    if (key === 'GET /Rooms/get-room') { const r = rooms[q.get('roomId').toLowerCase()]; return r ? res(200, r) : res(404, {}); }
+    if (key === 'GET /Rooms/get-rooms') return res(200, { Data: Object.values(rooms), Cursor: '' });
+    if (key === 'POST /Rooms/join-room') {
+      const ev = JSON.parse(init.body).tournamentId.toLowerCase();
+      for (const [id, s] of sessions) if (s.userId === userId && s.eventId === ev && !s.scoredAt) return res(200, { id: ev, game_session_id_or_match_id: id, lobby_quote: null });
+      const quote = randomUUID();
+      quotes.set(quote, { userId, ev });
+      return res(200, { id: ev, game_session_id_or_match_id: null, lobby_quote: { id: quote, exp: 'x' } });
+    }
+    if (key === 'POST /Rooms/start-room-sp') {
+      // a propósito, Funtico simulado es permisivo: el que tiene que atar cabos es el relay
+      const id = randomUUID();
+      sessions.set(id, { userId, eventId: q.get('eventId').toLowerCase(), scoredAt: null, score: null });
+      return res(200, { id, game_session_id_or_match_id: null, lobby_quote: null });
+    }
+    if (key === 'GET /Rooms/get-history') {
+      const s = sessions.get(q.get('sessionId'));
+      return s ? res(200, { game_session: { id: q.get('sessionId'), scored_at: s.scoredAt, score: s.score } }) : res(404, {});
+    }
+    if (key === 'POST /Rooms/end-room-sp') {
+      const sid = q.get('gameSessionIrOrMatchId');
+      const b = JSON.parse(init.body);
+      assert.ok(verifyHmac(b.EncryptedData, signKey(realKey), b.Hash), 'firma con la clave real');
+      const payload = JSON.parse(decrypt(b.EncryptedData, attemptKey(sid, realKey)));
+      const s = sessions.get(sid);
+      if (!s || s.scoredAt) return res(400, { message: 'already ended' });
+      s.scoredAt = 'now'; s.score = payload.Score;
+      ends.push({ sid, eventId: q.get('eventId'), tournament: b.TournamentId, userId, payload });
+      return res(200, { ok: 1 });
+    }
+    if (key === 'POST /User/complete-practice') return res(200, true);
+    if (key.startsWith('GET /Rooms/')) return res(200, { data: [] });
+    return res(404, 'nope');
+  };
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const key = `${init.method || 'GET'} ${u.pathname}`;
+    const userId = USERS[init.headers?.Authorization];
+    if (key === 'GET /User/get-full-data') return userId ? res(200, { UserId: userId }) : res(401, {});
+    seen.push(key);
+    const f = fail[key];
+    if (f === 'net') throw new TypeError('fetch failed');
+    if (typeof f === 'number') return res(f, { message: 'down' });
+    const r = handle(key, u, init, userId);
+    if (f === 'lost') throw new TypeError('fetch failed');
+    return r;
+  };
+  return { fetch, seen, ends, fail, sessions, rooms, clock };
+}
+
+const DEFAULT_SALT = randomBytes(32).toString('hex');
+function boot(dir, { salt = DEFAULT_SALT, clock, rooms = '1', fx, cat, logs = [] } = {}) {
+  const log = { warn: (m) => logs.push(m), error: (m) => logs.push(m) };
+  const env = { FUNTICO_ENABLED: '1', FUNTICO_ENV: 'staging', FUNTICO_PUBLIC_KEY: publicKey, FUNTICO_PRIVATE_KEY: realKey, FUNTICO_SEED_SALT: salt, FUNTICO_DAILY_ENABLED: '1', FUNTICO_DUELS_ENABLED: '1' };
+  if (rooms !== null) env.FUNTICO_ROOMS_ENABLED = rooms;
+  const now = () => clock.t;
+  fx ??= fakeFuntico(clock);
+  const triage = createTriageRuns({ env, dataDir: dir, now, log, catalog: cat });
+  const relay = createFunticoRelay({ env, dataDir: dir, fetch: fx.fetch, now, log, validators: triage.validators, local: triage.local, rooms: triage.rooms });
+  return { relay, triage, salt, fx, logs, ends: fx.ends, fail: fx.fail };
+}
+const call = async (relay, method, path, auth, { search = '', body = '' } = {}) => {
+  const r = await relay({ method, path, search, headers: auth ? { authorization: auth } : {}, bodyText: typeof body === 'string' ? body : JSON.stringify(body) });
+  let b = r.body;
+  try { b = JSON.parse(r.body); } catch { /* texto */ }
+  return { status: r.status, body: b };
+};
+const joinLeg = (relay, room, auth, over = {}, search = `?idempotencyKey=${randomUUID()}&getLobbyQuote=true`) =>
+  call(relay, 'POST', '/Rooms/join-room', auth, { search, body: { tournamentId: room, communityId: null, password: '', UseVoucher: false, ...over } });
+const startLeg = (relay, room, auth, id, lobby = true) =>
+  call(relay, 'POST', '/Rooms/start-room-sp', auth, { search: `?eventId=${room}&sessionOrMatchId=${id}&isLobby=${lobby}` });
+/** Lo que hace `JoinRoom` del SDK: dos pasos. → sessionId */
+async function enter(relay, room, auth) {
+  const j = await joinLeg(relay, room, auth);
+  assert.equal(j.status, 200, JSON.stringify(j.body));
+  if (j.body.game_session_id_or_match_id) return j.body.game_session_id_or_match_id;
+  const s = await startLeg(relay, room, auth, j.body.lobby_quote.id);
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  return s.body.id;
+}
+const begin = (relay, room, auth) => call(relay, 'POST', `/room/${room}/start`, auth, { body: '{}' });
+const state = (relay, room, auth) => call(relay, 'GET', `/room/${room}`, auth);
+const events = (taps) => [JSON.stringify({ triage: RUN_VERSION, catalog: catalogId(catalog) }), ...taps.map((e) => JSON.stringify(e))];
+/** Lo que hace `EndRoomSP` del SDK con la clave de relleno. */
+function end(relay, room, auth, sid, { score = 1, ev = [], userId = USERS[auth], tournament = room } = {}) {
+  const EncryptedData = encrypt(JSON.stringify({ Score: score, UserId: userId, Ip: '127.0.0.1', GameEvents: ev }), attemptKey(sid, padKey));
+  return call(relay, 'POST', '/Rooms/end-room-sp', auth, { search: `?eventId=${room}&gameSessionIrOrMatchId=${sid}`, body: { TournamentId: tournament, Hash: hmacSha256(EncryptedData, signKey(padKey)), EncryptedData } });
+}
+const human = (b, i) => {
+  const fx = [0.31, 0.62, 0.44, 0.71, 0.27, 0.58][i % 6];
+  const fy = [0.57, 0.36, 0.68, 0.42, 0.33, 0.61][i % 6];
+  return { x: Math.round((b.x + b.w * fx) * 100) / 100, y: Math.round((b.y + b.h * fy) * 100) / 100 };
+};
+const honestTaps = (run, gap = 2300) => run.stations.map((st, i) => {
+  const p = st.kind === 'relapse' ? { x: st.correct, y: 0 } : human(st.bounds, i);
+  return { t: (i + 1) * gap + (i % 3) * 170, est: i, obj: st.obj, x: p.x, y: p.y };
+});
+const withDir = (fn) => async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'funtico-rooms-'));
+  try { await fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+/** Entra, empieza y prepara unos toques honrados; deja el reloj justo después del último. */
+async function ready(relay, clock, room, auth, gap) {
+  const sid = await enter(relay, room, auth);
+  const s = await begin(relay, room, auth);
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  const run = generateRun(s.body.seed, catalog);
+  const taps = honestTaps(run, gap);
+  clock.t += taps.at(-1).t + 800;
+  return { sid, seed: s.body.seed, run, taps, ev: events(taps), score: scoreRun(run, taps).score, ticket: s.body };
+}
+
+test('apagado (por defecto): rutas /Rooms y /room → 404 sin salir a la red, sin directorio', withDir(async (dir) => {
+  const clock = { t: T0 };
+  for (const rooms of [null, '0', '']) {
+    const { relay, triage, fx } = boot(dir, { clock, rooms });
+    assert.equal(triage.rooms, null);
+    assert.ok(!Object.keys(triage.local).some((k) => k.includes('room')));
+    for (const k of Object.keys(ROOM_ROUTES)) {
+      const [m, p] = k.split(' ');
+      assert.equal((await call(relay, m, p, ANA)).status, 404, k);
+    }
+    assert.equal((await begin(relay, R1, ANA)).status, 404);
+    assert.equal((await state(relay, R1, ANA)).status, 404);
+    assert.equal((await call(relay, 'GET', '/rooms/status', ANA)).status, 404);
+    assert.deepEqual(fx.seen, []);
+  }
+  assert.equal(existsSync(join(dir, 'funtico', 'triage', 'rooms')), false);
+}));
+
+test('encendido sin sal: 503 y nadie paga una entrada que no se podría jugar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx } = boot(dir, { clock, salt: 'corta' });
+  assert.equal((await joinLeg(relay, R1, ANA)).status, 503);
+  assert.equal((await begin(relay, R1, ANA)).status, 503);
+  assert.deepEqual(fx.seen, []);
+}));
+
+test('lista blanca: consultas y cuerpos raros → 400; rutas de salas no previstas → 404', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx } = boot(dir, { clock });
+  const get = (p, search = '') => call(relay, 'GET', p, ANA, { search });
+  assert.equal((await get('/Rooms/tiers')).status, 200);
+  assert.equal((await get('/Rooms/pre-paid')).status, 200);
+  assert.equal((await get('/Rooms/get-rooms', '?roomType=0&limit=10')).status, 200);
+  assert.equal((await get('/Rooms/get-room', `?roomId=${R1}`)).status, 200);
+  assert.equal((await get('/Rooms/leaders', `?eventId=${R1}&session_or_match_id=abc`)).status, 200);
+  const before = fx.seen.length;
+  assert.equal((await get('/Rooms/get-rooms', '?roomType=1&limit=10')).status, 400, 'solo singleplayer');
+  assert.equal((await get('/Rooms/get-rooms', '?roomType=0&limit=9999')).status, 400);
+  assert.equal((await get('/Rooms/get-room', '?roomId=../x')).status, 400);
+  assert.equal((await get('/Rooms/get-room')).status, 400);
+  assert.equal((await call(relay, 'GET', '/Rooms/tiers', null)).status, 401);
+  assert.equal((await get('/Rooms/game-settings', `?eventId=${R1}`)).status, 404);
+  assert.equal((await call(relay, 'POST', '/Rooms/finish-room', ANA)).status, 404);
+  assert.equal((await joinLeg(relay, R1, ANA, { extra: 1 })).status, 400);
+  assert.equal((await joinLeg(relay, R1, ANA, { password: 'x' })).status, 400);
+  assert.equal((await joinLeg(relay, R1, ANA, { UseVoucher: 'yes' })).status, 400);
+  assert.equal((await joinLeg(relay, 'no-uuid', ANA)).status, 400);
+  assert.equal((await joinLeg(relay, R1, ANA, {}, '?getLobbyQuote=true')).status, 400, 'falta idempotencyKey');
+  assert.equal((await joinLeg(relay, R1, ANA, {}, `?idempotencyKey=${randomUUID()}&getLobbyQuote=false`)).status, 400);
+  assert.equal(fx.seen.length, before, 'nada de eso sale a la red');
+}));
+
+test('solo salas de 5 plazas y con entrada en moneda o gratis: el resto se rechaza ANTES de pagar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  for (const id of [BIG, ITEM]) {
+    const r = await joinLeg(relay, id, ANA);
+    assert.equal(r.status, 409); assert.equal(r.body.error, 'room_unsupported');
+  }
+  fail['GET /Rooms/get-room'] = 'net';
+  assert.equal((await joinLeg(relay, R1, ANA)).status, 502);
+  assert.ok(!fx.seen.includes('POST /Rooms/join-room'));
+}));
+
+test('dos jugadores (en y ja) en la misma sala → mismos objetivos; el idioma solo cambia los textos', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  await enter(relay, R1, ANA); await enter(relay, R1, BOB);
+  const a = await begin(relay, R1, ANA);
+  clock.t += 60_000;
+  const b = await begin(relay, R1, BOB);
+  assert.equal(a.body.seed, b.body.seed);
+  assert.notEqual(a.body.runId, b.body.runId);
+  assert.equal(b.body.mode, 'room'); assert.equal(b.body.roomId, R1);
+  const ra = generateRun(a.body.seed, catalog); const rb = generateRun(b.body.seed, catalog);
+  assert.deepEqual(ra, rb);
+  // en: la clave es el propio texto inglés; ja: la tabla del cliente tiene traducción para lo que sale en ESTA carrera
+  const ja = read('src/funtico/i18n/triage/ja.json').strings;
+  const byId = new Map(catalog.targets.map((t) => [t.id, t]));
+  const shown = rb.stations.map((s) => byId.get(s.obj)?.name).filter(Boolean);
+  assert.ok(shown.length >= 6);
+  for (const s of shown) assert.ok(ja[s] && ja[s] !== s, s);
+}));
+
+test('salas distintas → semillas distintas; nunca la de práctica, diaria ni duelo; no depende de mayúsculas', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, salt } = boot(dir, { clock });
+  await enter(relay, R1, ANA); await enter(relay, R2, ANA);
+  const s1 = (await begin(relay, R1, ANA)).body.seed; const s2 = (await begin(relay, R2, ANA)).body.seed;
+  assert.notEqual(s1, s2);
+  assert.notDeepEqual(generateRun(s1, catalog).stations, generateRun(s2, catalog).stations);
+  assert.equal(s1, roomSeedFor(salt, R1));
+  for (const id of [R1, `room:${R1}`]) for (const f of [seedFor, dailySeedFor, duelSeedFor]) assert.notEqual(f(salt, id), s1);
+  assert.equal((await begin(relay, R1.toUpperCase(), ANA)).body.resumed, true, 'mismo intento, no otro');
+}));
+
+test('pedir la semilla sin haber entrado → 403; ni la entrada de otro ni media entrada valen', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail } = boot(dir, { clock });
+  const denied = async (auth) => {
+    const r = await begin(relay, R1, auth);
+    assert.equal(r.status, 403); assert.equal(r.body.error, 'room_not_joined'); assert.equal(r.body.seed, undefined);
+  };
+  await denied(ANA);
+  await enter(relay, R1, BOB);
+  await denied(ANA);
+  const st = await state(relay, R1, ANA);
+  assert.equal(st.body.joined, false); assert.ok(!JSON.stringify(st.body).includes('seed'));
+  // solo el primer paso (reserva sin convertir)
+  const j = await joinLeg(relay, R1, ANA);
+  await denied(ANA);
+  // segundo paso con un id que este relay no vio, o como si fuera una sesión: no llega a Funtico
+  assert.equal((await startLeg(relay, R1, ANA, randomUUID())).status, 409);
+  assert.equal((await startLeg(relay, R1, ANA, j.body.lobby_quote.id, false)).status, 409);
+  assert.equal((await startLeg(relay, R1, CAI, j.body.lobby_quote.id)).status, 409);
+  await denied(ANA);
+  // Funtico dice que no
+  fail['POST /Rooms/start-room-sp'] = 402;
+  assert.equal((await startLeg(relay, R1, ANA, j.body.lobby_quote.id)).status, 402);
+  await denied(ANA);
+  delete fail['POST /Rooms/start-room-sp'];
+  assert.equal((await startLeg(relay, R1, ANA, j.body.lobby_quote.id)).status, 200);
+  assert.equal((await begin(relay, R1, ANA)).status, 200);
+  // el usuario no se puede dar en el cuerpo, y sin token no hay nada
+  assert.equal((await call(relay, 'POST', `/room/${R1}/start`, CAI, { body: { userId: 101 } })).status, 400);
+  assert.equal((await call(relay, 'POST', `/room/${R1}/start`, null, { body: '{}' })).status, 401);
+  assert.equal((await call(relay, 'POST', `/room/${R1}/start`, 'Bearer falso', { body: '{}' })).status, 401);
+}));
+
+test('respuesta de la entrada perdida: volver a entrar recupera la sesión ya pagada', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, fx } = boot(dir, { clock });
+  const j = await joinLeg(relay, R1, ANA);
+  fail['POST /Rooms/start-room-sp'] = 'lost';
+  assert.equal((await startLeg(relay, R1, ANA, j.body.lobby_quote.id)).status, 502);
+  assert.equal((await begin(relay, R1, ANA)).status, 403);
+  delete fail['POST /Rooms/start-room-sp'];
+  const sid = await enter(relay, R1, ANA);
+  assert.equal(fx.sessions.size, 1, 'una sola sesión');
+  assert.ok(fx.sessions.has(sid));
+  assert.equal((await begin(relay, R1, ANA)).status, 200);
+}));
+
+test('un intento: reanudar (también tras reiniciar el servidor) da el mismo, sin reiniciar el reloj; dos a la vez, uno', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx } = boot(dir, { clock });
+  const sid = await enter(relay, R1, ANA);
+  const [a, b] = await Promise.all([begin(relay, R1, ANA), begin(relay, R1, ANA)]);
+  assert.equal(a.body.runId, b.body.runId);
+  clock.t += 40_000;
+  const again = boot(dir, { clock, fx });
+  const c = await begin(again.relay, R1, ANA);
+  assert.equal(c.status, 200);
+  assert.equal(c.body.runId, a.body.runId); assert.equal(c.body.startedAt, T0); assert.equal(c.body.expiresAt, a.body.expiresAt);
+  assert.equal(c.body.serverTime, T0 + 40_000); assert.equal(c.body.resumed, true); assert.equal(c.body.sessionId, sid);
+  clock.t = a.body.expiresAt + 1;
+  const late = await begin(again.relay, R1, ANA);
+  assert.equal(late.status, 410); assert.equal(late.body.seed, undefined);
+}));
+
+test('jugada la sala, no hay otro intento ni se puede volver a pagar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 200);
+  const s = await begin(relay, R1, ANA);
+  assert.equal(s.status, 409); assert.equal(s.body.error, 'room_already_played');
+  const n = fx.seen.filter((k) => k === 'POST /Rooms/join-room').length;
+  const j = await joinLeg(relay, R1, ANA);
+  assert.equal(j.status, 409); assert.equal(j.body.error, 'room_already_played');
+  assert.equal(fx.seen.filter((k) => k === 'POST /Rooms/join-room').length, n, 'no llega a Funtico: no cobra');
+}));
+
+test('puntuación falseada: a Funtico llega la del servidor, con el usuario del token y sin los toques', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  const r = await end(relay, R1, ANA, p.sid, { ev: p.ev, score: 999999, userId: 202 });
+  assert.equal(r.status, 200); assert.deepEqual(r.body, { ok: true, score: p.score, alreadySent: false });
+  assert.equal(ends.length, 1);
+  assert.equal(ends[0].payload.Score, p.score); assert.equal(ends[0].payload.UserId, 101);
+  assert.equal(ends[0].tournament, R1); assert.equal(ends[0].sid, p.sid);
+  assert.ok(!JSON.stringify(ends[0].payload).includes('"est'), 'los toques delatarían los objetivos a quien aún no ha jugado');
+  assert.equal((await state(relay, R1, ANA)).body.score, p.score);
+}));
+
+test('toques falsos o de bot → 422, no llega a Funtico y no se puede probar con otros', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  const bot = p.taps.map((t, i) => { const st = p.run.stations[i]; return st.kind === 'relapse' ? t : { ...t, x: st.bounds.x + st.bounds.w / 2, y: st.bounds.y + st.bounds.h / 2 }; });
+  const r = await end(relay, R1, ANA, p.sid, { ev: events(bot) });
+  assert.equal(r.status, 422);
+  const again = await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  assert.equal(again.status, 422); assert.equal(again.body.error, r.body.error);
+  assert.equal(ends.length, 0);
+  // toques adelantados al reloj del servidor
+  const sid = await enter(relay, R1, BOB);
+  await begin(relay, R1, BOB);
+  assert.equal((await end(relay, R1, BOB, sid, { ev: p.ev })).body.error, 'time_ahead_of_server');
+}));
+
+test('envío mal formado, firma mala, otra sesión o sin empezar: 4xx sin gastar el intento', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const early = await enter(relay, R2, ANA);
+  assert.equal((await end(relay, R2, ANA, early, { ev: events([]) })).body.error, 'room_not_started');
+  const p = await ready(relay, clock, R1, ANA);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: ['basura'] })).status, 400);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: [JSON.stringify({ triage: RUN_VERSION, catalog: 'otro' })] })).status, 409);
+  assert.equal((await end(relay, R1, ANA, randomUUID(), { ev: p.ev })).status, 409);
+  assert.equal((await end(relay, R1, ANA, early, { ev: p.ev })).status, 409, 'la sesión de otra sala');
+  assert.equal((await end(relay, R1, BOB, p.sid, { ev: p.ev })).status, 403);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev, tournament: R2 })).status, 400);
+  assert.equal((await call(relay, 'POST', '/Rooms/end-room-sp', ANA, { search: `?eventId=${R1}&gameSessionIrOrMatchId=${p.sid}`, body: { TournamentId: R1, Hash: '0'.repeat(64), EncryptedData: encrypt('{}', attemptKey(p.sid, padKey)) } })).status, 400);
+  assert.equal(ends.length, 0);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 200);
+}));
+
+test('envío doble (seguido y a la vez): Funtico lo recibe UNA vez', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  const both = await Promise.all([end(relay, R1, ANA, p.sid, { ev: p.ev }), end(relay, R1, ANA, p.sid, { ev: p.ev })]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(both.find((r) => r.status === 409).body.error, 'room_submit_in_progress');
+  const again = await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  assert.deepEqual(again.body, { ok: true, score: p.score, alreadySent: true });
+  assert.equal(ends.length, 1);
+}));
+
+test('Funtico caído al enviar: la partida se guarda y se reintenta, pasada la caducidad y tras reiniciar; no se puede mejorar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, fx, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA, 9000);
+  for (const f of ['net', 500]) {
+    fail['POST /Rooms/end-room-sp'] = f;
+    const r = await end(relay, R1, ANA, p.sid, { ev: p.ev });
+    assert.equal(r.status, 502); assert.equal(r.body.error, 'funtico_unavailable');
+  }
+  const st = await state(relay, R1, ANA);
+  assert.equal(st.body.validated, true); assert.equal(st.body.submitted, false); assert.equal(st.body.score, p.score);
+  delete fail['POST /Rooms/end-room-sp'];
+  clock.t += 3600 * 1000;
+  const again = boot(dir, { clock, fx });
+  const better = events(honestTaps(p.run, 1500));
+  const r = await end(again.relay, R1, ANA, p.sid, { ev: better, score: 999999 });
+  assert.deepEqual(r.body, { ok: true, score: p.score, alreadySent: false });
+  assert.equal(ends.length, 1); assert.equal(ends[0].payload.Score, p.score);
+}));
+
+test('Funtico aplicó el envío pero se perdió la respuesta: el reintento lo ve en su historial y no reenvía', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, fx, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  fail['POST /Rooms/end-room-sp'] = 'lost';
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 502);
+  delete fail['POST /Rooms/end-room-sp'];
+  fail['GET /Rooms/get-history'] = 'net';
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 502, 'sin saberlo, no reenvía');
+  delete fail['GET /Rooms/get-history'];
+  const n = fx.seen.filter((k) => k === 'POST /Rooms/end-room-sp').length;
+  assert.deepEqual((await end(relay, R1, ANA, p.sid, { ev: [] })).body, { ok: true, score: p.score, alreadySent: true });
+  assert.equal(fx.seen.filter((k) => k === 'POST /Rooms/end-room-sp').length, n);
+  assert.equal(ends.length, 1);
+}));
+
+test('Funtico cerró la sesión con otra puntuación: el reintento da error, no un falso «enviado»', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, fx, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  fail['POST /Rooms/end-room-sp'] = 'net';
+  await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  delete fail['POST /Rooms/end-room-sp'];
+  Object.assign(fx.sessions.get(p.sid), { scoredAt: 'now', score: 0 });
+  const r = await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  assert.equal(r.status, 409); assert.equal(r.body.error, 'funtico_rejected');
+  assert.equal((await state(relay, R1, ANA)).body.submitted, false);
+  assert.equal(ends.length, 0);
+}));
+
+test('cruce de modos: una carrera de sala no vale como práctica/diaria/duelo, ni al revés', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  const Data = encrypt(JSON.stringify({ Score: p.score, RunId: p.ticket.runId, GameEvents: p.ev }), practiceKey(101, padKey));
+  const pr = await call(relay, 'POST', '/User/complete-practice', ANA, { body: { Data, Hash: hmacSha256(Data, signKey(padKey)) } });
+  assert.equal(pr.status, 400); assert.equal(pr.body.error, 'room_not_practice');
+  const body = { runId: p.ticket.runId, events: p.ev };
+  assert.ok((await call(relay, 'POST', '/daily/submit', ANA, { body })).status >= 400);
+  const duel = (await call(relay, 'POST', '/duel/create', ANA)).body.duelId;
+  assert.ok((await call(relay, 'POST', `/duel/${duel}/submit`, ANA, { body })).status >= 400);
+  assert.ok(!fx.seen.includes('POST /User/complete-practice'));
+  assert.equal((await state(relay, R1, ANA)).body.validated, false, 'no la quema');
+  // al revés: toques de una carrera de práctica enviados a la sala
+  const [m, path] = START_ROUTE.split(' ');
+  const prac = (await call(relay, m, path, BOB, { body: '{}' })).body;
+  const sid = await enter(relay, R1, BOB);
+  await begin(relay, R1, BOB);
+  clock.t += 60_000;
+  assert.equal((await end(relay, R1, BOB, sid, { ev: events(honestTaps(generateRun(prac.seed, catalog))) })).status, 422);
+  assert.equal(ends.length, 0);
+}));
+
+test('catálogo cambiado por un despliegue: quien ya pagó puede empezar de nuevo; nadie más entra a pagar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx } = boot(dir, { clock });
+  await enter(relay, R1, ANA);
+  const old = await begin(relay, R1, ANA);
+  const next = boot(dir, { clock, fx, cat: { ...catalog, hash: 'f'.repeat(String(catalog.hash).length) } });
+  const j = await joinLeg(next.relay, R1, BOB);
+  assert.equal(j.status, 409); assert.equal(j.body.error, 'room_catalog_changed');
+  const s = await begin(next.relay, R1, ANA);
+  assert.equal(s.status, 200); assert.notEqual(s.body.runId, old.body.runId); assert.notEqual(s.body.catalog, old.body.catalog);
+}));
+
+test('ni claves, ni sal, ni token en logs; la semilla no se guarda en el volumen', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, logs, salt, fail } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  fail['POST /Rooms/end-room-sp'] = 'net';
+  await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  delete fail['POST /Rooms/end-room-sp'];
+  await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  let all = logs.join('\n');
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) walk(f); else all += readFileSync(f, 'utf8'); } };
+  walk(dir);
+  for (const s of [realKey, salt, 'tok-ana', p.seed]) assert.ok(!all.includes(s));
+}));
