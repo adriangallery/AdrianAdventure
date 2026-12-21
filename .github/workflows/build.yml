@@ -199,6 +199,13 @@ jobs:
           TARGET: funtico
           SHOTS: funtico-howto-shots/hud-tutorial
 
+      - name: Guardar y volver al mapa desde la aventura (F12.1)
+        if: ${{ !cancelled() && steps.build-funtico.outcome == 'success' }}
+        run: node scripts/exit-to-menu-e2e.mjs
+        env:
+          TARGET: funtico
+          SHOTS: funtico-howto-shots/exit-to-menu
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -290,6 +297,14 @@ jobs:
         env:
           BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
           SHOTS: smoke-shots/hud-tutorial
+
+      # F12.1: «Guardar y volver al menú» desde Ajustes en mitad del capítulo 1; Continue lo reanuda
+      - name: Guardar y volver a la portada (F12.1)
+        if: ${{ !cancelled() }}
+        run: node scripts/exit-to-menu-e2e.mjs
+        env:
+          BASE_URL: ${{ inputs.BASE_URL || 'http://127.0.0.1:4173' }}
+          SHOTS: smoke-shots/exit-to-menu
 
       # F10.4 (plan FUNTICO_ADVENTURE): portada del juego normal: sin audio antes del gesto, pista de portada tras él,
       # una sola pista al entrar en la partida, hover de escritorio (no en táctil). Autoplay de serie (gesto de verdad).

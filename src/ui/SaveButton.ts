@@ -347,6 +347,28 @@ export class SaveButton {
 
       this.appendExtras(modal, makeBtn, isWallet, address, game, sceneName, (st, what) => performLoad(st, what), confirmBox);
 
+      // F12.1 (plan FUNTICO_ADVENTURE): guardar y volver al menú desde cualquier punto de la aventura (con partida en
+      // marcha). Juego normal: la portada (Continue la reanuda); Campaign de Funtico: el mapa de capítulos (abrir el
+      // expediente reanuda el intento). Confirmación breve; el guardado es el autoguardado del slot 0 (GameScene).
+      const gameScene = this.scene.scene.get('GameScene') as GameScene | undefined;
+      if (game && gameScene?.saveAndExitToMenu && this.scene.scene.isActive('GameScene')) {
+        const exitBtn = makeBtn(IS_FUNTICO ? localize('Save & exit to map', 'ui') : localize('Save & exit to menu', 'ui'), !busy, () => {
+          if (busy) return;
+          confirmBox(exitBtn, {
+            title: IS_FUNTICO ? localize('Back to the case map?', 'ui') : localize('Back to the main menu?', 'ui'),
+            detail: IS_FUNTICO ? localize('Your game is saved. Open this case again to continue.', 'ui')
+              : localize('Your game is saved. Press Continue to keep playing.', 'ui'),
+            yes: localize('Save & exit', 'ui'),
+            onYes: () => {
+              if (gameScene.saveAndExitToMenu()) cleanup();
+              else setStatus('error', localize('Could not save your game. You are still playing.', 'ui'));
+            },
+          });
+        }, 'text-align: center; margin-top: 6px;');
+        exitBtn.dataset.action = 'exit-menu';
+        modal.appendChild(exitBtn);
+      }
+
       // S2 (plan STEAM): «Salir» solo en el build de Steam y si el preload de Electron expone quit
       const desktop = IS_STEAM_BUILD ? (window as unknown as { zaDesktop?: { quit?: () => void } }).zaDesktop : undefined;
       if (desktop?.quit) {
