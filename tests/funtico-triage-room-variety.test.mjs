@@ -17,13 +17,8 @@ test('sala 21: como mucho la mitad de las rondas de RELAPSE ya vistas', () => {
   assert.ok(m.relapse <= ROOM_SEEN_MAX, pct(m.relapse));
 });
 
-// PENDIENTE: faltan objetivos por escena (sobre todo «easy»). Al llegar al tope, quitar `todo` y borrar el test de abajo.
-test('sala 21: como mucho la mitad de los objetivos SAMPLE/SYMPTOM ya vistos', { todo: 'faltan objetivos por escena' }, () => {
+test('sala 21: como mucho la mitad de los objetivos SAMPLE/SYMPTOM ya vistos', () => {
   assert.ok(m.targets <= ROOM_SEEN_MAX, pct(m.targets));
-});
-
-test('sala 21: los objetivos SAMPLE/SYMPTOM no empeoran respecto a la medida «antes» (74,6 %)', () => {
-  assert.ok(m.targets <= 0.76, pct(m.targets));
 });
 
 test('el simulador es reproducible y nadie ha visto nada antes de su primera sala', () => {
