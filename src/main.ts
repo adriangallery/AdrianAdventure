@@ -91,6 +91,9 @@ function boot(): void {
   // Expose for debugging
   (window as unknown as { __game?: Phaser.Game }).__game = game;
 
+  // S9 (Steam): mando como cursor virtual (Steam Deck). Solo en el build de Steam: en los demás no queda ni el chunk.
+  if (STEAM_BUILD) import('@/steam/gamepad').then(({ installGamepad }) => installGamepad(game));
+
   // A0.1 (plan SCUMM): API de QA para el recorrido automático (window.__qa). Solo con ?qa=1 y en un chunk aparte.
   // S1b (plan STEAM): en el build de Steam la API de QA solo entra si se compila con VITE_STEAM_QA=1 (build de test del
   // walkthrough); el build que se publica no la lleva (el minificador quita la rama y el chunk).
