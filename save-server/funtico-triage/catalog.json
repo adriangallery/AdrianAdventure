@@ -2873,6 +2873,632 @@
       "bucket": "medium"
     },
     {
+      "id": "basement:ex_steps",
+      "scene": "basement",
+      "hotspot": "ex_steps",
+      "name": "Lower Steps",
+      "bounds": {
+        "x": 14.2,
+        "y": 51.3,
+        "w": 14.9,
+        "h": 32.9
+      },
+      "hotspotBounds": {
+        "x": 14.2,
+        "y": 51.3,
+        "w": 14.9,
+        "h": 32.9
+      },
+      "look": [
+        "Planks climbing out of the dark, no two worn the same. The third one squeaks. They always do.",
+        "The way back up, one creaky board at a time."
+      ],
+      "phrase": "Planks climbing out of the dark, no two worn the same. The third one squeaks. They always do.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Planks climbing out of the dark, no two worn the same. The third one squeaks. They always do.",
+          "voice": null
+        },
+        {
+          "text": "The way back up, one creaky board at a time.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3974,
+      "effective": 0.3974,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_handrail",
+      "scene": "basement",
+      "hotspot": "ex_handrail",
+      "name": "Handrail",
+      "bounds": {
+        "x": 18.5,
+        "y": 23.6,
+        "w": 10.5,
+        "h": 27.7
+      },
+      "hotspotBounds": {
+        "x": 18.5,
+        "y": 23.6,
+        "w": 10.5,
+        "h": 27.7
+      },
+      "look": [
+        "A long slanted bar on thin posts. Splinters free of charge.",
+        "Hold on to this on the way down. Or don't, and get there faster."
+      ],
+      "phrase": "A long slanted bar on thin posts. Splinters free of charge.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A long slanted bar on thin posts. Splinters free of charge.",
+          "voice": null
+        },
+        {
+          "text": "Hold on to this on the way down. Or don't, and get there faster.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3061,
+      "effective": 0.3061,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_void",
+      "scene": "basement",
+      "hotspot": "ex_void",
+      "name": "Black Void",
+      "bounds": {
+        "x": 3.8,
+        "y": 41.1,
+        "w": 7.7,
+        "h": 57.5
+      },
+      "hotspotBounds": {
+        "x": 3.8,
+        "y": 41.1,
+        "w": 7.7,
+        "h": 57.5
+      },
+      "look": [
+        "Pure nothing, bottom left. No wall, no floor, no budget.",
+        "It's so dark in there I can't see my own hat. I'm not going in."
+      ],
+      "phrase": "Pure nothing, bottom left. No wall, no floor, no budget.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Pure nothing, bottom left. No wall, no floor, no budget.",
+          "voice": null
+        },
+        {
+          "text": "It's so dark in there I can't see my own hat. I'm not going in.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3777,
+      "effective": 0.3777,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_pipe",
+      "scene": "basement",
+      "hotspot": "ex_pipe",
+      "name": "Overhead Pipe",
+      "bounds": {
+        "x": 25.5,
+        "y": 11.65,
+        "w": 19.1,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 25.5,
+        "y": 14,
+        "w": 19.1,
+        "h": 7.8
+      },
+      "look": [
+        "Rusty metal running sideways just under the beam. Something gurgles inside.",
+        "It crosses the room above the bulb, held up by rings and optimism."
+      ],
+      "phrase": "Rusty metal running sideways just under the beam. Something gurgles inside.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Rusty metal running sideways just under the beam. Something gurgles inside.",
+          "voice": null
+        },
+        {
+          "text": "It crosses the room above the bulb, held up by rings and optimism.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2774,
+      "effective": 0.2774,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_red_chair",
+      "scene": "basement",
+      "hotspot": "ex_red_chair",
+      "name": "Middle Chair",
+      "bounds": {
+        "x": 44.1,
+        "y": 54.6,
+        "w": 5.5,
+        "h": 32
+      },
+      "hotspotBounds": {
+        "x": 44.1,
+        "y": 54.6,
+        "w": 5.5,
+        "h": 32
+      },
+      "look": [
+        "Reddish back, facing the desk from the left end. Somebody left in a hurry.",
+        "Four legs and a rusty-red back, right in front of the open notes."
+      ],
+      "phrase": "Reddish back, facing the desk from the left end. Somebody left in a hurry.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Reddish back, facing the desk from the left end. Somebody left in a hurry.",
+          "voice": null
+        },
+        {
+          "text": "Four legs and a rusty-red back, right in front of the open notes.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2381,
+      "effective": 0.1429,
+      "similar": [
+        "basement:ex_green_chair"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_green_chair",
+      "scene": "basement",
+      "hotspot": "ex_green_chair",
+      "name": "Mossy Seat",
+      "bounds": {
+        "x": 62.8,
+        "y": 58.3,
+        "w": 5,
+        "h": 29.6
+      },
+      "hotspotBounds": {
+        "x": 62.8,
+        "y": 58.3,
+        "w": 5,
+        "h": 29.6
+      },
+      "look": [
+        "A chair gone green, parked at the right end of the desk. It's growing its own cushion.",
+        "Its back is to me and slime drips from the top. I'll stand, thanks."
+      ],
+      "phrase": "A chair gone green, parked at the right end of the desk. It's growing its own cushion.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A chair gone green, parked at the right end of the desk. It's growing its own cushion.",
+          "voice": null
+        },
+        {
+          "text": "Its back is to me and slime drips from the top. I'll stand, thanks.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2184,
+      "effective": 0.131,
+      "similar": [
+        "basement:ex_red_chair"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_rack_cables",
+      "scene": "basement",
+      "hotspot": "ex_rack_cables",
+      "name": "Ceiling Cables",
+      "bounds": {
+        "x": 77.3,
+        "y": 12.9,
+        "w": 8.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 77.3,
+        "y": 13.6,
+        "w": 8.5,
+        "h": 11.1
+      },
+      "look": [
+        "A bundle of black wires dropping from above into the machine. Nobody labelled a single one.",
+        "Rubber spaghetti, hanging over all those blinking lights."
+      ],
+      "phrase": "A bundle of black wires dropping from above into the machine. Nobody labelled a single one.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A bundle of black wires dropping from above into the machine. Nobody labelled a single one.",
+          "voice": null
+        },
+        {
+          "text": "Rubber spaghetti, hanging over all those blinking lights.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.185,
+      "effective": 0.185,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_glow",
+      "scene": "basement",
+      "hotspot": "ex_glow",
+      "name": "Green Glow",
+      "bounds": {
+        "x": 51,
+        "y": 19.85,
+        "w": 11.8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 51,
+        "y": 21.8,
+        "w": 11.8,
+        "h": 8.6
+      },
+      "look": [
+        "The wall behind the screen, lit up like a radioactive lime.",
+        "A sickly shine spreading above the monitor. That can't be good for the plaster."
+      ],
+      "phrase": "The wall behind the screen, lit up like a radioactive lime.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The wall behind the screen, lit up like a radioactive lime.",
+          "voice": null
+        },
+        {
+          "text": "A sickly shine spreading above the monitor. That can't be good for the plaster.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.218,
+      "effective": 0.218,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_books",
+      "scene": "basement",
+      "hotspot": "ex_books",
+      "name": "Standing Books",
+      "bounds": {
+        "x": 47.51,
+        "y": 41.4,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 47.8,
+        "y": 41.5,
+        "w": 3.3,
+        "h": 12.3
+      },
+      "look": [
+        "Upright on the desk, to the left of the screen: one orange, one blue, one green.",
+        "Three spines in a row. Nobody has cracked one open since the bull market."
+      ],
+      "phrase": "Upright on the desk, to the left of the screen: one orange, one blue, one green.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Upright on the desk, to the left of the screen: one orange, one blue, one green.",
+          "voice": null
+        },
+        {
+          "text": "Three spines in a row. Nobody has cracked one open since the bull market.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "basement:ex_book_pile",
+        "basement:ex_notebook",
+        "basement:ex_stain"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_book_pile",
+      "scene": "basement",
+      "hotspot": "ex_book_pile",
+      "name": "Book Pile",
+      "bounds": {
+        "x": 62.8,
+        "y": 46.7,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 62.8,
+        "y": 47.6,
+        "w": 5,
+        "h": 10.7
+      },
+      "look": [
+        "Lying flat, one on top of the other, blue cover up. Reading by gravity.",
+        "A short stack of thick volumes on the right corner of the desk. Damp, all of them."
+      ],
+      "phrase": "Lying flat, one on top of the other, blue cover up. Reading by gravity.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Lying flat, one on top of the other, blue cover up. Reading by gravity.",
+          "voice": null
+        },
+        {
+          "text": "A short stack of thick volumes on the right corner of the desk. Damp, all of them.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1419,
+      "effective": 0.0851,
+      "similar": [
+        "basement:ex_books",
+        "basement:ex_keyboard",
+        "basement:ex_mouse",
+        "basement:ex_rats_poster"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_keyboard",
+      "scene": "basement",
+      "hotspot": "ex_keyboard",
+      "name": "Keyboard",
+      "bounds": {
+        "x": 53.4,
+        "y": 52.75,
+        "w": 7.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 53.4,
+        "y": 55.9,
+        "w": 7.5,
+        "h": 6.2
+      },
+      "look": [
+        "Rows of pale keys, glowing green. Half of them typed the word 'moon'.",
+        "Long, flat and full of crumbs, right below the screen."
+      ],
+      "phrase": "Rows of pale keys, glowing green. Half of them typed the word 'moon'.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Rows of pale keys, glowing green. Half of them typed the word 'moon'.",
+          "voice": null
+        },
+        {
+          "text": "Long, flat and full of crumbs, right below the screen.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1738,
+      "effective": 0.1043,
+      "similar": [
+        "basement:ex_book_pile"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_mouse",
+      "scene": "basement",
+      "hotspot": "ex_mouse",
+      "name": "Computer Mouse",
+      "bounds": {
+        "x": 60.51,
+        "y": 51.65,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 61.1,
+        "y": 54.2,
+        "w": 2.7,
+        "h": 7.4
+      },
+      "look": [
+        "Small, round, with one long tail plugged into the machine. The only rodent here on a payroll.",
+        "It fits under one hand and clicks when you press it. Mostly on bad links."
+      ],
+      "phrase": "Small, round, with one long tail plugged into the machine. The only rodent here on a payroll.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Small, round, with one long tail plugged into the machine. The only rodent here on a payroll.",
+          "voice": null
+        },
+        {
+          "text": "It fits under one hand and clicks when you press it. Mostly on bad links.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "basement:hs_main_computer",
+        "basement:ex_book_pile"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_notebook",
+      "scene": "basement",
+      "hotspot": "ex_notebook",
+      "name": "Notebook",
+      "bounds": {
+        "x": 48.6,
+        "y": 55,
+        "w": 4.8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 48.6,
+        "y": 56.3,
+        "w": 4.8,
+        "h": 9.9
+      },
+      "look": [
+        "Two white pages hanging off the edge of the desk. Handwriting like a seismograph.",
+        "Left open on the desk, next to the keys. Trusting, or careless."
+      ],
+      "phrase": "Two white pages hanging off the edge of the desk. Handwriting like a seismograph.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two white pages hanging off the edge of the desk. Handwriting like a seismograph.",
+          "voice": null
+        },
+        {
+          "text": "Left open on the desk, next to the keys. Trusting, or careless.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.139,
+      "effective": 0.0834,
+      "similar": [
+        "basement:ex_books",
+        "basement:ex_stain"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_rats_poster",
+      "scene": "basement",
+      "hotspot": "ex_rats_poster",
+      "name": "Rats Poster",
+      "bounds": {
+        "x": 68.5,
+        "y": 27.5,
+        "w": 4.5,
+        "h": 12.9
+      },
+      "hotspotBounds": {
+        "x": 68.5,
+        "y": 27.5,
+        "w": 4.5,
+        "h": 12.9
+      },
+      "look": [
+        "A sheet with a drawing of something long-tailed, and a title that says it mutated.",
+        "Someone sketched the local wildlife from the side. Eight out of ten for the whiskers."
+      ],
+      "phrase": "A sheet with a drawing of something long-tailed, and a title that says it mutated.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A sheet with a drawing of something long-tailed, and a title that says it mutated.",
+          "voice": null
+        },
+        {
+          "text": "Someone sketched the local wildlife from the side. Eight out of ten for the whiskers.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1368,
+      "effective": 0.0821,
+      "similar": [
+        "basement:ex_book_pile"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "basement:ex_stain",
+      "scene": "basement",
+      "hotspot": "ex_stain",
+      "name": "Peeling Patch",
+      "bounds": {
+        "x": 44.9,
+        "y": 30.1,
+        "w": 4.1,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 44.9,
+        "y": 30.8,
+        "w": 4.1,
+        "h": 11.1
+      },
+      "look": [
+        "A bluish mark on the wall, shaped like a chewed bone. The plaster gave up there.",
+        "Halfway between the bulb and the screen, the paint has let go of the wall."
+      ],
+      "phrase": "A bluish mark on the wall, shaped like a chewed bone. The plaster gave up there.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A bluish mark on the wall, shaped like a chewed bone. The plaster gave up there.",
+          "voice": null
+        },
+        {
+          "text": "Halfway between the bulb and the screen, the paint has let go of the wall.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1285,
+      "effective": 0.0771,
+      "similar": [
+        "basement:ex_books",
+        "basement:ex_notebook"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "clinic_exterior:hs_clinic_sign",
       "scene": "clinic_exterior",
       "hotspot": "hs_clinic_sign",
@@ -8761,5 +9387,5 @@
       }
     ]
   },
-  "hash": "8821094eedc36523b61ee3433dcf2cd3f45bb01a34236c953408ad18d260d232"
+  "hash": "e6d1e5a72cbfb68831728ad7ea221c21bab27fe4c2636543a8ce87905271098f"
 }
