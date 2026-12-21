@@ -63,12 +63,12 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálog
   const run = generateRun('golden-f1.1', catalog);
   const sig = run.stations.map((s) => (s.kind === 'relapse' ? [s.kind, s.obj, s.correct, s.graceMs] : [s.kind, s.obj, s.bucket, s.graceMs, s.crop ?? null]));
   assert.deepEqual(sig, [
-    ['sample', 'lobby:hs_coat', 'medium', 1500, { x: 53.3, y: 36.05, w: 4.8, h: 15.47 }],
-    ['sample', 'basement:hs_hanging_light', 'hard', 1500, { x: 29.4, y: 23.2, w: 4.66, h: 15 }],
-    ['symptom', 'lobby:hs_stairs_up', 'easy', 6400, null],
+    ['sample', 'basement:ex_pipe', 'medium', 1500, { x: 29.92, y: 11.65, w: 3.88, h: 12.5 }],
+    ['sample', 'lobby:ex_lone_monitor', 'hard', 1500, { x: 31.7, y: 39, w: 5.34, h: 17.2 }],
+    ['symptom', 'basement:hs_stone_walls', 'easy', 5700, null],
     ['symptom', 'clinic_interior:hs_reception_desk', 'hard', 10300, null],
     ['sample', 'clinic_interior:hs_treatment_door', 'easy', 1500, { x: 25.4, y: 50.63, w: 8.2, h: 26.42 }],
-    ['symptom', 'basement:hs_wall_notes', 'medium', 5400, null],
+    ['symptom', 'lobby:ex_counter_panels', 'medium', 5700, null],
     // RELAPSE por sorteo puro (la voz de entrada fija la pone TriageScene)
     ['relapse', 'chad_fud:x91', 1, 6700],
     ['relapse', 'chad_fud:x14', 3, 7000],
@@ -76,18 +76,18 @@ test('golden: la semilla «golden-f1.1» da siempre esta carrera (F8.1: catálog
   ]);
   // cajas de acierto (28-nov): SAMPLE alrededor del recorte (×1,5 limitado al objetivo), SYMPTOM la del catálogo
   assert.deepEqual(run.stations.slice(0, 6).map((s) => s.bounds), [
-    { x: 53.3, y: 32.4, w: 4.8, h: 22.99 },
-    { x: 29.3, y: 23.2, w: 5, h: 15 },
-    { x: 66, y: 3, w: 14, h: 30 },
+    { x: 28.95, y: 11.65, w: 5.82, h: 12.5 },
+    { x: 31.4, y: 39, w: 6.4, h: 17.2 },
+    { x: 92, y: 10, w: 8, h: 70 },
     { x: 72.4, y: 75, w: 18.1, h: 13.5 },
     { x: 25.4, y: 46.47, w: 8.2, h: 34.74 },
-    { x: 86, y: 25, w: 5, h: 18 },
+    { x: 15, y: 68.8, w: 16.7, h: 24.6 },
   ]);
-  const stairs = run.stations[2];
-  assert.equal(stairs.phrase, 'Stairs to the upper floor. Every step has its own little light. Adrian never did anything halfway.');
-  assert.match(stairs.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
+  const voiced = run.stations[2];
+  assert.equal(voiced.phrase, "Rough stone walls. Old and cold. This basement is older than Adrian's whole company.");
+  assert.match(voiced.voice, /^assets\/audio\/voice\/player_.*\.mp3$/);
   // redacción escrita para Triage (F8.1): sin voz
-  assert.equal(run.stations[5].phrase, "Diagrams and arrows stuck to the wall. One says 'TRUST NO ONE' in red marker.");
+  assert.equal(run.stations[5].phrase, "Carved wood below all those screens, right down to the floor. Not one drawer opens.");
   assert.equal(run.stations[5].voice, null);
 });
 

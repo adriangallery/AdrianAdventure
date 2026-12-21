@@ -180,108 +180,6 @@
       "bucket": "hard"
     },
     {
-      "id": "outside:hs_main_window",
-      "scene": "outside",
-      "hotspot": "hs_main_window",
-      "name": "Main Window",
-      "bounds": {
-        "x": 25.11,
-        "y": 51,
-        "w": 3.88,
-        "h": 21
-      },
-      "hotspotBounds": {
-        "x": 25.6,
-        "y": 51,
-        "w": 2.9,
-        "h": 21
-      },
-      "look": [
-        "Warm light inside. I can see monitor screens glowing — someone's been running code."
-      ],
-      "phrase": "Warm light inside. I can see monitor screens glowing — someone's been running code.",
-      "voice": {
-        "key": "player_warm_light_inside_i_can_cf640fec",
-        "file": "assets/audio/voice/player_warm_light_inside_i_can_cf640fec.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Warm light inside. I can see monitor screens glowing — someone's been running code.",
-          "voice": {
-            "key": "player_warm_light_inside_i_can_cf640fec",
-            "file": "assets/audio/voice/player_warm_light_inside_i_can_cf640fec.mp3"
-          }
-        },
-        {
-          "text": "The big pane at the front, warm inside, monitors glowing. Someone left code running.",
-          "voice": null
-        },
-        {
-          "text": "Big glass on the ground floor. I can see screens glowing through it. Nobody's watching them.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.1401,
-      "effective": 0.084,
-      "similar": [
-        "outside:hs_left_window",
-        "outside:hs_upper_windows"
-      ],
-      "bucket": "hard"
-    },
-    {
-      "id": "outside:hs_left_window",
-      "scene": "outside",
-      "hotspot": "hs_left_window",
-      "name": "Side Window",
-      "bounds": {
-        "x": 15.46,
-        "y": 53.1,
-        "w": 3.88,
-        "h": 18.3
-      },
-      "hotspotBounds": {
-        "x": 16.1,
-        "y": 53.1,
-        "w": 2.6,
-        "h": 18.3
-      },
-      "look": [
-        "A small window glowing orange. Cozy inside... or maybe something's on fire."
-      ],
-      "phrase": "A small window glowing orange. Cozy inside... or maybe something's on fire.",
-      "voice": {
-        "key": "player_a_small_window_glowing_orange_bd614b81",
-        "file": "assets/audio/voice/player_a_small_window_glowing_orange_bd614b81.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A small window glowing orange. Cozy inside... or maybe something's on fire.",
-          "voice": {
-            "key": "player_a_small_window_glowing_orange_bd614b81",
-            "file": "assets/audio/voice/player_a_small_window_glowing_orange_bd614b81.mp3"
-          }
-        },
-        {
-          "text": "A little orange glow off to the side. Either a fireplace or a problem.",
-          "voice": null
-        },
-        {
-          "text": "The small pane glowing orange. Cosy, or on fire. I'll stay out here and guess.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1238,
-      "effective": 0.0743,
-      "similar": [
-        "outside:hs_main_window",
-        "outside:hs_upper_windows"
-      ],
-      "bucket": "hard"
-    },
-    {
       "id": "outside:hs_chimney",
       "scene": "outside",
       "hotspot": "hs_chimney",
@@ -816,57 +714,6 @@
       "bucket": "medium"
     },
     {
-      "id": "outside:hs_upper_windows",
-      "scene": "outside",
-      "hotspot": "hs_upper_windows",
-      "name": "Upper Floor Windows",
-      "bounds": {
-        "x": 21,
-        "y": 18,
-        "w": 18,
-        "h": 20
-      },
-      "hotspotBounds": {
-        "x": 21,
-        "y": 18,
-        "w": 18,
-        "h": 20
-      },
-      "look": [
-        "Four windows glow upstairs. Monitors, lots of them. Somebody worked late. For three weeks."
-      ],
-      "phrase": "Four windows glow upstairs. Monitors, lots of them. Somebody worked late. For three weeks.",
-      "voice": {
-        "key": "player_four_windows_glow_upstairs_monitors_lots_f9a2c31c",
-        "file": "assets/audio/voice/player_four_windows_glow_upstairs_monitors_lots_f9a2c31c.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Four windows glow upstairs. Monitors, lots of them. Somebody worked late. For three weeks.",
-          "voice": {
-            "key": "player_four_windows_glow_upstairs_monitors_lots_f9a2c31c",
-            "file": "assets/audio/voice/player_four_windows_glow_upstairs_monitors_lots_f9a2c31c.mp3"
-          }
-        },
-        {
-          "text": "Four glowing panes on the top storey. Monitors behind every one. Long nights up there.",
-          "voice": null
-        },
-        {
-          "text": "Up top, four squares of light. Screens glowing for three weeks. Someone's not sleeping.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3406,
-      "effective": 0.2044,
-      "similar": [
-        "outside:hs_main_window",
-        "outside:hs_left_window"
-      ],
-      "bucket": "medium"
-    },
-    {
       "id": "outside:ex_cables",
       "scene": "outside",
       "hotspot": "ex_cables",
@@ -1208,11 +1055,9 @@
       ],
       "nameLeak": true,
       "size": 0.1795,
-      "effective": 0.1077,
-      "similar": [
-        "lobby:hs_poster"
-      ],
-      "bucket": "hard"
+      "effective": 0.1795,
+      "similar": [],
+      "bucket": "medium"
     },
     {
       "id": "lobby:hs_frontdoor",
@@ -1405,56 +1250,6 @@
       "effective": 0.1703,
       "similar": [],
       "bucket": "medium"
-    },
-    {
-      "id": "lobby:hs_poster",
-      "scene": "lobby",
-      "hotspot": "hs_poster",
-      "name": "Wall Poster",
-      "bounds": {
-        "x": 46.7,
-        "y": 27,
-        "w": 4.3,
-        "h": 20.5
-      },
-      "hotspotBounds": {
-        "x": 46.7,
-        "y": 27,
-        "w": 4.3,
-        "h": 20.5
-      },
-      "look": [
-        "A sad, torn poster. Connect a wallet and maybe it remembers what it used to be."
-      ],
-      "phrase": "A sad, torn poster. Connect a wallet and maybe it remembers what it used to be.",
-      "voice": {
-        "key": "player_a_sad_torn_poster_connect_a_1f2405d6",
-        "file": "assets/audio/voice/player_a_sad_torn_poster_connect_a_1f2405d6.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A sad, torn poster. Connect a wallet and maybe it remembers what it used to be.",
-          "voice": {
-            "key": "player_a_sad_torn_poster_connect_a_1f2405d6",
-            "file": "assets/audio/voice/player_a_sad_torn_poster_connect_a_1f2405d6.mp3"
-          }
-        },
-        {
-          "text": "Something torn and sad stuck up there. Hook up a wallet and it might remember itself.",
-          "voice": null
-        },
-        {
-          "text": "A ripped print hanging there, faded and forgotten. It needs a wallet to come back.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1685,
-      "effective": 0.1011,
-      "similar": [
-        "lobby:hs_plant"
-      ],
-      "bucket": "hard"
     },
     {
       "id": "lobby:ex_counter_panels",
@@ -2533,54 +2328,6 @@
       "source": "triage"
     },
     {
-      "id": "basement:hs_main_computer",
-      "scene": "basement",
-      "hotspot": "hs_main_computer",
-      "name": "CRT Computer",
-      "bounds": {
-        "x": 52.6,
-        "y": 30.7,
-        "w": 9,
-        "h": 16.7
-      },
-      "hotspotBounds": {
-        "x": 52.6,
-        "y": 30.7,
-        "w": 9,
-        "h": 16.7
-      },
-      "look": [
-        "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem."
-      ],
-      "phrase": "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem.",
-      "voice": {
-        "key": "player_an_ancient_crt_monitor_dark_its_e3e6bacc",
-        "file": "assets/audio/voice/player_an_ancient_crt_monitor_dark_its_e3e6bacc.mp3"
-      },
-      "phrases": [
-        {
-          "text": "An ancient CRT monitor. Dark. Its plug dangles a metre short of the socket. Classic last-mile problem.",
-          "voice": {
-            "key": "player_an_ancient_crt_monitor_dark_its_e3e6bacc",
-            "file": "assets/audio/voice/player_an_ancient_crt_monitor_dark_its_e3e6bacc.mp3"
-          }
-        },
-        {
-          "text": "An ancient tube screen, dark. The plug hangs a metre short of the socket.",
-          "voice": null
-        },
-        {
-          "text": "Old boxy screen, dead. Its cable just can't reach the wall. Last-mile problem.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.2201,
-      "effective": 0.2201,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
       "id": "basement:hs_hanging_light",
       "scene": "basement",
       "hotspot": "hs_hanging_light",
@@ -2629,200 +2376,6 @@
       "bucket": "hard"
     },
     {
-      "id": "basement:hs_equipment",
-      "scene": "basement",
-      "hotspot": "hs_equipment",
-      "name": "Equipment Rack",
-      "bounds": {
-        "x": 75.6,
-        "y": 24.5,
-        "w": 8.4,
-        "h": 51
-      },
-      "hotspotBounds": {
-        "x": 75.6,
-        "y": 24.5,
-        "w": 8.4,
-        "h": 51
-      },
-      "look": [
-        "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell."
-      ],
-      "phrase": "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell.",
-      "voice": {
-        "key": "player_speakers_an_old_amp_and_a_93119f1d",
-        "file": "assets/audio/voice/player_speakers_an_old_amp_and_a_93119f1d.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Speakers, an old amp and a rack of gear. Adrian's garage-band era. Or his server era. Hard to tell.",
-          "voice": {
-            "key": "player_speakers_an_old_amp_and_a_93119f1d",
-            "file": "assets/audio/voice/player_speakers_an_old_amp_and_a_93119f1d.mp3"
-          }
-        },
-        {
-          "text": "Speakers, an old amp and stacked gear. Garage band or servers. Could be both.",
-          "voice": null
-        },
-        {
-          "text": "Stacked boxes of audio gear and blinking hardware. Adrian's rock-star phase, or his server phase.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3715,
-      "effective": 0.2229,
-      "similar": [
-        "basement:hs_stone_walls"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "basement:hs_armchair",
-      "scene": "basement",
-      "hotspot": "hs_armchair",
-      "name": "Old Armchair",
-      "bounds": {
-        "x": 39.61,
-        "y": 48.6,
-        "w": 3.88,
-        "h": 19
-      },
-      "hotspotBounds": {
-        "x": 39.7,
-        "y": 48.6,
-        "w": 3.7,
-        "h": 19
-      },
-      "look": [
-        "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably."
-      ],
-      "phrase": "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably.",
-      "voice": {
-        "key": "player_a_worn_leather_armchair_it_has_e4a6b40e",
-        "file": "assets/audio/voice/player_a_worn_leather_armchair_it_has_e4a6b40e.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A worn leather armchair. It has a me-shaped dent. I've never sat in it. Probably.",
-          "voice": {
-            "key": "player_a_worn_leather_armchair_it_has_e4a6b40e",
-            "file": "assets/audio/voice/player_a_worn_leather_armchair_it_has_e4a6b40e.mp3"
-          }
-        },
-        {
-          "text": "Worn leather seat with a dent exactly my shape. I've never sat there. Probably.",
-          "voice": null
-        },
-        {
-          "text": "A tired leather seat in the corner. Somebody spent a lot of hours in it.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1505,
-      "effective": 0.1505,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
-      "id": "basement:hs_floor",
-      "scene": "basement",
-      "hotspot": "hs_floor",
-      "name": "Tiled Floor",
-      "bounds": {
-        "x": 69.8,
-        "y": 78.75,
-        "w": 25,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 69.8,
-        "y": 80,
-        "w": 25,
-        "h": 10
-      },
-      "look": [
-        "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once."
-      ],
-      "phrase": "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once.",
-      "voice": {
-        "key": "player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9",
-        "file": "assets/audio/voice/player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Checkered tiles, some cracked. Someone dropped something heavy down here. More than once.",
-          "voice": {
-            "key": "player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9",
-            "file": "assets/audio/voice/player_checkered_tiles_some_cracked_someone_dropped_4b53e9b9.mp3"
-          }
-        },
-        {
-          "text": "Checkered squares underfoot, a few cracked. Something heavy fell here more than once.",
-          "voice": null
-        },
-        {
-          "text": "Black and white checks under my feet, cracked in spots. Someone kept dropping things.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.2838,
-      "effective": 0.2838,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
-      "id": "basement:hs_wall_notes",
-      "scene": "basement",
-      "hotspot": "hs_wall_notes",
-      "name": "Pinned Notes",
-      "bounds": {
-        "x": 86,
-        "y": 25,
-        "w": 5,
-        "h": 18
-      },
-      "hotspotBounds": {
-        "x": 86,
-        "y": 25,
-        "w": 5,
-        "h": 18
-      },
-      "look": [
-        "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?"
-      ],
-      "phrase": "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?",
-      "voice": {
-        "key": "player_notes_pinned_to_the_wall_diagrams_158d15ba",
-        "file": "assets/audio/voice/player_notes_pinned_to_the_wall_diagrams_158d15ba.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Notes pinned to the wall. Diagrams, arrows, and one in red marker: 'TRUST NO ONE.' Not even DOORIS?",
-          "voice": {
-            "key": "player_notes_pinned_to_the_wall_diagrams_158d15ba",
-            "file": "assets/audio/voice/player_notes_pinned_to_the_wall_diagrams_158d15ba.mp3"
-          }
-        },
-        {
-          "text": "Diagrams and arrows stuck to the wall. One says 'TRUST NO ONE' in red marker.",
-          "voice": null
-        },
-        {
-          "text": "Scraps of paper all over the wall, full of arrows. Classic conspiracy decor.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1703,
-      "effective": 0.1703,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
       "id": "basement:hs_stone_walls",
       "scene": "basement",
       "hotspot": "hs_stone_walls",
@@ -2866,11 +2419,9 @@
       ],
       "nameLeak": true,
       "size": 0.4248,
-      "effective": 0.2549,
-      "similar": [
-        "basement:hs_equipment"
-      ],
-      "bucket": "medium"
+      "effective": 0.4248,
+      "similar": [],
+      "bucket": "easy"
     },
     {
       "id": "basement:ex_steps",
@@ -3364,7 +2915,6 @@
       "size": 0.125,
       "effective": 0.075,
       "similar": [
-        "basement:hs_main_computer",
         "basement:ex_book_pile"
       ],
       "bucket": "hard",
@@ -3504,10 +3054,10 @@
       "hotspot": "hs_clinic_sign",
       "name": "Clinic Sign",
       "bounds": {
-        "x": 41.9,
-        "y": 22.25,
-        "w": 15.9,
-        "h": 12.5
+        "x": 42,
+        "y": 16.5,
+        "w": 17,
+        "h": 24.6
       },
       "hotspotBounds": {
         "x": 41.9,
@@ -3707,10 +3257,10 @@
       "hotspot": "hs_bench",
       "name": "Waiting Bench",
       "bounds": {
-        "x": 59.7,
-        "y": 74.65,
-        "w": 10,
-        "h": 12.5
+        "x": 56.7,
+        "y": 69.4,
+        "w": 14.2,
+        "h": 21.4
       },
       "hotspotBounds": {
         "x": 59.7,
@@ -3746,63 +3296,6 @@
       "nameLeak": true,
       "size": 0.1795,
       "effective": 0.1795,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
-      "id": "clinic_exterior:hs_posters",
-      "scene": "clinic_exterior",
-      "hotspot": "hs_posters",
-      "name": "Rehabilitation Posters",
-      "bounds": {
-        "x": 63.2,
-        "y": 45.4,
-        "w": 10,
-        "h": 20
-      },
-      "hotspotBounds": {
-        "x": 63.2,
-        "y": 45.4,
-        "w": 10,
-        "h": 20
-      },
-      "look": [
-        "Posters on the clinic wall:",
-        "\"ONE DAY AT A BLOCK\"",
-        "\"SERENITY PRAYER: Grant me serenity to accept trades I cannot reverse, courage to HODL the ones I can, and wisdom to know the difference.\"",
-        "\"12 STEPS TO RECOVERY: Step 1 — Disconnect your wallet. Steps 2-12 — See Step 1.\""
-      ],
-      "phrase": "\"ONE DAY AT A BLOCK\"",
-      "voice": {
-        "key": "player_one_day_at_a_block_9e5f4a56",
-        "file": "assets/audio/voice/player_one_day_at_a_block_9e5f4a56.mp3"
-      },
-      "phrases": [
-        {
-          "text": "\"ONE DAY AT A BLOCK\"",
-          "voice": {
-            "key": "player_one_day_at_a_block_9e5f4a56",
-            "file": "assets/audio/voice/player_one_day_at_a_block_9e5f4a56.mp3"
-          }
-        },
-        {
-          "text": "\"SERENITY PRAYER: Grant me serenity to accept trades I cannot reverse, courage to HODL the ones I can, and wisdom to know the difference.\"",
-          "voice": {
-            "key": "player_serenity_prayer_grant_me_serenity_0db62c05",
-            "file": "assets/audio/voice/player_serenity_prayer_grant_me_serenity_0db62c05.mp3"
-          }
-        },
-        {
-          "text": "\"12 STEPS TO RECOVERY: Step 1 — Disconnect your wallet. Steps 2-12 — See Step 1.\"",
-          "voice": {
-            "key": "player_12_steps_to_recovery_step_8cb31971",
-            "file": "assets/audio/voice/player_12_steps_to_recovery_step_8cb31971.mp3"
-          }
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.2539,
-      "effective": 0.2539,
       "similar": [],
       "bucket": "medium"
     },
@@ -4312,12 +3805,9 @@
       ],
       "nameLeak": false,
       "size": 0.2124,
-      "effective": 0.1274,
-      "similar": [
-        "clinic_exterior:hs_clinic_sign",
-        "clinic_exterior:hs_bench"
-      ],
-      "bucket": "hard",
+      "effective": 0.2124,
+      "similar": [],
+      "bucket": "medium",
       "source": "triage"
     },
     {
@@ -4663,10 +4153,10 @@
       "hotspot": "hs_posters",
       "name": "Motivational Posters",
       "bounds": {
-        "x": 45.4,
-        "y": 36.7,
-        "w": 20,
-        "h": 15
+        "x": 44.5,
+        "y": 33.8,
+        "w": 21.6,
+        "h": 25.4
       },
       "hotspotBounds": {
         "x": 45.4,
@@ -4703,8 +4193,7 @@
       "size": 0.3109,
       "effective": 0.1865,
       "similar": [
-        "clinic_interior:hs_reception_desk",
-        "clinic_interior:hs_lightbulb_poster"
+        "clinic_interior:hs_reception_desk"
       ],
       "bucket": "medium"
     },
@@ -4901,110 +4390,14 @@
       "bucket": "medium"
     },
     {
-      "id": "clinic_interior:hs_clinic_photo",
-      "scene": "clinic_interior",
-      "hotspot": "hs_clinic_photo",
-      "name": "Old Photograph",
-      "bounds": {
-        "x": 45.96,
-        "y": 72.3,
-        "w": 3.88,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 46.5,
-        "y": 73.6,
-        "w": 2.8,
-        "h": 9.9
-      },
-      "look": [
-        "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out."
-      ],
-      "phrase": "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out.",
-      "voice": {
-        "key": "player_a_faded_photograph_a_group_91b78ec8",
-        "file": "assets/audio/voice/player_a_faded_photograph_a_group_91b78ec8.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A faded photograph. A group of people at a ribbon cutting. 'PZRC Opening Day — Block Genesis'. One face is scratched out.",
-          "voice": {
-            "key": "player_a_faded_photograph_a_group_91b78ec8",
-            "file": "assets/audio/voice/player_a_faded_photograph_a_group_91b78ec8.mp3"
-          }
-        },
-        {
-          "text": "A faded ribbon-cutting picture from opening day. One face has been scratched out.",
-          "voice": null
-        },
-        {
-          "text": "A group shot from Block Genesis, faded. Someone took a key to one of the faces.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.0945,
-      "effective": 0.0945,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
-      "id": "clinic_interior:hs_dr_coat",
-      "scene": "clinic_interior",
-      "hotspot": "hs_dr_coat",
-      "name": "Dr. Satoshi's Coat",
-      "bounds": {
-        "x": 77.3,
-        "y": 58.5,
-        "w": 5,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 77.3,
-        "y": 61.3,
-        "w": 5,
-        "h": 6.9
-      },
-      "look": [
-        "A pristine white coat. Dr. Satoshi takes his role seriously."
-      ],
-      "phrase": "A pristine white coat. Dr. Satoshi takes his role seriously.",
-      "voice": {
-        "key": "player_a_pristine_white_coat_dr_186876d6",
-        "file": "assets/audio/voice/player_a_pristine_white_coat_dr_186876d6.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A pristine white coat. Dr. Satoshi takes his role seriously.",
-          "voice": {
-            "key": "player_a_pristine_white_coat_dr_186876d6",
-            "file": "assets/audio/voice/player_a_pristine_white_coat_dr_186876d6.mp3"
-          }
-        },
-        {
-          "text": "Spotless white and neatly hung. The doctor takes the role very seriously.",
-          "voice": null
-        },
-        {
-          "text": "The pristine white garment of the man in charge. Not a single stain. Suspicious.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1054,
-      "effective": 0.1054,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
       "id": "clinic_interior:hs_fluorescent_lights",
       "scene": "clinic_interior",
       "hotspot": "hs_fluorescent_lights",
       "name": "Fluorescent Lights",
       "bounds": {
-        "x": 30,
-        "y": 22.25,
-        "w": 35,
+        "x": 22.8,
+        "y": 11.5,
+        "w": 55,
         "h": 12.5
       },
       "hotspotBounds": {
@@ -5043,56 +4436,6 @@
       "effective": 0.281,
       "similar": [],
       "bucket": "medium"
-    },
-    {
-      "id": "clinic_interior:hs_lightbulb_poster",
-      "scene": "clinic_interior",
-      "hotspot": "hs_lightbulb_poster",
-      "name": "Red Glowing Poster",
-      "bounds": {
-        "x": 33.5,
-        "y": 43,
-        "w": 5.5,
-        "h": 14
-      },
-      "hotspotBounds": {
-        "x": 33.5,
-        "y": 43,
-        "w": 5.5,
-        "h": 14
-      },
-      "look": [
-        "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in."
-      ],
-      "phrase": "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in.",
-      "voice": {
-        "key": "player_a_red_glowing_lightbulb_poster_bright_f22e965a",
-        "file": "assets/audio/voice/player_a_red_glowing_lightbulb_poster_bright_f22e965a.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A red glowing lightbulb poster: 'BRIGHT IDEAS START WITH UNPLUGGING.' The lightbulb is plugged in.",
-          "voice": {
-            "key": "player_a_red_glowing_lightbulb_poster_bright_f22e965a",
-            "file": "assets/audio/voice/player_a_red_glowing_lightbulb_poster_bright_f22e965a.mp3"
-          }
-        },
-        {
-          "text": "'BRIGHT IDEAS START WITH UNPLUGGING', next to a bulb that is very much plugged in.",
-          "voice": null
-        },
-        {
-          "text": "The lit-up bulb picture preaching disconnection. Plugged in, of course.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1575,
-      "effective": 0.0945,
-      "similar": [
-        "clinic_interior:hs_posters"
-      ],
-      "bucket": "hard"
     },
     {
       "id": "clinic_interior:hs_reception_computer",
@@ -5470,7 +4813,6 @@
       "size": 0.2685,
       "effective": 0.1611,
       "similar": [
-        "clinic_interior:hs_posters",
         "clinic_interior:ex_top_beam"
       ],
       "bucket": "hard",
@@ -5598,7 +4940,6 @@
       "effective": 0.1774,
       "similar": [
         "clinic_interior:hs_reception_desk",
-        "clinic_interior:hs_posters",
         "clinic_interior:ex_left_brace",
         "clinic_interior:ex_red_tiles"
       ],
@@ -5686,54 +5027,6 @@
       "source": "triage"
     },
     {
-      "id": "memelab:hs_meme_virus_screen",
-      "scene": "memelab",
-      "hotspot": "hs_meme_virus_screen",
-      "name": "Meme Virus Monitor",
-      "bounds": {
-        "x": 21.4,
-        "y": 43.8,
-        "w": 8.1,
-        "h": 20.1
-      },
-      "hotspotBounds": {
-        "x": 21.4,
-        "y": 43.8,
-        "w": 8.1,
-        "h": 20.1
-      },
-      "look": [
-        "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest."
-      ],
-      "phrase": "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest.",
-      "voice": {
-        "key": "player_i_squint_through_the_redblue_haze_3a3fcdc4",
-        "file": "assets/audio/voice/player_i_squint_through_the_redblue_haze_3a3fcdc4.mp3"
-      },
-      "phrases": [
-        {
-          "text": "I squint through the red-blue haze. Numbers flicker on a screen... 99%... something. Can't read the rest.",
-          "voice": {
-            "key": "player_i_squint_through_the_redblue_haze_3a3fcdc4",
-            "file": "assets/audio/voice/player_i_squint_through_the_redblue_haze_3a3fcdc4.mp3"
-          }
-        },
-        {
-          "text": "A glowing display flickering numbers. 99-something percent. The red-blue haze eats the rest.",
-          "voice": null
-        },
-        {
-          "text": "Numbers flicker on a display: 99 percent of something. I can't read past the blur.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.229,
-      "effective": 0.229,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
       "id": "memelab:hs_rarity_index",
       "scene": "memelab",
       "hotspot": "hs_rarity_index",
@@ -5782,102 +5075,6 @@
       "bucket": "easy"
     },
     {
-      "id": "memelab:hs_chemicals",
-      "scene": "memelab",
-      "hotspot": "hs_chemicals",
-      "name": "Chemical Station",
-      "bounds": {
-        "x": 32.2,
-        "y": 34.4,
-        "w": 8.1,
-        "h": 51.3
-      },
-      "hotspotBounds": {
-        "x": 32.2,
-        "y": 34.4,
-        "w": 8.1,
-        "h": 51.3
-      },
-      "look": [
-        "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph."
-      ],
-      "phrase": "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph.",
-      "voice": {
-        "key": "player_blurry_glass_shapes_something_green_could_68e5f55d",
-        "file": "assets/audio/voice/player_blurry_glass_shapes_something_green_could_68e5f55d.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Blurry glass shapes. Something green. Could be chemistry equipment, could be modern art. Hard to tell in anaglyph.",
-          "voice": {
-            "key": "player_blurry_glass_shapes_something_green_could_68e5f55d",
-            "file": "assets/audio/voice/player_blurry_glass_shapes_something_green_could_68e5f55d.mp3"
-          }
-        },
-        {
-          "text": "Blurry glass shapes with something green inside. Lab gear or modern art.",
-          "voice": null
-        },
-        {
-          "text": "Flasks, I think, full of green stuff. Through these glasses it could be a sculpture.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.3659,
-      "effective": 0.3659,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
-      "id": "memelab:hs_do_not_push",
-      "scene": "memelab",
-      "hotspot": "hs_do_not_push",
-      "name": "DO NOT PUSH Button",
-      "bounds": {
-        "x": 89.3,
-        "y": 34.3,
-        "w": 8,
-        "h": 43.6
-      },
-      "hotspotBounds": {
-        "x": 89.3,
-        "y": 34.3,
-        "w": 8,
-        "h": 43.6
-      },
-      "look": [
-        "Something red. A button? The label is unreadable through the distortion but I can feel it daring me."
-      ],
-      "phrase": "Something red. A button? The label is unreadable through the distortion but I can feel it daring me.",
-      "voice": {
-        "key": "player_something_red_a_button_the_label_e407ed8d",
-        "file": "assets/audio/voice/player_something_red_a_button_the_label_e407ed8d.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Something red. A button? The label is unreadable through the distortion but I can feel it daring me.",
-          "voice": {
-            "key": "player_something_red_a_button_the_label_e407ed8d",
-            "file": "assets/audio/voice/player_something_red_a_button_the_label_e407ed8d.mp3"
-          }
-        },
-        {
-          "text": "Something red and round that I can feel daring me. The label's unreadable.",
-          "voice": null
-        },
-        {
-          "text": "A red thing with a warning I can't read. Every instinct says press it.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3352,
-      "effective": 0.3352,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
       "id": "memelab:hs_slime",
       "scene": "memelab",
       "hotspot": "hs_slime",
@@ -5922,102 +5119,6 @@
       "nameLeak": true,
       "size": 0.4034,
       "effective": 0.4034,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
-      "id": "memelab:hs_pepememe",
-      "scene": "memelab",
-      "hotspot": "hs_pepememe",
-      "name": "Rare Pepe",
-      "bounds": {
-        "x": 77.1,
-        "y": 55.3,
-        "w": 5.6,
-        "h": 14.1
-      },
-      "hotspotBounds": {
-        "x": 77.1,
-        "y": 55.3,
-        "w": 5.6,
-        "h": 14.1
-      },
-      "look": [
-        "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache."
-      ],
-      "phrase": "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache.",
-      "voice": {
-        "key": "player_a_green_smudge_on_the_desk_b9b77803",
-        "file": "assets/audio/voice/player_a_green_smudge_on_the_desk_b9b77803.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A green smudge on the desk, doubled in red and blue. It might be a frog. It might be my headache.",
-          "voice": {
-            "key": "player_a_green_smudge_on_the_desk_b9b77803",
-            "file": "assets/audio/voice/player_a_green_smudge_on_the_desk_b9b77803.mp3"
-          }
-        },
-        {
-          "text": "A smudge on the desk that might be a frog. Doubled in red and blue.",
-          "voice": null
-        },
-        {
-          "text": "A little frog-ish blob on the desk. Collectors would kill for it, if it's real.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.1595,
-      "effective": 0.1595,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
-      "id": "memelab:hs_exit_door",
-      "scene": "memelab",
-      "hotspot": "hs_exit_door",
-      "name": "Door to Liquidity Pool",
-      "bounds": {
-        "x": 6,
-        "y": 29,
-        "w": 5.4,
-        "h": 60.6
-      },
-      "hotspotBounds": {
-        "x": 6,
-        "y": 29,
-        "w": 5.4,
-        "h": 60.6
-      },
-      "look": [
-        "The door back to the pool. From this side, the apes look almost relaxing."
-      ],
-      "phrase": "The door back to the pool. From this side, the apes look almost relaxing.",
-      "voice": {
-        "key": "player_the_door_back_to_the_pool_e2b7bf84",
-        "file": "assets/audio/voice/player_the_door_back_to_the_pool_e2b7bf84.mp3"
-      },
-      "phrases": [
-        {
-          "text": "The door back to the pool. From this side, the apes look almost relaxing.",
-          "voice": {
-            "key": "player_the_door_back_to_the_pool_e2b7bf84",
-            "file": "assets/audio/voice/player_the_door_back_to_the_pool_e2b7bf84.mp3"
-          }
-        },
-        {
-          "text": "The way back to the apes. From in here, they look almost relaxing.",
-          "voice": null
-        },
-        {
-          "text": "My way out of this blurry lab, back where the apes are splashing.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3247,
-      "effective": 0.3247,
       "similar": [],
       "bucket": "easy"
     },
@@ -6144,11 +5245,9 @@
       ],
       "nameLeak": false,
       "size": 0.3095,
-      "effective": 0.1857,
-      "similar": [
-        "memelab:hs_chemicals"
-      ],
-      "bucket": "medium",
+      "effective": 0.3095,
+      "similar": [],
+      "bucket": "easy",
       "source": "triage"
     },
     {
@@ -6391,7 +5490,6 @@
       "size": 0.189,
       "effective": 0.1134,
       "similar": [
-        "memelab:hs_meme_virus_screen",
         "memelab:ex_old_keyboard"
       ],
       "bucket": "hard",
@@ -6928,13 +6026,9 @@
       ],
       "nameLeak": true,
       "size": 0.2217,
-      "effective": 0.133,
-      "similar": [
-        "mountain:hs_spring",
-        "mountain:hs_building",
-        "mountain:hs_warning_signs"
-      ],
-      "bucket": "hard"
+      "effective": 0.2217,
+      "similar": [],
+      "bucket": "medium"
     },
     {
       "id": "mountain:hs_winding_path",
@@ -7028,374 +6122,9 @@
       ],
       "nameLeak": false,
       "size": 0.4492,
-      "effective": 0.2695,
-      "similar": [
-        "mountain:hs_spring",
-        "mountain:hs_mountain_range",
-        "mountain:hs_wildflowers"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "mountain:hs_trees",
-      "scene": "mountain",
-      "hotspot": "hs_trees",
-      "name": "Tree Line",
-      "bounds": {
-        "x": 30.2,
-        "y": 17.2,
-        "w": 19.5,
-        "h": 19.2
-      },
-      "hotspotBounds": {
-        "x": 30.2,
-        "y": 17.2,
-        "w": 19.5,
-        "h": 19.2
-      },
-      "look": [
-        "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably."
-      ],
-      "phrase": "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably.",
-      "voice": {
-        "key": "player_something_moves_in_the_pines_a_7617e5ca",
-        "file": "assets/audio/voice/player_something_moves_in_the_pines_a_7617e5ca.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Something moves in the pines. A squirrel. Or a spy. Squirrel. ...Probably.",
-          "voice": {
-            "key": "player_something_moves_in_the_pines_a_7617e5ca",
-            "file": "assets/audio/voice/player_something_moves_in_the_pines_a_7617e5ca.mp3"
-          }
-        },
-        {
-          "text": "Dark pines along the slope. Something moved in there. Squirrel. Probably.",
-          "voice": null
-        },
-        {
-          "text": "A wall of pines. Ideal cover for squirrels, or spies. I'm going with squirrels.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.3473,
-      "effective": 0.2084,
-      "similar": [
-        "mountain:hs_building",
-        "mountain:hs_mountain_range"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "mountain:hs_spring",
-      "scene": "mountain",
-      "hotspot": "hs_spring",
-      "name": "Mountain Spring",
-      "bounds": {
-        "x": 16.1,
-        "y": 19.7,
-        "w": 12,
-        "h": 15
-      },
-      "hotspotBounds": {
-        "x": 16.1,
-        "y": 19.7,
-        "w": 12,
-        "h": 15
-      },
-      "look": [
-        "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me."
-      ],
-      "phrase": "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me.",
-      "voice": {
-        "key": "player_crystalclear_water_trickling_out_of_the_80e52024",
-        "file": "assets/audio/voice/player_crystalclear_water_trickling_out_of_the_80e52024.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Crystal-clear water trickling out of the rocks. The cleanest thing I've seen all week. Including me.",
-          "voice": {
-            "key": "player_crystalclear_water_trickling_out_of_the_80e52024",
-            "file": "assets/audio/voice/player_crystalclear_water_trickling_out_of_the_80e52024.mp3"
-          }
-        },
-        {
-          "text": "Crystal-clear water trickling out of the rocks. Cleanest thing I've seen all week.",
-          "voice": null
-        },
-        {
-          "text": "A trickle out of the rocks, clear as glass. Cleaner than me, for sure.",
-          "voice": null
-        }
-      ],
-      "nameLeak": false,
-      "size": 0.2408,
-      "effective": 0.1445,
-      "similar": [
-        "mountain:hs_sign",
-        "mountain:hs_sky",
-        "mountain:hs_mountain_range",
-        "mountain:hs_wildflowers"
-      ],
-      "bucket": "hard"
-    },
-    {
-      "id": "mountain:hs_building",
-      "scene": "mountain",
-      "hotspot": "hs_building",
-      "name": "Clinic Cabin",
-      "bounds": {
-        "x": 70.8,
-        "y": 15,
-        "w": 16,
-        "h": 20
-      },
-      "hotspotBounds": {
-        "x": 70.8,
-        "y": 15,
-        "w": 16,
-        "h": 20
-      },
-      "look": [
-        "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories."
-      ],
-      "phrase": "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories.",
-      "voice": {
-        "key": "player_a_cabin_on_the_hillside_warm_f1ed5bbe",
-        "file": "assets/audio/voice/player_a_cabin_on_the_hillside_warm_f1ed5bbe.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A cabin on the hillside, warm light in the window, smoke from the chimney. Someone's home. Someone's always home in these stories.",
-          "voice": {
-            "key": "player_a_cabin_on_the_hillside_warm_f1ed5bbe",
-            "file": "assets/audio/voice/player_a_cabin_on_the_hillside_warm_f1ed5bbe.mp3"
-          }
-        },
-        {
-          "text": "Wooden house on the hillside with smoke from the chimney. Someone's always home.",
-          "voice": null
-        },
-        {
-          "text": "Warm light in the window, smoke curling up. Where the rehab actually lives.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3211,
-      "effective": 0.1927,
-      "similar": [
-        "mountain:hs_sign",
-        "mountain:hs_trees",
-        "mountain:hs_boulders"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "mountain:hs_warning_signs",
-      "scene": "mountain",
-      "hotspot": "hs_warning_signs",
-      "name": "Warning Signs",
-      "bounds": {
-        "x": 31.26,
-        "y": 52.9,
-        "w": 3.88,
-        "h": 12.7
-      },
-      "hotspotBounds": {
-        "x": 31.5,
-        "y": 52.9,
-        "w": 3.4,
-        "h": 12.7
-      },
-      "look": [
-        "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients."
-      ],
-      "phrase": "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients.",
-      "voice": {
-        "key": "player_signs_along_the_path_turn_back_5db708da",
-        "file": "assets/audio/voice/player_signs_along_the_path_turn_back_5db708da.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Signs along the path: 'TURN BACK'. 'NO, REALLY'. 'LAST CHANCE TO TAKE PROFIT'. The clinic knows its patients.",
-          "voice": {
-            "key": "player_signs_along_the_path_turn_back_5db708da",
-            "file": "assets/audio/voice/player_signs_along_the_path_turn_back_5db708da.mp3"
-          }
-        },
-        {
-          "text": "Boards along the trail: 'TURN BACK', 'NO, REALLY', 'LAST CHANCE TO TAKE PROFIT'.",
-          "voice": null
-        },
-        {
-          "text": "A string of notices telling me to go home. The last one offers taking profit.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.118,
-      "effective": 0.0708,
-      "similar": [
-        "mountain:hs_sign"
-      ],
-      "bucket": "hard"
-    },
-    {
-      "id": "mountain:hs_boulders",
-      "scene": "mountain",
-      "hotspot": "hs_boulders",
-      "name": "Boulders",
-      "bounds": {
-        "x": 82,
-        "y": 55,
-        "w": 14,
-        "h": 25
-      },
-      "hotspotBounds": {
-        "x": 82,
-        "y": 55,
-        "w": 14,
-        "h": 25
-      },
-      "look": [
-        "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone."
-      ],
-      "phrase": "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone.",
-      "voice": {
-        "key": "player_huge_mossy_boulders_theyve_been_here_1b4e6c54",
-        "file": "assets/audio/voice/player_huge_mossy_boulders_theyve_been_here_1b4e6c54.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Huge mossy boulders. They've been here since before money. They look like they're waiting for someone.",
-          "voice": {
-            "key": "player_huge_mossy_boulders_theyve_been_here_1b4e6c54",
-            "file": "assets/audio/voice/player_huge_mossy_boulders_theyve_been_here_1b4e6c54.mp3"
-          }
-        },
-        {
-          "text": "Huge mossy rocks that were here before money. They look like they're waiting.",
-          "voice": null
-        },
-        {
-          "text": "Giant green-furred stones by the trail. Patient. More patient than me.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3358,
-      "effective": 0.2015,
-      "similar": [
-        "mountain:hs_building"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "mountain:hs_mountain_range",
-      "scene": "mountain",
-      "hotspot": "hs_mountain_range",
-      "name": "Purple Mountains",
-      "bounds": {
-        "x": 0,
-        "y": 8,
-        "w": 15,
-        "h": 18
-      },
-      "hotspotBounds": {
-        "x": 0,
-        "y": 8,
-        "w": 15,
-        "h": 18
-      },
-      "look": [
-        "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it."
-      ],
-      "phrase": "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it.",
-      "voice": {
-        "key": "player_purple_peaks_against_the_sunset_they_eb1b0b0a",
-        "file": "assets/audio/voice/player_purple_peaks_against_the_sunset_they_eb1b0b0a.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Purple peaks against the sunset. They look like a chart. ...They look like mountains. I'm working on it.",
-          "voice": {
-            "key": "player_purple_peaks_against_the_sunset_they_eb1b0b0a",
-            "file": "assets/audio/voice/player_purple_peaks_against_the_sunset_they_eb1b0b0a.mp3"
-          }
-        },
-        {
-          "text": "Violet peaks against the sunset. They look like a price chart. ...No, just peaks.",
-          "voice": null
-        },
-        {
-          "text": "Jagged violet ridges far off. Up, down, up. I'm trying not to read them.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.295,
-      "effective": 0.177,
-      "similar": [
-        "mountain:hs_sky",
-        "mountain:hs_trees",
-        "mountain:hs_spring",
-        "mountain:hs_wildflowers"
-      ],
-      "bucket": "medium"
-    },
-    {
-      "id": "mountain:hs_wildflowers",
-      "scene": "mountain",
-      "hotspot": "hs_wildflowers",
-      "name": "Mountain Wildflowers",
-      "bounds": {
-        "x": 0,
-        "y": 77.75,
-        "w": 9.9,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 0,
-        "y": 78,
-        "w": 9.9,
-        "h": 12
-      },
-      "look": [
-        "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous."
-      ],
-      "phrase": "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous.",
-      "voice": {
-        "key": "player_wildflowers_gold_and_white_growing_up_6ca18e4c",
-        "file": "assets/audio/voice/player_wildflowers_gold_and_white_growing_up_6ca18e4c.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Wildflowers, gold and white. Growing up a mountain with no help from anyone. Fernando would be jealous.",
-          "voice": {
-            "key": "player_wildflowers_gold_and_white_growing_up_6ca18e4c",
-            "file": "assets/audio/voice/player_wildflowers_gold_and_white_growing_up_6ca18e4c.mp3"
-          }
-        },
-        {
-          "text": "Gold and white blooms growing wild up the slope. Fernando would be jealous.",
-          "voice": null
-        },
-        {
-          "text": "Little gold and white petals thriving with no care at all. Unlike a certain potted plant.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1957,
-      "effective": 0.1174,
-      "similar": [
-        "mountain:hs_sky",
-        "mountain:hs_spring",
-        "mountain:hs_mountain_range"
-      ],
-      "bucket": "hard"
+      "effective": 0.4492,
+      "similar": [],
+      "bucket": "easy"
     },
     {
       "id": "mountain:ex_high_peak",
@@ -7514,8 +6243,7 @@
       "size": 0.3148,
       "effective": 0.1889,
       "similar": [
-        "mountain:hs_winding_path",
-        "mountain:hs_boulders"
+        "mountain:hs_winding_path"
       ],
       "bucket": "medium",
       "source": "triage"
@@ -7798,9 +6526,6 @@
       "effective": 0.1057,
       "similar": [
         "mountain:hs_sky",
-        "mountain:hs_spring",
-        "mountain:hs_mountain_range",
-        "mountain:hs_wildflowers",
         "mountain:ex_flat_rock"
       ],
       "bucket": "hard",
@@ -8318,102 +7043,6 @@
       "bucket": "easy"
     },
     {
-      "id": "server_room:hs_emergency_switch",
-      "scene": "server_room",
-      "hotspot": "hs_emergency_switch",
-      "name": "Emergency Switch",
-      "bounds": {
-        "x": 81.3,
-        "y": 50,
-        "w": 6.6,
-        "h": 32.3
-      },
-      "hotspotBounds": {
-        "x": 81.3,
-        "y": 50,
-        "w": 6.6,
-        "h": 32.3
-      },
-      "look": [
-        "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'"
-      ],
-      "phrase": "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'",
-      "voice": {
-        "key": "player_a_big_red_switch_behind_glass_f87fe1a8",
-        "file": "assets/audio/voice/player_a_big_red_switch_behind_glass_f87fe1a8.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A big red switch behind glass. A sticker on top: 'EMERGENCY SHUTOFF DISABLED BY PZ-BOT. SHUTDOWN = MISSED OPPORTUNITIES.'",
-          "voice": {
-            "key": "player_a_big_red_switch_behind_glass_f87fe1a8",
-            "file": "assets/audio/voice/player_a_big_red_switch_behind_glass_f87fe1a8.mp3"
-          }
-        },
-        {
-          "text": "A big red lever behind glass. A sticker says PZ-BOT disabled it. Of course.",
-          "voice": null
-        },
-        {
-          "text": "The big red off control, under glass. Disabled, because shutdown means missed opportunities.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.2621,
-      "effective": 0.2621,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
-      "id": "server_room:hs_cable_conduit",
-      "scene": "server_room",
-      "hotspot": "hs_cable_conduit",
-      "name": "Cable Conduit",
-      "bounds": {
-        "x": 20,
-        "y": 15.4,
-        "w": 52.2,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 20,
-        "y": 18.1,
-        "w": 52.2,
-        "h": 7.1
-      },
-      "look": [
-        "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one."
-      ],
-      "phrase": "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one.",
-      "voice": {
-        "key": "player_a_fat_bundle_of_cables_drops_1d855604",
-        "file": "assets/audio/voice/player_a_fat_bundle_of_cables_drops_1d855604.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A fat bundle of cables drops from the ceiling. Fibre, copper, and one that glows blue. I don't ask about that one.",
-          "voice": {
-            "key": "player_a_fat_bundle_of_cables_drops_1d855604",
-            "file": "assets/audio/voice/player_a_fat_bundle_of_cables_drops_1d855604.mp3"
-          }
-        },
-        {
-          "text": "A fat bundle of wires dropping from the ceiling. One of them glows blue. I won't ask.",
-          "voice": null
-        },
-        {
-          "text": "Fibre and copper coming down from above in one thick trunk, plus a mysterious blue one.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3456,
-      "effective": 0.3456,
-      "similar": [],
-      "bucket": "easy"
-    },
-    {
       "id": "server_room:hs_raised_floor",
       "scene": "server_room",
       "hotspot": "hs_raised_floor",
@@ -8458,54 +7087,6 @@
       "nameLeak": true,
       "size": 0.2755,
       "effective": 0.2755,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
-      "id": "server_room:hs_wall_schematics",
-      "scene": "server_room",
-      "hotspot": "hs_wall_schematics",
-      "name": "Wall Schematics",
-      "bounds": {
-        "x": 41.9,
-        "y": 28.4,
-        "w": 6.6,
-        "h": 17.1
-      },
-      "hotspotBounds": {
-        "x": 41.9,
-        "y": 28.4,
-        "w": 6.6,
-        "h": 17.1
-      },
-      "look": [
-        "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle."
-      ],
-      "phrase": "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle.",
-      "voice": {
-        "key": "player_faded_network_diagrams_on_the_wall_9accd3a5",
-        "file": "assets/audio/voice/player_faded_network_diagrams_on_the_wall_9accd3a5.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Faded network diagrams on the wall, titled 'ADRIAN INFRASTRUCTURE v0.1'. Version zero point one. Everything starts as a doodle.",
-          "voice": {
-            "key": "player_faded_network_diagrams_on_the_wall_9accd3a5",
-            "file": "assets/audio/voice/player_faded_network_diagrams_on_the_wall_9accd3a5.mp3"
-          }
-        },
-        {
-          "text": "Faded network drawings titled 'ADRIAN INFRASTRUCTURE v0.1'. Everything starts as a doodle.",
-          "voice": null
-        },
-        {
-          "text": "Version zero point one of Adrian's empire, sketched in lines and boxes. Faded.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1907,
-      "effective": 0.1907,
       "similar": [],
       "bucket": "medium"
     },
@@ -8837,7 +7418,6 @@
       "size": 0.247,
       "effective": 0.1482,
       "similar": [
-        "server_room:hs_emergency_switch",
         "server_room:hs_graffiti"
       ],
       "bucket": "hard",
@@ -8880,7 +7460,6 @@
       "size": 0.2311,
       "effective": 0.1387,
       "similar": [
-        "server_room:hs_wall_schematics",
         "server_room:ex_ceiling_pipes"
       ],
       "bucket": "hard",
@@ -9131,7 +7710,6 @@
       "size": 0.1419,
       "effective": 0.0851,
       "similar": [
-        "server_room:hs_wall_schematics",
         "server_room:ex_door_switch"
       ],
       "bucket": "hard",
@@ -9174,8 +7752,6 @@
       "size": 0.125,
       "effective": 0.075,
       "similar": [
-        "server_room:hs_emergency_switch",
-        "server_room:hs_wall_schematics",
         "server_room:ex_shutoff_sign"
       ],
       "bucket": "hard",
@@ -9381,10 +7957,8 @@
       ],
       "nameLeak": false,
       "size": 0.1419,
-      "effective": 0.0851,
-      "similar": [
-        "server_room:hs_cable_conduit"
-      ],
+      "effective": 0.1419,
+      "similar": [],
       "bucket": "hard",
       "source": "triage"
     },
@@ -10548,54 +9122,6 @@
       "source": "triage"
     },
     {
-      "id": "upstairs:hs_boxes",
-      "scene": "upstairs",
-      "hotspot": "hs_boxes",
-      "name": "Success Boxes",
-      "bounds": {
-        "x": 89.3,
-        "y": 61.4,
-        "w": 8.2,
-        "h": 33.8
-      },
-      "hotspotBounds": {
-        "x": 89.3,
-        "y": 61.4,
-        "w": 8.2,
-        "h": 33.8
-      },
-      "look": [
-        "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage."
-      ],
-      "phrase": "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage.",
-      "voice": {
-        "key": "player_boxes_labelled_moon_mission_diamond_hands_33db5b33",
-        "file": "assets/audio/voice/player_boxes_labelled_moon_mission_diamond_hands_33db5b33.mp3"
-      },
-      "phrases": [
-        {
-          "text": "Boxes labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. All taped shut. Optimism, in storage.",
-          "voice": {
-            "key": "player_boxes_labelled_moon_mission_diamond_hands_33db5b33",
-            "file": "assets/audio/voice/player_boxes_labelled_moon_mission_diamond_hands_33db5b33.mp3"
-          }
-        },
-        {
-          "text": "Cardboard labelled 'Moon Mission', 'Diamond Hands', 'Lambo Dreams'. Optimism in storage.",
-          "voice": null
-        },
-        {
-          "text": "Stacked cartons, all taped shut, all labelled with big dreams. None unpacked.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.2988,
-      "effective": 0.2988,
-      "similar": [],
-      "bucket": "medium"
-    },
-    {
       "id": "upstairs:hs_computer",
       "scene": "upstairs",
       "hotspot": "hs_computer",
@@ -10644,54 +9170,6 @@
         "upstairs:hs_roof_hatch"
       ],
       "bucket": "medium"
-    },
-    {
-      "id": "upstairs:hs_armchair",
-      "scene": "upstairs",
-      "hotspot": "hs_armchair",
-      "name": "Premium Armchair",
-      "bounds": {
-        "x": 77,
-        "y": 49.7,
-        "w": 12,
-        "h": 39
-      },
-      "hotspotBounds": {
-        "x": 77,
-        "y": 49.7,
-        "w": 12,
-        "h": 39
-      },
-      "look": [
-        "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape."
-      ],
-      "phrase": "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape.",
-      "voice": {
-        "key": "player_a_massage_armchair_aimed_at_the_5c9eabc5",
-        "file": "assets/audio/voice/player_a_massage_armchair_aimed_at_the_5c9eabc5.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A massage armchair aimed at the monitors. There's a dent in it exactly my shape. Lots of people are this shape.",
-          "voice": {
-            "key": "player_a_massage_armchair_aimed_at_the_5c9eabc5",
-            "file": "assets/audio/voice/player_a_massage_armchair_aimed_at_the_5c9eabc5.mp3"
-          }
-        },
-        {
-          "text": "A massage seat aimed at the screens, with a dent exactly my shape.",
-          "voice": null
-        },
-        {
-          "text": "The fancy massage seat facing the monitors. Lots of people are my shape.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.3883,
-      "effective": 0.3883,
-      "similar": [],
-      "bucket": "easy"
     },
     {
       "id": "upstairs:hs_desk_lamp",
@@ -10787,102 +9265,6 @@
       "nameLeak": false,
       "size": 0.1436,
       "effective": 0.1436,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
-      "id": "upstairs:hs_energy_drink",
-      "scene": "upstairs",
-      "hotspot": "hs_energy_drink",
-      "name": "Energy Drink",
-      "bounds": {
-        "x": 43.86,
-        "y": 83.5,
-        "w": 3.88,
-        "h": 12.5
-      },
-      "hotspotBounds": {
-        "x": 44.3,
-        "y": 85.1,
-        "w": 3,
-        "h": 9.3
-      },
-      "look": [
-        "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently."
-      ],
-      "phrase": "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently.",
-      "voice": {
-        "key": "player_a_halfempty_energy_drink_bull_run_ab2fffe4",
-        "file": "assets/audio/voice/player_a_halfempty_energy_drink_bull_run_ab2fffe4.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A half-empty energy drink. 'BULL RUN: 500mg Caffeine.' Adrian's blood type, apparently.",
-          "voice": {
-            "key": "player_a_halfempty_energy_drink_bull_run_ab2fffe4",
-            "file": "assets/audio/voice/player_a_halfempty_energy_drink_bull_run_ab2fffe4.mp3"
-          }
-        },
-        {
-          "text": "A half-empty can: 'BULL RUN: 500mg Caffeine'. Adrian's blood type, apparently.",
-          "voice": null
-        },
-        {
-          "text": "Five hundred milligrams of caffeine in a can, half gone. That explains the code.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.0948,
-      "effective": 0.0948,
-      "similar": [],
-      "bucket": "hard"
-    },
-    {
-      "id": "upstairs:hs_alphapack",
-      "scene": "upstairs",
-      "hotspot": "hs_alphapack",
-      "name": "Alpha Pack",
-      "bounds": {
-        "x": 66.9,
-        "y": 53,
-        "w": 5.7,
-        "h": 12.8
-      },
-      "hotspotBounds": {
-        "x": 66.9,
-        "y": 53,
-        "w": 5.7,
-        "h": 12.8
-      },
-      "look": [
-        "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out."
-      ],
-      "phrase": "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out.",
-      "voice": {
-        "key": "player_a_sleek_backpack_tucked_under_the_53823d6b",
-        "file": "assets/audio/voice/player_a_sleek_backpack_tucked_under_the_53823d6b.mp3"
-      },
-      "phrases": [
-        {
-          "text": "A sleek backpack tucked under the desk, labeled 'ALPHA PACK'. The zipper is half open. Something furry is poking out.",
-          "voice": {
-            "key": "player_a_sleek_backpack_tucked_under_the_53823d6b",
-            "file": "assets/audio/voice/player_a_sleek_backpack_tucked_under_the_53823d6b.mp3"
-          }
-        },
-        {
-          "text": "A sleek bag tucked under the desk, zipper half open, something furry poking out.",
-          "voice": null
-        },
-        {
-          "text": "Something you'd carry on your shoulders, under the desk. Something hairy wants out.",
-          "voice": null
-        }
-      ],
-      "nameLeak": true,
-      "size": 0.1533,
-      "effective": 0.1533,
       "similar": [],
       "bucket": "hard"
     },
@@ -11371,10 +9753,8 @@
       ],
       "nameLeak": false,
       "size": 0.1466,
-      "effective": 0.088,
-      "similar": [
-        "upstairs:hs_energy_drink"
-      ],
+      "effective": 0.1466,
+      "similar": [],
       "bucket": "hard",
       "source": "triage"
     },
@@ -11497,7 +9877,6 @@
       "size": 0.1419,
       "effective": 0.0851,
       "similar": [
-        "upstairs:hs_alphapack",
         "upstairs:ex_crumpled_paper",
         "upstairs:ex_floor_mouse"
       ],
@@ -14455,5 +12834,5 @@
       }
     ]
   },
-  "hash": "178fd713a94d37d648bab864acca9d794562744f4d43161a36b2b4f434786afc"
+  "hash": "6708fd69f8c16e74b7575d6fbe58a0955301e9e7ef3519b523d1dcf7fecf681d"
 }

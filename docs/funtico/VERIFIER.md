@@ -85,14 +85,14 @@ From that seed, client and server build the same run (same code, same content, s
 - Each "find the description" station shows one of 2–3 phrasings of that target (chosen by the seed).
 - 3 RELAPSE rounds out of 96, with the four answers shuffled.
 
-Content size: 260 targets (51 easy, 77 medium, 132 hard) over 11 scenes, 96 RELAPSE rounds, 620 phrasings.
+Content size: 228 targets (49 easy, 63 medium, 116 hard) over 11 scenes, 96 RELAPSE rounds, 524 phrasings.
 
 **Measured overlap** (`scripts/funtico/triage-overlap.mjs`, 50 seeds, mean over all 1,225 pairs of runs; a test
 fails above 25 %):
 
 | | before (v1) | now (v2) |
 |---|---|---|
-| targets shared between two runs | 25.8 % | 3.2 % (9.8 % before the 260-target pool) |
+| targets shared between two runs | 25.8 % | 3.4 % (9.8 % before the 228-target pool) |
 | RELAPSE rounds shared between two runs | 100 % | 3.0 % (13.5 % before the 96-round pool) |
 
 **Frequent players in 5-player rooms** (`scripts/funtico/triage-room-variety.mjs`: 1,000 players, 20 rooms in a row, one
@@ -102,7 +102,7 @@ The limit is 50 % for each family:
 | | before | now |
 |---|---|---|
 | RELAPSE rounds already seen | 93.0 % | 46.1 % |
-| scene targets already seen | 74.6 % | 43.7 % |
+| scene targets already seen | 74.6 % | 47.6 % |
 
 **Server-side replay checks.** On top of section 4, the server replays the taps against its own copy of the run and
 rejects (HTTP 422, logged with the code and the tap index):
