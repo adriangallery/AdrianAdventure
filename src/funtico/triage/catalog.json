@@ -6070,6 +6070,821 @@
       "bucket": "medium"
     },
     {
+      "id": "memelab:ex_tank",
+      "scene": "memelab",
+      "hotspot": "ex_tank",
+      "name": "Glowing Tank",
+      "bounds": {
+        "x": 44.3,
+        "y": 26.7,
+        "w": 11.5,
+        "h": 47.2
+      },
+      "hotspotBounds": {
+        "x": 44.3,
+        "y": 26.7,
+        "w": 11.5,
+        "h": 47.2
+      },
+      "look": [
+        "Taller than me, full of bright swirling soup, with things swimming in it. I'm not asking what.",
+        "The enormous glass cylinder in the middle of the lab. Somebody's culture is getting out of hand."
+      ],
+      "phrase": "Taller than me, full of bright swirling soup, with things swimming in it. I'm not asking what.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Taller than me, full of bright swirling soup, with things swimming in it. I'm not asking what.",
+          "voice": null
+        },
+        {
+          "text": "The enormous glass cylinder in the middle of the lab. Somebody's culture is getting out of hand.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4182,
+      "effective": 0.4182,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_console",
+      "scene": "memelab",
+      "hotspot": "ex_console",
+      "name": "Sloped Console",
+      "bounds": {
+        "x": 56.4,
+        "y": 48.5,
+        "w": 7.7,
+        "h": 38.6
+      },
+      "hotspotBounds": {
+        "x": 56.4,
+        "y": 48.5,
+        "w": 7.7,
+        "h": 38.6
+      },
+      "look": [
+        "A little green monitor perched on a slanted grey desk of buttons, right beside the giant cylinder.",
+        "Whoever feeds the big glass thing stands here. Grey, chunky, buttons on top."
+      ],
+      "phrase": "A little green monitor perched on a slanted grey desk of buttons, right beside the giant cylinder.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A little green monitor perched on a slanted grey desk of buttons, right beside the giant cylinder.",
+          "voice": null
+        },
+        {
+          "text": "Whoever feeds the big glass thing stands here. Grey, chunky, buttons on top.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3095,
+      "effective": 0.1857,
+      "similar": [
+        "memelab:hs_chemicals"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_bench",
+      "scene": "memelab",
+      "hotspot": "ex_bench",
+      "name": "Wooden Workbench",
+      "bounds": {
+        "x": 64.8,
+        "y": 68.2,
+        "w": 20.2,
+        "h": 19.3
+      },
+      "hotspotBounds": {
+        "x": 64.8,
+        "y": 68.2,
+        "w": 20.2,
+        "h": 19.3
+      },
+      "look": [
+        "Long, brown, two drawers on the right and junk on the lower shelf. It holds up all the chemistry.",
+        "Four legs under the blackboard, carrying flasks. It has seen spills. Plural."
+      ],
+      "phrase": "Long, brown, two drawers on the right and junk on the lower shelf. It holds up all the chemistry.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Long, brown, two drawers on the right and junk on the lower shelf. It holds up all the chemistry.",
+          "voice": null
+        },
+        {
+          "text": "Four legs under the blackboard, carrying flasks. It has seen spills. Plural.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3544,
+      "effective": 0.3544,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_dark_machine",
+      "scene": "memelab",
+      "hotspot": "ex_dark_machine",
+      "name": "Dark Machine",
+      "bounds": {
+        "x": 0,
+        "y": 66.1,
+        "w": 8.5,
+        "h": 33.9
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 66.1,
+        "w": 8.5,
+        "h": 33.9
+      },
+      "look": [
+        "A black hulk in the bottom left corner with slats on its side. Switched off, or pretending.",
+        "Something bulky in the shadows, left of the way out. All I get is an outline and some vents."
+      ],
+      "phrase": "A black hulk in the bottom left corner with slats on its side. Switched off, or pretending.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A black hulk in the bottom left corner with slats on its side. Switched off, or pretending.",
+          "voice": null
+        },
+        {
+          "text": "Something bulky in the shadows, left of the way out. All I get is an outline and some vents.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3047,
+      "effective": 0.3047,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_corner_beam",
+      "scene": "memelab",
+      "hotspot": "ex_corner_beam",
+      "name": "Slanted Beam",
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "w": 9.7,
+        "h": 29.4
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 0,
+        "w": 9.7,
+        "h": 29.4
+      },
+      "look": [
+        "Thick timber cutting across the top left corner. The roof leans on it, and it leans on hope.",
+        "Old dark wood going diagonal, up on the left. Mind your head."
+      ],
+      "phrase": "Thick timber cutting across the top left corner. The roof leans on it, and it leans on hope.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Thick timber cutting across the top left corner. The roof leans on it, and it leans on hope.",
+          "voice": null
+        },
+        {
+          "text": "Old dark wood going diagonal, up on the left. Mind your head.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3031,
+      "effective": 0.3031,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_right_pipes",
+      "scene": "memelab",
+      "hotspot": "ex_right_pipes",
+      "name": "Side Pipes",
+      "bounds": {
+        "x": 96.12,
+        "y": 9.2,
+        "w": 3.88,
+        "h": 72.9
+      },
+      "hotspotBounds": {
+        "x": 97.4,
+        "y": 9.2,
+        "w": 2.6,
+        "h": 72.9
+      },
+      "look": [
+        "Grey tubes leaving through the right edge, one above another. Whatever they carry, it's not my department.",
+        "Plumbing sticking out past the big lever box, right where the room ends."
+      ],
+      "phrase": "Grey tubes leaving through the right edge, one above another. Whatever they carry, it's not my department.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Grey tubes leaving through the right edge, one above another. Whatever they carry, it's not my department.",
+          "voice": null
+        },
+        {
+          "text": "Plumbing sticking out past the big lever box, right where the room ends.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3019,
+      "effective": 0.3019,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_tank_base",
+      "scene": "memelab",
+      "hotspot": "ex_tank_base",
+      "name": "Round Pedestal",
+      "bounds": {
+        "x": 43.5,
+        "y": 77.2,
+        "w": 13.1,
+        "h": 13.1
+      },
+      "hotspotBounds": {
+        "x": 43.5,
+        "y": 77.2,
+        "w": 13.1,
+        "h": 13.1
+      },
+      "look": [
+        "The heavy metal ring everything glowing stands on, with a long black slot in front.",
+        "Grey foot of the giant cylinder. It has a dark opening, like a letterbox for bad ideas."
+      ],
+      "phrase": "The heavy metal ring everything glowing stands on, with a long black slot in front.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The heavy metal ring everything glowing stands on, with a long black slot in front.",
+          "voice": null
+        },
+        {
+          "text": "Grey foot of the giant cylinder. It has a dark opening, like a letterbox for bad ideas.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2352,
+      "effective": 0.1411,
+      "similar": [
+        "memelab:ex_wall_cables",
+        "memelab:ex_floor_spill"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_disc_shelf",
+      "scene": "memelab",
+      "hotspot": "ex_disc_shelf",
+      "name": "Disc Shelf",
+      "bounds": {
+        "x": 22.8,
+        "y": 74.3,
+        "w": 7.7,
+        "h": 14.4
+      },
+      "hotspotBounds": {
+        "x": 22.8,
+        "y": 74.3,
+        "w": 7.7,
+        "h": 14.4
+      },
+      "look": [
+        "Colourful floppies lined up next to a couple of tape reels. A whole library in four megabytes.",
+        "The open compartment under the old computer. Backups of backups, nobody's tested one."
+      ],
+      "phrase": "Colourful floppies lined up next to a couple of tape reels. A whole library in four megabytes.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Colourful floppies lined up next to a couple of tape reels. A whole library in four megabytes.",
+          "voice": null
+        },
+        {
+          "text": "The open compartment under the old computer. Backups of backups, nobody's tested one.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.189,
+      "effective": 0.1134,
+      "similar": [
+        "memelab:hs_meme_virus_screen",
+        "memelab:ex_old_keyboard"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_old_keyboard",
+      "scene": "memelab",
+      "hotspot": "ex_old_keyboard",
+      "name": "Beige Keyboard",
+      "bounds": {
+        "x": 23.2,
+        "y": 61.55,
+        "w": 7.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 23.2,
+        "y": 64.1,
+        "w": 7.9,
+        "h": 7.4
+      },
+      "look": [
+        "Clunky keys sticking out below the percentage. You could type a manifesto on that, loudly.",
+        "The slab for typing, hanging over the floppies. No mouse. Different times."
+      ],
+      "phrase": "Clunky keys sticking out below the percentage. You could type a manifesto on that, loudly.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Clunky keys sticking out below the percentage. You could type a manifesto on that, loudly.",
+          "voice": null
+        },
+        {
+          "text": "The slab for typing, hanging over the floppies. No mouse. Different times.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1784,
+      "effective": 0.107,
+      "similar": [
+        "memelab:ex_disc_shelf"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_wall_cables",
+      "scene": "memelab",
+      "hotspot": "ex_wall_cables",
+      "name": "Clipped Cables",
+      "bounds": {
+        "x": 15.9,
+        "y": 25.6,
+        "w": 16.1,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 15.9,
+        "y": 26.3,
+        "w": 16.1,
+        "h": 11.1
+      },
+      "look": [
+        "Red, blue and green lines sagging along the wall from bracket to bracket. Laundry day for electrons.",
+        "Wiring strung above the old computer like bunting. Not a festive kind."
+      ],
+      "phrase": "Red, blue and green lines sagging along the wall from bracket to bracket. Laundry day for electrons.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Red, blue and green lines sagging along the wall from bracket to bracket. Laundry day for electrons.",
+          "voice": null
+        },
+        {
+          "text": "Wiring strung above the old computer like bunting. Not a festive kind.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2547,
+      "effective": 0.1528,
+      "similar": [
+        "memelab:ex_tank_base"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_board_lamp",
+      "scene": "memelab",
+      "hotspot": "ex_board_lamp",
+      "name": "Caged Bulb",
+      "bounds": {
+        "x": 70.71,
+        "y": 11.9,
+        "w": 3.88,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 71.3,
+        "y": 11.9,
+        "w": 2.7,
+        "h": 12.7
+      },
+      "look": [
+        "The light hanging right above the blackboard, behind bars. What did it do?",
+        "A warm glow in a little wire prison, over the frog charts."
+      ],
+      "phrase": "The light hanging right above the blackboard, behind bars. What did it do?",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The light hanging right above the blackboard, behind bars. What did it do?",
+          "voice": null
+        },
+        {
+          "text": "A warm glow in a little wire prison, over the frog charts.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.126,
+      "effective": 0.126,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_pinned_notes",
+      "scene": "memelab",
+      "hotspot": "ex_pinned_notes",
+      "name": "Pinned Notes",
+      "bounds": {
+        "x": 79.71,
+        "y": 32.9,
+        "w": 3.88,
+        "h": 14.8
+      },
+      "hotspotBounds": {
+        "x": 80.5,
+        "y": 32.9,
+        "w": 2.3,
+        "h": 14.8
+      },
+      "look": [
+        "Two scraps of paper to the right of the blackboard. Tiny handwriting, big worries.",
+        "Yellowing pages stuck on the bare wall by the board. The part that didn't fit in chalk."
+      ],
+      "phrase": "Two scraps of paper to the right of the blackboard. Tiny handwriting, big worries.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two scraps of paper to the right of the blackboard. Tiny handwriting, big worries.",
+          "voice": null
+        },
+        {
+          "text": "Yellowing pages stuck on the bare wall by the board. The part that didn't fit in chalk.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.136,
+      "effective": 0.136,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_vent",
+      "scene": "memelab",
+      "hotspot": "ex_vent",
+      "name": "Air Vent",
+      "bounds": {
+        "x": 88.81,
+        "y": 14,
+        "w": 3.88,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 89.2,
+        "y": 14,
+        "w": 3.1,
+        "h": 12.7
+      },
+      "look": [
+        "A small square of metal slats, high on the right. Every escape movie starts there.",
+        "It's supposed to let the fumes out, up between the pipes. It's losing."
+      ],
+      "phrase": "A small square of metal slats, high on the right. Every escape movie starts there.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A small square of metal slats, high on the right. Every escape movie starts there.",
+          "voice": null
+        },
+        {
+          "text": "It's supposed to let the fumes out, up between the pipes. It's losing.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.126,
+      "effective": 0.126,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_light_switch",
+      "scene": "memelab",
+      "hotspot": "ex_light_switch",
+      "name": "Light Switch",
+      "bounds": {
+        "x": 1.31,
+        "y": 49.4,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 2.4,
+        "y": 50.7,
+        "w": 1.7,
+        "h": 9.9
+      },
+      "look": [
+        "A little white plate on the far left wall, one toggle. On, off, regret.",
+        "Left of the doorway, at hand height. The only control in here without a warning."
+      ],
+      "phrase": "A little white plate on the far left wall, one toggle. On, off, regret.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A little white plate on the far left wall, one toggle. On, off, regret.",
+          "voice": null
+        },
+        {
+          "text": "Left of the doorway, at hand height. The only control in here without a warning.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.125,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_junction_box",
+      "scene": "memelab",
+      "hotspot": "ex_junction_box",
+      "name": "Junction Box",
+      "bounds": {
+        "x": 11.96,
+        "y": 46.2,
+        "w": 3.88,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 12.9,
+        "y": 46.2,
+        "w": 2,
+        "h": 12.7
+      },
+      "look": [
+        "A grey metal thing to the right of the doorway, with red and green wires plugged in. And goo below.",
+        "Two plugs, two wires, and it's dripping. My electrician would cry."
+      ],
+      "phrase": "A grey metal thing to the right of the doorway, with red and green wires plugged in. And goo below.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A grey metal thing to the right of the doorway, with red and green wires plugged in. And goo below.",
+          "voice": null
+        },
+        {
+          "text": "Two plugs, two wires, and it's dripping. My electrician would cry.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.126,
+      "effective": 0.126,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_top_device",
+      "scene": "memelab",
+      "hotspot": "ex_top_device",
+      "name": "Portable Radio",
+      "bounds": {
+        "x": 34,
+        "y": 22.4,
+        "w": 4.4,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 34,
+        "y": 22.4,
+        "w": 4.4,
+        "h": 12.5
+      },
+      "look": [
+        "A beige gadget with a carry handle, sitting on top of the tall equipment tower. Can't reach it. Suits me.",
+        "It has a handle, so somebody planned to leave with it. Up there, above the tape reels."
+      ],
+      "phrase": "A beige gadget with a carry handle, sitting on top of the tall equipment tower. Can't reach it. Suits me.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A beige gadget with a carry handle, sitting on top of the tall equipment tower. Can't reach it. Suits me.",
+          "voice": null
+        },
+        {
+          "text": "It has a handle, so somebody planned to leave with it. Up there, above the tape reels.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1331,
+      "effective": 0.1331,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_purple_flask",
+      "scene": "memelab",
+      "hotspot": "ex_purple_flask",
+      "name": "Purple Flask",
+      "bounds": {
+        "x": 68.01,
+        "y": 57.2,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 68.9,
+        "y": 58.5,
+        "w": 2.1,
+        "h": 9.9
+      },
+      "look": [
+        "Violet liquid in a glass triangle, next to its green sister. Tastes like grape, probably. Probably not.",
+        "The only violet thing on that whole table. It's fizzing at me."
+      ],
+      "phrase": "Violet liquid in a glass triangle, next to its green sister. Tastes like grape, probably. Probably not.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Violet liquid in a glass triangle, next to its green sister. Tastes like grape, probably. Probably not.",
+          "voice": null
+        },
+        {
+          "text": "The only violet thing on that whole table. It's fizzing at me.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.125,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_red_legs",
+      "scene": "memelab",
+      "hotspot": "ex_red_legs",
+      "name": "Red Conduits",
+      "bounds": {
+        "x": 89.66,
+        "y": 79.1,
+        "w": 3.88,
+        "h": 14.4
+      },
+      "hotspotBounds": {
+        "x": 90.6,
+        "y": 79.1,
+        "w": 2,
+        "h": 14.4
+      },
+      "look": [
+        "Two scarlet tubes running down to the floor from the big lever box. Colour-coded for panic.",
+        "Straight, bright and side by side, bottom right, under the thing I shouldn't pull."
+      ],
+      "phrase": "Two scarlet tubes running down to the floor from the big lever box. Colour-coded for panic.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two scarlet tubes running down to the floor from the big lever box. Colour-coded for panic.",
+          "voice": null
+        },
+        {
+          "text": "Straight, bright and side by side, bottom right, under the thing I shouldn't pull.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1342,
+      "effective": 0.1342,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_floor_spill",
+      "scene": "memelab",
+      "hotspot": "ex_floor_spill",
+      "name": "Green Spill",
+      "bounds": {
+        "x": 56.6,
+        "y": 84.95,
+        "w": 9.4,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 56.6,
+        "y": 86.7,
+        "w": 9.4,
+        "h": 9
+      },
+      "look": [
+        "A bright, slimy puddle at the foot of the console, still spreading. My shoes vote no.",
+        "It leaked out of the giant cylinder and crawled right along the floorboards."
+      ],
+      "phrase": "A bright, slimy puddle at the foot of the console, still spreading. My shoes vote no.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A bright, slimy puddle at the foot of the console, still spreading. My shoes vote no.",
+          "voice": null
+        },
+        {
+          "text": "It leaked out of the giant cylinder and crawled right along the floorboards.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1946,
+      "effective": 0.1167,
+      "similar": [
+        "memelab:hs_slime",
+        "memelab:ex_tank_base"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "memelab:ex_right_puddle",
+      "scene": "memelab",
+      "hotspot": "ex_right_puddle",
+      "name": "Right Puddle",
+      "bounds": {
+        "x": 78.1,
+        "y": 84.95,
+        "w": 9.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 78.1,
+        "y": 86.7,
+        "w": 9.2,
+        "h": 9
+      },
+      "look": [
+        "Green gunk on the floor in front of the bench's drawers, far from the giant cylinder. How did it get there?",
+        "A splat on the boards, over by the lever side. It has little arms. I'm not shaking them."
+      ],
+      "phrase": "Green gunk on the floor in front of the bench's drawers, far from the giant cylinder. How did it get there?",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Green gunk on the floor in front of the bench's drawers, far from the giant cylinder. How did it get there?",
+          "voice": null
+        },
+        {
+          "text": "A splat on the boards, over by the lever side. It has little arms. I'm not shaking them.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1925,
+      "effective": 0.1925,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
       "id": "mountain:hs_sign",
       "scene": "mountain",
       "hotspot": "hs_sign",
@@ -6583,6 +7398,828 @@
       "bucket": "hard"
     },
     {
+      "id": "mountain:ex_high_peak",
+      "scene": "mountain",
+      "hotspot": "ex_high_peak",
+      "name": "Highest Peak",
+      "bounds": {
+        "x": 25.3,
+        "y": 9.2,
+        "w": 8.3,
+        "h": 34.9
+      },
+      "hotspotBounds": {
+        "x": 25.3,
+        "y": 9.2,
+        "w": 8.3,
+        "h": 34.9
+      },
+      "look": [
+        "The tallest purple summit out there, left of the sign. That's the all-time high. It's all downhill after.",
+        "One sharp point above all the others, catching the last light. I'm not climbing it."
+      ],
+      "phrase": "The tallest purple summit out there, left of the sign. That's the all-time high. It's all downhill after.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The tallest purple summit out there, left of the sign. That's the all-time high. It's all downhill after.",
+          "voice": null
+        },
+        {
+          "text": "One sharp point above all the others, catching the last light. I'm not climbing it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3055,
+      "effective": 0.3055,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_dirt_road",
+      "scene": "mountain",
+      "hotspot": "ex_dirt_road",
+      "name": "Dirt Clearing",
+      "bounds": {
+        "x": 30.3,
+        "y": 76.4,
+        "w": 21.2,
+        "h": 13.3
+      },
+      "hotspotBounds": {
+        "x": 30.3,
+        "y": 76.4,
+        "w": 21.2,
+        "h": 13.3
+      },
+      "look": [
+        "Wide, flat, brown ground right in front of me, full of tyre ruts. The last easy stretch.",
+        "Where the taxi drops you and leaves fast. Bare earth, below the big sign."
+      ],
+      "phrase": "Wide, flat, brown ground right in front of me, full of tyre ruts. The last easy stretch.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Wide, flat, brown ground right in front of me, full of tyre ruts. The last easy stretch.",
+          "voice": null
+        },
+        {
+          "text": "Where the taxi drops you and leaves fast. Bare earth, below the big sign.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3014,
+      "effective": 0.3014,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_cliff",
+      "scene": "mountain",
+      "hotspot": "ex_cliff",
+      "name": "Steep Cliff",
+      "bounds": {
+        "x": 75,
+        "y": 41.1,
+        "w": 11.1,
+        "h": 27.7
+      },
+      "hotspotBounds": {
+        "x": 75,
+        "y": 41.1,
+        "w": 11.1,
+        "h": 27.7
+      },
+      "look": [
+        "Orange and purple rock dropping straight down below the cabin's lawn. Great view, bad garden.",
+        "The bare side of the hill, right of the trail. One wrong step and you're liquidated."
+      ],
+      "phrase": "Orange and purple rock dropping straight down below the cabin's lawn. Great view, bad garden.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Orange and purple rock dropping straight down below the cabin's lawn. Great view, bad garden.",
+          "voice": null
+        },
+        {
+          "text": "The bare side of the hill, right of the trail. One wrong step and you're liquidated.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3148,
+      "effective": 0.1889,
+      "similar": [
+        "mountain:hs_winding_path",
+        "mountain:hs_boulders"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_hollow",
+      "scene": "mountain",
+      "hotspot": "ex_hollow",
+      "name": "Dark Hollow",
+      "bounds": {
+        "x": 14.5,
+        "y": 37.4,
+        "w": 10.7,
+        "h": 26.7
+      },
+      "hotspotBounds": {
+        "x": 14.5,
+        "y": 37.4,
+        "w": 10.7,
+        "h": 26.7
+      },
+      "look": [
+        "A deep purple valley on the left, full of treetop silhouettes. The light gave up on it.",
+        "Down there at the foot of the mountains, everything's a shadow. Phone signal included."
+      ],
+      "phrase": "A deep purple valley on the left, full of treetop silhouettes. The light gave up on it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A deep purple valley on the left, full of treetop silhouettes. The light gave up on it.",
+          "voice": null
+        },
+        {
+          "text": "Down there at the foot of the mountains, everything's a shadow. Phone signal included.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3034,
+      "effective": 0.3034,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_edge_fir",
+      "scene": "mountain",
+      "hotspot": "ex_edge_fir",
+      "name": "Edge Fir",
+      "bounds": {
+        "x": 95.7,
+        "y": 0,
+        "w": 4.3,
+        "h": 65.7
+      },
+      "hotspotBounds": {
+        "x": 95.7,
+        "y": 0,
+        "w": 4.3,
+        "h": 65.7
+      },
+      "look": [
+        "The giant conifer on the far right, scraping the top of the sky. Show-off.",
+        "Green, spiky, and squeezed against the right-hand border. It's been there longer than the clinic."
+      ],
+      "phrase": "The giant conifer on the far right, scraping the top of the sky. Show-off.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The giant conifer on the far right, scraping the top of the sky. Show-off.",
+          "voice": null
+        },
+        {
+          "text": "Green, spiky, and squeezed against the right-hand border. It's been there longer than the clinic.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3017,
+      "effective": 0.3017,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_slim_pine",
+      "scene": "mountain",
+      "hotspot": "ex_slim_pine",
+      "name": "Slim Pine",
+      "bounds": {
+        "x": 90.6,
+        "y": 11.9,
+        "w": 4.7,
+        "h": 42.3
+      },
+      "hotspotBounds": {
+        "x": 90.6,
+        "y": 11.9,
+        "w": 4.7,
+        "h": 42.3
+      },
+      "look": [
+        "The second big conifer from the right, standing just behind the boulders. Always the bridesmaid.",
+        "A pointy green tower between the cabin and the right edge. No lift."
+      ],
+      "phrase": "The second big conifer from the right, standing just behind the boulders. Always the bridesmaid.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The second big conifer from the right, standing just behind the boulders. Always the bridesmaid.",
+          "voice": null
+        },
+        {
+          "text": "A pointy green tower between the cabin and the right edge. No lift.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2531,
+      "effective": 0.2531,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_big_trunk",
+      "scene": "mountain",
+      "hotspot": "ex_big_trunk",
+      "name": "Bare Trunk",
+      "bounds": {
+        "x": 1.61,
+        "y": 26.7,
+        "w": 3.88,
+        "h": 45.6
+      },
+      "hotspotBounds": {
+        "x": 2,
+        "y": 26.7,
+        "w": 3.1,
+        "h": 45.6
+      },
+      "look": [
+        "Straight brown wood on the left, no branches until way up. I'd knock, but someone might answer.",
+        "The thickest tree here, and I can only see the bottom of it. Bark like old leather."
+      ],
+      "phrase": "Straight brown wood on the left, no branches until way up. I'd knock, but someone might answer.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Straight brown wood on the left, no branches until way up. I'd knock, but someone might answer.",
+          "voice": null
+        },
+        {
+          "text": "The thickest tree here, and I can only see the bottom of it. Bark like old leather.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2388,
+      "effective": 0.2388,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_left_conifer",
+      "scene": "mountain",
+      "hotspot": "ex_left_conifer",
+      "name": "Shaggy Conifer",
+      "bounds": {
+        "x": 5.5,
+        "y": 27.1,
+        "w": 7.3,
+        "h": 24.2
+      },
+      "hotspotBounds": {
+        "x": 5.5,
+        "y": 27.1,
+        "w": 7.3,
+        "h": 24.2
+      },
+      "look": [
+        "Drooping green branches just right of the thick bare tree. Needs a haircut.",
+        "Big, bushy, on the left, above the purple rocks. Something's nesting in it, and it's judging me."
+      ],
+      "phrase": "Drooping green branches just right of the thick bare tree. Needs a haircut.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Drooping green branches just right of the thick bare tree. Needs a haircut.",
+          "voice": null
+        },
+        {
+          "text": "Big, bushy, on the left, above the purple rocks. Something's nesting in it, and it's judging me.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2386,
+      "effective": 0.2386,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_right_ridge",
+      "scene": "mountain",
+      "hotspot": "ex_right_ridge",
+      "name": "Right Ridge",
+      "bounds": {
+        "x": 50.5,
+        "y": 24.2,
+        "w": 9.3,
+        "h": 24.2
+      },
+      "hotspotBounds": {
+        "x": 50.5,
+        "y": 24.2,
+        "w": 9.3,
+        "h": 24.2
+      },
+      "look": [
+        "A purple slope sliding down toward the cabin's hill. Looks like my portfolio after lunch.",
+        "The mountain past the signs, in the middle of the view. Lower than the big one, less famous."
+      ],
+      "phrase": "A purple slope sliding down toward the cabin's hill. Looks like my portfolio after lunch.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A purple slope sliding down toward the cabin's hill. Looks like my portfolio after lunch.",
+          "voice": null
+        },
+        {
+          "text": "The mountain past the signs, in the middle of the view. Lower than the big one, less famous.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2693,
+      "effective": 0.2693,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_small_hill",
+      "scene": "mountain",
+      "hotspot": "ex_small_hill",
+      "name": "Tiny Mountain",
+      "bounds": {
+        "x": 60.3,
+        "y": 33.75,
+        "w": 7.7,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 60.3,
+        "y": 35.3,
+        "w": 7.7,
+        "h": 9.4
+      },
+      "look": [
+        "A little purple bump on the horizon, just left of the cabin's hill. Aim low, never disappoint.",
+        "The smallest peak of the lot. Its mother says it's still growing."
+      ],
+      "phrase": "A little purple bump on the horizon, just left of the cabin's hill. Aim low, never disappoint.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A little purple bump on the horizon, just left of the cabin's hill. Aim low, never disappoint.",
+          "voice": null
+        },
+        {
+          "text": "The smallest peak of the lot. Its mother says it's still growing.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1761,
+      "effective": 0.1057,
+      "similar": [
+        "mountain:hs_sky",
+        "mountain:hs_spring",
+        "mountain:hs_mountain_range",
+        "mountain:hs_wildflowers",
+        "mountain:ex_flat_rock"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_dark_cloud",
+      "scene": "mountain",
+      "hotspot": "ex_dark_cloud",
+      "name": "Dusky Cloud",
+      "bounds": {
+        "x": 85.5,
+        "y": 1.6,
+        "w": 10.2,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 85.5,
+        "y": 1.6,
+        "w": 10.2,
+        "h": 12.7
+      },
+      "look": [
+        "Purple smoke-coloured fluff at the top right. That one didn't get the pink memo.",
+        "Up in the corner past the cabin, a gloomy smear. There's always one."
+      ],
+      "phrase": "Purple smoke-coloured fluff at the top right. That one didn't get the pink memo.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Purple smoke-coloured fluff at the top right. That one didn't get the pink memo.",
+          "voice": null
+        },
+        {
+          "text": "Up in the corner past the cabin, a gloomy smear. There's always one.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2043,
+      "effective": 0.2043,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_left_bush",
+      "scene": "mountain",
+      "hotspot": "ex_left_bush",
+      "name": "Brown Bush",
+      "bounds": {
+        "x": 20.5,
+        "y": 81.7,
+        "w": 9.4,
+        "h": 18.3
+      },
+      "hotspotBounds": {
+        "x": 20.5,
+        "y": 81.7,
+        "w": 9.4,
+        "h": 18.3
+      },
+      "look": [
+        "Leafy clump at the bottom, left of centre, by the road's edge. Good place to lose keys.",
+        "Autumn leaves in a heap, still attached. It rustles when I say 'dividend'."
+      ],
+      "phrase": "Leafy clump at the bottom, left of centre, by the road's edge. Good place to lose keys.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Leafy clump at the bottom, left of centre, by the road's edge. Good place to lose keys.",
+          "voice": null
+        },
+        {
+          "text": "Autumn leaves in a heap, still attached. It rustles when I say 'dividend'.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2354,
+      "effective": 0.1413,
+      "similar": [
+        "mountain:hs_sign",
+        "mountain:ex_golden_bush"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_centre_shrub",
+      "scene": "mountain",
+      "hotspot": "ex_centre_shrub",
+      "name": "Low Shrub",
+      "bounds": {
+        "x": 51.1,
+        "y": 85.4,
+        "w": 7.3,
+        "h": 14.6
+      },
+      "hotspotBounds": {
+        "x": 51.1,
+        "y": 85.4,
+        "w": 7.3,
+        "h": 14.6
+      },
+      "look": [
+        "A knee-high tangle at the bottom, right of the middle. It wants my trousers.",
+        "Leaves poking up between me and the bare ground, on the way to the trail. Nature's speed bump."
+      ],
+      "phrase": "A knee-high tangle at the bottom, right of the middle. It wants my trousers.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A knee-high tangle at the bottom, right of the middle. It wants my trousers.",
+          "voice": null
+        },
+        {
+          "text": "Leaves poking up between me and the bare ground, on the way to the trail. Nature's speed bump.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1853,
+      "effective": 0.1112,
+      "similar": [
+        "mountain:hs_sign"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_golden_bush",
+      "scene": "mountain",
+      "hotspot": "ex_golden_bush",
+      "name": "Golden Bush",
+      "bounds": {
+        "x": 91.1,
+        "y": 80.9,
+        "w": 8.9,
+        "h": 19.1
+      },
+      "hotspotBounds": {
+        "x": 91.1,
+        "y": 80.9,
+        "w": 8.9,
+        "h": 19.1
+      },
+      "look": [
+        "Yellowish leaves filling the bottom right corner. Gold that actually grows.",
+        "In front of the giant boulders, a hedge the colour of old coins."
+      ],
+      "phrase": "Yellowish leaves filling the bottom right corner. Gold that actually grows.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Yellowish leaves filling the bottom right corner. Gold that actually grows.",
+          "voice": null
+        },
+        {
+          "text": "In front of the giant boulders, a hedge the colour of old coins.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.234,
+      "effective": 0.1404,
+      "similar": [
+        "mountain:ex_left_bush"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_flat_rock",
+      "scene": "mountain",
+      "hotspot": "ex_flat_rock",
+      "name": "Flat Rock",
+      "bounds": {
+        "x": 67.5,
+        "y": 87.1,
+        "w": 9.9,
+        "h": 12.9
+      },
+      "hotspotBounds": {
+        "x": 67.5,
+        "y": 87.1,
+        "w": 9.9,
+        "h": 12.9
+      },
+      "look": [
+        "A smooth purple hump at the bottom edge, just below the start of the trail. Best seat for giving up.",
+        "Low and wide, closest to me on the right. Someone's sat here and thought it over."
+      ],
+      "phrase": "A smooth purple hump at the bottom edge, just below the start of the trail. Best seat for giving up.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A smooth purple hump at the bottom edge, just below the start of the trail. Best seat for giving up.",
+          "voice": null
+        },
+        {
+          "text": "Low and wide, closest to me on the right. Someone's sat here and thought it over.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2029,
+      "effective": 0.1217,
+      "similar": [
+        "mountain:ex_small_hill"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_right_sign",
+      "scene": "mountain",
+      "hotspot": "ex_right_sign",
+      "name": "Little Red Notice",
+      "bounds": {
+        "x": 46.26,
+        "y": 56.5,
+        "w": 3.88,
+        "h": 16.4
+      },
+      "hotspotBounds": {
+        "x": 47,
+        "y": 56.5,
+        "w": 2.4,
+        "h": 16.4
+      },
+      "look": [
+        "Crooked board on a stick, just to the right of the clinic's big one. It lost an argument with the wind.",
+        "The leaning one, by itself on the right. It says no without using words."
+      ],
+      "phrase": "Crooked board on a stick, just to the right of the clinic's big one. It lost an argument with the wind.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Crooked board on a stick, just to the right of the clinic's big one. It lost an argument with the wind.",
+          "voice": null
+        },
+        {
+          "text": "The leaning one, by itself on the right. It says no without using words.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1432,
+      "effective": 0.0859,
+      "similar": [
+        "mountain:ex_road_stone"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_left_stones",
+      "scene": "mountain",
+      "hotspot": "ex_left_stones",
+      "name": "Hillside Stones",
+      "bounds": {
+        "x": 9.4,
+        "y": 50.85,
+        "w": 5.4,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 9.4,
+        "y": 53,
+        "w": 5.4,
+        "h": 8.2
+      },
+      "look": [
+        "Purple lumps resting in the grass under the shaggy tree on the left. Lazy ones.",
+        "A couple of rounded rocks up on the left bank, above the road's bend."
+      ],
+      "phrase": "Purple lumps resting in the grass under the shaggy tree on the left. Lazy ones.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Purple lumps resting in the grass under the shaggy tree on the left. Lazy ones.",
+          "voice": null
+        },
+        {
+          "text": "A couple of rounded rocks up on the left bank, above the road's bend.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1475,
+      "effective": 0.1475,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_corner_rock",
+      "scene": "mountain",
+      "hotspot": "ex_corner_rock",
+      "name": "Mossy Lump",
+      "bounds": {
+        "x": 14.2,
+        "y": 87,
+        "w": 5.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 14.2,
+        "y": 87.9,
+        "w": 5.9,
+        "h": 10.7
+      },
+      "look": [
+        "A purple stone at the bottom left, half swallowed by leaves. The leaves are winning.",
+        "Between two bushes, near the bottom left. Tripping hazard with seniority."
+      ],
+      "phrase": "A purple stone at the bottom left, half swallowed by leaves. The leaves are winning.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A purple stone at the bottom left, half swallowed by leaves. The leaves are winning.",
+          "voice": null
+        },
+        {
+          "text": "Between two bushes, near the bottom left. Tripping hazard with seniority.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1542,
+      "effective": 0.1542,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_grass_tuft",
+      "scene": "mountain",
+      "hotspot": "ex_grass_tuft",
+      "name": "Spiky Grass",
+      "bounds": {
+        "x": 33.36,
+        "y": 87.5,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 33.5,
+        "y": 90.3,
+        "w": 3.6,
+        "h": 9.7
+      },
+      "look": [
+        "Thin green blades sticking up at the very bottom, below the big sign. Bad hair day.",
+        "A little green mohawk at the edge of the road. Punk isn't dead, it's photosynthesising."
+      ],
+      "phrase": "Thin green blades sticking up at the very bottom, below the big sign. Bad hair day.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Thin green blades sticking up at the very bottom, below the big sign. Bad hair day.",
+          "voice": null
+        },
+        {
+          "text": "A little green mohawk at the edge of the road. Punk isn't dead, it's photosynthesising.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.125,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "mountain:ex_road_stone",
+      "scene": "mountain",
+      "hotspot": "ex_road_stone",
+      "name": "Lonely Pebble",
+      "bounds": {
+        "x": 45.56,
+        "y": 87.5,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 45.7,
+        "y": 92.4,
+        "w": 3.6,
+        "h": 6.2
+      },
+      "look": [
+        "One small flat stone at the bottom of the bare ground, dead centre. Everybody kicks it.",
+        "The tiniest rock here, all alone in the dirt. I relate."
+      ],
+      "phrase": "One small flat stone at the bottom of the bare ground, dead centre. Everybody kicks it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "One small flat stone at the bottom of the bare ground, dead centre. Everybody kicks it.",
+          "voice": null
+        },
+        {
+          "text": "The tiniest rock here, all alone in the dirt. I relate.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "mountain:ex_right_sign"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "server_room:hs_server_rack_b",
       "scene": "server_room",
       "hotspot": "hs_server_rack_b",
@@ -6919,6 +8556,877 @@
       "effective": 0.2838,
       "similar": [],
       "bucket": "medium"
+    },
+    {
+      "id": "server_room:ex_stairway",
+      "scene": "server_room",
+      "hotspot": "ex_stairway",
+      "name": "Open Doorway",
+      "bounds": {
+        "x": 4,
+        "y": 15.4,
+        "w": 7.8,
+        "h": 72.9
+      },
+      "hotspotBounds": {
+        "x": 4,
+        "y": 15.4,
+        "w": 7.8,
+        "h": 72.9
+      },
+      "look": [
+        "Steel frame, steps going up behind it. The only sane direction from here.",
+        "The way out, on the left, with rivets all around. Built for a submarine, installed in a basement."
+      ],
+      "phrase": "Steel frame, steps going up behind it. The only sane direction from here.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Steel frame, steps going up behind it. The only sane direction from here.",
+          "voice": null
+        },
+        {
+          "text": "The way out, on the left, with rivets all around. Built for a submarine, installed in a basement.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.428,
+      "effective": 0.428,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_live_front",
+      "scene": "server_room",
+      "hotspot": "ex_live_front",
+      "name": "Blinking Machines",
+      "bounds": {
+        "x": 21.4,
+        "y": 28.7,
+        "w": 6.4,
+        "h": 55.9
+      },
+      "hotspotBounds": {
+        "x": 21.4,
+        "y": 28.7,
+        "w": 6.4,
+        "h": 55.9
+      },
+      "look": [
+        "Green and blue lights, three white labels, and spaghetti on the right. Somehow it's all still running.",
+        "'FloorEngine', 'TraitLab', 'SweepBot'. The ones that survived."
+      ],
+      "phrase": "Green and blue lights, three white labels, and spaghetti on the right. Somehow it's all still running.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Green and blue lights, three white labels, and spaghetti on the right. Somehow it's all still running.",
+          "voice": null
+        },
+        {
+          "text": "'FloorEngine', 'TraitLab', 'SweepBot'. The ones that survived.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3395,
+      "effective": 0.3395,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_table",
+      "scene": "server_room",
+      "hotspot": "ex_table",
+      "name": "Work Table",
+      "bounds": {
+        "x": 42.9,
+        "y": 61,
+        "w": 19.4,
+        "h": 19.1
+      },
+      "hotspotBounds": {
+        "x": 42.9,
+        "y": 61,
+        "w": 19.4,
+        "h": 19.1
+      },
+      "look": [
+        "Scuffed top, metal legs, cardboard boxes hiding underneath. Adrian's head office.",
+        "It carries the old computer and hides two boxes of spare parts. Unpaid."
+      ],
+      "phrase": "Scuffed top, metal legs, cardboard boxes hiding underneath. Adrian's head office.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Scuffed top, metal legs, cardboard boxes hiding underneath. Adrian's head office.",
+          "voice": null
+        },
+        {
+          "text": "It carries the old computer and hides two boxes of spare parts. Unpaid.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3455,
+      "effective": 0.3455,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_leak",
+      "scene": "server_room",
+      "hotspot": "ex_leak",
+      "name": "The Leak",
+      "bounds": {
+        "x": 73.66,
+        "y": 12.7,
+        "w": 3.88,
+        "h": 74.5
+      },
+      "hotspotBounds": {
+        "x": 73.7,
+        "y": 12.7,
+        "w": 3.8,
+        "h": 74.5
+      },
+      "look": [
+        "A blue thread of water falling all the way to a puddle. Next to the electronics. Perfect.",
+        "Drip, drip, drip, right of the big fan. It's the only thing here with good liquidity."
+      ],
+      "phrase": "A blue thread of water falling all the way to a puddle. Next to the electronics. Perfect.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A blue thread of water falling all the way to a puddle. Next to the electronics. Perfect.",
+          "voice": null
+        },
+        {
+          "text": "Drip, drip, drip, right of the big fan. It's the only thing here with good liquidity.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3052,
+      "effective": 0.3052,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_rusty_pipe",
+      "scene": "server_room",
+      "hotspot": "ex_rusty_pipe",
+      "name": "Rusty Duct",
+      "bounds": {
+        "x": 76.5,
+        "y": 2.5,
+        "w": 13.7,
+        "h": 21.8
+      },
+      "hotspotBounds": {
+        "x": 76.5,
+        "y": 2.5,
+        "w": 13.7,
+        "h": 21.8
+      },
+      "look": [
+        "A fat metal tube crossing the top right corner, with orange spots. Tetanus included.",
+        "It climbs along the right wall, up above the graffiti side. Older than the internet."
+      ],
+      "phrase": "A fat metal tube crossing the top right corner, with orange spots. Tetanus included.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A fat metal tube crossing the top right corner, with orange spots. Tetanus included.",
+          "voice": null
+        },
+        {
+          "text": "It climbs along the right wall, up above the graffiti side. Older than the internet.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3102,
+      "effective": 0.3102,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_tube_light",
+      "scene": "server_room",
+      "hotspot": "ex_tube_light",
+      "name": "Fluorescent Tube",
+      "bounds": {
+        "x": 41.5,
+        "y": 1.35,
+        "w": 17.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 41.5,
+        "y": 3.7,
+        "w": 17.2,
+        "h": 7.8
+      },
+      "look": [
+        "A long white glow on the ceiling. It buzzes in B flat.",
+        "The only honest illumination down here, right above the table. Flatters nobody."
+      ],
+      "phrase": "A long white glow on the ceiling. It buzzes in B flat.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A long white glow on the ceiling. It buzzes in B flat.",
+          "voice": null
+        },
+        {
+          "text": "The only honest illumination down here, right above the table. Flatters nobody.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2632,
+      "effective": 0.1579,
+      "similar": [
+        "server_room:hs_raised_floor",
+        "server_room:ex_elbow_pipe"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_black_screen",
+      "scene": "server_room",
+      "hotspot": "ex_black_screen",
+      "name": "Black Screen",
+      "bounds": {
+        "x": 90.8,
+        "y": 60,
+        "w": 7.2,
+        "h": 26.3
+      },
+      "hotspotBounds": {
+        "x": 90.8,
+        "y": 60,
+        "w": 7.2,
+        "h": 26.3
+      },
+      "look": [
+        "Mounted on the right wall, showing absolutely nothing. My favourite channel.",
+        "A dead display under the graffiti. I can see my face in it. Moving on."
+      ],
+      "phrase": "Mounted on the right wall, showing absolutely nothing. My favourite channel.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Mounted on the right wall, showing absolutely nothing. My favourite channel.",
+          "voice": null
+        },
+        {
+          "text": "A dead display under the graffiti. I can see my face in it. Moving on.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.247,
+      "effective": 0.1482,
+      "similar": [
+        "server_room:hs_emergency_switch",
+        "server_room:hs_graffiti"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_old_terminal",
+      "scene": "server_room",
+      "hotspot": "ex_old_terminal",
+      "name": "Green Terminal",
+      "bounds": {
+        "x": 49.5,
+        "y": 40.7,
+        "w": 8.5,
+        "h": 19.5
+      },
+      "hotspotBounds": {
+        "x": 49.5,
+        "y": 40.7,
+        "w": 8.5,
+        "h": 19.5
+      },
+      "look": [
+        "Chunky old computer on the table, lines of code glowing. It never asks how you are.",
+        "The machine with the keyboard. It's still printing messages, and nobody's reading."
+      ],
+      "phrase": "Chunky old computer on the table, lines of code glowing. It never asks how you are.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Chunky old computer on the table, lines of code glowing. It never asks how you are.",
+          "voice": null
+        },
+        {
+          "text": "The machine with the keyboard. It's still printing messages, and nobody's reading.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2311,
+      "effective": 0.1387,
+      "similar": [
+        "server_room:hs_wall_schematics",
+        "server_room:ex_ceiling_pipes"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_ceiling_pipes",
+      "scene": "server_room",
+      "hotspot": "ex_ceiling_pipes",
+      "name": "Overhead Pipes",
+      "bounds": {
+        "x": 59.6,
+        "y": 0,
+        "w": 9.2,
+        "h": 17.2
+      },
+      "hotspotBounds": {
+        "x": 59.6,
+        "y": 0,
+        "w": 9.2,
+        "h": 17.2
+      },
+      "look": [
+        "Two metal tubes coming down at an angle, right of the long lamp. Knock on them and somebody knocks back.",
+        "Up top, past the end of the light, plumbing dives toward the cable bundle. Bold neighbours."
+      ],
+      "phrase": "Two metal tubes coming down at an angle, right of the long lamp. Knock on them and somebody knocks back.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two metal tubes coming down at an angle, right of the long lamp. Knock on them and somebody knocks back.",
+          "voice": null
+        },
+        {
+          "text": "Up top, past the end of the light, plumbing dives toward the cable bundle. Bold neighbours.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2258,
+      "effective": 0.1355,
+      "similar": [
+        "server_room:ex_old_terminal"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_cable_drop",
+      "scene": "server_room",
+      "hotspot": "ex_cable_drop",
+      "name": "Hanging Wires",
+      "bounds": {
+        "x": 60.11,
+        "y": 28.3,
+        "w": 3.88,
+        "h": 31.2
+      },
+      "hotspotBounds": {
+        "x": 60.6,
+        "y": 28.3,
+        "w": 2.9,
+        "h": 31.2
+      },
+      "look": [
+        "A colourful bunch running down the wall and into the side of the cooling unit. Its umbilical cord.",
+        "They leave the big bundle and go straight down, between the white poster and the big fan."
+      ],
+      "phrase": "A colourful bunch running down the wall and into the side of the cooling unit. Its umbilical cord.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A colourful bunch running down the wall and into the side of the cooling unit. Its umbilical cord.",
+          "voice": null
+        },
+        {
+          "text": "They leave the big bundle and go straight down, between the white poster and the big fan.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1975,
+      "effective": 0.1975,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_yellow_note",
+      "scene": "server_room",
+      "hotspot": "ex_yellow_note",
+      "name": "Yellow Note",
+      "bounds": {
+        "x": 16.76,
+        "y": 45.2,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 16.9,
+        "y": 45.6,
+        "w": 3.6,
+        "h": 11.7
+      },
+      "look": [
+        "'Do not reboot on Tuesdays.' What happened on a Tuesday?",
+        "House rules, taped to the side of the working cabinet. One rule, and it's about a weekday."
+      ],
+      "phrase": "'Do not reboot on Tuesdays.' What happened on a Tuesday?",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "'Do not reboot on Tuesdays.' What happened on a Tuesday?",
+          "voice": null
+        },
+        {
+          "text": "House rules, taped to the side of the working cabinet. One rule, and it's about a weekday.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "server_room:ex_white_notes",
+        "server_room:ex_button_box"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_white_notes",
+      "scene": "server_room",
+      "hotspot": "ex_white_notes",
+      "name": "Pinned Papers",
+      "bounds": {
+        "x": 16.71,
+        "y": 32.8,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 16.9,
+        "y": 34.1,
+        "w": 3.5,
+        "h": 9.9
+      },
+      "look": [
+        "Two small white sheets with scribbles, stuck above the warning about Tuesdays.",
+        "Passwords, I hope. Too small to read from here, a pair of them."
+      ],
+      "phrase": "Two small white sheets with scribbles, stuck above the warning about Tuesdays.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two small white sheets with scribbles, stuck above the warning about Tuesdays.",
+          "voice": null
+        },
+        {
+          "text": "Passwords, I hope. Too small to read from here, a pair of them.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "server_room:ex_yellow_note",
+        "server_room:ex_button_box"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_table_boxes",
+      "scene": "server_room",
+      "hotspot": "ex_table_boxes",
+      "name": "Stacked Cartons",
+      "bounds": {
+        "x": 44.3,
+        "y": 47.9,
+        "w": 4.8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 44.3,
+        "y": 48.3,
+        "w": 4.8,
+        "h": 11.7
+      },
+      "look": [
+        "Two brown boxes on top of the table, left of the computer. The desk's skyline.",
+        "Cardboard, one on another, next to the keyboard. 'Temporary storage', since 2021."
+      ],
+      "phrase": "Two brown boxes on top of the table, left of the computer. The desk's skyline.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two brown boxes on top of the table, left of the computer. The desk's skyline.",
+          "voice": null
+        },
+        {
+          "text": "Cardboard, one on another, next to the keyboard. 'Temporary storage', since 2021.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.139,
+      "effective": 0.139,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_shutoff_sign",
+      "scene": "server_room",
+      "hotspot": "ex_shutoff_sign",
+      "name": "Wall Label",
+      "bounds": {
+        "x": 82.3,
+        "y": 39.25,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 82.3,
+        "y": 41.5,
+        "w": 5,
+        "h": 8
+      },
+      "look": [
+        "Two words in black capitals, right above the red switch. Clear, calm, and ignored.",
+        "The white plate that tells you what the glass case is for. The best documentation in the building."
+      ],
+      "phrase": "Two words in black capitals, right above the red switch. Clear, calm, and ignored.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two words in black capitals, right above the red switch. Clear, calm, and ignored.",
+          "voice": null
+        },
+        {
+          "text": "The white plate that tells you what the glass case is for. The best documentation in the building.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1419,
+      "effective": 0.0851,
+      "similar": [
+        "server_room:hs_wall_schematics",
+        "server_room:ex_door_switch"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_door_switch",
+      "scene": "server_room",
+      "hotspot": "ex_door_switch",
+      "name": "Wall Switch",
+      "bounds": {
+        "x": 0,
+        "y": 49.35,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 0.3,
+        "y": 51.3,
+        "w": 1.7,
+        "h": 8.6
+      },
+      "look": [
+        "A small grey toggle at the near end of the room, before the way out. Lights, or launch codes.",
+        "At the end of a thin pipe, on the leftmost bit of concrete. Up means on. I think."
+      ],
+      "phrase": "A small grey toggle at the near end of the room, before the way out. Lights, or launch codes.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A small grey toggle at the near end of the room, before the way out. Lights, or launch codes.",
+          "voice": null
+        },
+        {
+          "text": "At the end of a thin pipe, on the leftmost bit of concrete. Up means on. I think.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "server_room:hs_emergency_switch",
+        "server_room:hs_wall_schematics",
+        "server_room:ex_shutoff_sign"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_button_box",
+      "scene": "server_room",
+      "hotspot": "ex_button_box",
+      "name": "Door Control",
+      "bounds": {
+        "x": 12.81,
+        "y": 47.25,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 14,
+        "y": 49.9,
+        "w": 1.5,
+        "h": 7.2
+      },
+      "look": [
+        "Two little buttons on the wall, between the way out and the live cabinet. Open, close, or doom.",
+        "Right side of the way out, at the end of its own pipe. I'm keeping my fingers to myself."
+      ],
+      "phrase": "Two little buttons on the wall, between the way out and the live cabinet. Open, close, or doom.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two little buttons on the wall, between the way out and the live cabinet. Open, close, or doom.",
+          "voice": null
+        },
+        {
+          "text": "Right side of the way out, at the end of its own pipe. I'm keeping my fingers to myself.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "server_room:ex_yellow_note",
+        "server_room:ex_white_notes"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_ceiling_stain",
+      "scene": "server_room",
+      "hotspot": "ex_ceiling_stain",
+      "name": "Brown Stain",
+      "bounds": {
+        "x": 36.4,
+        "y": 0,
+        "w": 4.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 36.4,
+        "y": 1.6,
+        "w": 4.2,
+        "h": 8.6
+      },
+      "look": [
+        "Something is seeping through the ceiling, just left of the long lamp. It has a drip and a plan.",
+        "Rust-coloured blotch up above the burnt cabinet. Shaped like a country I can't visit."
+      ],
+      "phrase": "Something is seeping through the ceiling, just left of the long lamp. It has a drip and a plan.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Something is seeping through the ceiling, just left of the long lamp. It has a drip and a plan.",
+          "voice": null
+        },
+        {
+          "text": "Rust-coloured blotch up above the burnt cabinet. Shaped like a country I can't visit.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1301,
+      "effective": 0.1301,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_elbow_pipe",
+      "scene": "server_room",
+      "hotspot": "ex_elbow_pipe",
+      "name": "Bent Tube",
+      "bounds": {
+        "x": 69.3,
+        "y": 23.9,
+        "w": 5.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 69.3,
+        "y": 24.6,
+        "w": 5.2,
+        "h": 11.1
+      },
+      "look": [
+        "It comes out of the top of the big fan unit and turns right. Fresh air, allegedly.",
+        "A fat metal elbow sitting on the cooler's roof. Snorkel for a machine."
+      ],
+      "phrase": "It comes out of the top of the big fan unit and turns right. Fresh air, allegedly.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "It comes out of the top of the big fan unit and turns right. Fresh air, allegedly.",
+          "voice": null
+        },
+        {
+          "text": "A fat metal elbow sitting on the cooler's roof. Snorkel for a machine.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1447,
+      "effective": 0.0868,
+      "similar": [
+        "server_room:ex_tube_light"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_peeling_paint",
+      "scene": "server_room",
+      "hotspot": "ex_peeling_paint",
+      "name": "Peeling Paint",
+      "bounds": {
+        "x": 77.4,
+        "y": 25.7,
+        "w": 3.9,
+        "h": 17.9
+      },
+      "hotspotBounds": {
+        "x": 77.4,
+        "y": 25.7,
+        "w": 3.9,
+        "h": 17.9
+      },
+      "look": [
+        "The wall is shedding its skin, just right of the falling water. Damp does that.",
+        "Dark ragged patches between the drip and the emergency sign. Abstract art, by mould."
+      ],
+      "phrase": "The wall is shedding its skin, just right of the falling water. Damp does that.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The wall is shedding its skin, just right of the falling water. Damp does that.",
+          "voice": null
+        },
+        {
+          "text": "Dark ragged patches between the drip and the emergency sign. Abstract art, by mould.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.15,
+      "effective": 0.15,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_floor_cables",
+      "scene": "server_room",
+      "hotspot": "ex_floor_cables",
+      "name": "Floor Cables",
+      "bounds": {
+        "x": 27.9,
+        "y": 67.9,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 27.9,
+        "y": 69,
+        "w": 5,
+        "h": 10.3
+      },
+      "look": [
+        "A bundle lying low between the working cabinet and the burnt one. Still connected. That's loyalty.",
+        "Trip here and you take down two companies at once. Down at ankle height."
+      ],
+      "phrase": "A bundle lying low between the working cabinet and the burnt one. Still connected. That's loyalty.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A bundle lying low between the working cabinet and the burnt one. Still connected. That's loyalty.",
+          "voice": null
+        },
+        {
+          "text": "Trip here and you take down two companies at once. Down at ankle height.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1419,
+      "effective": 0.0851,
+      "similar": [
+        "server_room:hs_cable_conduit"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "server_room:ex_hidden_blueprint",
+      "scene": "server_room",
+      "hotspot": "ex_hidden_blueprint",
+      "name": "Hidden Blueprint",
+      "bounds": {
+        "x": 28.7,
+        "y": 27.1,
+        "w": 4.3,
+        "h": 24.2
+      },
+      "hotspotBounds": {
+        "x": 28.7,
+        "y": 27.1,
+        "w": 4.3,
+        "h": 24.2
+      },
+      "look": [
+        "Blue paper on the wall, half covered by the burnt cabinet. The half with the answers, surely.",
+        "Peeking out between the two tall cabinets: white lines on blue. Nobody's moved that rack to check."
+      ],
+      "phrase": "Blue paper on the wall, half covered by the burnt cabinet. The half with the answers, surely.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Blue paper on the wall, half covered by the burnt cabinet. The half with the answers, surely.",
+          "voice": null
+        },
+        {
+          "text": "Peeking out between the two tall cabinets: white lines on blue. Nobody's moved that rack to check.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1831,
+      "effective": 0.1831,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
     },
     {
       "id": "treatment_room:hs_chair",
@@ -8377,6 +10885,751 @@
       "effective": 0.1533,
       "similar": [],
       "bucket": "hard"
+    },
+    {
+      "id": "upstairs:ex_trapdoor",
+      "scene": "upstairs",
+      "hotspot": "ex_trapdoor",
+      "name": "Roof Hatch",
+      "bounds": {
+        "x": 27.3,
+        "y": 3.7,
+        "w": 11.7,
+        "h": 44.4
+      },
+      "hotspotBounds": {
+        "x": 27.3,
+        "y": 3.7,
+        "w": 11.7,
+        "h": 44.4
+      },
+      "look": [
+        "A dark square hole overhead with a wooden ladder hanging out. Up is always an option.",
+        "Rungs leading to the darkness above. Every attic movie warned me about this."
+      ],
+      "phrase": "A dark square hole overhead with a wooden ladder hanging out. Up is always an option.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A dark square hole overhead with a wooden ladder hanging out. Up is always an option.",
+          "voice": null
+        },
+        {
+          "text": "Rungs leading to the darkness above. Every attic movie warned me about this.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4091,
+      "effective": 0.2455,
+      "similar": [
+        "upstairs:hs_computer"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_monitors",
+      "scene": "upstairs",
+      "hotspot": "ex_monitors",
+      "name": "Trading Monitors",
+      "bounds": {
+        "x": 42.6,
+        "y": 42.1,
+        "w": 20.2,
+        "h": 17.9
+      },
+      "hotspotBounds": {
+        "x": 42.6,
+        "y": 42.1,
+        "w": 20.2,
+        "h": 17.9
+      },
+      "look": [
+        "Three screens of red and green candles. Not the romantic kind.",
+        "Up, down, up, in triplicate. He watches them so they don't misbehave."
+      ],
+      "phrase": "Three screens of red and green candles. Not the romantic kind.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Three screens of red and green candles. Not the romantic kind.",
+          "voice": null
+        },
+        {
+          "text": "Up, down, up, in triplicate. He watches them so they don't misbehave.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3413,
+      "effective": 0.3413,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_desk",
+      "scene": "upstairs",
+      "hotspot": "ex_desk",
+      "name": "Work Table",
+      "bounds": {
+        "x": 40.8,
+        "y": 63.7,
+        "w": 24.4,
+        "h": 22.6
+      },
+      "hotspotBounds": {
+        "x": 40.8,
+        "y": 63.7,
+        "w": 24.4,
+        "h": 22.6
+      },
+      "look": [
+        "Drawers on both sides, cables spilling underneath. Everything important in this house happened on it.",
+        "The big brown piece of furniture carrying all three screens. It hasn't been tidy since the bear market."
+      ],
+      "phrase": "Drawers on both sides, cables spilling underneath. Everything important in this house happened on it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Drawers on both sides, cables spilling underneath. Everything important in this house happened on it.",
+          "voice": null
+        },
+        {
+          "text": "The big brown piece of furniture carrying all three screens. It hasn't been tidy since the bear market.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4215,
+      "effective": 0.4215,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_wallpaper",
+      "scene": "upstairs",
+      "hotspot": "ex_wallpaper",
+      "name": "Torn Wallpaper",
+      "bounds": {
+        "x": 63.8,
+        "y": 26.7,
+        "w": 13.1,
+        "h": 23.6
+      },
+      "hotspotBounds": {
+        "x": 63.8,
+        "y": 26.7,
+        "w": 13.1,
+        "h": 23.6
+      },
+      "look": [
+        "Purple strips coming off the wall, above the boxes and the armchair. Even the decor is exiting.",
+        "Someone's grandmother chose that pattern, right of the screens. Time disagreed."
+      ],
+      "phrase": "Purple strips coming off the wall, above the boxes and the armchair. Even the decor is exiting.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Purple strips coming off the wall, above the boxes and the armchair. Even the decor is exiting.",
+          "voice": null
+        },
+        {
+          "text": "Someone's grandmother chose that pattern, right of the screens. Time disagreed.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3156,
+      "effective": 0.3156,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_plank_wall",
+      "scene": "upstairs",
+      "hotspot": "ex_plank_wall",
+      "name": "Plank Wall",
+      "bounds": {
+        "x": 0,
+        "y": 12.7,
+        "w": 7.3,
+        "h": 48.9
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 12.7,
+        "w": 7.3,
+        "h": 48.9
+      },
+      "look": [
+        "Dark vertical boards on the far left, floor to ceiling almost. Cabin chic, minus the chic.",
+        "Brown timber beside the mining rig, on its left. It's getting slowly cooked."
+      ],
+      "phrase": "Dark vertical boards on the far left, floor to ceiling almost. Cabin chic, minus the chic.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Dark vertical boards on the far left, floor to ceiling almost. Cabin chic, minus the chic.",
+          "voice": null
+        },
+        {
+          "text": "Brown timber beside the mining rig, on its left. It's getting slowly cooked.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3392,
+      "effective": 0.3392,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_ceiling_glow",
+      "scene": "upstairs",
+      "hotspot": "ex_ceiling_glow",
+      "name": "Ceiling Glow",
+      "bounds": {
+        "x": 39,
+        "y": 7.4,
+        "w": 24.7,
+        "h": 14
+      },
+      "hotspotBounds": {
+        "x": 39,
+        "y": 7.4,
+        "w": 24.7,
+        "h": 14
+      },
+      "look": [
+        "A big pale oval overhead, above the screens. A sunrise for people who don't go out.",
+        "Lamplight bouncing off the plaster up there. The nearest thing to a moon in this room."
+      ],
+      "phrase": "A big pale oval overhead, above the screens. A sunrise for people who don't go out.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A big pale oval overhead, above the screens. A sunrise for people who don't go out.",
+          "voice": null
+        },
+        {
+          "text": "Lamplight bouncing off the plaster up there. The nearest thing to a moon in this room.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3338,
+      "effective": 0.3338,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_right_trim",
+      "scene": "upstairs",
+      "hotspot": "ex_right_trim",
+      "name": "Slanted Trim",
+      "bounds": {
+        "x": 82.9,
+        "y": 0,
+        "w": 17.1,
+        "h": 27.3
+      },
+      "hotspotBounds": {
+        "x": 82.9,
+        "y": 0,
+        "w": 17.1,
+        "h": 27.3
+      },
+      "look": [
+        "A brown strip of wood climbing to the top right corner. The only chart here that goes up only.",
+        "Where the ceiling meets the bare dark wall, over the armchair side. Someone finished that bit."
+      ],
+      "phrase": "A brown strip of wood climbing to the top right corner. The only chart here that goes up only.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A brown strip of wood climbing to the top right corner. The only chart here that goes up only.",
+          "voice": null
+        },
+        {
+          "text": "Where the ceiling meets the bare dark wall, over the armchair side. Someone finished that bit.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3878,
+      "effective": 0.3878,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_cable_coil",
+      "scene": "upstairs",
+      "hotspot": "ex_cable_coil",
+      "name": "Coiled Cables",
+      "bounds": {
+        "x": 3.3,
+        "y": 86.2,
+        "w": 9.1,
+        "h": 13.6
+      },
+      "hotspotBounds": {
+        "x": 3.3,
+        "y": 86.2,
+        "w": 9.1,
+        "h": 13.6
+      },
+      "look": [
+        "Red and green wire wound in circles on the floor, bottom left. A sleeping snake with bandwidth.",
+        "A neat pile of loops beside the mining rig. The only tidy thing in here."
+      ],
+      "phrase": "Red and green wire wound in circles on the floor, bottom left. A sleeping snake with bandwidth.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Red and green wire wound in circles on the floor, bottom left. A sleeping snake with bandwidth.",
+          "voice": null
+        },
+        {
+          "text": "A neat pile of loops beside the mining rig. The only tidy thing in here.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1997,
+      "effective": 0.1198,
+      "similar": [
+        "upstairs:ex_power_units"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_power_units",
+      "scene": "upstairs",
+      "hotspot": "ex_power_units",
+      "name": "Power Supplies",
+      "bounds": {
+        "x": 13.1,
+        "y": 77.2,
+        "w": 9.4,
+        "h": 16.4
+      },
+      "hotspotBounds": {
+        "x": 13.1,
+        "y": 77.2,
+        "w": 9.4,
+        "h": 16.4
+      },
+      "look": [
+        "Grey boxes with fans on the bottom level of the rig, no green glow. They do the heavy lifting.",
+        "Down at floor level, feeding everything that shines above them. The meter outside is spinning."
+      ],
+      "phrase": "Grey boxes with fans on the bottom level of the rig, no green glow. They do the heavy lifting.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Grey boxes with fans on the bottom level of the rig, no green glow. They do the heavy lifting.",
+          "voice": null
+        },
+        {
+          "text": "Down at floor level, feeding everything that shines above them. The meter outside is spinning.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2229,
+      "effective": 0.1337,
+      "similar": [
+        "upstairs:ex_cable_coil"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_lower_cartons",
+      "scene": "upstairs",
+      "hotspot": "ex_lower_cartons",
+      "name": "Lower Cartons",
+      "bounds": {
+        "x": 65.7,
+        "y": 66.1,
+        "w": 8,
+        "h": 16.6
+      },
+      "hotspotBounds": {
+        "x": 65.7,
+        "y": 66.1,
+        "w": 8,
+        "h": 16.6
+      },
+      "look": [
+        "Two plain boxes with scribbled labels, holding up the 'Alpha Packs'. Foundation of the whole strategy.",
+        "Between the desk and the armchair, under the box with the big promise. Nobody reads the small print."
+      ],
+      "phrase": "Two plain boxes with scribbled labels, holding up the 'Alpha Packs'. Foundation of the whole strategy.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two plain boxes with scribbled labels, holding up the 'Alpha Packs'. Foundation of the whole strategy.",
+          "voice": null
+        },
+        {
+          "text": "Between the desk and the armchair, under the box with the big promise. Nobody reads the small print.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2069,
+      "effective": 0.1241,
+      "similar": [
+        "upstairs:ex_open_box"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_floor_keyboard",
+      "scene": "upstairs",
+      "hotspot": "ex_floor_keyboard",
+      "name": "Spare Keyboard",
+      "bounds": {
+        "x": 48.6,
+        "y": 83.9,
+        "w": 8.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 48.6,
+        "y": 87.3,
+        "w": 8.5,
+        "h": 5.7
+      },
+      "look": [
+        "Keys on the floor, under the desk. That one lost an argument with a chart.",
+        "The one for typing with your feet. Dark, flat, in the pool of light down there."
+      ],
+      "phrase": "Keys on the floor, under the desk. That one lost an argument with a chart.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Keys on the floor, under the desk. That one lost an argument with a chart.",
+          "voice": null
+        },
+        {
+          "text": "The one for typing with your feet. Dark, flat, in the pool of light down there.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.185,
+      "effective": 0.111,
+      "similar": [
+        "upstairs:hs_pizza_box"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_pc_tower",
+      "scene": "upstairs",
+      "hotspot": "ex_pc_tower",
+      "name": "Computer Tower",
+      "bounds": {
+        "x": 37.76,
+        "y": 68.2,
+        "w": 3.88,
+        "h": 17.2
+      },
+      "hotspotBounds": {
+        "x": 38.5,
+        "y": 68.2,
+        "w": 2.4,
+        "h": 17.2
+      },
+      "look": [
+        "A slim dark case beside the desk's left leg, two green dots blinking. It heard everything.",
+        "Standing on the floor behind the pizza lid. It does the thinking, and it smells of cheese."
+      ],
+      "phrase": "A slim dark case beside the desk's left leg, two green dots blinking. It heard everything.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A slim dark case beside the desk's left leg, two green dots blinking. It heard everything.",
+          "voice": null
+        },
+        {
+          "text": "Standing on the floor behind the pizza lid. It does the thinking, and it smells of cheese.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1466,
+      "effective": 0.088,
+      "similar": [
+        "upstairs:hs_energy_drink"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_leaning_panels",
+      "scene": "upstairs",
+      "hotspot": "ex_leaning_panels",
+      "name": "Leaning Panels",
+      "bounds": {
+        "x": 23.01,
+        "y": 64.3,
+        "w": 3.88,
+        "h": 21.6
+      },
+      "hotspotBounds": {
+        "x": 23.5,
+        "y": 64.3,
+        "w": 2.9,
+        "h": 21.6
+      },
+      "look": [
+        "Tall grey slabs propped against the wall, right of the mining rig. A project for next year. Every year.",
+        "Narrow, upright and useless, between the rig and the pizza. Metal, maybe."
+      ],
+      "phrase": "Tall grey slabs propped against the wall, right of the mining rig. A project for next year. Every year.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Tall grey slabs propped against the wall, right of the mining rig. A project for next year. Every year.",
+          "voice": null
+        },
+        {
+          "text": "Narrow, upright and useless, between the rig and the pizza. Metal, maybe.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1643,
+      "effective": 0.1643,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_open_box",
+      "scene": "upstairs",
+      "hotspot": "ex_open_box",
+      "name": "Open Carton",
+      "bounds": {
+        "x": 91.3,
+        "y": 49.9,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 91.3,
+        "y": 50.7,
+        "w": 5,
+        "h": 10.9
+      },
+      "look": [
+        "Top of the pile on the right, flaps up, nothing written big on it. Already looted.",
+        "It sits on 'Genesis' with its flaps in the air. Empty, like most promises."
+      ],
+      "phrase": "Top of the pile on the right, flaps up, nothing written big on it. Already looted.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Top of the pile on the right, flaps up, nothing written big on it. Already looted.",
+          "voice": null
+        },
+        {
+          "text": "It sits on 'Genesis' with its flaps in the air. Empty, like most promises.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1419,
+      "effective": 0.0851,
+      "similar": [
+        "upstairs:ex_lower_cartons"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_fallen_cans",
+      "scene": "upstairs",
+      "hotspot": "ex_fallen_cans",
+      "name": "Pair of Cans",
+      "bounds": {
+        "x": 64.9,
+        "y": 81.15,
+        "w": 5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 64.9,
+        "y": 82.8,
+        "w": 5,
+        "h": 9.2
+      },
+      "look": [
+        "Two empties on the floor by the cardboard, one standing and one knocked out. A photo finish.",
+        "One upright, one lying down, right of the desk. The night shift, in two acts."
+      ],
+      "phrase": "Two empties on the floor by the cardboard, one standing and one knocked out. A photo finish.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Two empties on the floor by the cardboard, one standing and one knocked out. A photo finish.",
+          "voice": null
+        },
+        {
+          "text": "One upright, one lying down, right of the desk. The night shift, in two acts.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1419,
+      "effective": 0.0851,
+      "similar": [
+        "upstairs:hs_alphapack",
+        "upstairs:ex_crumpled_paper",
+        "upstairs:ex_floor_mouse"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_crumpled_paper",
+      "scene": "upstairs",
+      "hotspot": "ex_crumpled_paper",
+      "name": "Crumpled Paper",
+      "bounds": {
+        "x": 70.86,
+        "y": 87.2,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 71.6,
+        "y": 90.8,
+        "w": 2.4,
+        "h": 5.3
+      },
+      "look": [
+        "A white ball on the floor, in front of the armchair. The previous roadmap.",
+        "Somebody wrote a plan, squeezed it, and missed the bin. There's no bin."
+      ],
+      "phrase": "A white ball on the floor, in front of the armchair. The previous roadmap.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A white ball on the floor, in front of the armchair. The previous roadmap.",
+          "voice": null
+        },
+        {
+          "text": "Somebody wrote a plan, squeezed it, and missed the bin. There's no bin.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "upstairs:ex_fallen_cans",
+        "upstairs:ex_crumbs"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_floor_mouse",
+      "scene": "upstairs",
+      "hotspot": "ex_floor_mouse",
+      "name": "Fallen Mouse",
+      "bounds": {
+        "x": 58.06,
+        "y": 86.7,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 59,
+        "y": 90.3,
+        "w": 2,
+        "h": 5.3
+      },
+      "look": [
+        "Small, grey, with a tail, on the floor under the desk. Not the kind that eats cheese.",
+        "It fell off and nobody clicked on it again. Next to the keys on the ground."
+      ],
+      "phrase": "Small, grey, with a tail, on the floor under the desk. Not the kind that eats cheese.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Small, grey, with a tail, on the floor under the desk. Not the kind that eats cheese.",
+          "voice": null
+        },
+        {
+          "text": "It fell off and nobody clicked on it again. Next to the keys on the ground.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "upstairs:ex_fallen_cans"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "upstairs:ex_crumbs",
+      "scene": "upstairs",
+      "hotspot": "ex_crumbs",
+      "name": "Crumbs",
+      "bounds": {
+        "x": 77.91,
+        "y": 87.5,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 78.2,
+        "y": 94.9,
+        "w": 3.3,
+        "h": 3.5
+      },
+      "look": [
+        "Tiny brown bits below the armchair. Dinner was here. Evidence remains.",
+        "What's left of a snack, down on the floorboards. The ants have filed a claim."
+      ],
+      "phrase": "Tiny brown bits below the armchair. Dinner was here. Evidence remains.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Tiny brown bits below the armchair. Dinner was here. Evidence remains.",
+          "voice": null
+        },
+        {
+          "text": "What's left of a snack, down on the floorboards. The ants have filed a claim.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "upstairs:ex_crumpled_paper"
+      ],
+      "bucket": "hard",
+      "source": "triage"
     }
   ],
   "relapse": {
@@ -11202,5 +14455,5 @@
       }
     ]
   },
-  "hash": "a8262555843d5cefffc8c35f0b75a9daf9334f6c5ff40791aaad790b65de6117"
+  "hash": "178fd713a94d37d648bab864acca9d794562744f4d43161a36b2b4f434786afc"
 }
