@@ -795,6 +795,21 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4175
 
+      # F12.3: recompensas por estrellas del nivel (de prueba solo con ?qa=1&rewards=1) en mapa y resultado; sin ellas, nada
+      - name: Recompensas de Funtico en mapa y resultado (F12.3)
+        if: ${{ !cancelled() }}
+        run: npm run test:funtico:rewards-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-rewards-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-campaign-rewards
+          path: campaign-rewards-e2e/
+          retention-days: 14
+
       # F3.3: reanudación con recarga (simulado): Triage a mitad de carrera y Campaign a mitad del capítulo 1
       - name: Reanudación con recarga, Triage y Campaign (F3.3)
         if: ${{ !cancelled() }}

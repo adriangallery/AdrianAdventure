@@ -25,6 +25,7 @@ import type {
   CampaignLevelViewModel,
   CampaignLevelsViewModel,
   CampaignMetrics,
+  CampaignRewardViewModel,
   CampaignStarRules,
   CompletePracticeOptions,
   HallOfFamePlayerEntry,
@@ -460,6 +461,27 @@ export interface MockPlatformOptions {
   storage?: StorageLike | null;
   now?: () => number;
   random?: () => number;
+  /**
+   * F12.3: recompensas por estrellas de cada nivel simulado (índice = orden del nivel). Por defecto ninguna, como hoy en
+   * staging. Solo las pone el e2e (`?mock=1&qa=1&rewards=1`, ver `QA_MOCK_REWARDS`); en live no existe.
+   */
+  rewards?: ReadonlyArray<readonly CampaignRewardViewModel[]>;
+}
+
+/**
+ * F12.3: recompensas DE PRUEBA para el e2e (solo simulado con `?qa=1&rewards=1`). No son las del juego: las de verdad
+ * las pone Funtico en cada nivel y llegan por `GetCampaignLevels`.
+ */
+export const QA_MOCK_REWARDS: ReadonlyArray<readonly CampaignRewardViewModel[]> = [1, 2, 3, 4, 5].map((n) => [
+  { Type: 'PLAYR', Amount: 10 * n, RequiredStars: 1 },
+  { Type: 'Item', Amount: 1, ItemId: 9000 + n, Name: 'QA Gift Box', RequiredStars: 2 },
+  { Type: 'PLAYR', Amount: 25 * n, RequiredStars: 3 },
+]);
+
+/** F12.3: ¿la URL (simulada) pide las recompensas de prueba? `?qa=1&rewards=1`. */
+export function wantsQaRewards(search: string): boolean {
+  const p = new URLSearchParams(search);
+  return p.get('qa') === '1' && p.get('rewards') === '1';
 }
 
 export class MockPlatform implements FunticoPlatform {
@@ -471,8 +493,10 @@ export class MockPlatform implements FunticoPlatform {
   private events: string[] = [];
   private activeSessionId: string | null = null;
   private sessionCounter = 0;
+  private readonly rewards: ReadonlyArray<readonly CampaignRewardViewModel[]>;
 
   constructor(options: MockPlatformOptions = {}) {
+    this.rewards = options.rewards ?? [];
     this.store = new SafeStore(options.storage ?? null);
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -746,7 +770,7 @@ export class MockPlatform implements FunticoPlatform {
         StarRules: unlocked ? this.starRules(i) : null,
         MinDurationSeconds: 0, // el simulado no frena: los tests de Playwright juegan rápido
         ConfigVersion: 1,
-        Rewards: [],
+        Rewards: structuredClone([...(this.rewards[i] ?? [])]),
         CompletedAt: done?.CompletedAt ?? null,
       };
     });
@@ -826,8 +850,9 @@ export class MockPlatform implements FunticoPlatform {
       IsNewBest: isNewBest,
       LevelCompletedFirstTime: firstTime,
       UnlockedLevelId: firstTime ? next : null,
-      Rewards: [],
-      RewardsGranted: false,
+      // §9: la lista entera del nivel, solo en la primera victoria; pagado = hay algo ganado con las mejores estrellas
+      Rewards: firstTime ? structuredClone([...(this.rewards[index] ?? [])]) : [],
+      RewardsGranted: isWin && (this.rewards[index] ?? []).some((r) => r.RequiredStars <= (progress[active.LevelId]?.BestStars ?? 0)),
       ...this.summary(progress),
     };
   }
@@ -1259,7 +1284,8 @@ export function createBridge(options: CreateBridgeOptions = {}): FunticoBridge {
   const mode = resolveMode(search);
   if (mode === 'mock') {
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
-    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random }));
+    const rewards = wantsQaRewards(search) ? QA_MOCK_REWARDS : undefined;
+    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards }));
   }
   const token = (new URLSearchParams(search).get('token') ?? '').trim();
   const origin = options.origin ?? defaultOrigin();

@@ -9,6 +9,10 @@
  * §9 salen como mensaje: `Unknown`/red ofrecen «SEND AGAIN» (el MISMO envío); `CompletionTooFast`/`AttemptNotFound`,
  * jugar otra vez; el resto, al mapa. El progreso local solo guarda el mejor tiempo y, para los cosméticos, las
  * estrellas que dio el servidor.
+ * F12.3: debajo de las reglas, las recompensas de Funtico por estrellas del nivel (las de su `Rewards`, nunca
+ * inventadas) con su marca: ganada con las mejores estrellas y «NEW» si la alcanza esta partida (§9: se comparan
+ * estrellas). Sin `Rewards` en el nivel no sale nada. En simulado se leen del puente (GetCampaignLevels); en live, del
+ * nivel que preparó la página.
  * Vertical y horizontal, recolocación en caliente.
  */
 import { t } from '../i18n';
@@ -26,6 +30,8 @@ import {
 } from './progress';
 import { GUEST_ID, guestCaseState } from './progress';
 import { StarRow } from './widgets';
+import { levelForChapter } from './levels';
+import { parseRewards, rewardStatus, type RewardTier } from './rewards';
 import { campaignHook, chapterUrl, go, mapUrl } from './context';
 
 export interface ResultData {
@@ -33,7 +39,14 @@ export interface ResultData {
   metrics: ChapterMetrics;
   userId: number | string | null;
   /** F3.4: solo en live: el intento del Start, las reglas del nivel del servidor y las métricas a mandar. */
-  live?: { attempt: CampaignAttemptData; rules: CampaignStarRules | null; payload: SdkMetrics };
+  live?: {
+    attempt: CampaignAttemptData;
+    rules: CampaignStarRules | null;
+    payload: SdkMetrics;
+    /** F12.3: `Rewards` y `BestStars` del nivel ANTES de la partida (de GetCampaignLevels). */
+    rewards?: unknown;
+    bestBefore?: number;
+  };
   /** Se llama al guardar el resultado (borra la partida en curso del capítulo). */
   onRecorded?: () => void;
 }
@@ -49,6 +62,8 @@ export class CampaignResultScene extends Phaser.Scene {
   private rulesTitle!: Phaser.GameObjects.Text;
   private rules!: Phaser.GameObjects.Text;
   private news!: Phaser.GameObjects.Text;
+  /** F12.3: «FUNTICO REWARDS» y un escalón por línea ('' si el nivel no trae recompensas). */
+  private rewards!: Phaser.GameObjects.Text;
   private next!: Button;
   private map!: Button;
   private retry!: Button;
@@ -105,6 +120,7 @@ export class CampaignResultScene extends Phaser.Scene {
     if (this.outcome.unlockedCase) news.push(t('cres.caseUnlocked', { n: this.outcome.unlockedCase }));
     for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
     this.news = txt(this, news.join('\n'), MIN_TEXT, C.green, 'center').setOrigin(0.5, 0);
+    this.rewards = txt(this, '', MIN_TEXT, C.lilac, 'left');
     const nextCase = chapter + 1;
     const nextState = caseState(this.outcome.progress, nextCase);
     const nextOpen = PLAYABLE_CASES.includes(nextCase) && (userId === GUEST_ID ? guestCaseState(nextState, nextCase) : nextState) === 'open';
@@ -146,6 +162,7 @@ export class CampaignResultScene extends Phaser.Scene {
     this.rulesTitle = txt(this, t('camp.rulesServer'), MIN_TEXT, C.yellow, 'left');
     this.rules = txt(this, '', MIN_TEXT, C.white, 'left');
     this.news = txt(this, t('camp.sending'), MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
+    this.rewards = txt(this, '', MIN_TEXT, C.lilac, 'left');
     this.next = new Button(this, 'next', t('cres.next'), () => this.nextAction(), { fill: 0x2a2450 }).setEnabled(false);
     this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
     this.retry = new Button(this, 'retry', t('cres.retry'), () => this.retryAction());
@@ -232,6 +249,8 @@ export class CampaignResultScene extends Phaser.Scene {
     this.nextAction = () => go(chapterUrl(nextCase));
     this.retry.setEnabled(true);
     this.retryAction = () => go(chapterUrl(chapter));
+    const tiers = parseRewards(this.data0.live?.rewards);
+    if (tiers.length) this.paintRewards(tiers, this.data0.live?.bestBefore ?? 0, result.BestStars);
     this.layout(this.scale.width, this.scale.height);
   }
 
@@ -240,11 +259,31 @@ export class CampaignResultScene extends Phaser.Scene {
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!bridge) return;
     const m = this.data0.metrics;
+    // F12.3: las recompensas y el mejor de antes, del nivel (antes de mandar el resultado)
+    let tiers: RewardTier[] = [];
+    let bestBefore = 0;
+    const lv = await bridge.getCampaignLevels(false);
+    if (lv.ok) {
+      const level = levelForChapter(lv.value, this.data0.chapter);
+      tiers = parseRewards(level?.Rewards);
+      bestBefore = level?.BestStars ?? 0;
+    }
     const r = await bridge.completeCampaignLevel({
       completed: m.completed, time_s: m.time_s, hints: m.hints, hint_max_level: m.hint_max_level, fails: m.fails,
       duel_losses: m.duel_losses, optional: m.optional, actions: m.actions,
     });
     hook.bridge = r.ok ? { ok: true, stars: r.value.Stars, isWin: r.value.IsWin } : { ok: false, error: r.error.code };
+    if (r.ok && tiers.length && this.sys.isActive()) this.paintRewards(tiers, bestBefore, r.value.BestStars);
+  }
+
+  /** F12.3: pinta los escalones con su marca (ganado / nuevo) y lo deja en el gancho de pruebas. */
+  private paintRewards(tiers: RewardTier[], bestBefore: number, bestAfter: number): void {
+    const st = rewardStatus(tiers, bestBefore, bestAfter);
+    const lines = st.map((s) => `${s.earned ? '[x]' : '[ ]'} ${s.stars}★ ${s.entries.map((e) => e.label).join(' + ')}${s.isNew ? `  ${t('cres.rewardNew')}` : ''}`);
+    this.rewards.setText(st.length ? [t('cres.rewards'), ...lines].join('\n') : '');
+    const hook = campaignHook().result as Record<string, unknown> | undefined;
+    if (hook) hook.rewards = st.map((s) => ({ stars: s.stars, earned: s.earned, isNew: s.isNew, labels: s.entries.map((e) => e.label) }));
+    this.layout(this.scale.width, this.scale.height);
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -264,7 +303,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const portrait = height >= width;
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     const gap = Math.max(6, Math.round(base * 0.6));
-    for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
+    for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
     const starSize = Math.round(base * 2.6);
     const placeButtons = (x: number, y: number, w: number): number => {
       const bw = (w - 2 * gap) / 3;
@@ -278,7 +317,7 @@ export class CampaignResultScene extends Phaser.Scene {
       const x = ax + (aw - w) / 2;
       const cx = x + w / 2;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((w - 2 * gap) / 16), 18, 32));
-      for (const t of [this.sub, this.rules, this.news]) t.setWordWrapWidth(w - 2 * gap, true);
+      for (const t of [this.sub, this.rules, this.news, this.rewards]) t.setWordWrapWidth(w - 2 * gap, true);
       const place = (top: number): number => {
         let y = top + gap;
         this.heading.setPosition(cx, y);
@@ -294,6 +333,10 @@ export class CampaignResultScene extends Phaser.Scene {
         y += this.rulesTitle.height + gap;
         this.rules.setPosition(x + gap, y);
         y += this.rules.height + gap * 2;
+        if (this.rewards.text) {
+          this.rewards.setPosition(x + gap, y);
+          y += this.rewards.height + gap * 2;
+        }
         if (this.news.text) {
           this.news.setPosition(cx, y);
           y += this.news.height + gap * 2;
@@ -316,6 +359,7 @@ export class CampaignResultScene extends Phaser.Scene {
       this.sub.setWordWrapWidth(lw - 2 * gap, true);
       this.news.setWordWrapWidth(lw - 2 * gap, true);
       this.rules.setWordWrapWidth(rw - gap, true);
+      this.rewards.setWordWrapWidth(rw - gap, true);
       const place = (top: number): number => {
         let y = top + gap;
         this.heading.setPosition(lcx, y);
@@ -336,6 +380,10 @@ export class CampaignResultScene extends Phaser.Scene {
         ry += this.rulesTitle.height + gap;
         this.rules.setPosition(rx, ry);
         ry += this.rules.height + gap * 2;
+        if (this.rewards.text) {
+          this.rewards.setPosition(rx, ry);
+          ry += this.rewards.height + gap * 2;
+        }
         let by = Math.max(y, ry);
         by += placeButtons(x + gap, by, w - 2 * gap) + gap;
         return by - top;
@@ -349,7 +397,7 @@ export class CampaignResultScene extends Phaser.Scene {
 
   uiBounds(): UiBound[] {
     const out: UiBound[] = [this.next.bound(), this.map.bound(), this.retry.bound()];
-    for (const [id, t] of [['heading', this.heading], ['subtitle', this.sub], ['stats', this.stats], ['rules-title', this.rulesTitle], ['rules', this.rules], ['news', this.news]] as const) {
+    for (const [id, t] of [['heading', this.heading], ['subtitle', this.sub], ['stats', this.stats], ['rules-title', this.rulesTitle], ['rules', this.rules], ['news', this.news], ['rewards', this.rewards]] as const) {
       if (t.text) out.push(textBound(id, t));
     }
     return out;
