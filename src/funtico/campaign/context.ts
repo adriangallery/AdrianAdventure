@@ -3,8 +3,8 @@
  * (campaign.html?chapter=N), y el gancho de pruebas `window.__funtico.campaign`.
  */
 
-/** Parámetros que se conservan al navegar (token y modo del puente, QA del e2e). */
-const KEEP = ['token', 'mock', 'qa', 'guest']; // F12.2: `guest` (invitado a propósito)
+/** Parámetros que se conservan al navegar (token y modo del puente, QA del e2e; F12.2: `guest`, invitado a propósito; F12.3: `rewards` de prueba en simulado). */
+const KEEP = ['token', 'mock', 'qa', 'guest', 'rewards'];
 
 function carried(extra: Record<string, string>): string {
   const now = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');

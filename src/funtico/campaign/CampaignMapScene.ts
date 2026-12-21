@@ -9,11 +9,15 @@
  * F3.4, en LIVE: el mapa sale de `GetCampaignLevels(false)` (abierto/bloqueado, `BestStars`, `TotalStarsEarned/MaxStars`
  * y la pista del ★★★ desde sus `StarRules`); los cosméticos cuentan las estrellas del servidor. Si la Campaign no está
  * disponible (hoy en staging, sin niveles) o no se puede leer: aviso y vuelta al menú. En simulado, como antes.
+ *
+ * F12.3: cada expediente enseña las recompensas de Funtico por estrellas (1★/2★/3★) de su nivel, leídas de
+ * `GetCampaignLevels` (en live y en simulado); si el nivel no trae `Rewards`, la tarjeta no cambia (ni hueco).
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import type { FunticoBridge } from '../FunticoBridge';
+import type { CampaignLevelsViewModel } from '../sdk/FunticoPhaserSDK';
 import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, txt, type UiBound } from '../ui';
 import { formatTime } from './stars';
 import {
@@ -26,6 +30,8 @@ import { campaignHook, chapterUrl, go } from './context';
 import { savedState } from './resume';
 import { campaignErrorKind, serverMap, type ServerMap } from './levels';
 import { ruleLines } from './rules.js';
+import { levelForChapter } from './levels';
+import { parseRewards, rewardsLine, type RewardTier } from './rewards';
 
 interface Card {
   chapter: number;
@@ -34,6 +40,8 @@ interface Card {
   head: Phaser.GameObjects.Text;
   title: Phaser.GameObjects.Text;
   status: Phaser.GameObjects.Text;
+  /** F12.3: «REWARDS: 1★ … · 2★ … · 3★ …» (vacío y oculto si el nivel no trae recompensas). */
+  rewards: Phaser.GameObjects.Text;
   stars: StarRow;
   /** F3.3: «START OVER» (solo con intento en curso); pide confirmación antes de descartar. */
   restart: Button;
@@ -67,6 +75,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private server: ServerMap | null = null;
   /** F3.4: la capa de confirmación hace de aviso (un solo botón, vuelve al menú). */
   private notice = false;
+  /** F12.3: recompensas por expediente, tal como las trae el nivel de Funtico. */
+  private rewardTiers = new Map<number, RewardTier[]>();
 
   constructor() {
     super('CampaignMapScene');
@@ -78,6 +88,7 @@ export class CampaignMapScene extends Phaser.Scene {
     this.ready = false;
     this.server = null;
     this.notice = false;
+    this.rewardTiers = new Map();
     this.heading = txt(this, t('map.title'), 24, C.yellow, 'left');
     this.total = txt(this, '', MIN_TEXT, C.lilac, 'left');
     this.extrasTitle = txt(this, t('map.unlocks'), MIN_TEXT, C.yellow, 'left');
@@ -90,6 +101,7 @@ export class CampaignMapScene extends Phaser.Scene {
         head: txt(this, t('map.case', { n }), MIN_TEXT, C.yellow, 'left'),
         title: txt(this, CHAPTERS.find((c) => c.id === n)?.title.toUpperCase() ?? t('map.chapter', { n }), MIN_TEXT, C.white, 'left'),
         status: txt(this, '', MIN_TEXT, C.lilacDim, 'left'),
+        rewards: txt(this, '', MIN_TEXT, C.lilac, 'left').setVisible(false),
         stars: new StarRow(this),
         restart: new Button(this, `restart-${n}`, t('map.startOver'), () => this.askRestart(n), { color: C.red }),
       };
@@ -139,6 +151,8 @@ export class CampaignMapScene extends Phaser.Scene {
       guestMigration: () => this.guestMigration,
       notice: () => (this.notice ? this.confirm.text.text : null),
       toggle: (id: CosmeticId) => this.toggle(id),
+      /** F12.3: el texto de recompensas de cada expediente ('' si su nivel no trae). */
+      rewards: () => this.cards.map((c) => ({ chapter: c.chapter, tiers: this.rewardTiers.get(c.chapter) ?? [], text: c.rewards.visible ? c.rewards.text : '' })),
     };
     void this.loadUser();
   }
@@ -162,6 +176,12 @@ export class CampaignMapScene extends Phaser.Scene {
           return;
         }
         this.server = sm;
+        this.readRewards(r.ok ? r.value : null);
+      } else {
+        // F12.3: en simulado el mapa no depende del servidor, pero las recompensas salen igual del nivel
+        const r = await bridge.getCampaignLevels(false);
+        if (!this.sys.isActive()) return;
+        if (r.ok) this.readRewards(r.value);
       }
     }
     this.progress = loadProgress(localStorage, this.userId);
@@ -177,6 +197,16 @@ export class CampaignMapScene extends Phaser.Scene {
     this.ready = true;
     this.refresh();
     this.layout(this.scale.width, this.scale.height);
+  }
+
+  /** F12.3: recompensas de cada expediente desde su nivel (nada si no trae `Rewards`). */
+  private readRewards(vm: CampaignLevelsViewModel | null): void {
+    this.rewardTiers = new Map();
+    if (!vm) return;
+    for (let n = 1; n <= CASE_COUNT; n++) {
+      const tiers = parseRewards(levelForChapter(vm, n)?.Rewards);
+      if (tiers.length) this.rewardTiers.set(n, tiers);
+    }
   }
 
   /** F3.4: estado de un expediente: el del servidor en live, el del progreso local en simulado. */
@@ -267,6 +297,9 @@ export class CampaignMapScene extends Phaser.Scene {
       // F3.4 (live): la pista del ★★★ desde las StarRules del nivel
       const rules = this.server?.cases[c.chapter - 1]?.rules;
       if (c.state === 'open' && rules) c.status.setText(`${c.status.text}\n${t('camp.hint3', { rule: ruleLines(rules, t)[2] })}`);
+      const tiers = c.state === 'soon' ? [] : this.rewardTiers.get(c.chapter) ?? [];
+      c.rewards.setText(tiers.length ? t('map.rewards', { list: rewardsLine(tiers) }) : '').setVisible(tiers.length > 0);
+      c.rewards.setAlpha(c.state === 'open' ? 1 : 0.75);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);
@@ -293,9 +326,10 @@ export class CampaignMapScene extends Phaser.Scene {
     const pad = Math.max(8, Math.round(fs * 0.6));
     const starSize = Math.round(fs * 1.3);
     const starsW = 3 * starSize + 2 * Math.round(starSize * 0.25);
-    for (const t of [c.head, c.title, c.status]) t.setFontSize(fs).setLineSpacing(Math.round(fs * 0.4));
+    for (const t of [c.head, c.title, c.status, c.rewards]) t.setFontSize(fs).setLineSpacing(Math.round(fs * 0.4));
     c.title.setWordWrapWidth(Math.max(40, w - 2 * pad), true);
     c.status.setWordWrapWidth(Math.max(40, w - 2 * pad), true);
+    c.rewards.setWordWrapWidth(Math.max(40, w - 2 * pad), true);
     let yy = y + pad;
     c.head.setPosition(Math.round(x + pad), Math.round(yy));
     c.stars.place(x + w - pad - starsW, yy + (c.head.height - starSize) / 2, starSize, caseRecord(this.progress, c.chapter).stars);
@@ -304,6 +338,10 @@ export class CampaignMapScene extends Phaser.Scene {
     yy += c.title.height + Math.round(fs * 0.4);
     c.status.setPosition(Math.round(x + pad), Math.round(yy));
     yy += c.status.height + pad;
+    if (c.rewards.visible) {
+      c.rewards.setPosition(Math.round(x + pad), Math.round(yy - Math.round(pad / 2)));
+      yy += c.rewards.height + Math.round(pad / 2);
+    }
     if (this.showRestart(c)) {
       const bw = Math.min(w - 2 * pad, Math.max(MIN_TOUCH * 3, Math.round(fs * 14)));
       yy += c.restart.place(x + pad, yy - Math.round(pad / 2), bw, MIN_TOUCH, fs) + Math.round(pad / 2);
@@ -435,6 +473,7 @@ export class CampaignMapScene extends Phaser.Scene {
     for (const c of this.cards) {
       out.push({ id: `case-${c.chapter}`, kind: 'button', x: c.bg.x, y: c.bg.y, w: c.bg.width, h: c.bg.height, fontPx: parseFloat(String(c.head.style.fontSize)) || 0, text: `${c.head.text} ${c.status.text}` });
       out.push(textBound(`case-${c.chapter}-head`, c.head), textBound(`case-${c.chapter}-title`, c.title), textBound(`case-${c.chapter}-status`, c.status));
+      if (c.rewards.visible) out.push(textBound(`case-${c.chapter}-rewards`, c.rewards));
       if (c.restart.bg.visible) out.push(c.restart.bound());
     }
     if (this.confirmFor !== null) {

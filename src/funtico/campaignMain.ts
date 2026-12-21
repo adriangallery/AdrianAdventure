@@ -152,7 +152,14 @@ async function start(): Promise<void> {
       metrics: metrics.metrics(chapter),
       userId,
       live: prepared?.ok
-        ? { attempt: prepared.attempt, rules: prepared.level.StarRules, payload: liveMetrics(metrics.metrics(chapter), metrics.timeSeconds(chapter)) }
+        ? {
+          attempt: prepared.attempt,
+          rules: prepared.level.StarRules,
+          payload: liveMetrics(metrics.metrics(chapter), metrics.timeSeconds(chapter)),
+          // F12.3: las recompensas del nivel y su mejor marca antes de esta partida
+          rewards: prepared.level.Rewards,
+          bestBefore: prepared.level.BestStars,
+        }
         : undefined,
       onRecorded: () => {
         saveStore.removeItem('adrian_adventure_save');
