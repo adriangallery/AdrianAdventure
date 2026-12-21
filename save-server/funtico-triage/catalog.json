@@ -3955,6 +3955,658 @@
       "bucket": "hard"
     },
     {
+      "id": "clinic_exterior:ex_peak",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_peak",
+      "name": "Tallest Peak",
+      "bounds": {
+        "x": 8.9,
+        "y": 9.7,
+        "w": 8.3,
+        "h": 38
+      },
+      "hotspotBounds": {
+        "x": 8.9,
+        "y": 9.7,
+        "w": 8.3,
+        "h": 38
+      },
+      "look": [
+        "The highest point on the skyline, sharp and purple. Even bull markets don't go up like that.",
+        "One big triangle of rock with a cloud for a hat."
+      ],
+      "phrase": "The highest point on the skyline, sharp and purple. Even bull markets don't go up like that.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The highest point on the skyline, sharp and purple. Even bull markets don't go up like that.",
+          "voice": null
+        },
+        {
+          "text": "One big triangle of rock with a cloud for a hat.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3188,
+      "effective": 0.3188,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_edge_fir",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_edge_fir",
+      "name": "Edge Fir",
+      "bounds": {
+        "x": 0,
+        "y": 16,
+        "w": 5.7,
+        "h": 52.2
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 16,
+        "w": 5.7,
+        "h": 52.2
+      },
+      "look": [
+        "The big conifer on the far left. Thinks it's in charge of the forest.",
+        "Tall, dark and prickly, right where the picture ends on the left. We'd get along."
+      ],
+      "phrase": "The big conifer on the far left. Thinks it's in charge of the forest.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The big conifer on the far left. Thinks it's in charge of the forest.",
+          "voice": null
+        },
+        {
+          "text": "Tall, dark and prickly, right where the picture ends on the left. We'd get along.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3096,
+      "effective": 0.3096,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_thicket",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_thicket",
+      "name": "Dark Thicket",
+      "bounds": {
+        "x": 0,
+        "y": 70.2,
+        "w": 9.9,
+        "h": 29.8
+      },
+      "hotspotBounds": {
+        "x": 0,
+        "y": 70.2,
+        "w": 9.9,
+        "h": 29.8
+      },
+      "look": [
+        "A tangle of leaves in the bottom left corner. Perfect for hiding. I checked. It's taken.",
+        "Bluish undergrowth, closest to me, before the path starts. It rustled."
+      ],
+      "phrase": "A tangle of leaves in the bottom left corner. Perfect for hiding. I checked. It's taken.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A tangle of leaves in the bottom left corner. Perfect for hiding. I checked. It's taken.",
+          "voice": null
+        },
+        {
+          "text": "Bluish undergrowth, closest to me, before the path starts. It rustled.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3083,
+      "effective": 0.3083,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_shadow_wall",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_shadow_wall",
+      "name": "Shaded Side",
+      "bounds": {
+        "x": 81.6,
+        "y": 22.2,
+        "w": 7.8,
+        "h": 39.4
+      },
+      "hotspotBounds": {
+        "x": 81.6,
+        "y": 22.2,
+        "w": 7.8,
+        "h": 39.4
+      },
+      "look": [
+        "The part of the building the sunset never reaches. All purple, no windows.",
+        "Round the corner to the right, the concrete goes dark. Nobody cleans that part."
+      ],
+      "phrase": "The part of the building the sunset never reaches. All purple, no windows.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The part of the building the sunset never reaches. All purple, no windows.",
+          "voice": null
+        },
+        {
+          "text": "Round the corner to the right, the concrete goes dark. Nobody cleans that part.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3147,
+      "effective": 0.3147,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_second_peak",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_second_peak",
+      "name": "Second Summit",
+      "bounds": {
+        "x": 21,
+        "y": 20.1,
+        "w": 6.5,
+        "h": 31.2
+      },
+      "hotspotBounds": {
+        "x": 21,
+        "y": 20.1,
+        "w": 6.5,
+        "h": 31.2
+      },
+      "look": [
+        "The smaller mountain, the one nearest the building. Always the runner-up.",
+        "A purple slope rising just behind the trees beside the clinic. It peaked too, but nobody noticed."
+      ],
+      "phrase": "The smaller mountain, the one nearest the building. Always the runner-up.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The smaller mountain, the one nearest the building. Always the runner-up.",
+          "voice": null
+        },
+        {
+          "text": "A purple slope rising just behind the trees beside the clinic. It peaked too, but nobody noticed.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2556,
+      "effective": 0.2556,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_far_peak",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_far_peak",
+      "name": "Lone Mountain",
+      "bounds": {
+        "x": 90.1,
+        "y": 18.9,
+        "w": 7.7,
+        "h": 18.5
+      },
+      "hotspotBounds": {
+        "x": 90.1,
+        "y": 18.9,
+        "w": 7.7,
+        "h": 18.5
+      },
+      "look": [
+        "Purple rock on the right, all by itself behind the pines. Social distancing since the ice age.",
+        "Past the dark side of the clinic, a snow-pink tip pokes out of the sunset."
+      ],
+      "phrase": "Purple rock on the right, all by itself behind the pines. Social distancing since the ice age.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Purple rock on the right, all by itself behind the pines. Social distancing since the ice age.",
+          "voice": null
+        },
+        {
+          "text": "Past the dark side of the clinic, a snow-pink tip pokes out of the sunset.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2142,
+      "effective": 0.2142,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_hat_cloud",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_hat_cloud",
+      "name": "Long Cloud",
+      "bounds": {
+        "x": 1.6,
+        "y": 0,
+        "w": 16.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 1.6,
+        "y": 0.4,
+        "w": 16.9,
+        "h": 10.7
+      },
+      "look": [
+        "Grey fluff hovering right over the highest peak, top left. It's been there all day. Suspicious.",
+        "A flat-bottomed puff resting on a mountain tip. Rain, or special effects."
+      ],
+      "phrase": "Grey fluff hovering right over the highest peak, top left. It's been there all day. Suspicious.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Grey fluff hovering right over the highest peak, top left. It's been there all day. Suspicious.",
+          "voice": null
+        },
+        {
+          "text": "A flat-bottomed puff resting on a mountain tip. Rain, or special effects.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2609,
+      "effective": 0.2609,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_round_bush",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_round_bush",
+      "name": "Round Bush",
+      "bounds": {
+        "x": 23.3,
+        "y": 56.3,
+        "w": 7.3,
+        "h": 18.9
+      },
+      "hotspotBounds": {
+        "x": 23.3,
+        "y": 56.3,
+        "w": 7.3,
+        "h": 18.9
+      },
+      "look": [
+        "Leafy bumps between the big tree and the trash. The gardener's only success.",
+        "Yellowish green, puffy, and hugging the left corner of the building."
+      ],
+      "phrase": "Leafy bumps between the big tree and the trash. The gardener's only success.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Leafy bumps between the big tree and the trash. The gardener's only success.",
+          "voice": null
+        },
+        {
+          "text": "Yellowish green, puffy, and hugging the left corner of the building.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2108,
+      "effective": 0.1265,
+      "similar": [
+        "clinic_exterior:hs_pathway",
+        "clinic_exterior:ex_far_woods"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_red_floor",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_red_floor",
+      "name": "Red Reflection",
+      "bounds": {
+        "x": 48.2,
+        "y": 82.1,
+        "w": 11.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 48.2,
+        "y": 83,
+        "w": 11.2,
+        "h": 10.7
+      },
+      "look": [
+        "Colour spilled on the paving in front of the doors. It's light. I tasted it to be sure.",
+        "The ground blushes just before you walk in. It knows what you hold."
+      ],
+      "phrase": "Colour spilled on the paving in front of the doors. It's light. I tasted it to be sure.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Colour spilled on the paving in front of the doors. It's light. I tasted it to be sure.",
+          "voice": null
+        },
+        {
+          "text": "The ground blushes just before you walk in. It knows what you hold.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2124,
+      "effective": 0.1274,
+      "similar": [
+        "clinic_exterior:hs_clinic_sign",
+        "clinic_exterior:hs_bench"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_corner_column",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_corner_column",
+      "name": "Corner Pillar",
+      "bounds": {
+        "x": 30.6,
+        "y": 24.6,
+        "w": 3.9,
+        "h": 41.5
+      },
+      "hotspotBounds": {
+        "x": 30.6,
+        "y": 24.6,
+        "w": 3.9,
+        "h": 41.5
+      },
+      "look": [
+        "Where the building starts on the left: a strip of concrete and a dark groove, top to bottom.",
+        "A tall upright edge, straight above the trash. It holds up half a clinic and gets no credit."
+      ],
+      "phrase": "Where the building starts on the left: a strip of concrete and a dark groove, top to bottom.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Where the building starts on the left: a strip of concrete and a dark groove, top to bottom.",
+          "voice": null
+        },
+        {
+          "text": "A tall upright edge, straight above the trash. It holds up half a clinic and gets no credit.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2284,
+      "effective": 0.2284,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_far_woods",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_far_woods",
+      "name": "Distant Woods",
+      "bounds": {
+        "x": 11.8,
+        "y": 47.6,
+        "w": 9.2,
+        "h": 16.4
+      },
+      "hotspotBounds": {
+        "x": 11.8,
+        "y": 47.6,
+        "w": 9.2,
+        "h": 16.4
+      },
+      "look": [
+        "A black line of tiny treetops at the foot of the mountains. Good place to lose a seed phrase.",
+        "Beyond the bend in the path it all turns to spiky darkness."
+      ],
+      "phrase": "A black line of tiny treetops at the foot of the mountains. Good place to lose a seed phrase.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A black line of tiny treetops at the foot of the mountains. Good place to lose a seed phrase.",
+          "voice": null
+        },
+        {
+          "text": "Beyond the bend in the path it all turns to spiky darkness.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2205,
+      "effective": 0.1323,
+      "similar": [
+        "clinic_exterior:ex_round_bush"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_shade_rat",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_shade_rat",
+      "name": "Creeping Rat",
+      "bounds": {
+        "x": 89.9,
+        "y": 78.05,
+        "w": 4.5,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 89.9,
+        "y": 80.9,
+        "w": 4.5,
+        "h": 6.8
+      },
+      "look": [
+        "Something low with a long pink tail, crawling in the shade round the right corner. A colleague, then.",
+        "To the right of the far bin, flat to the ground, nose first. It smells a rug."
+      ],
+      "phrase": "Something low with a long pink tail, crawling in the shade round the right corner. A colleague, then.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Something low with a long pink tail, crawling in the shade round the right corner. A colleague, then.",
+          "voice": null
+        },
+        {
+          "text": "To the right of the far bin, flat to the ground, nose first. It smells a rug.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1346,
+      "effective": 0.1346,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_keypad",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_keypad",
+      "name": "Keypad",
+      "bounds": {
+        "x": 54.96,
+        "y": 56.7,
+        "w": 3.88,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 55.5,
+        "y": 56.9,
+        "w": 2.8,
+        "h": 12.1
+      },
+      "look": [
+        "Little buttons under a glowing red window. Wrong code, by the look of it.",
+        "A small box beside the doors, glaring red. It wants numbers. I only have questions."
+      ],
+      "phrase": "Little buttons under a glowing red window. Wrong code, by the look of it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Little buttons under a glowing red window. Wrong code, by the look of it.",
+          "voice": null
+        },
+        {
+          "text": "A small box beside the doors, glaring red. It wants numbers. I only have questions.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.125,
+      "effective": 0.075,
+      "similar": [
+        "clinic_exterior:ex_conduit"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_conduit",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_conduit",
+      "name": "Wiring Conduit",
+      "bounds": {
+        "x": 54.81,
+        "y": 38.6,
+        "w": 3.88,
+        "h": 17.7
+      },
+      "hotspotBounds": {
+        "x": 56.1,
+        "y": 38.6,
+        "w": 1.3,
+        "h": 17.7
+      },
+      "look": [
+        "A thin line running down from the big sign to the red box. Follow the money. Or the electricity.",
+        "Skinny, vertical and full of current, right of the doors."
+      ],
+      "phrase": "A thin line running down from the big sign to the red box. Follow the money. Or the electricity.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A thin line running down from the big sign to the red box. Follow the money. Or the electricity.",
+          "voice": null
+        },
+        {
+          "text": "Skinny, vertical and full of current, right of the doors.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1488,
+      "effective": 0.0893,
+      "similar": [
+        "clinic_exterior:ex_keypad"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_wall_crack",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_wall_crack",
+      "name": "Crack",
+      "bounds": {
+        "x": 73.7,
+        "y": 41.8,
+        "w": 3.9,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 73.7,
+        "y": 42.3,
+        "w": 3.9,
+        "h": 11.5
+      },
+      "look": [
+        "The concrete has split here, right of the posters. Foundations and stablecoins: check them twice.",
+        "A jagged line where a chunk of the edge broke off, above the metal box."
+      ],
+      "phrase": "The concrete has split here, right of the posters. Foundations and stablecoins: check them twice.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The concrete has split here, right of the posters. Foundations and stablecoins: check them twice.",
+          "voice": null
+        },
+        {
+          "text": "A jagged line where a chunk of the edge broke off, above the metal box.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1253,
+      "effective": 0.1253,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "clinic_exterior:ex_camera_shadow",
+      "scene": "clinic_exterior",
+      "hotspot": "ex_camera_shadow",
+      "name": "Slanted Shadow",
+      "bounds": {
+        "x": 69.8,
+        "y": 20.9,
+        "w": 4.1,
+        "h": 21.8
+      },
+      "hotspotBounds": {
+        "x": 69.8,
+        "y": 20.9,
+        "w": 4.1,
+        "h": 21.8
+      },
+      "look": [
+        "A dark crooked shape on the wall, just under the thing that watches. It has no lens, but I still don't trust it.",
+        "No light gets to that bit of concrete above the monkey picture."
+      ],
+      "phrase": "A dark crooked shape on the wall, just under the thing that watches. It has no lens, but I still don't trust it.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A dark crooked shape on the wall, just under the thing that watches. It has no lens, but I still don't trust it.",
+          "voice": null
+        },
+        {
+          "text": "No light gets to that bit of concrete above the monkey picture.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1697,
+      "effective": 0.1697,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "clinic_interior:hs_reception_desk",
       "scene": "clinic_interior",
       "hotspot": "hs_reception_desk",
@@ -9387,5 +10039,5 @@
       }
     ]
   },
-  "hash": "e6d1e5a72cbfb68831728ad7ea221c21bab27fe4c2636543a8ce87905271098f"
+  "hash": "bd0b0bb3c588e9964840ad9a1a5ae37c54219832ec0fa5169c659fb3af75df99"
 }
