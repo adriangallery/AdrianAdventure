@@ -41,7 +41,7 @@ function checkBounds(tag, list, w, h) {
 async function shoot(page, tag, getBounds) {
   const ids = {};
   for (const [w, h] of VIEWPORTS) {
-    await page.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.setViewport({ width: w, height: h }); // sin isMobile/hasTouch: cambiarlos recarga la página
     await sleep(700);
     const list = await page.evaluate(getBounds);
     if (!Array.isArray(list) || !list.length) problems.push(`${tag} ${w}x${h}: sin uiBounds`);
@@ -141,7 +141,7 @@ try {
   want(mapB.every((c) => c.text === '' && c.tiers.length === 0), `mapa: ningún expediente enseña recompensas (${JSON.stringify(mapB.map((c) => c.text))})`);
   const idsB = await page.evaluate(mapBounds);
   want(!idsB.some((b) => /rewards/.test(b.id)), 'mapa: sin bounds de recompensas');
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setViewport({ width: 390, height: 844 }); // sin isMobile/hasTouch: cambiarlos recarga la página
   await sleep(600);
   await page.screenshot({ path: `${OUT}/map-none-390x844.png` });
   await page.setViewport({ width: 1280, height: 720 });
@@ -152,7 +152,7 @@ try {
     want(resB.rewards === null, `resultado: sin recompensas (${JSON.stringify(resB.rewards)})`);
     const idsR = await page.evaluate(resultBounds);
     want(!idsR.some((b) => b.id === 'rewards'), 'resultado: sin bloque de recompensas');
-    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.setViewport({ width: 390, height: 844 }); // sin isMobile/hasTouch: cambiarlos recarga la página
     await sleep(600);
     await page.screenshot({ path: `${OUT}/result-none-390x844.png` });
   }
