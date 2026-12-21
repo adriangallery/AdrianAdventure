@@ -147,7 +147,9 @@ test('200 semillas: misma distribución de cubos, tipos y escenas; sin repetidos
   }
   assert.ok(relapseSigs.size >= 100, `solo ${relapseSigs.size} RELAPSE distintos en 200 semillas`);
   assert.deepEqual([...correctAt].sort(), [0, 1, 2, 3], 'la buena cae en todas las posiciones');
-  assert.equal([...used].length, catalog.targets.length, 'en 200 carreras sale todo el catálogo');
+  // F12.5: con 228 objetivos (116 difíciles, 2 por carrera), 200 carreras dejan alguno sin salir por puro sorteo
+  for (let n = 200; n < 1500; n++) for (const s of generateRun(`seed-${n}`, catalog).stations) if (s.kind !== 'relapse') used.add(s.obj);
+  assert.equal(used.size, catalog.targets.length, 'en 1.500 carreras sale todo el catálogo');
   assert.ok(firstObj.size >= 20, 'la primera estación varía');
 });
 
