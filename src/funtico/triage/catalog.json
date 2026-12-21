@@ -867,6 +867,256 @@
       "bucket": "medium"
     },
     {
+      "id": "outside:ex_cables",
+      "scene": "outside",
+      "hotspot": "ex_cables",
+      "name": "Overhead Cables",
+      "bounds": {
+        "x": 59.3,
+        "y": 0,
+        "w": 35.1,
+        "h": 19.7
+      },
+      "hotspotBounds": {
+        "x": 59.3,
+        "y": 0,
+        "w": 35.1,
+        "h": 19.7
+      },
+      "look": [
+        "Three black lines sagging across the sunset, right of the pole. Nobody has told the birds.",
+        "They leave the pole, droop, and run off the right edge. Same as my last informant."
+      ],
+      "phrase": "Three black lines sagging across the sunset, right of the pole. Nobody has told the birds.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Three black lines sagging across the sunset, right of the pole. Nobody has told the birds.",
+          "voice": null
+        },
+        {
+          "text": "They leave the pole, droop, and run off the right edge. Same as my last informant.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.472,
+      "effective": 0.2832,
+      "similar": [
+        "outside:ex_carport_roof"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "outside:ex_carport_roof",
+      "scene": "outside",
+      "hotspot": "ex_carport_roof",
+      "name": "Carport Roof",
+      "bounds": {
+        "x": 62.5,
+        "y": 39,
+        "w": 29.1,
+        "h": 18.5
+      },
+      "hotspotBounds": {
+        "x": 62.5,
+        "y": 39,
+        "w": 29.1,
+        "h": 18.5
+      },
+      "look": [
+        "A flat slab up on wooden posts, tilted so the rain knows where to go.",
+        "Pale edge, dark underside. It covers a car that isn't there."
+      ],
+      "phrase": "A flat slab up on wooden posts, tilted so the rain knows where to go.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A flat slab up on wooden posts, tilted so the rain knows where to go.",
+          "voice": null
+        },
+        {
+          "text": "Pale edge, dark underside. It covers a car that isn't there.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4165,
+      "effective": 0.2499,
+      "similar": [
+        "outside:hs_carport",
+        "outside:ex_cables"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "outside:ex_corner_shrub",
+      "scene": "outside",
+      "hotspot": "ex_corner_shrub",
+      "name": "Corner Shrub",
+      "bounds": {
+        "x": 91.8,
+        "y": 73.1,
+        "w": 8.2,
+        "h": 26.9
+      },
+      "hotspotBounds": {
+        "x": 91.8,
+        "y": 73.1,
+        "w": 8.2,
+        "h": 26.9
+      },
+      "look": [
+        "Bottom right, under the big tree: a heap of leaves catching the last of the sun.",
+        "The leafy lump past the last post, far from the house. Something in there blinked first."
+      ],
+      "phrase": "Bottom right, under the big tree: a heap of leaves catching the last of the sun.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Bottom right, under the big tree: a heap of leaves catching the last of the sun.",
+          "voice": null
+        },
+        {
+          "text": "The leafy lump past the last post, far from the house. Something in there blinked first.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2666,
+      "effective": 0.2666,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "outside:ex_long_cloud",
+      "scene": "outside",
+      "hotspot": "ex_long_cloud",
+      "name": "Long Cloud",
+      "bounds": {
+        "x": 59.3,
+        "y": 24.2,
+        "w": 16.9,
+        "h": 13.1
+      },
+      "hotspotBounds": {
+        "x": 59.3,
+        "y": 24.2,
+        "w": 16.9,
+        "h": 13.1
+      },
+      "look": [
+        "A yellow smear floating between the pole and the trees, just over the shelter for the car.",
+        "Low, stretched and golden. The only thing in this street that's going up."
+      ],
+      "phrase": "A yellow smear floating between the pole and the trees, just over the shelter for the car.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A yellow smear floating between the pole and the trees, just over the shelter for the car.",
+          "voice": null
+        },
+        {
+          "text": "Low, stretched and golden. The only thing in this street that's going up.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2671,
+      "effective": 0.2671,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "outside:ex_dry_lawn",
+      "scene": "outside",
+      "hotspot": "ex_dry_lawn",
+      "name": "Dry Lawn",
+      "bounds": {
+        "x": 48.5,
+        "y": 70.8,
+        "w": 9.6,
+        "h": 12.9
+      },
+      "hotspotBounds": {
+        "x": 48.5,
+        "y": 70.8,
+        "w": 9.6,
+        "h": 12.9
+      },
+      "look": [
+        "The yellow patch between the house and the letters. It gave up on being green.",
+        "Nobody has mowed this side in weeks. No footprints on it either."
+      ],
+      "phrase": "The yellow patch between the house and the letters. It gave up on being green.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The yellow patch between the house and the letters. It gave up on being green.",
+          "voice": null
+        },
+        {
+          "text": "Nobody has mowed this side in weeks. No footprints on it either.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1998,
+      "effective": 0.1199,
+      "similar": [
+        "outside:hs_doormat",
+        "outside:hs_path"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "outside:ex_side_wing",
+      "scene": "outside",
+      "hotspot": "ex_side_wing",
+      "name": "Side Wing",
+      "bounds": {
+        "x": 46.9,
+        "y": 33.5,
+        "w": 6.1,
+        "h": 40
+      },
+      "hotspotBounds": {
+        "x": 46.9,
+        "y": 33.5,
+        "w": 6.1,
+        "h": 40
+      },
+      "look": [
+        "The low bit of the house, tucked behind the bricks, with a steep slope and one dark pane.",
+        "Looks like somebody ran out of house and added a bit more on the right."
+      ],
+      "phrase": "The low bit of the house, tucked behind the bricks, with a steep slope and one dark pane.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The low bit of the house, tucked behind the bricks, with a steep slope and one dark pane.",
+          "voice": null
+        },
+        {
+          "text": "Looks like somebody ran out of house and added a bit more on the right.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2804,
+      "effective": 0.1682,
+      "similar": [
+        "outside:hs_chimney"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
       "id": "lobby:hs_stairs_up",
       "scene": "lobby",
       "hotspot": "hs_stairs_up",
@@ -1205,6 +1455,387 @@
         "lobby:hs_plant"
       ],
       "bucket": "hard"
+    },
+    {
+      "id": "lobby:ex_counter_panels",
+      "scene": "lobby",
+      "hotspot": "ex_counter_panels",
+      "name": "Counter Panels",
+      "bounds": {
+        "x": 15,
+        "y": 68.8,
+        "w": 16.7,
+        "h": 24.6
+      },
+      "hotspotBounds": {
+        "x": 15,
+        "y": 68.8,
+        "w": 16.7,
+        "h": 24.6
+      },
+      "look": [
+        "Carved wood below all those screens, right down to the floor. Not one drawer opens.",
+        "Big brown rectangles facing the room. Built to keep visitors on this side."
+      ],
+      "phrase": "Carved wood below all those screens, right down to the floor. Not one drawer opens.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Carved wood below all those screens, right down to the floor. Not one drawer opens.",
+          "voice": null
+        },
+        {
+          "text": "Big brown rectangles facing the room. Built to keep visitors on this side.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.3638,
+      "effective": 0.2183,
+      "similar": [
+        "lobby:hs_monitor_desk"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_under_stairs",
+      "scene": "lobby",
+      "hotspot": "ex_under_stairs",
+      "name": "Under the Stairs",
+      "bounds": {
+        "x": 76.2,
+        "y": 38,
+        "w": 12.1,
+        "h": 43.1
+      },
+      "hotspotBounds": {
+        "x": 76.2,
+        "y": 38,
+        "w": 12.1,
+        "h": 43.1
+      },
+      "look": [
+        "A bare blue corner below the steps, full of shadow. In most houses there'd be a cupboard.",
+        "Nothing there, between the steps and the way out. That's what bothers me."
+      ],
+      "phrase": "A bare blue corner below the steps, full of shadow. In most houses there'd be a cupboard.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A bare blue corner below the steps, full of shadow. In most houses there'd be a cupboard.",
+          "voice": null
+        },
+        {
+          "text": "Nothing there, between the steps and the way out. That's what bothers me.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4099,
+      "effective": 0.246,
+      "similar": [
+        "lobby:hs_stairs_up"
+      ],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_lone_monitor",
+      "scene": "lobby",
+      "hotspot": "ex_lone_monitor",
+      "name": "Lone Monitor",
+      "bounds": {
+        "x": 31.4,
+        "y": 39,
+        "w": 6.4,
+        "h": 17.2
+      },
+      "hotspotBounds": {
+        "x": 31.4,
+        "y": 39,
+        "w": 6.4,
+        "h": 17.2
+      },
+      "look": [
+        "The screen at the far right end, turned away from the others. They had a fight.",
+        "A fat beige box with a thin strip of green text, sitting apart, closest to the plant."
+      ],
+      "phrase": "The screen at the far right end, turned away from the others. They had a fight.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The screen at the far right end, turned away from the others. They had a fight.",
+          "voice": null
+        },
+        {
+          "text": "A fat beige box with a thin strip of green text, sitting apart, closest to the plant.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1883,
+      "effective": 0.113,
+      "similar": [
+        "lobby:hs_plant",
+        "lobby:ex_side_table",
+        "lobby:ex_keyboard"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_side_table",
+      "scene": "lobby",
+      "hotspot": "ex_side_table",
+      "name": "Side Table",
+      "bounds": {
+        "x": 38.6,
+        "y": 63.2,
+        "w": 7,
+        "h": 20.1
+      },
+      "hotspotBounds": {
+        "x": 38.6,
+        "y": 63.2,
+        "w": 7,
+        "h": 20.1
+      },
+      "look": [
+        "Four grey legs and one job: holding up a dying plant.",
+        "Small, grey, and right under the flowerpot. Leaves collect beneath it."
+      ],
+      "phrase": "Four grey legs and one job: holding up a dying plant.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Four grey legs and one job: holding up a dying plant.",
+          "voice": null
+        },
+        {
+          "text": "Small, grey, and right under the flowerpot. Leaves collect beneath it.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2129,
+      "effective": 0.1278,
+      "similar": [
+        "lobby:hs_plant",
+        "lobby:ex_lone_monitor"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_newel_post",
+      "scene": "lobby",
+      "hotspot": "ex_newel_post",
+      "name": "Newel Post",
+      "bounds": {
+        "x": 60.4,
+        "y": 45.6,
+        "w": 3.9,
+        "h": 40.7
+      },
+      "hotspotBounds": {
+        "x": 60.4,
+        "y": 45.6,
+        "w": 3.9,
+        "h": 40.7
+      },
+      "look": [
+        "The fat carved pillar where the handrail begins. Everyone's hand has polished that ball.",
+        "A round wooden head on a square body, guarding the bottom step."
+      ],
+      "phrase": "The fat carved pillar where the handrail begins. Everyone's hand has polished that ball.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The fat carved pillar where the handrail begins. Everyone's hand has polished that ball.",
+          "voice": null
+        },
+        {
+          "text": "A round wooden head on a square body, guarding the bottom step.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2262,
+      "effective": 0.1357,
+      "similar": [
+        "lobby:hs_coat"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_desk_end",
+      "scene": "lobby",
+      "hotspot": "ex_desk_end",
+      "name": "Desk Side",
+      "bounds": {
+        "x": 31.9,
+        "y": 58.1,
+        "w": 6.4,
+        "h": 35.3
+      },
+      "hotspotBounds": {
+        "x": 31.9,
+        "y": 58.1,
+        "w": 6.4,
+        "h": 35.3
+      },
+      "look": [
+        "The narrow end of all that furniture, the one facing the plant. Four slim strips of wood.",
+        "Where the big counter turns the corner and runs back to the wall."
+      ],
+      "phrase": "The narrow end of all that furniture, the one facing the plant. Four slim strips of wood.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The narrow end of all that furniture, the one facing the plant. Four slim strips of wood.",
+          "voice": null
+        },
+        {
+          "text": "Where the big counter turns the corner and runs back to the wall.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2698,
+      "effective": 0.1619,
+      "similar": [
+        "lobby:hs_coat",
+        "lobby:hs_monitor_desk"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_chair",
+      "scene": "lobby",
+      "hotspot": "ex_chair",
+      "name": "Swivel Chair",
+      "bounds": {
+        "x": 20.7,
+        "y": 50.7,
+        "w": 4.1,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 20.7,
+        "y": 50.7,
+        "w": 4.1,
+        "h": 12.5
+      },
+      "look": [
+        "A rounded purple back poking up behind the counter. Still warm, I bet.",
+        "Penny's throne. Empty. She must be watching from somewhere else."
+      ],
+      "phrase": "A rounded purple back poking up behind the counter. Still warm, I bet.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A rounded purple back poking up behind the counter. Still warm, I bet.",
+          "voice": null
+        },
+        {
+          "text": "Penny's throne. Empty. She must be watching from somewhere else.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1285,
+      "effective": 0.1285,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_keyboard",
+      "scene": "lobby",
+      "hotspot": "ex_keyboard",
+      "name": "Loose Keyboard",
+      "bounds": {
+        "x": 26.7,
+        "y": 53.3,
+        "w": 6.8,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 26.7,
+        "y": 53.8,
+        "w": 6.8,
+        "h": 11.5
+      },
+      "look": [
+        "Pushed out to the right, off on its own. Half the keys are worn down to beige.",
+        "Rows of little pale squares, on the open part of the counter. The Enter one has suffered."
+      ],
+      "phrase": "Pushed out to the right, off on its own. Half the keys are worn down to beige.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Pushed out to the right, off on its own. Half the keys are worn down to beige.",
+          "voice": null
+        },
+        {
+          "text": "Rows of little pale squares, on the open part of the counter. The Enter one has suffered.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1655,
+      "effective": 0.0993,
+      "similar": [
+        "lobby:ex_lone_monitor"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "lobby:ex_coats_sign",
+      "scene": "lobby",
+      "hotspot": "ex_coats_sign",
+      "name": "Coats Sign",
+      "bounds": {
+        "x": 53.1,
+        "y": 20.8,
+        "w": 5.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 53.1,
+        "y": 21.6,
+        "w": 5.2,
+        "h": 10.9
+      },
+      "look": [
+        "Five letters in a frame, so nobody hangs a hat by mistake.",
+        "It labels the hook right below it. This house explains itself, but only the easy parts."
+      ],
+      "phrase": "Five letters in a frame, so nobody hangs a hat by mistake.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Five letters in a frame, so nobody hangs a hat by mistake.",
+          "voice": null
+        },
+        {
+          "text": "It labels the hook right below it. This house explains itself, but only the easy parts.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1447,
+      "effective": 0.0868,
+      "similar": [
+        "lobby:hs_coat",
+        "lobby:hs_ceiling_light"
+      ],
+      "bucket": "hard",
+      "source": "triage"
     },
     {
       "id": "rooftop:hs_satellite_dish",
@@ -1655,6 +2286,251 @@
         "rooftop:hs_roof_access_panel"
       ],
       "bucket": "medium"
+    },
+    {
+      "id": "rooftop:ex_long_pipe",
+      "scene": "rooftop",
+      "hotspot": "ex_long_pipe",
+      "name": "Long Pipe",
+      "bounds": {
+        "x": 3.8,
+        "y": 67.8,
+        "w": 19.5,
+        "h": 25.7
+      },
+      "hotspotBounds": {
+        "x": 3.8,
+        "y": 67.8,
+        "w": 19.5,
+        "h": 25.7
+      },
+      "look": [
+        "It runs along the foot of the left wall and dives behind the dish. I'd follow it, but it's cold.",
+        "Dark tubing on the floor, corner to corner, on the shadowy side."
+      ],
+      "phrase": "It runs along the foot of the left wall and dives behind the dish. I'd follow it, but it's cold.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "It runs along the foot of the left wall and dives behind the dish. I'd follow it, but it's cold.",
+          "voice": null
+        },
+        {
+          "text": "Dark tubing on the floor, corner to corner, on the shadowy side.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.4018,
+      "effective": 0.4018,
+      "similar": [],
+      "bucket": "easy",
+      "source": "triage"
+    },
+    {
+      "id": "rooftop:ex_shed_top",
+      "scene": "rooftop",
+      "hotspot": "ex_shed_top",
+      "name": "Shed Roof",
+      "bounds": {
+        "x": 87.8,
+        "y": 24.1,
+        "w": 12.2,
+        "h": 12.5
+      },
+      "hotspotBounds": {
+        "x": 87.8,
+        "y": 24.2,
+        "w": 12.2,
+        "h": 12.3
+      },
+      "look": [
+        "A crooked grey lid on the little wooden house. It keeps the rain off exactly one door.",
+        "Slate slabs on top of the way back down. The highest thing on the right."
+      ],
+      "phrase": "A crooked grey lid on the little wooden house. It keeps the rain off exactly one door.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A crooked grey lid on the little wooden house. It keeps the rain off exactly one door.",
+          "voice": null
+        },
+        {
+          "text": "Slate slabs on top of the way back down. The highest thing on the right.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2217,
+      "effective": 0.2217,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "rooftop:ex_shed_side",
+      "scene": "rooftop",
+      "hotspot": "ex_shed_side",
+      "name": "Wooden Siding",
+      "bounds": {
+        "x": 96.12,
+        "y": 37,
+        "w": 3.88,
+        "h": 63
+      },
+      "hotspotBounds": {
+        "x": 96.6,
+        "y": 37,
+        "w": 3.4,
+        "h": 63
+      },
+      "look": [
+        "Row after row of small brown boards, at the far right edge, around the corner from the door.",
+        "Brown shingles from top to bottom, and not a single window in them."
+      ],
+      "phrase": "Row after row of small brown boards, at the far right edge, around the corner from the door.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "Row after row of small brown boards, at the far right edge, around the corner from the door.",
+          "voice": null
+        },
+        {
+          "text": "Brown shingles from top to bottom, and not a single window in them.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.2806,
+      "effective": 0.2806,
+      "similar": [],
+      "bucket": "medium",
+      "source": "triage"
+    },
+    {
+      "id": "rooftop:ex_red_box",
+      "scene": "rooftop",
+      "hotspot": "ex_red_box",
+      "name": "Metal Box",
+      "bounds": {
+        "x": 85.7,
+        "y": 75.6,
+        "w": 4.1,
+        "h": 12.7
+      },
+      "hotspotBounds": {
+        "x": 85.7,
+        "y": 75.6,
+        "w": 4.1,
+        "h": 12.7
+      },
+      "look": [
+        "A flat grey thing on the floor beside the shed, with one red eye on the front.",
+        "Somebody left it leaning by the brown door, switched on. It's looking at me."
+      ],
+      "phrase": "A flat grey thing on the floor beside the shed, with one red eye on the front.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A flat grey thing on the floor beside the shed, with one red eye on the front.",
+          "voice": null
+        },
+        {
+          "text": "Somebody left it leaning by the brown door, switched on. It's looking at me.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1295,
+      "effective": 0.1295,
+      "similar": [],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "rooftop:ex_short_pole",
+      "scene": "rooftop",
+      "hotspot": "ex_short_pole",
+      "name": "Bare Pole",
+      "bounds": {
+        "x": 23.3,
+        "y": 55,
+        "w": 3.9,
+        "h": 24
+      },
+      "hotspotBounds": {
+        "x": 23.3,
+        "y": 55,
+        "w": 3.9,
+        "h": 24
+      },
+      "look": [
+        "A steel tube standing on the floor to the left of the dish. Nothing on top. Early retirement.",
+        "It should be holding something up. It's holding up the sky, badly."
+      ],
+      "phrase": "A steel tube standing on the floor to the left of the dish. Nothing on top. Early retirement.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "A steel tube standing on the floor to the left of the dish. Nothing on top. Early retirement.",
+          "voice": null
+        },
+        {
+          "text": "It should be holding something up. It's holding up the sky, badly.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1737,
+      "effective": 0.1042,
+      "similar": [
+        "rooftop:ex_dish_foot"
+      ],
+      "bucket": "hard",
+      "source": "triage"
+    },
+    {
+      "id": "rooftop:ex_dish_foot",
+      "scene": "rooftop",
+      "hotspot": "ex_dish_foot",
+      "name": "Dish Mount",
+      "bounds": {
+        "x": 28.6,
+        "y": 42.1,
+        "w": 4.5,
+        "h": 20.5
+      },
+      "hotspotBounds": {
+        "x": 28.6,
+        "y": 42.1,
+        "w": 4.5,
+        "h": 20.5
+      },
+      "look": [
+        "The thick leg that carries all that metal bowl. It has never once complained.",
+        "A stubby column with bolts and cables, standing where the walls meet."
+      ],
+      "phrase": "The thick leg that carries all that metal bowl. It has never once complained.",
+      "voice": null,
+      "phrases": [
+        {
+          "text": "The thick leg that carries all that metal bowl. It has never once complained.",
+          "voice": null
+        },
+        {
+          "text": "A stubby column with bolts and cables, standing where the walls meet.",
+          "voice": null
+        }
+      ],
+      "nameLeak": false,
+      "size": 0.1724,
+      "effective": 0.1034,
+      "similar": [
+        "rooftop:hs_satellite_dish",
+        "rooftop:ex_short_pole"
+      ],
+      "bucket": "hard",
+      "source": "triage"
     },
     {
       "id": "basement:hs_main_computer",
@@ -7885,5 +8761,5 @@
       }
     ]
   },
-  "hash": "a3d5b675cf42c13da4ae2229e603cc5032374e50e8c93f91fb81d1fdf3de6604"
+  "hash": "8821094eedc36523b61ee3433dcf2cd3f45bb01a34236c953408ad18d260d232"
 }

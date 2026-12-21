@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, serialize, catalogHash, CATALOG_FILE, CATALOG_SCHEMA, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE } from '../scripts/funtico/build-triage-catalog.mjs';
+import { buildCatalog, serialize, catalogHash, CATALOG_FILE, CATALOG_SCHEMA, DEFAULT_SCENES, initialLookLines, visibleAtStart, TRIM, EXCLUDE, MAX_OVERLAP_EXTRA, loadExtraTargets, overlapFrac } from '../scripts/funtico/build-triage-catalog.mjs';
 import { BUCKETS, HIT, catalogId, ensureMinBox, generateRun, inBounds } from '../src/funtico/triage/triage.js';
 import { layoutView, chanceBound, PORTRAIT, LANDSCAPE, MIN_TOUCH_CSS } from '../scripts/funtico/triage-area-report.mjs';
 
@@ -46,7 +46,7 @@ test('cada escena del MVP tiene al menos 2 objetivos en cada cubo, ids únicos',
 
 test('objetivos: hotspotBounds del scene.json, bounds = ajuste (TRIM) con mínimo táctil, frase LOOK del estado inicial y voz que existe en disco', () => {
   const voices = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/voices/voices.json'), 'utf8'));
-  for (const t of catalog.targets) {
+  for (const t of catalog.targets.filter((x) => x.source !== 'triage')) {
     const scene = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/scenes', t.scene, 'scene.json'), 'utf8'));
     const hs = scene.regions.hotspots.find((h) => h.id === t.hotspot);
     assert.ok(hs, t.id);
@@ -64,6 +64,30 @@ test('objetivos: hotspotBounds del scene.json, bounds = ajuste (TRIM) con mínim
   // el Lambo solo aparece al final del juego (showWhenFlag): fuera
   assert.ok(!catalog.targets.some((t) => t.id === 'outside:hs_lambo'));
   assert.ok(built.excluded.some((e) => e.id === 'outside:hs_lambo'));
+});
+
+test('objetivos extra (F12.5): salen de triage-targets-extra.json, no chocan con el scene.json ni entre sí y van sin voz', () => {
+  const extra = loadExtraTargets(ROOT);
+  const ids = Object.entries(extra).flatMap(([scene, list]) => list.map((e) => `${scene}:${e.id}`));
+  // solo lo que está en el fichero se libra de tener hotspot y voz
+  assert.deepEqual(catalog.targets.filter((t) => t.source !== undefined).map((t) => t.id).sort(), [...ids].sort());
+  const phrases = new Map();
+  for (const t of catalog.targets) for (const p of t.phrases) phrases.set(p.text, [...(phrases.get(p.text) ?? []), t.id]);
+  for (const t of catalog.targets.filter((x) => x.source === 'triage')) {
+    const e = extra[t.scene].find((x) => x.id === t.hotspot);
+    const scene = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/scenes', t.scene, 'scene.json'), 'utf8'));
+    assert.ok(!scene.regions.hotspots.some((h) => h.id === t.hotspot), t.id);
+    assert.deepEqual(t.bounds, ensureMinBox({ ...e.bounds }, catalog.scenes[t.scene].world));
+    assert.equal(t.voice, null);
+    assert.ok(e.phrases.length >= 2 && e.phrases.length <= 3, t.id);
+    for (const s of [e.name, ...e.phrases]) for (const l of ['en', 'es', 'ja']) assert.ok(s[l]?.trim(), `${t.id}: falta ${l}`);
+    for (const p of t.phrases) assert.deepEqual(phrases.get(p.text), [t.id], `frase repetida: ${p.text}`);
+    for (const o of catalog.targets) {
+      if (o === t || o.scene !== t.scene) continue;
+      assert.ok(overlapFrac(t.bounds, o.bounds) <= MAX_OVERLAP_EXTRA, `${t.id} solapa con ${o.id}`);
+      assert.notEqual(t.name, o.name);
+    }
+  }
 });
 
 test('RELAPSE: rondas de chad_fud con la réplica buena sacada del árbol', () => {

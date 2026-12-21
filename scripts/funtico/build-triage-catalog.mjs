@@ -36,6 +36,11 @@ export const DEFAULT_SCENES = ['outside', 'lobby', 'rooftop', 'basement', 'clini
 const RELAPSE_EXTRA = 'scripts/funtico/triage-relapse-extra.json';
 /** Redacciones de SYMPTOM escritas para Triage (en/es/ja, sin voz), por id de objetivo. */
 const PHRASES_EXTRA = 'scripts/funtico/triage-phrases-extra.json';
+/**
+ * F12.5: objetivos de cosas que se ven en el fondo y no son hotspot del juego normal (el scene.json no se toca):
+ * { escena: [{ id, name, bounds, phrases }] }, con name y phrases en en/es/ja, sin voz. Los ids llevan `ex_`.
+ */
+export const TARGETS_EXTRA = 'scripts/funtico/triage-targets-extra.json';
 /** Opciones por ronda de RELAPSE (como el duelo: 1 buena + 3 réplicas de otras rondas). */
 export const RELAPSE_OPTIONS = 4;
 /** Redacciones de SYMPTOM por objetivo (frases LOOK del estado inicial que no dicen el nombre). */
@@ -49,6 +54,8 @@ const VOICE_DIR = 'assets/audio/voice';
 export const MIN_SIDE_PX = 48;
 /** Solape máximo con otro hotspot visible (fracción del área del menor): por encima, el objetivo es ambiguo. */
 export const MAX_OVERLAP = 0.5;
+/** El mismo solape para un objetivo extra, más estricto: contra otro objetivo del catálogo de su escena. */
+export const MAX_OVERLAP_EXTRA = 0.25;
 /**
  * Cubos: «tamaño» = raíz del área en píxeles del mundo dividida por el alto del mundo (1 = un cuadrado del alto de la
  * escena); con un vecino parecido se multiplica por SIMILAR_PENALTY («tamaño efectivo»). Difícil si el efectivo es
@@ -183,7 +190,7 @@ function pickPhrase(lines, name, extra = []) {
   return { index: i, nameLeak: leaks(lines[i]), alts };
 }
 
-function overlapFrac(a, b) {
+export function overlapFrac(a, b) {
   const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   return (ix * iy) / Math.min(a.w * a.h, b.w * b.h);
@@ -278,6 +285,58 @@ export function extraRelapseRounds(root, treeRounds) {
 
 // ── catálogo ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Lee los objetivos extra → { escena: [...] }. */
+export function loadExtraTargets(root = DEFAULT_ROOT) {
+  const file = path.join(root, TARGETS_EXTRA);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
+
+/**
+ * Objetivos extra de una escena, con la misma forma que los demás más `source: 'triage'`. El cubo sale de la misma
+ * regla (tamaño y vecinos parecidos, contando hotspots y extras); el de los objetivos de siempre no cambia. Un extra
+ * mal puesto es un error del fichero, no un descarte: revienta con el motivo.
+ */
+function extraTargets(sceneId, world, list, existing) {
+  const all = [...existing.map((t) => ({ id: t.id, name: t.name, bounds: t.bounds })),
+    ...list.map((e) => ({ id: `${sceneId}:${e.id}`, name: e.name.en, bounds: ensureMinBox({ ...e.bounds }, world) }))];
+  return list.map((e) => {
+    const id = `${sceneId}:${e.id}`;
+    const fail = (why) => { throw new Error(`${TARGETS_EXTRA}: ${id}: ${why}`); };
+    if (!/^ex_[a-z0-9_]+$/.test(e.id)) fail('el id tiene que empezar por ex_');
+    const self = all.find((o) => o.id === id);
+    const { bounds } = self;
+    const clash = all.find((o) => o !== self && overlapFrac(bounds, o.bounds) > MAX_OVERLAP_EXTRA);
+    if (clash) fail(`solapa ${Math.round(overlapFrac(bounds, clash.bounds) * 100)} % con ${clash.id}`);
+    const chance = chanceBound(bounds, layoutView(PORTRAIT.w, PORTRAIT.h, world).viewPct);
+    if (chance > SYMPTOM_CHANCE_MAX) fail(`área: un toque al azar acierta ${chance.toFixed(3)} > 1/5`);
+    const lines = e.phrases.map((p) => p.en);
+    const pick = pickPhrase(lines, e.name.en);
+    if (pick.alts.length !== lines.length || pick.nameLeak) fail('una frase dice el nombre, está repetida o pasa de MAX_PHRASES');
+    const px = pxBox(bounds, world);
+    const size = Math.sqrt(px.w * px.h) / world.height;
+    const neighbours = all.filter((o) => o !== self && similar(self, o, world)).map((o) => o.id);
+    const effective = neighbours.length ? size * SIMILAR_PENALTY : size;
+    return {
+      id,
+      scene: sceneId,
+      hotspot: e.id,
+      name: e.name.en,
+      bounds,
+      hotspotBounds: { ...e.bounds },
+      look: lines,
+      phrase: lines[0],
+      voice: null,
+      phrases: lines.map((text) => ({ text, voice: null })),
+      nameLeak: false,
+      size: r4(size),
+      effective: r4(effective),
+      similar: neighbours,
+      bucket: effective < HARD_SIZE ? 'hard' : effective >= EASY_SIZE ? 'easy' : 'medium',
+      source: 'triage',
+    };
+  });
+}
+
 function readScene(root, id) {
   return JSON.parse(fs.readFileSync(path.join(root, 'assets/scenes', id, 'scene.json'), 'utf8'));
 }
@@ -290,6 +349,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
   const excluded = [];
   const extraFile = path.join(root, PHRASES_EXTRA);
   const phrasesExtra = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, 'utf8')) : {};
+  const targetsExtra = loadExtraTargets(root);
   for (const sceneId of scenes) {
     const data = readScene(root, sceneId);
     const world = data.render?.world;
@@ -345,6 +405,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
         bucket,
       });
     }
+    out.targets.push(...extraTargets(sceneId, world, targetsExtra[sceneId] ?? [], out.targets.filter((t) => t.scene === sceneId)));
   }
   const pool = readScene(root, 'recovery_pool');
   const tree = pool.dialogues?.chad_fud;
