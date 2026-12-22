@@ -7,7 +7,7 @@
  * RETRY, que repite la misma llamada, que no vuelve a cobrar), y si el precio cambió se vuelve a pedir confirmación.
  * Gancho de QA: `window.__funtico.screen` = { name: 'room', phase(), alert(), score(), table(), uiBounds }.
  */
-import { t } from '../i18n';
+import { ensureNameFont, t } from '../i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge, FunticoError, RoomEntryConfirmation, RoomInfo, RoomState } from '../FunticoBridge';
 import type { HallOfFamePlayerEntry, RoomLeaderboardViewModel } from '../sdk/FunticoPhaserSDK';
@@ -81,6 +81,7 @@ export class RoomScene extends Screen {
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, {
       phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, note: () => this.noteTxt.text,
+      rows: () => (this.list.rows as HofRow[]).map((r) => r.shownName()),
       score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
       table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.userId })),
     });
@@ -264,6 +265,8 @@ export class RoomScene extends Screen {
     const b = await this.bridge.getRoomLeaderboard(this.roomId);
     if (!this.alive(v)) return;
     if (b.ok) {
+      await ensureNameFont(b.value.LeaderboardItems.map((e) => e.PlayerName));
+      if (!this.alive(v)) return;
       this.board = b.value;
       for (const r of this.list.rows as HofRow[]) r.destroy();
       this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.userId, true)));

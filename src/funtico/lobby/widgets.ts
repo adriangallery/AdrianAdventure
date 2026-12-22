@@ -4,8 +4,9 @@
  */
 import Phaser from 'phaser';
 import type { FunticoBridge } from '../FunticoBridge';
-import { fitName } from '../fitName';
-import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, txt, type Insets, type Rect, type UiBound } from '../ui';
+import { firstChar, fitName } from '../fitName';
+import { ensureNameFont } from '../i18n';
+import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, fitNameFont, txt, type Insets, type Rect, type UiBound } from '../ui';
 import { iconTexture, type IconId } from './icons';
 
 export const BAR_BTN = 48;
@@ -59,7 +60,8 @@ export class Avatar {
 
   constructor(scene: Phaser.Scene, name: string, me = false) {
     this.box = scene.add.rectangle(0, 0, 32, 32, me ? 0x2a2450 : C.panel2N).setOrigin(0, 0).setStrokeStyle(2, me ? C.yellowN : C.borderN);
-    this.letter = txt(scene, (name.trim()[0] ?? '?').toUpperCase(), MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0.5);
+    this.letter = txt(scene, '', MIN_TEXT, C.yellow, 'center').setOrigin(0.5, 0.5);
+    this.setText(name);
   }
 
   place(x: number, y: number, s: number): void {
@@ -67,7 +69,11 @@ export class Avatar {
     this.letter.setPosition(Math.round(x + s / 2), Math.round(y + s / 2 + 1));
   }
 
-  setText(name: string): void { this.letter.setText((name.trim()[0] ?? '?').toUpperCase()); }
+  setText(name: string): void {
+    const c = (firstChar(name) || '?').toUpperCase();
+    fitNameFont(this.letter, c);
+    this.letter.setText(c);
+  }
   setVisible(v: boolean): void { this.box.setVisible(v); this.letter.setVisible(v); }
   destroy(): void { this.box.destroy(); this.letter.destroy(); }
 }
@@ -100,9 +106,11 @@ export class TopBar {
     this.avatar = new Avatar(scene, '?', true);
     this.name = txt(scene, '', MIN_TEXT, C.lilac, 'left').setOrigin(0, 0.5);
     this.chip.setVisible(false); this.avatar.setVisible(false);
-    void loadUser(scene).then((u) => {
+    void loadUser(scene).then(async (u) => {
+      await ensureNameFont([u.name]);
       if (!scene.sys.isActive() || !u.name) return;
       this.userName = u.name;
+      fitNameFont(this.name, u.name);
       this.avatar.setText(u.name);
       this.chip.setVisible(true); this.avatar.setVisible(true);
       this.layout(scene.scale.width);

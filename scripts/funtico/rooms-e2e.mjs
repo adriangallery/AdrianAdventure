@@ -51,6 +51,8 @@ const vp = (s) => { const [width, height] = s.split('x').map(Number); return { w
 async function open(ctx, { user = 'a', lang = 'en', size = '390x844', rooms = true, wait = 'menu' } = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => check(false, `pageerror: ${e.message}`));
+  page.__jaFont = 0;
+  page.on('request', (r) => { if (/DotGothic16/.test(r.url())) page.__jaFont++; });
   page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.some((r) => r.test(m.text()))) check(false, `consola: ${m.text()}`); });
   page.on('request', (r) => { if (FUNTICO_HOST.test(r.url())) check(false, `petición a Funtico: ${r.url()}`); });
   await page.setViewport(vp(size));
@@ -318,6 +320,7 @@ async function main() {
     await waitFor(page, 'result');
     check((await scr(page, 'table')).length === 1 && (await scr(page, 'score')) > 0, `[${lang}] recargar con el resultado sin entregar: se entrega solo (${await scr(page, 'score')} puntos)`);
     await sizes(page, lang, 'espera');
+    if (lang !== 'ja') check(page.__jaFont === 0, `[${lang}] sin nombres japoneses no se baja DotGothic16 (${page.__jaFont})`);
     // Las otras cuatro plazas: sala terminada
     await page.evaluate((id) => {
       const k = Object.keys(localStorage).find((x) => { try { return !!JSON.parse(localStorage.getItem(x))[id]; } catch { return false; } });
@@ -330,6 +333,13 @@ async function main() {
     await tap(page, 'room-0-view');
     await waitFor(page, 'result');
     check((await scr(page, 'table')).length === 5 && (await scr(page, 'pending')) === false && !/5 OF 5/.test(await scr(page, 'note')), `[${lang}] con cinco jugadas: final «${(await scr(page, 'note')).replace(/\n/g, ' ')}»`);
+    // F12.6b: el nombre japonés y su inicial salen con DotGothic16 (cargada) y sans-serif detrás, en cualquier idioma
+    const rows = await scr(page, 'rows');
+    const jp = rows.find((r) => r.full === 'レオ');
+    const wide = (f) => /^"?DotGothic16.*sans-serif$/.test(f ?? '');
+    const loaded = await page.evaluate(() => [...document.fonts].some((f) => f.family.includes('DotGothic16') && f.status === 'loaded'));
+    check(!!jp && jp.shown === 'レオ' && jp.initial === 'レ' && wide(jp.font) && wide(jp.initialFont) && loaded, `[${lang}] fila japonesa con DotGothic16: ${JSON.stringify(jp)} cargada=${loaded}`);
+    if (lang !== 'ja') check(rows.filter((r) => r.full !== 'レオ').every((r) => !r.font.includes('DotGothic16')), `[${lang}] las filas latinas siguen con la fuente del juego`);
     await sizes(page, lang, 'resultado');
     await tap(page, 'room-exit');
     await waitFor(page, 'entry');

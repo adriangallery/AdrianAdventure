@@ -5,12 +5,12 @@
  * F9.3: pestaña WEEKLY (liga semanal del save-server, `GET /daily/weekly`) solo en live y solo si el servidor tiene la
  * diaria encendida (`GET /daily/status`; apagada → 404 → no aparece). Nombres como en el ranking diario (dailyNames).
  */
-import { t } from '../i18n';
+import { ensureNameFont, t } from '../i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge } from '../FunticoBridge';
 import type { HallOfFamePlayerEntry } from '../sdk/FunticoPhaserSDK';
 import { fitName } from '../fitName';
-import { C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
+import { C, fitNameFont, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { shortDate } from '../history';
 import { Screen, ScrollList, type Row } from './Screen';
 import { Avatar, Tabs, loadUser } from './widgets';
@@ -33,6 +33,7 @@ export class HofRow implements Row {
     this.rank = txt(scene, String(e.rank), MIN_TEXT, C.yellow).setOrigin(0, 0.5);
     this.av = new Avatar(scene, e.displayName, me);
     this.name = txt(scene, e.displayName, MIN_TEXT, C.white).setOrigin(0, 0);
+    fitNameFont(this.name, e.displayName);
     this.pts = txt(scene, String(e.totalPoints), MIN_TEXT, C.yellow, 'right').setOrigin(1, 0);
     this.date = txt(scene, e.playedAt ? shortDate(Date.parse(e.playedAt)).slice(0, 8) : '', MIN_TEXT, C.lilacDim, 'right').setOrigin(1, 1);
   }
@@ -60,8 +61,8 @@ export class HofRow implements Row {
     this.av.setVisible(v);
   }
   /** Para el e2e: nombre completo, lo que se pinta y si la fila está a la vista (ScrollList solo coloca las visibles). */
-  shownName(): { full: string; shown: string; visible: boolean } {
-    return { full: this.e.displayName, shown: this.name.text, visible: this.bg.visible };
+  shownName(): { full: string; shown: string; visible: boolean; font: string; initial: string; initialFont: string } {
+    return { full: this.e.displayName, shown: this.name.text, visible: this.bg.visible, font: this.name.style.fontFamily, initial: this.av.letter.text, initialFont: this.av.letter.style.fontFamily };
   }
   bounds(): UiBound[] {
     return [{ id: this.id, kind: 'area', x: this.bg.x, y: this.bg.y, w: this.bg.width, h: this.bg.height },
@@ -126,6 +127,8 @@ export class HallOfFameScene extends Screen {
   private async fetchWeekly(bridge: FunticoBridge, n: number): Promise<void> {
     const me = await loadUser(this);
     const [w, h] = await Promise.all([bridge.getWeeklyRanking(), bridge.getHallOfFame({ period: 'global', limit: 100, gameMode: 'practice' })]);
+    const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
+    await ensureNameFont([me.name, ...known.map((e) => e.displayName)]);
     if (!this.sys.isActive() || n !== this.req) return;
     this.you?.destroy();
     this.you = null;
@@ -135,7 +138,6 @@ export class HallOfFameScene extends Screen {
       this.status.setText(t('hof.unavailable'));
       this.foot.setText('');
     } else {
-      const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
       const labels = { you: t('daily.you'), fallback: (id: string) => t('daily.player', { id }) };
       const entry = (r: { userId: number; rank: number | null; score: number; days: number }): HallOfFamePlayerEntry => {
         const [nm] = dailyNameRows([{ rank: r.rank ?? 0, userId: r.userId, score: r.score, hits: 0, misses: 0, endMs: 0 }], me, known, labels);
@@ -163,6 +165,7 @@ export class HallOfFameScene extends Screen {
     if (period === 'weekly') return this.fetchWeekly(bridge, n);
     const me = await loadUser(this);
     const h = await bridge.getHallOfFame({ period, limit: 50, gameMode: 'practice' });
+    if (h.ok) await ensureNameFont([...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])].map((e) => e.displayName));
     if (!this.sys.isActive() || n !== this.req) return;
     this.you?.destroy();
     this.you = null;

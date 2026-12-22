@@ -12,7 +12,8 @@ import ja from './locales/ja.json';
 import { configureI18n, installDicts, langFromQuery } from '@/i18n/core';
 
 export * from '@/i18n/core';
-export { fontStack, ensureLangFont, CAPS_RANGE } from '@/i18n/font';
+export { fontStack, ensureLangFont, ensureNameFont, CAPS_RANGE } from '@/i18n/font';
+export { nameFontStack } from '@/i18n/nameFont';
 
 /** Clave de guardado del idioma en el build Funtico (la de antes de F10.2: no se pierde la elección guardada). */
 export const LANG_KEY = 'adrian_adventure_funtico_lang';
