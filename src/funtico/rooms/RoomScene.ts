@@ -27,7 +27,7 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  boardId, dropRun, entryText, feeLabel, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
+  boardId, dropRun, entryText, feeLabel, joinErrorText, joinRefused, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
   potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unmarkRoom, unsentRun, type RoomMark,
 } from './flow';
 
@@ -252,6 +252,15 @@ export class RoomScene extends Screen {
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
     });
+    void this.warnBalance(r);
+  }
+
+  /** Aviso antes de pagar; no bloquea el botón (el dato es el del arranque y puede estar viejo). */
+  private async warnBalance(r: RoomInfo): Promise<void> {
+    const v = this.visit;
+    if (!(await lowBalance(this.bridge, r)) || !this.alive(v) || this.phase !== 'confirm' || this.info !== r) return;
+    this.alertTxt.setText([this.alertTxt.text, t('rooms.lowBalance')].filter(Boolean).join('\n'));
+    this.doLayout();
   }
 
   /** Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador (o `ASK`: preguntar sin cobrar). */

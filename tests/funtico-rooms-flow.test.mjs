@@ -407,3 +407,15 @@ test('F12.12a: resultado con premio por puesto, la entrada y «Otra», que solo 
   assert.deepEqual([x.s.next.key, x.s.next.data], ['RoomScene', { roomId: 'otra' }]);
   assert.equal(x.calls.joinRoom.length, paid, 'no cobra');
 });
+
+test('F12.12a: saldo insuficiente: solo se avisa con un «no» claro y no bloquea pagar', async () => {
+  for (const [r, warns] of [[{ ok: true, value: false }, true], [{ ok: true, value: true }, false], [{ ok: true, value: null }, false], [no(502, undefined, 'network'), false]]) {
+    const x = await setup();
+    x.patch.canAffordRoom = async () => r;
+    x.go({ roomId: A }); await x.at('confirm');
+    await new Promise((ok) => setTimeout(ok, 20));
+    assert.equal(x.s.alertTxt.text, warns ? 'rooms.lowBalance' : '', JSON.stringify(r));
+    assert.ok(x.s.onMain);
+    assert.equal(await x.M.flow.lowBalance({ canAffordRoom: async () => r }, x.M.MOCK_ROOMS[3]), false, 'gratis');
+  }
+});

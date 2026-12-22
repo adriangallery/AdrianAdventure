@@ -267,6 +267,7 @@
   "rooms.err.joinGone": "このルームはもう開いていません。\n支払いはありません。",
   "rooms.err.noSplit": "このルームの賞金の内訳を表示できないため、まだ参加できません。\n支払いはありません。",
   "rooms.err.sendKept": "Funticoがまだ結果を受け付けていません{code}。\n保存済みです。再試行するか、Funticoからゲームを開き直してください。",
+  "rooms.lowBalance": "残高が参加費に足りないようです。",
   "rooms.another": "もう一度 · {fee}",
   "rooms.provisional": "全員がプレイするまで賞金は暫定です。",
   "mode.rooms.sub": "{n}人対戦",

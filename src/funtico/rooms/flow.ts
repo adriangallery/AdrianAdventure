@@ -244,6 +244,13 @@ export function nextRoom(open: RoomInfo[], played: RoomInfo, mine: RoomMark[]): 
   return open.find((o) => o.tier === played.tier && o.id !== played.id && !o.prePaid && splitKnown(o) && !mine.some((m) => m.info.id === o.id));
 }
 
+/** ¿Avisar de saldo insuficiente? Solo con un «no» claro: sin dato (null) o si falla la consulta, nada. */
+export async function lowBalance(bridge: FunticoBridge, r: RoomInfo): Promise<boolean> {
+  if (r.isFree) return false;
+  const can = await bridge.canAffordRoom(r.entryFee);
+  return can.ok && can.value === false;
+}
+
 const code = (e: FunticoError): string => (e.serverCode ? ` (${e.serverCode})` : '');
 
 /** Texto común a todos los pasos, o null si el error es propio del paso. */
