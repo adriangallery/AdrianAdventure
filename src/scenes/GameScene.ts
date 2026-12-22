@@ -13,6 +13,7 @@ import { addPlayTime } from '@/systems/Ending';
 import { noteChapters, trackScene } from '@/systems/PlayStats';
 import { sendChapterSamples } from '@/systems/ChapterTelemetry';
 import { beforeHint, emitPlatform } from '@/platform/PlatformHooks';
+import { itemGate } from '@/platform/ItemText';
 import { steamAchievement, steamPresence, steamSyncAchievements } from '@/platform/steamDesktop';
 import type { MusicManager } from '@/systems/MusicManager';
 import { CinematicOverlay } from '@/ui/CinematicOverlay';
@@ -1211,7 +1212,8 @@ export class GameScene extends Phaser.Scene {
       // A2.2: USE objeto con hotspot también va hasta él y se gira antes
       this.approachAndRun(hs.id, Verb.USE, this.planHotspot(hs, Verb.USE), () => {
         if (combo) {
-          this.runScript(combo.script, `combo ${item.id}+${hs.id}`);
+          const gated = itemGate(item.id, hs.id, (f) => this.gameState.flags[f] ?? false); // F12.8: null por defecto
+          this.runScript(gated ?? combo.script, `combo ${item.id}+${hs.id}`);
         } else {
           // A2.5: pareja específica del hotspot > su _default > bolsa del objeto > bolsa genérica
           this.scene.get('UIScene').events.emit('say', failResponses.itemOnHotspot(item.id, hs, this.currentSceneId()).text);

@@ -862,6 +862,23 @@ jobs:
           if-no-files-found: ignore
           path: campaign-e2e/
 
+      # F12.8: disquetes de la mochila (simulada con ?floppies=N): apagado, 0, 1 y N, lectura que falla o no contesta,
+      # guardar/reanudar sin duplicar ni perder, y la historia intacta
+      - name: Disquetes de la mochila en Campaign (F12.8)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: npm run test:funtico:floppies-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-floppies-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-floppies
+          path: campaign-floppies-e2e/
+          retention-days: 14
+
       - name: Campaign en vertical y horizontal con giros (F3.2b)
         if: ${{ !cancelled() }}
         run: npm run test:funtico:layout-e2e
