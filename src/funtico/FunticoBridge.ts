@@ -291,6 +291,10 @@ export interface FunticoPlatform {
   getRoomLeaderboard(roomId: string): Promise<RoomLeaderboardViewModel>;
   /** `GetHallOfFame(mode, page, limit, gameMode)`. */
   getHallOfFame(query?: HallOfFameQuery): Promise<HallOfFameResponse>;
+  /** F12.6b: foto de la sesión activa. La función devuelta la vuelve a dejar activa, con sus eventos; sin red. */
+  holdSession(): () => void;
+  /** F12.6b: ninguna sesión activa, sin cerrar la guardada. */
+  dropSession(): void;
   /** `CreateSession_Client(json, gameType, eventId, saveSessionId)`. */
   createSession(json: string, gameType: FunticoGameType, eventId: string, saveSessionId: string): Promise<SavedSessionResponse>;
   /** `UpdateSession_Client(json)`. */
@@ -420,6 +424,8 @@ export const FUNTICO_PUBLIC_PLACEHOLDER = 'zeroadventure-public-id-pending';
 
 /** Ventana de reconexión de Funtico: 15 min desde que se crea la sesión (USAGE del SDK). */
 export const SESSION_WINDOW_MS = 15 * 60 * 1000;
+/** F12.6b: lo que una petición de crear o abrir sesión retiene la fila antes de dejar pasar a la siguiente. */
+export const SESSION_TURN_MS = 10_000;
 
 /** Valores de `GameTypeEnum` del SDK, para el simulado (que no carga el SDK). */
 const GAME_TYPE_VALUE: Record<FunticoGameType, number> = { Tournament: 3, Rooms: 4, Practice: 5 };
@@ -935,6 +941,16 @@ export class MockPlatform implements FunticoPlatform {
     return this.publicSession(session, now);
   }
 
+  holdSession(): () => void {
+    const { activeSessionId: id, events } = this;
+    return () => { this.activeSessionId = id; this.events = events; };
+  }
+
+  dropSession(): void {
+    this.activeSessionId = null;
+    this.events = [];
+  }
+
   async updateSession(json: string): Promise<boolean> {
     const list = this.sessions();
     const s = list.find((x) => x.Id === this.activeSessionId);
@@ -1143,6 +1159,13 @@ export interface LivePlatformOptions {
 }
 
 type SdkInstance = FunticoSdkModule['FunticoSDK']['Instance'];
+/** Campos privados del SDK que dicen cuál es la sesión activa (F12.6b; un test los compara con el SDK vendorizado). */
+interface SdkSession {
+  activeClientSessionDbId: string | null;
+  activeClientSessionId: string | null;
+  currentClientSessionId: string | null;
+  currentClientSessionEvents: string[];
+}
 
 /** Adaptador fino sobre `FunticoSDK.Instance`: casi un pase directo. */
 export class LivePlatform implements FunticoPlatform {
@@ -1420,6 +1443,21 @@ export class LivePlatform implements FunticoPlatform {
     return this.s().CreateSession_Client(json, this.m().GameTypeEnum[gameType], eventId, saveSessionId);
   }
 
+  holdSession(): () => void {
+    const sdk = this.s() as unknown as SdkSession;
+    const held: SdkSession = {
+      activeClientSessionDbId: sdk.activeClientSessionDbId,
+      activeClientSessionId: sdk.activeClientSessionId,
+      currentClientSessionId: sdk.currentClientSessionId,
+      currentClientSessionEvents: sdk.currentClientSessionEvents,
+    };
+    return () => { Object.assign(sdk, held); };
+  }
+
+  dropSession(): void {
+    this.s().CloseCurrentSession_Client();
+  }
+
   async updateSession(json: string): Promise<boolean> {
     return this.s().UpdateSession_Client(json);
   }
@@ -1598,14 +1636,35 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
   }
 
   /**
-   * F12.6b: abrir o crear una sesión la deja como la activa cuando RESPONDE, no cuando se pide. En fila: así la respuesta
-   * tardía de una carrera que se dejó no quita de activa a la nueva (que guardaría sus toques encima de los de la otra).
+   * F12.6b: abrir o crear una sesión la deja como la activa cuando RESPONDE, no cuando se pide. En fila, y cada turno con
+   * tope: una petición colgada no bloquea la siguiente (ni se cancela ni se repite). Si responde cuando ya se ha pedido
+   * otra, se repone la activa que hubiera (la de la otra, o ninguna) y a quien la pidió le llega un fallo.
    */
-  let opening: Promise<unknown> = Promise.resolve();
+  let turn: Promise<void> = Promise.resolve();
+  let asked = 0;
+  let restore: (() => void) | null = null;
   function inOrder<T>(fn: () => Promise<T>): Promise<T> {
-    const p = opening.then(fn);
-    opening = p.catch(() => undefined);
-    return p;
+    const before = turn;
+    let release!: () => void;
+    turn = new Promise<void>((r) => { release = r; });
+    return before.then(async () => {
+      const mine = ++asked;
+      restore = null;
+      const cap = setTimeout(release, SESSION_TURN_MS);
+      try {
+        const value = await fn();
+        if (mine !== asked) {
+          if (restore) (restore as () => void)();
+          else platform.dropSession();
+          throw new BridgeFailure('rejected', 'session request superseded');
+        }
+        restore = platform.holdSession();
+        return value;
+      } finally {
+        clearTimeout(cap);
+        release();
+      }
+    });
   }
 
   function roomCall<T>(roomId: string, fn: () => Promise<T>): Promise<FunticoResult<T>> {
@@ -1691,7 +1750,7 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
       if (!session) return null;
       return { session, json: await inOrder(() => platform.reconnectSession(session.Id)) };
     }),
-    closeSession: () => quiet(() => platform.closeSession(), undefined),
+    closeSession: () => quiet(() => { restore = null; platform.closeSession(); }, undefined),
     recordEvent: (eventInfo) => quiet(() => platform.recordEvent(eventInfo), undefined),
     getRecordedEvents: () => quiet(() => platform.getRecordedEvents(), []),
     getCampaignAvailability: (useCache) => call(() => platform.getCampaignAvailability(useCache)),
