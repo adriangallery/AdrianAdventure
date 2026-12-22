@@ -473,9 +473,9 @@ export class CampaignMapScene extends Phaser.Scene {
     const right = x + w - pad - (showStars ? starsW + 10 : 0);
     const room = right - left - c.head.width - 10;
     if (this.lineWidth(c.status, c.statusLine) > room) c.status.setText(c.statusShort);
-    // F12.9: con candado, el estado que no cabe junto al caso (lo que pide, o «TRAS CASO n» en dos columnas estrechas)
-    // va en su propia línea (abajo)
-    const below = this.gates !== null && c.status.width > room;
+    // F12.9/F12.10: el estado que no cabe junto al caso (lo que pide el candado, «TRAS CASO n» o «PLAY» con las
+    // tarjetas estrechadas por la del archivo secreto) va en su propia línea (abajo)
+    const below = c.status.width > room;
     const statusW = below ? 0 : c.status.width;
     c.title.setWordWrapWidth(null);
     const inline = c.title.width + fs <= room - statusW;
