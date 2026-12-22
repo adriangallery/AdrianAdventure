@@ -425,6 +425,34 @@ jobs:
           name: walkthrough-shots-steam
           path: walkthrough-shots/
 
+  # S9 (plan STEAM): el juego se maneja solo con el mando (portada, verbos, inventario, ajustes y PIN) en el build de test.
+  # Sin `needs`: corre en paralelo a los demás.
+  mando-steam:
+    if: ${{ !inputs.BASE_URL }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Steam de test (con la API de QA)
+        run: VITE_STEAM_QA=1 npm run build:steam
+
+      - name: Partida solo con el mando
+        run: npm run test:steam:gamepad -- --out mando-shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mando-shots-steam
+          path: mando-shots/
+
   # A2.17: revisor de proporción y profundidad (scripts/proportion-sweep.mjs). Desde la fase 2 es PUERTA: --strict falla
   # con cualquier fallo que no esté en qa/proporcion-baseline.json (los que quedan están explicados en
   # docs/progreso/A2.17.md). Para aceptar uno a propósito: --write-baseline y explicarlo en la nota.

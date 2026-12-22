@@ -1,5 +1,6 @@
 // S3 (plan STEAM): mapeo de logros internos → ids de Steamworks (informe § 3.2). Los ids de Steam son estables:
 // una vez publicados en Steamworks no se cambian nunca (los jugadores perderían el logro). Este test congela la lista.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -62,4 +63,11 @@ test('eventos desconocidos se ignoran (null, sin lanzar)', () => {
   }
   assert.equal(isSteamAchievementId('ch1_complete'), false);
   assert.equal(isSteamAchievementId('NOPE'), false);
+});
+
+test('los logros que anuncia UIScene (game_complete) también se mandan a Steam en el momento', () => {
+  const src = readFileSync(new URL('../src/scenes/UIScene.ts', import.meta.url), 'utf8');
+  const i = src.indexOf("this.events.on('showAchievement'");
+  assert.ok(i > 0);
+  assert.match(src.slice(i, i + 900), /steamAchievement\(achDef\.id\)/);
 });
