@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import type { FunticoBridge } from '../FunticoBridge';
-import { firstChar, fitLine, fitName } from '../fitName';
+import { firstChar, fitName } from '../fitName';
 import { ensureNameFont } from '../i18n';
 import { Button, C, MIN_TEXT, MIN_TOUCH, REG, safeInsets, textBound, fitNameFont, txt, type Insets, type Rect, type UiBound } from '../ui';
 import { iconTexture, type IconId } from './icons';
@@ -136,7 +136,6 @@ export class TopBar {
     const avail = Math.min(room, 360) - 32 - 24 - 4;
     let chars = this.userName.length;
     this.name.setText(this.userName);
-    fitLine(this.name, avail); // F12.6b: antes de cortarlo, letra más pequeña
     while (chars > 3 && this.name.width > avail) this.name.setText(fitName(this.userName, --chars));
     const shown = this.userName && chars >= 3 && this.name.width <= avail ? this.name.text : '';
     this.name.setText(shown);
