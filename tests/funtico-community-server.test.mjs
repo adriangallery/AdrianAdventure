@@ -7,17 +7,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
 import { decrypt, hmacSha256, attemptKey, signKey } from '../save-server/funtico-crypto.js';
-import { CLUE_CAP } from '../save-server/funtico-community.js';
+import { CLUE_CAP, MAX_REJECTIONS } from '../save-server/funtico-community.js';
 
 const PUBLIC = 'pub-0123456789';
 const PRIVATE = 'priv-ABCDEFGH-0123456789-zyxwvuts';
 const USER = 4242;
 const GOAL = '11111111-2222-3333-4444-555555555555';
+const TTL = 3_600_000;
 const quiet = { warn() {}, error() {} };
 const baseEnv = () => ({ FUNTICO_ENABLED: '1', FUNTICO_PUBLIC_KEY: PUBLIC, FUNTICO_PRIVATE_KEY: PRIVATE, FUNTICO_COMMUNITY_ENABLED: '1', FUNTICO_COMMUNITY_CHAIN: 'case-files' });
 
 function fakeFuntico(o = {}) {
-  const f = { calls: [], status: 'Open', scoring: 'Sum', minSeconds: 0, value: 100, mine: 0, completed: [1, 2], done: new Map(), attempts: 0, live: null, failComplete: null, ...o };
+  const f = { calls: [], status: 'Open', scoring: 'Sum', minSeconds: 0, value: 100, mine: 0, completed: [1, 2], done: new Map(), attempts: 0, live: null, failComplete: null, reject: new Set(), now: 0, expires: new Map(), ...o };
   const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   f.fetch = async (url, init = {}) => {
     const u = new URL(url);
@@ -31,14 +32,21 @@ function fakeFuntico(o = {}) {
       return res(200, { Levels: [1, 2, 3, 4, 5].map((n) => ({ LevelId: `L${n}`, Status: f.completed.includes(n) ? 2 : 1, LevelJsonData: JSON.stringify({ chapter: n }) })) });
     }
     if (key === 'POST /CommunityGoal/attempt/start') {
-      f.live ??= `aaaaaaaa-0000-0000-0000-00000000000${++f.attempts}`;
-      return res(200, { Attempt: { AttemptId: f.live, GoalId: u.searchParams.get('goalId') } });
+      // como Funtico: un intento vivo se devuelve tal cual hasta su ExpiresAt
+      if (f.live && f.now >= f.expires.get(f.live)) f.live = null;
+      if (!f.live) {
+        f.live = `aaaaaaaa-0000-0000-0000-00000000000${++f.attempts}`;
+        f.expires.set(f.live, f.now + TTL);
+      }
+      return res(200, { Attempt: { AttemptId: f.live, GoalId: u.searchParams.get('goalId'), ExpiresAt: new Date(f.expires.get(f.live)).toISOString() } });
     }
     if (key === 'POST /CommunityGoal/attempt/complete') {
       const b = JSON.parse(init.body);
       assert.equal(b.Hash, hmacSha256(b.EncryptedData, signKey(PRIVATE)), 'firma con la clave real');
       const p = JSON.parse(decrypt(b.EncryptedData, attemptKey(b.AttemptId, PRIVATE)));
       assert.equal(p.AttemptId, b.AttemptId);
+      if (!f.done.has(b.AttemptId) && f.now >= f.expires.get(b.AttemptId)) return res(400, { Error: 'AttemptExpired' });
+      if (f.reject.has(b.AttemptId)) return res(400, { Error: 'SomethingNew' });
       if (f.failComplete === 'lost') { f.failComplete = null; apply(p); throw new TypeError('fetch failed'); }
       if (f.failComplete) return res(f.failComplete[0], { Error: f.failComplete[1] });
       return res(200, apply(p));
@@ -55,8 +63,8 @@ function fakeFuntico(o = {}) {
   return f;
 }
 
-function mk({ env = baseEnv(), f = fakeFuntico(), dataDir = mkdtempSync(join(tmpdir(), 'community-')) } = {}) {
-  const relay = createFunticoRelay({ env, fetch: f.fetch, dataDir, log: quiet });
+function mk({ env = baseEnv(), f = fakeFuntico(), dataDir = mkdtempSync(join(tmpdir(), 'community-')), log = quiet } = {}) {
+  const relay = createFunticoRelay({ env, fetch: f.fetch, dataDir, log });
   const call = async (method, path, body, auth = 'Bearer jwt-player') => {
     const r = await relay({ method, path, headers: auth ? { authorization: auth } : {}, bodyText: body === undefined ? '' : JSON.stringify(body) });
     let parsed = r.body;
@@ -153,6 +161,73 @@ test('intento caducado: se descarta y el siguiente envío abre otro', async () =
   assert.equal((await s.give(1, 3)).status, 502);
   s.f.failComplete = null; s.f.live = null;
   assert.equal((await s.give(1, 3)).body.added, 4);
+});
+
+test('intento que Funtico rechaza siempre: al llegar al tope se descarta y el jugador puede seguir, sin contar dos veces', async () => {
+  const s = mk();
+  s.f.reject.add('aaaaaaaa-0000-0000-0000-000000000001');
+  for (let i = 1; i < MAX_REJECTIONS; i++) assert.equal((await s.give(1, 3)).status, 502);
+  // reiniciar el servidor no pone la cuenta a cero
+  const r = mk({ f: s.f, dataDir: s.dataDir });
+  assert.equal((await r.give(1, 3)).status, 502);
+  assert.equal(s.f.attempts, 1, 'hasta el tope, siempre el mismo intento');
+  // descartado aquí pero vivo en Funtico: `start` devuelve el mismo, en cualquier capítulo, y nada se cuenta
+  for (let i = 0; i <= MAX_REJECTIONS; i++) assert.equal((await r.give(2, 0)).status, 502);
+  assert.deepEqual([s.f.attempts, s.f.value], [1, 100]);
+  s.f.now += TTL; // ExpiresAt
+  assert.equal((await r.give(2, 0)).body.added, 1);
+  assert.equal(s.f.attempts, 2);
+  assert.equal((await r.give(1, 3)).body.added, 4);
+  assert.equal((await r.give(1, 3)).body.repeated, true);
+  assert.equal(s.f.value, 105);
+});
+
+test('red caída, 5xx, sesión caducada, límite de peticiones o respuesta sin Error no son rechazos: el intento se conserva', async () => {
+  const s = mk();
+  for (const fail of [[503, 'Unknown'], [500, 'Unknown'], [401, 'Unauthorized'], [429, 'TooManyRequests'], [408, 'Timeout'], [403, undefined], [403, 'Forbidden']]) {
+    for (let i = 0; i <= MAX_REJECTIONS; i++) {
+      s.f.failComplete = fail;
+      assert.equal((await s.give(1, 3)).status, fail[0] === 401 ? 401 : 502);
+    }
+  }
+  // se cuenta en Funtico y se pierde la respuesta: repetirlo da el primer resultado
+  s.f.failComplete = 'lost';
+  assert.equal((await s.give(1, 3)).status, 502);
+  assert.equal((await s.give(1, 3)).body.added, 4);
+  assert.equal(s.f.attempts, 1);
+  assert.equal(s.f.value, 104);
+});
+
+test('contado con la respuesta perdida y luego 403 seguidos: no se descarta ni se cuenta dos veces', async () => {
+  const s = mk();
+  s.f.failComplete = 'lost';
+  assert.equal((await s.give(1, 3)).status, 502);
+  s.f.failComplete = [403, 'Forbidden'];
+  for (let i = 0; i <= MAX_REJECTIONS; i++) assert.equal((await s.give(1, 3)).status, 502);
+  s.f.failComplete = null;
+  assert.equal((await s.give(1, 3)).body.added, 4);
+  assert.deepEqual([s.f.attempts, s.f.value], [1, 104]);
+});
+
+test('un 403 con un motivo definitivo conocido sí descarta el intento', async () => {
+  const s = mk();
+  s.f.failComplete = [403, 'AttemptExpired'];
+  assert.equal((await s.give(1, 3)).status, 502);
+  s.f.failComplete = null; s.f.now += TTL;
+  assert.equal((await s.give(1, 3)).body.added, 4);
+  assert.equal(s.f.attempts, 2);
+});
+
+test('4xx sin Error de texto: 502 con una línea de log, sin token, usuario ni intento', async () => {
+  const lines = [];
+  const s = mk({ log: { warn: (...a) => lines.push(a.join(' ')), error: (...a) => lines.push(a.join(' ')) } });
+  for (const status of [400, 403]) {
+    s.f.failComplete = [status, undefined];
+    assert.equal((await s.give(1, 3)).status, 502);
+    assert.match(lines.at(-1) ?? '', new RegExp(`${status} sin Error`));
+  }
+  assert.equal(lines.length, 2);
+  assert.doesNotMatch(lines.join(), /jwt-player|4242|aaaaaaaa|priv-/);
 });
 
 test('cuerpo: solo {chapter, clues}; la cifra del navegador no existe', async () => {

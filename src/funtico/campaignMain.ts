@@ -46,6 +46,7 @@ import { hideNotice, showNotice } from './campaign/notice';
 import { waitIdle } from './campaign/waitIdle';
 import { installSecrets } from './secret/installSecrets';
 import { secretParam } from './secret/secrets';
+import { openSecret } from './secret/openSecret';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
@@ -56,6 +57,15 @@ import { installAdventureLocalize } from '@/i18n/adventure';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;
+
+/** F12.13a: el archivo secreto no se abre: aviso con otra oportunidad y salida al mapa. */
+function secretFail(messageKey: string, e: unknown): void {
+  console.warn('[funtico] archivo secreto no abierto', e);
+  showNotice(t(messageKey), [
+    { id: 'notice-retry', label: t('camp.tryAgain'), onClick: () => location.reload() },
+    { id: 'notice-map', label: t('camp.backMap'), onClick: () => go(mapUrl()) },
+  ]);
+}
 
 async function start(): Promise<void> {
   installCleanContent(); // F12.8b: $ZERO y NFT solo en los créditos
@@ -75,8 +85,13 @@ async function start(): Promise<void> {
   const secret = secretParam(location.search);
   if (secret !== null) {
     const files = secret ? installSecrets(bridge, { guest, userId, search: location.search }) : null;
-    if (files) await (await import('./secret/secretMain')).startSecret(files, secret);
-    else go(mapUrl());
+    if (!files) { go(mapUrl()); return; }
+    showNotice(t('camp.loading'), []);
+    await openSecret({
+      load: () => import('./secret/secretMain'),
+      start: (m) => m.startSecret(files, secret, secretFail),
+      fail: (e) => secretFail('secret.error', e),
+    });
     return;
   }
   const progress = loadProgress(localStorage, userId);
