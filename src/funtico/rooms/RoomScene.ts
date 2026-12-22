@@ -28,7 +28,7 @@ import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
   boardId, dropRun, entryText, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, openStep, potText, roomMarks, savedRun,
-  sendErrorText, sendStep, splitKnown, splitParts, unmarkRoom, unsentRun, type RoomMark,
+  potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unmarkRoom, unsentRun, type RoomMark,
 } from './flow';
 
 const CATALOG = catalog as unknown as TriageCatalog;
@@ -62,6 +62,9 @@ export class RoomScene extends Screen {
   private onAlt: (() => void) | null = null;
   /** Bloques de texto de arriba abajo: datos, aviso en rojo y nota en amarillo. */
   private infoTxt!: Phaser.GameObjects.Text;
+  /** Tabla de reparto (una columna por puesto) y la nota de la comisión; solo en la confirmación. */
+  private cols: Phaser.GameObjects.Text[] = [];
+  private feeTxt!: Phaser.GameObjects.Text;
   private alertTxt!: Phaser.GameObjects.Text;
   private noteTxt!: Phaser.GameObjects.Text;
   private list!: ScrollList;
@@ -95,6 +98,8 @@ export class RoomScene extends Screen {
     this.board = null;
     this.error = null;
     this.infoTxt = txt(this, '', 16, C.white, 'center').setOrigin(0.5, 0);
+    this.cols = [];
+    this.feeTxt = txt(this, '', 16, C.lilac, 'center').setOrigin(0.5, 0);
     this.alertTxt = txt(this, '', 16, C.red, 'center').setOrigin(0.5, 0);
     this.noteTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
     this.main = new Button(this, 'room-main', '', () => this.onMain?.(), { fill: 0x2a2450 });
@@ -107,7 +112,7 @@ export class RoomScene extends Screen {
     this.setupScreen('room', t('rooms.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, {
-      phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, note: () => this.noteTxt.text,
+      phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, split: () => this.cols.map((c) => c.text), fee: () => this.feeTxt.text, note: () => this.noteTxt.text,
       rows: () => (this.list.rows as HofRow[]).map((r) => r.shownName()),
       score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
       table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.rowId })),
@@ -123,12 +128,15 @@ export class RoomScene extends Screen {
 
   // ───────────────────────────── Fases ─────────────────────────────
 
-  private show(phase: Phase, o: { info?: string[]; alert?: string; note?: string; main?: string; onMain?: () => void; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; alert?: string; note?: string; main?: string; onMain?: () => void; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
     this.phase = phase;
     if (phase !== 'error') this.error = null;
     this.heading.setText(this.info ? t(`rooms.tier${this.info.tier}`) : t('rooms.title'));
     this.infoTxt.setText((o.info ?? []).filter(Boolean).join('\n'));
     this.alertTxt.setText(o.alert ?? '');
+    for (const c of this.cols) c.destroy();
+    this.cols = (o.split ? splitTable(o.split) : []).map((x) => txt(this, `${t('rooms.rank', { place: x.place })}\n${x.prize}`, 16, x.prize === '—' ? C.lilacDim : C.yellow, 'center').setOrigin(0.5, 0));
+    this.feeTxt.setText(o.fee ?? '');
     this.noteTxt.setText(o.note ?? '');
     this.main.setText(o.main ?? '').setVisible(!!o.main);
     this.onMain = o.onMain ?? null;
@@ -232,9 +240,10 @@ export class RoomScene extends Screen {
     const r = this.info;
     if (!r) return;
     if (!splitKnown(r)) return this.noSplit();
-    const info = this.facts();
+    const split = splitParts(r).length ? r : undefined; // una gratis sin premios no lleva tabla
     this.show('confirm', {
-      info: changed ? info.filter((x) => x !== entryText(r)) : info, alert,
+      info: [changed ? '' : entryText(r), potText(r), split ? t('rooms.split') : ''], split,
+      fee: potBelowEntries(r) ? t('rooms.fee') : '', alert,
       note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
       main: r.isFree ? t('rooms.enterFree') : t('rooms.pay', { fee: money(r.entryFee) }),
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
@@ -405,20 +414,27 @@ export class RoomScene extends Screen {
     this.up.icon.setAlpha(o.up ? 1 : 0.3); this.down.icon.setAlpha(o.down ? 1 : 0.3);
   }
 
-  private blocks(): Phaser.GameObjects.Text[] { return [this.infoTxt, this.alertTxt, this.noteTxt].filter((o) => o.text); }
+  /** Filas de arriba abajo; la de la tabla lleva una columna por puesto. */
+  private blocks(): Phaser.GameObjects.Text[][] {
+    return [[this.infoTxt], this.cols, [this.feeTxt], [this.alertTxt], [this.noteTxt]].filter((row) => row.length && row.some((o) => o.text));
+  }
 
   /** Textos centrados en el hueco, con la fuente más grande con la que caben. Devuelve la y del final. */
   private placeTexts(a: Area, center: boolean): number {
-    const bs = this.blocks();
+    const rows = this.blocks();
     let gap = 16;
-    const height = () => bs.reduce((s, o) => s + o.height, 0) + gap * Math.max(0, bs.length - 1);
+    const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
+    const height = () => rows.reduce((s, row) => s + rowH(row), 0) + gap * Math.max(0, rows.length - 1);
     for (let px = 18; px >= 10; px--) {
-      gap = px > MIN_TEXT ? 16 : 10;
-      for (const o of bs) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(a.w, true);
+      gap = px > MIN_TEXT ? 16 : px > 10 ? 10 : 6;
+      for (const row of rows) for (const o of row) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(a.w / row.length - (row.length > 1 ? 4 : 0), true);
       if (height() <= a.h) break;
     }
     let y = a.y + (center ? Math.max(0, (a.h - height()) / 2) : 0);
-    for (const o of bs) { o.setPosition(Math.round(a.x + a.w / 2), Math.round(y)); y += o.height + gap; }
+    for (const row of rows) {
+      row.forEach((o, i) => o.setPosition(Math.round(a.x + (a.w * (i + 0.5)) / row.length), Math.round(y)));
+      y += rowH(row) + gap;
+    }
     return y - gap;
   }
 
@@ -482,6 +498,8 @@ export class RoomScene extends Screen {
   protected bodyBounds(): UiBound[] {
     const out: UiBound[] = [];
     for (const [id, o] of [['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
+    this.cols.forEach((o, i) => out.push(textBound(`split-${i + 1}`, o)));
+    if (this.feeTxt.text) out.push(textBound('fee', this.feeTxt));
     for (const b of [this.main, this.alt, this.exit, this.up, this.down]) if (b.bg.visible) out.push(b.bound());
     if (this.phase === 'result') out.push(...this.list.bounds());
     return out;

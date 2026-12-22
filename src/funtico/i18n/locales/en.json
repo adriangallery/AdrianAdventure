@@ -267,6 +267,9 @@
   "rooms.err.joinGone": "THIS ROOM IS NO LONGER OPEN.\nYOU WERE NOT CHARGED.",
   "rooms.err.noSplit": "THE PRIZES OF THIS ROOM ARE NOT AVAILABLE, SO YOU CANNOT PAY YET.\nNOTHING WAS CHARGED.",
   "rooms.err.sendKept": "FUNTICO HAS NOT ACCEPTED YOUR RESULT YET{code}.\nIT IS SAVED: RETRY OR REOPEN THE GAME FROM FUNTICO.",
+  "rooms.rank": "#{place}",
+  "rooms.split": "PRIZE BY PLACE",
+  "rooms.fee": "THE POT IS LESS THAN ALL ENTRIES ADDED UP: FUNTICO KEEPS A COMMISSION.",
 
   "items.floppyOne": "Lab Floppy",
   "items.floppyMany": "Lab Floppies x{n}",

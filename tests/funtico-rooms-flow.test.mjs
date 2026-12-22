@@ -363,3 +363,14 @@ test('menores: las notas sin terminar no se tiran; fila propia y puesto provisio
   await x.s.loadBoard();
   assert.equal(x.s.noteTxt.text, 'rooms.pending');
 });
+
+test('F12.12a: tabla de reparto: un puesto por plaza, «—» el que no cobra; bote menor que las entradas', async () => {
+  const { M } = await setup();
+  const [paid, , , free] = M.MOCK_ROOMS;
+  assert.deepEqual(M.flow.splitTable(paid).map((x) => [x.place, x.prize]), [[1, '500'], [2, '300'], [3, '200'], [4, '—'], [5, '—']]);
+  assert.deepEqual(M.flow.splitTable(free).map((x) => x.prize), ['—', '—', '—', '—', '—']);
+  assert.equal(M.flow.potBelowEntries(paid), true);
+  assert.equal(M.flow.potBelowEntries({ ...paid, prizePool: paid.entryFee * paid.size }), false);
+  assert.equal(M.flow.potBelowEntries({ ...paid, prizePool: 0 }), false, 'sin bote no se dice nada');
+  assert.equal(M.flow.potBelowEntries(free), false);
+});

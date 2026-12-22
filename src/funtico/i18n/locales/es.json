@@ -267,6 +267,9 @@
   "rooms.err.joinGone": "ESTA SALA YA NO ESTÁ ABIERTA.\nNO SE TE HA COBRADO.",
   "rooms.err.noSplit": "NO SE PUEDE VER EL REPARTO DE PREMIOS DE ESTA SALA. SIN ÉL NO SE PUEDE PAGAR.\nNO SE HA COBRADO NADA.",
   "rooms.err.sendKept": "FUNTICO AÚN NO HA ACEPTADO TU RESULTADO{code}.\nESTÁ GUARDADO: REINTENTA O ABRE EL JUEGO OTRA VEZ DESDE FUNTICO.",
+  "rooms.rank": "#{place}",
+  "rooms.split": "PREMIO POR PUESTO",
+  "rooms.fee": "EL BOTE ES MENOR QUE LA SUMA DE LAS ENTRADAS: FUNTICO SE QUEDA UNA COMISIÓN.",
 
   "items.floppyOne": "Disquete del laboratorio",
   "items.floppyMany": "Disquetes del laboratorio x{n}",

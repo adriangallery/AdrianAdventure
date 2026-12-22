@@ -267,6 +267,9 @@
   "rooms.err.joinGone": "このルームはもう開いていません。\n支払いはありません。",
   "rooms.err.noSplit": "このルームの賞金の内訳を表示できないため、まだ参加できません。\n支払いはありません。",
   "rooms.err.sendKept": "Funticoがまだ結果を受け付けていません{code}。\n保存済みです。再試行するか、Funticoからゲームを開き直してください。",
+  "rooms.rank": "{place}位",
+  "rooms.split": "順位ごとの賞金",
+  "rooms.fee": "Funticoの手数料があるため、賞金総額は参加費の合計より少なくなります。",
 
   "items.floppyOne": "ラボのフロッピー",
   "items.floppyMany": "ラボのフロッピー x{n}",

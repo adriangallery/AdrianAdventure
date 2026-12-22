@@ -198,6 +198,17 @@ export function splitKnown(r: RoomInfo): boolean {
   return r.isFree || (splitParts(r).length > 0 && (r.prizes ?? []).every((p) => !p.prizes.length || prizeText(p) !== ''));
 }
 
+/** Tabla de la confirmación: un puesto por plaza de la sala; el que no cobra, «—». */
+export function splitTable(r: RoomInfo): { place: number; prize: string }[] {
+  return Array.from({ length: r.size }, (_, i) => {
+    const p = r.prizes?.find((x) => x.place === i + 1);
+    return { place: i + 1, prize: (p && prizeText(p)) || '—' };
+  });
+}
+
+/** ¿El bote es menor que la suma de las entradas? (la comisión de Funtico; sin porcentaje: no está confirmado) */
+export const potBelowEntries = (r: RoomInfo): boolean => !r.isFree && r.prizePool > 0 && r.prizePool < r.entryFee * r.size;
+
 const code = (e: FunticoError): string => (e.serverCode ? ` (${e.serverCode})` : '');
 
 /** Texto común a todos los pasos, o null si el error es propio del paso. */
