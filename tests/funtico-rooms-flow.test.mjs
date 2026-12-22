@@ -392,6 +392,9 @@ test('F12.12a: resultado con premio por puesto, la entrada y «Otra», que solo 
   const { flow, MOCK_ROOMS } = x.M;
   const [a] = MOCK_ROOMS;
   assert.deepEqual([1, 3, 4].map((n) => flow.placePrize(a, n)), ['500\u00a0TICO', '200\u00a0TICO', '']);
+  // forma real del SDK: el propio premio en TICO viene también en `prizes`, sin nombre
+  const real = { ...a, prizes: [{ place: 1, amount: 750, prizes: [{ type: 'DepositStakePerPlayer', Currency: 1, Value: 750 }] }, { place: 2, amount: 300, prizes: [{ Name: 'Gorra' }] }] };
+  assert.deepEqual([1, 2].map((n) => flow.placePrize(real, n)), ['750\u00a0TICO', '300\u00a0TICO+Gorra']);
   const other = { ...a, id: 'otra', entryFee: 300 };
   assert.equal(flow.nextRoom([a, other], a, []), other);
   assert.equal(flow.nextRoom([a, other], a, [{ info: other, at: 1, done: true }]), undefined);

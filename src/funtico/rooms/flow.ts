@@ -201,13 +201,13 @@ export function howLines(rooms: RoomInfo[]): string[] {
   ];
 }
 
-/** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. */
-function prizeText(p: RoomPrizePlace): string {
+/** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. `amount`: cómo se escribe la cantidad. */
+function prizeText(p: RoomPrizePlace, amount: (n: number) => string = String): string {
   const names = p.prizes.map((x) => {
     const o = x as { Name?: unknown; Item?: { name?: unknown } };
     return typeof o.Name === 'string' ? o.Name : typeof o.Item?.name === 'string' ? o.Item.name : '';
   });
-  return [...(p.amount === null ? [] : [String(p.amount)]), ...names].filter(Boolean).join('+');
+  return [...(p.amount === null ? [] : [amount(p.amount)]), ...names].filter(Boolean).join('+');
 }
 
 /** Reparto por puesto con lo que haya llegado. Un puesto sin nada no sale. */
@@ -215,9 +215,9 @@ export function splitParts(r: RoomInfo): string[] {
   return (r.prizes ?? []).flatMap((p) => { const prize = prizeText(p); return prize ? [t('rooms.place', { place: p.place, prize })] : []; });
 }
 
-/** ¿Se puede enseñar el reparto? Una sala de pago sin él (o con un puesto cuyo premio no se sabe leer) no se ofrece pagar. */
+/** ¿Se puede enseñar el reparto? Una sala de pago sin él (o con un puesto fuera de la sala o cuyo premio no se sabe leer) no se ofrece pagar. */
 export function splitKnown(r: RoomInfo): boolean {
-  return r.isFree || (splitParts(r).length > 0 && (r.prizes ?? []).every((p) => !p.prizes.length || prizeText(p) !== ''));
+  return r.isFree || (splitParts(r).length > 0 && (r.prizes ?? []).every((p) => Number.isInteger(p.place) && p.place >= 1 && p.place <= r.size && (!p.prizes.length || prizeText(p) !== '')));
 }
 
 /** Tabla de la confirmación: un puesto por plaza de la sala; el que no cobra, «—». */
@@ -235,8 +235,7 @@ export const potBelowEntries = (r: RoomInfo): boolean => !r.isFree && r.prizePoo
 export function placePrize(r: RoomInfo | null, place: number): string {
   const p = r?.prizes?.find((x) => x.place === place);
   if (!r || !p) return '';
-  const prize = prizeText(p);
-  return prize && p.amount !== null && !p.prizes.length ? money(p.amount) : prize;
+  return prizeText(p, money); // el SDK mete en `prizes` el propio premio en TICO, sin nombre: la moneda va siempre con la cifra
 }
 
 /** Otra sala abierta del mismo nivel en la que este jugador no tiene ni ha tenido plaza (la de «Otra»), o undefined. */
