@@ -38,6 +38,10 @@ import { STATE_CHAPTERS } from './campaign/states';
 import { installHints } from './campaign/installHints';
 import { installGates } from './campaign/installGates';
 import { campaignErrorKind, serverMap, type ServerMap } from './campaign/levels';
+import { cluesFound, communityOn } from './campaign/community.js';
+import { JOURNAL_CHAPTERS, journalChapter, journalProgress, journalWorld } from '@/systems/JournalData';
+import { syncNotes } from '@/systems/Journal';
+import type { GameState } from '@/types/game.types';
 import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
@@ -197,7 +201,12 @@ async function start(): Promise<void> {
     gates?.noteFinished(chapter, nextWas);
     hook.state = 'result';
     for (const k of ['GameScene', 'UIScene']) if (game.scene.isActive(k)) game.scene.pause(k);
+    // F12.11: null/ausente = apagado (lo normal)
+    const community = communityOn({ flag: import.meta.env.VITE_FUNTICO_COMMUNITY, mode: bridge.mode, guest, search: location.search })
+      ? { clues: caseClues(game.registry.get('gameState') as GameState | undefined, chapter) }
+      : undefined;
     const data: ResultData = {
+      community,
       chapter,
       metrics: metrics.metrics(chapter),
       userId,
@@ -256,6 +265,13 @@ async function start(): Promise<void> {
     return;
   }
   setPlatformHooks({ ...withChapterEnd(metrics, chapter, showResult), ...hintHooks });
+}
+
+/** F12.11: notas del diario de este capítulo ya apuntadas (o que se apuntarían al abrirlo ahora). */
+function caseClues(state: GameState | undefined, chapter: number): number {
+  const noted = syncNotes(JOURNAL_CHAPTERS, journalChapter(state), journalWorld(state), journalProgress(state)).notes;
+  const ids = JOURNAL_CHAPTERS.find((c) => c.chapter === chapter)?.notes.map((n) => n.id) ?? [];
+  return cluesFound(ids, noted);
 }
 
 /** F3.4: el nivel del servidor no se puede jugar: aviso y salida (el juego no arranca). */

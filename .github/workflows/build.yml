@@ -931,6 +931,22 @@ jobs:
           path: campaign-gates-e2e/
           retention-days: 14
 
+      # F12.11: objetivo de comunidad (simulado con ?community=): apagado, cerrado, fallo y abierto, jugando el expediente 1
+      - name: Objetivo de comunidad en Campaign (F12.11)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: npm run test:funtico:community-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-community-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-community
+          path: campaign-community-e2e/
+          retention-days: 14
+
       - name: Campaign en vertical y horizontal con giros (F3.2b)
         if: ${{ !cancelled() }}
         run: npm run test:funtico:layout-e2e

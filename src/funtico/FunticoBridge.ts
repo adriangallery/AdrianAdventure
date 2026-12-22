@@ -43,6 +43,7 @@ import { MOCK_CAMPAIGN_FILE } from './campaign/levels.generated.js';
 import { evaluateRules } from './campaign/rules.js';
 import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './campaign/floppyItem.js';
 import type { OwnedItem } from './campaign/floppies';
+import { parseCommunity, qaCommunity, type CommunityView } from './campaign/community.js';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 
@@ -315,6 +316,10 @@ export interface FunticoPlatform {
   getCampaignLevels(useCache?: boolean): Promise<CampaignLevelsViewModel>;
   /** F12.8: ítems de ESTE juego en la mochila (`GetInventory`). Solo lectura: el SDK no deja gastar ni entregar. */
   getInventory(): Promise<OwnedItem[]>;
+  /** F12.11: progreso del objetivo de comunidad (live: `GET /community/goal`); null = cerrado o sin objetivo. */
+  getCommunityGoal(): Promise<CommunityView | null>;
+  /** F12.11: cuenta este capítulo completado (live: `POST /community/contribute`; la cifra la pone el servidor). */
+  contributeCommunity(chapter: number, clues: number): Promise<CommunityView | null>;
   /** `StartCampaignLevel(levelId)`. */
   startCampaignLevel(levelId: string): Promise<CampaignAttemptData>;
   /** `GetActiveCampaignAttempt()`. */
@@ -368,6 +373,8 @@ export interface FunticoBridge {
   getCampaignLevels(useCache?: boolean): Promise<FunticoResult<CampaignLevelsViewModel>>;
   /** F12.8 (ver FunticoPlatform). */
   getInventory(): Promise<FunticoResult<OwnedItem[]>>;
+  getCommunityGoal(): Promise<FunticoResult<CommunityView | null>>;
+  contributeCommunity(chapter: number, clues: number): Promise<FunticoResult<CommunityView | null>>;
   startCampaignLevel(levelId: string): Promise<FunticoResult<CampaignAttemptData>>;
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<FunticoResult<CampaignCompletionResult>>;
@@ -618,6 +625,8 @@ export interface MockPlatformOptions {
   rewards?: ReadonlyArray<readonly CampaignRewardViewModel[]>;
   /** F12.8: disquetes de la mochila simulada (solo pruebas); por defecto, vacía. */
   floppies?: number | 'fail' | 'slow' | null;
+  /** F12.11: objetivo de comunidad simulado (solo pruebas); por defecto, ninguno. */
+  community?: 'open' | 'closed' | 'fail' | null;
   /** F12.6a: jugador fijo de `MOCK_ROOM_USERS` en vez del usuario de prueba guardado. */
   user?: 'a' | 'b';
 }
@@ -650,8 +659,10 @@ export class MockPlatform implements FunticoPlatform {
   private readonly rewards: ReadonlyArray<readonly CampaignRewardViewModel[]>;
   private readonly fixedUser: FunticoUser | null;
   private readonly floppies: number | 'fail' | 'slow' | null;
+  private readonly community: 'open' | 'closed' | 'fail' | null;
 
   constructor(options: MockPlatformOptions = {}) {
+    this.community = options.community ?? null;
     this.floppies = options.floppies ?? null;
     this.rewards = options.rewards ?? [];
     const fixed = options.user ? MOCK_ROOM_USERS[options.user] : null;
@@ -1031,6 +1042,23 @@ export class MockPlatform implements FunticoPlatform {
     return this.floppies ? [{ gameItemId: FLOPPY_GAME_ITEM_ID, count: this.floppies }] : [];
   }
 
+  async getCommunityGoal(): Promise<CommunityView | null> {
+    if (this.community === 'fail') throw new BridgeFailure('network', 'mock community failure');
+    if (this.community !== 'open') return null;
+    const given = this.store.getJSON<Record<string, number>>('community', {});
+    const mine = Object.values(given).reduce((a, b) => a + b, 0);
+    return { current: 1234 + mine, target: 5000, mine };
+  }
+
+  async contributeCommunity(chapter: number, clues: number): Promise<CommunityView | null> {
+    if (!(await this.getCommunityGoal())) return null;
+    const given = this.store.getJSON<Record<string, number>>('community', {});
+    const first = given[String(chapter)] === undefined;
+    if (first) this.store.setJSON('community', { ...given, [String(chapter)]: 1 + clues });
+    const view = (await this.getCommunityGoal())!;
+    return first ? { ...view, added: 1 + clues } : view;
+  }
+
   async getCampaignLevels(): Promise<CampaignLevelsViewModel> {
     const progress = this.progress();
     const levels: CampaignLevelViewModel[] = MOCK_LEVELS.map((lvl, i) => {
@@ -1230,6 +1258,15 @@ export class LivePlatform implements FunticoPlatform {
     const body = await this.relay('POST', '/run/start', '{}');
     if (!isTicket(body)) throw new BridgeFailure('rejected', 'run/start: malformed response', 200);
     return body;
+  }
+
+  /** F12.11: apagado en el servidor (404) o caído → lanza, y la escena no enseña nada. */
+  async getCommunityGoal(): Promise<CommunityView | null> {
+    return parseCommunity(await this.relay('GET', '/community/goal'));
+  }
+
+  async contributeCommunity(chapter: number, clues: number): Promise<CommunityView | null> {
+    return parseCommunity(await this.relay('POST', '/community/contribute', JSON.stringify({ chapter, clues })));
   }
 
   /** F9.2: 404 = el save-server no tiene la semilla diaria encendida → null (sin error). */
@@ -1756,6 +1793,8 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     getCampaignAvailability: (useCache) => call(() => platform.getCampaignAvailability(useCache)),
     getCampaignLevels: (useCache) => call(() => platform.getCampaignLevels(useCache)),
     getInventory: () => call(() => platform.getInventory()),
+    getCommunityGoal: () => call(() => platform.getCommunityGoal()),
+    contributeCommunity: (chapter, clues) => call(() => platform.contributeCommunity(chapter, clues)),
     startCampaignLevel: (levelId) => call(() => platform.startCampaignLevel(levelId)),
     getActiveCampaignAttempt: () => quiet(() => platform.getActiveCampaignAttempt(), null),
     completeCampaignLevel: (metrics, attempt) => call(() => platform.completeCampaignLevel(metrics, attempt)),
@@ -1778,7 +1817,7 @@ export function createBridge(options: CreateBridgeOptions = {}): FunticoBridge {
   if (mode === 'mock') {
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
     const rewards = wantsQaRewards(search) ? QA_MOCK_REWARDS : undefined;
-    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards, floppies: qaFloppies(search), user: mockUserFrom(search) }));
+    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards, floppies: qaFloppies(search), community: qaCommunity(search), user: mockUserFrom(search) }));
   }
   const token = (new URLSearchParams(search).get('token') ?? '').trim();
   const origin = options.origin ?? defaultOrigin();
