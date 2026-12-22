@@ -51,6 +51,8 @@ export interface ResultData {
   };
   /** F12.9: el candado de los expedientes 3-5 (ausente o null = apagado). */
   gates?: CaseGates | null;
+  /** F12.9: el servidor ya da por completado el expediente siguiente (en live). */
+  nextCompleted?: boolean;
   /** Se llama al guardar el resultado (borra la partida en curso del capítulo). */
   onRecorded?: () => void;
 }
@@ -139,7 +141,7 @@ export class CampaignResultScene extends Phaser.Scene {
   // ─── F12.9: candado del expediente siguiente ───
 
   private gated(n: number): boolean {
-    return !!this.outcome && !!this.data0.gates?.closed(n, this.outcome.progress);
+    return !!this.outcome && !!this.data0.gates?.closed(n, this.outcome.progress, this.data0.nextCompleted);
   }
 
   /** «CASE n UNLOCKED», o lo que aún pide. */

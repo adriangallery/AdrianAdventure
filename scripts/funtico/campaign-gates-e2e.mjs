@@ -24,6 +24,9 @@ mkdirSync(OUT, { recursive: true });
 const problems = [];
 const t0 = Date.now();
 const secs = () => Math.round((Date.now() - t0) / 1000);
+/** La confirmación no se puede contestar los primeros 400 ms (gateDialog.ts). */
+const CONFIRM_MS = 450;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const wait = { timeout: 60_000, polling: 100 };
 
 /** waitForFunction que, si se agota, dice qué se esperaba. */
@@ -161,9 +164,10 @@ const SITUATIONS = {
     await tap(page, 'result', 'next');
     const d = await asked(page, 'offer');
     want(/3 ÍTEMS O 7 TOKENS/.test(textOf(d, 'gate-ask')) && /0 DE 3/.test(textOf(d, 'gate-have')), `pide «${textOf(d, 'gate-ask')}» · «${textOf(d, 'gate-have')}»`);
-    await press(page, 'gate-buy');
+    await press(page, 'gate-buy', 2);
     await asked(page, 'confirm');
-    want((await purse(page)).charges === 0, 'antes de confirmar no se cobra');
+    await pause(CONFIRM_MS);
+    want((await dialog(page))?.state === 'confirm' && (await purse(page)).charges === 0, 'doble toque en PAGAR: no confirma ni cobra sin leer');
     await shoot(page, want, 'confirm-es');
     await press(page, 'gate-buy', 2);
     await inCase3(page);
@@ -219,6 +223,7 @@ const SITUATIONS = {
     await page.evaluate(() => { window.__funtico.campaign.gates.shop.lose = true; });
     await press(page, 'gate-buy');
     await asked(page, 'confirm');
+    await pause(CONFIRM_MS);
     await press(page, 'gate-buy');
     await asked(page, 'retry');
     await shoot(page, want, 'retry-ja');

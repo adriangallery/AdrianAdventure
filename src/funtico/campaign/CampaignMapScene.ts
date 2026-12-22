@@ -204,7 +204,12 @@ export class CampaignMapScene extends Phaser.Scene {
       // F12.2: invitado (sin token) con sus claves; con jugador, lo del invitado pasa a él sin pisar nada mejor
       this.userId = campaignUserId(this.guest, u.ok ? u.value.UserId : null);
       if (!this.guest) this.guestMigration = migrateGuest(localStorage, this.userId, storageKeys(localStorage));
-      this.gates = installGates(bridge, { guest: this.guest, userId: this.userId, search: location.search });
+      const gates = installGates(bridge, { guest: this.guest, userId: this.userId, player: u.ok ? u.value.UserId : null, search: location.search });
+      if (gates === 'no-user') { // F12.9: con candado y sin saber de quién es el libro no se abre nada
+        this.showNotice(t('camp.errRetry'));
+        return;
+      }
+      this.gates = gates;
       if (bridge.mode === 'live') {
         const r = await bridge.getCampaignLevels(false);
         if (!this.sys.isActive()) return;
