@@ -12,12 +12,12 @@ su trabajo.
 | Paso | Qué hace el jugador | Qué pasa |
 |---|---|---|
 | Inicio | — | *«I had one plan tonight: a nap. Then something beeped.»* |
-| 1. Oír | USE los ventiladores del equipo de minería | Se callan. El pitido sale de las cajas |
+| 1. Oír | USE los ventiladores del rig de minería | Se callan. El pitido sale de las cajas |
 | 2. Ver | USE la lámpara y OPEN las cajas (a oscuras no se ve) | Un detector de humo envuelto en plástico de burbujas: «BATTERY LOW» |
 | 3. Callarlo | PICK el ratón «inalámbrico» del suelo (con cable) y usarlo en las cajas | Con pila nueva, el detector habla: *«THANK YOU. SMOKE DETECTED.»* |
-| Cierre | USE el equipo otra vez | Sin ventiladores se estaba tostando. Vuelven, el humo se va y caso cerrado: *«The beep was right. I was the noise.»* |
+| Cierre | USE el rig otra vez | Sin ventiladores se estaba tostando. Vuelven, el humo se va y caso cerrado: *«The beep was right. I was the noise.»* |
 
-**Giro:** al apagar el ruido para oír la alarma, Dex provoca el humo del que avisa. Es justo: el detector lo dice y el equipo
+**Giro:** al apagar el ruido para oír la alarma, Dex provoca el humo del que avisa. Es justo: el detector lo dice y el rig
 echa humo en cuanto se mira.
 
 **Pistas:** el diario trae los objetivos del caso y Anon, sus tres niveles por paso (sin pistas de pago).
