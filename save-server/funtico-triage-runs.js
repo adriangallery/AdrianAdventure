@@ -50,6 +50,9 @@ import { isEnabled } from './funtico.js';
 import { antibotCheck, ANTIBOT } from './funtico-triage-antibot.js';
 import { createTriageRooms, unconfiguredRooms } from './funtico-triage-rooms.js';
 
+/** F12.6a: a partir de aquí, el envío de una carrera de sala se marca `late_send`. */
+const ROOM_LATE_SEND_MS = 30 * 1000;
+
 export const START_ROUTE = 'POST /run/start';
 export const PRACTICE_ROUTE = 'POST /User/complete-practice';
 export const DAILY_SUBMIT_ROUTE = 'POST /daily/submit';
@@ -430,6 +433,10 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
 
     const score = scoreRun(run, taps);
     const flags = [...botFlags(score), ...bot.flags];
+    // F12.6a: hueco entre el último toque y el envío. En una sala no se rechaza (pudo cortarse la red), pero se marca si
+    // llega mucho después de acabar la carrera: es tiempo de sobra para rehacer los toques fuera del juego
+    const sendGapMs = elapsed - lastT;
+    if (s.mode === 'room' && elapsed - (score.endMs ?? durationMs) > ROOM_LATE_SEND_MS) flags.push('late_send');
     // F8.1: perfectas repetidas del mismo jugador → marca (no bloquea), con el recuento en el veredicto
     const player = readPlayer(userId);
     const perfect = flags.includes('perfect_run');
@@ -446,9 +453,9 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
       scoreMismatch: clientScore !== null && clientScore !== score.score, flags, perfectRuns: prevPerfect + (perfect ? 1 : 0),
       ...(s.mode === 'daily' ? { mode: 'daily', day: s.day } : {}),
       ...(s.mode === 'duel' ? { mode: 'duel', duelId: s.duelId, role: s.role } : {}),
-      ...(s.mode === 'room' ? { mode: 'room', roomId: s.roomId } : {}),
+      ...(s.mode === 'room' ? { mode: 'room', roomId: s.roomId, sendGapMs } : {}),
     });
-    return { ok: true, score, flags };
+    return { ok: true, score, flags, sendGapMs };
   }
 
   // ---- F9.2: semilla diaria (solo con FUNTICO_DAILY_ENABLED) ----

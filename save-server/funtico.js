@@ -165,9 +165,13 @@ function checkRoomPayload(p) {
   checkEvents(p.GameEvents);
 }
 
-/** Cuerpo de `JoinRoom`: sin contraseña ni comunidad, y con el vale decidido por el cliente. */
+/**
+ * Cuerpo de `JoinRoom` (sin contraseña ni comunidad, y con el vale decidido por el cliente) más lo que el jugador
+ * confirmó: `EntryFee` y `Currency` (tipo de `ticket`). Sin esos dos datos no se paga nada; a Funtico no se reenvían.
+ */
 function checkJoinBody(b) {
-  if (!isObj(b) || !onlyKeys(b, ['tournamentId', 'communityId', 'password', 'UseVoucher'])) throw bad();
+  if (!isObj(b) || !onlyKeys(b, ['tournamentId', 'communityId', 'password', 'UseVoucher', 'EntryFee', 'Currency'])) throw bad();
+  if (!Number.isFinite(b.EntryFee) || b.EntryFee < 0 || ![0, 1].includes(b.Currency)) throw bad('fee_required');
   if (typeof b.tournamentId !== 'string' || !UUID_RE.test(b.tournamentId)) throw bad('Invalid tournamentId');
   if (b.communityId !== null || b.password !== '' || typeof b.UseVoucher !== 'boolean') throw bad();
 }
@@ -215,7 +219,6 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   }
   const cfg = loaded.config;
   const roomsOn = isEnabled(env.FUNTICO_ROOMS_ENABLED);
-  const joining = new Set();   // `${userId}:${eventId}` con una entrada a medias: dos a la vez podrían cobrar dos veces
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -373,22 +376,64 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     if (!isObj(v)) throw new Reject(502, 'Upstream unavailable');
     return v;
   };
+  /** 5xx, 408 y 429: Funtico no ha decidido nada; se puede repetir. */
+  const transient = (r) => r.status >= 500 || r.status === 408 || r.status === 429;
+  const orTransient = (r) => { if (transient(r)) throw new Reject(502, 'funtico_unavailable'); return r; };
+  /** Usuario del token en una sala: el que se apuntó al entrar o empezar con ESE token (sin red), o preguntando a Funtico. */
+  const roomUserId = async (auth, eventId) => rooms.linkedUser({ eventId, token: tokenHash(auth) }) ?? userIdFor(auth);
+  const inRoom = (eventId, sessionId) => json(200, { id: eventId, game_session_id_or_match_id: sessionId, lobby_quote: null });
   const passThrough = (r) => ({ status: r.status, body: r.text, contentType: r.contentType });
+
+  /** Por qué NO se puede cobrar ahora esta entrada (Reject), o null. Es la última lectura antes de reenviar. */
+  async function joinProblem(b, eventId, auth) {
+    let vouchers = null;
+    if (b.UseVoucher) {
+      const list = await upstream('GET', '/User/vouchers', '', auth);
+      if (!ok2xx(list)) return new Reject(502, 'funtico_unavailable');
+      vouchers = jsonOr502(list.text).Data;
+    }
+    const room = await upstream('GET', '/Rooms/get-room', `?roomId=${eventId}`, auth);
+    if (!ok2xx(room)) return new Reject(room.status === 401 || room.status === 404 ? room.status : 502, 'room_unavailable');
+    const cfgRoom = jsonOr502(room.text);
+    if (!rooms.supported(cfgRoom, eventId)) return new Reject(409, 'room_unsupported');
+    const fee = rooms.feeOf(cfgRoom);
+    if (!fee || fee.entryFee !== b.EntryFee || fee.currency !== b.Currency) return new Reject(409, 'fee_changed');
+    if (b.UseVoucher) {
+      // mismo criterio que `UserCanJoinWithVoucher` del SDK: sin un vale que valga, Funtico podría cobrar la entrada
+      const v = Array.isArray(vouchers) ? vouchers.find((x) => x?.tier === cfgRoom.details?.tier) : null;
+      if (!v || !(v.count > 0) || !(v.play_count >= v.plays_required_to_activate)) return new Reject(409, 'voucher_unavailable');
+    }
+    return null;
+  }
+
+  /** ¿Dice Funtico que este jugador ya pagó la sala y le queda jugarla? Ante la duda, no. */
+  async function prePaid(eventId, auth) {
+    try {
+      const r = await upstream('GET', '/Rooms/pre-paid', '', auth);
+      const { data } = ok2xx(r) ? jsonOr502(r.text) : {};
+      return Array.isArray(data) && data.some((x) => String(x?.id).toLowerCase() === eventId.toLowerCase() && x.attempts_left > 0);
+    } catch { return false; }
+  }
 
   async function joinRoom(qs, auth, bodyText) {
     const b = parseJson(bodyText);
     checkJoinBody(b);
     const eventId = b.tournamentId;
-    const userId = await userIdFor(auth);
-    const key = `${userId}:${eventId.toLowerCase()}`;
-    if (joining.has(key)) throw new Reject(409, 'room_join_in_progress');
-    joining.add(key);
+    const userId = await roomUserId(auth, eventId);
+    const pay = rooms.beginPay({ userId, eventId, create: true });
+    if (!pay.ok) throw new Reject(pay.status, pay.error);
     try {
-      orReject(rooms.beforeJoin({ userId, eventId }));
-      const room = await upstream('GET', '/Rooms/get-room', `?roomId=${eventId}`, auth);
-      if (!ok2xx(room)) throw new Reject(room.status === 401 || room.status === 404 ? room.status : 502, 'room_unavailable');
-      if (!rooms.supported(jsonOr502(room.text), eventId)) throw new Reject(409, 'room_unsupported');
-      const r = await upstream('POST', '/Rooms/join-room', qs, auth, JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher: b.UseVoucher }));
+      const s = rooms.beforeJoin({ userId, eventId });
+      if (!s.ok) throw new Reject(s.status, s.error);
+      if (s.sessionId) { rooms.link({ userId, eventId, token: tokenHash(auth) }); return inRoom(eventId, s.sessionId); }
+      if (s.quoteId) return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
+      let stop = s.blocked ? new Reject(409, s.blocked) : null;
+      if (!stop) {
+        try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
+      }
+      // nada de esto impide recuperar una entrada ya pagada; una sala que no se sabe si se puede jugar aquí, sí
+      if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)))) throw stop;
+      const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher: !stop && b.UseVoucher })));
       record('POST /Rooms/join-room', r.status);
       if (!ok2xx(r)) return passThrough(r);
       const j = jsonOr502(r.text);
@@ -397,22 +442,40 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       const quoteId = !existing && typeof j.lobby_quote?.id === 'string' && ID_RE.test(j.lobby_quote.id) ? j.lobby_quote.id : null;
       if (!sessionId && !quoteId) throw new Reject(502, 'Upstream unavailable');
       orReject(rooms.joined({ userId, eventId, quoteId, sessionId }));
+      if (sessionId) rooms.link({ userId, eventId, token: tokenHash(auth) });
       return passThrough(r);
     } finally {
-      joining.delete(key);
+      rooms.endPay({ userId, eventId, lock: pay.lock });
     }
   }
 
   async function startRoom(q, qs, auth) {
-    const userId = await userIdFor(auth);
-    orReject(rooms.beforeStart({ userId, eventId: q.eventId, id: q.sessionOrMatchId, isLobby: q.isLobby === 'true' }));
-    const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);
-    record('POST /Rooms/start-room-sp', r.status);
-    if (!ok2xx(r)) return passThrough(r);
-    const { id } = jsonOr502(r.text);
-    if (typeof id !== 'string' || !ID_RE.test(id)) throw new Reject(502, 'Upstream unavailable');
-    orReject(rooms.started({ userId, eventId: q.eventId, sessionId: id }));
-    return passThrough(r);
+    const { eventId } = q;
+    const userId = await roomUserId(auth, eventId);
+    const pay = rooms.beginPay({ userId, eventId, create: false });
+    if (!pay.ok) throw new Reject(pay.status, pay.error);
+    try {
+      const s = rooms.beforeStart({ userId, eventId, id: q.sessionOrMatchId, isLobby: q.isLobby === 'true' });
+      if (!s.ok) throw new Reject(s.status, s.error);
+      if (s.sessionId) return json(200, { id: s.sessionId, game_session_id_or_match_id: null, lobby_quote: null });
+      // a partir de aquí la reserva es «incierta»: si esto se corta, el siguiente join devuelve la misma
+      const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);
+      record('POST /Rooms/start-room-sp', r.status);
+      orTransient(r);
+      if (!ok2xx(r)) {
+        if (s.retry && r.status === 401) return passThrough(r); // no dice nada de la reserva
+        rooms.startRejected({ userId, eventId, retry: s.retry });
+        if (s.retry) throw new Reject(409, 'room_quote_rejected');
+        return passThrough(r);
+      }
+      const { id } = jsonOr502(r.text);
+      if (typeof id !== 'string' || !ID_RE.test(id)) throw new Reject(502, 'Upstream unavailable');
+      orReject(rooms.started({ userId, eventId, sessionId: id }));
+      rooms.link({ userId, eventId, token: tokenHash(auth) });
+      return passThrough(r);
+    } finally {
+      rooms.endPay({ userId, eventId, lock: pay.lock });
+    }
   }
 
   /**
@@ -435,7 +498,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     if (b.TournamentId !== q.eventId) throw bad('TournamentId mismatch');
     if (!verifyHmac(b.EncryptedData, signKey(cfg.padKey), b.Hash)) throw bad('Bad signature');
     const sessionId = q.gameSessionIrOrMatchId;
-    const userId = await userIdFor(auth);
+    // con el token que empezó la carrera no hace falta Funtico: el replay y el resultado se guardan antes de tocar la red
+    const userId = await roomUserId(auth, q.eventId);
     const p = parseJson(decryptOr400(b.EncryptedData, attemptKey(sessionId, cfg.padKey)));
     checkRoomPayload(p);
     const sentReply = (score, alreadySent) => json(200, { ok: true, score, alreadySent });
@@ -451,12 +515,16 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       const r = await upstream('POST', '/Rooms/end-room-sp', qs, auth, JSON.stringify({ TournamentId: q.eventId, Hash: hmacSha256(EncryptedData, signKey(cfg.privateKey)), EncryptedData }));
       record('POST /Rooms/end-room-sp', r.status);
       if (ok2xx(r)) { sent = true; return sentReply(run.score, false); }
-      throw r.status >= 500 ? new Reject(502, 'funtico_unavailable') : new Reject(r.status === 401 ? 401 : 409, 'funtico_rejected');
+      orTransient(r);
+      if (r.status === 401) throw new Reject(401, 'funtico_rejected');
+      // «ya cerrada» en un reintento puede ser NUESTRO envío anterior, que el historial aún no enseñaba
+      if (run.retry && await alreadyScored(sessionId, run.score, auth)) { sent = true; return sentReply(run.score, true); }
+      throw new Reject(409, 'funtico_rejected');
     } catch (err) {
       if (err instanceof Reject && err.status === 502) throw new Reject(502, 'funtico_unavailable');
       throw err;
     } finally {
-      rooms.finishEnd({ userId, eventId: q.eventId, sent });
+      rooms.finishEnd({ userId, eventId: q.eventId, sent, lock: run.lock });
     }
   }
 
@@ -502,9 +570,11 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (own) {
         if (!auth) throw new Reject(401, 'Unauthorized');
         if (search && search !== '?') throw bad('Invalid query');
-        const userId = await userIdFor(auth);
+        const roomId = rooms?.configured && params.id && path.startsWith('/room/') ? params.id : null;
+        const userId = roomId ? await roomUserId(auth, roomId) : await userIdFor(auth);
         let r;
         try { r = await own({ userId, bodyText, now: now(), params }); } catch { log.error(`[funtico] la ruta propia ${routeKey} lanzó`); throw new Reject(500, 'Internal error'); }
+        if (roomId && r.status === 200 && routeKey.endsWith('/start')) rooms.link({ userId, eventId: roomId, token: tokenHash(auth) });
         return json(r.status, r.body);
       }
       if (route.auth !== false && !auth) throw new Reject(401, 'Unauthorized');

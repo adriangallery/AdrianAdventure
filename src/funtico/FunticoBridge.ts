@@ -125,6 +125,8 @@ export const ROOM_SIZE = 5;
 export const ROOM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** F12.6a: niveles de sala de Funtico (valores de `RoomTier`): 0 Contender, 1 Challenger, 2 Champion, 3 Explorer (gratis). */
 export type RoomTierId = 0 | 1 | 2 | 3;
+/** F12.6a: tipo de entrada de Funtico (`ticket.type`): 0 gratis, 1 moneda. Las que cobran un objeto no se listan. */
+export type RoomCurrency = 0 | 1;
 /** F12.6a: premio de un puesto. `amount` = parte del bote en la moneda de la entrada (null si es gratis o no reparte). */
 export interface RoomPrizePlace { place: number; amount: number | null; prizes: Prize[] }
 /** F12.6a: sala de la lista. Las cantidades son SIEMPRE las que responde Funtico; aquí no se calcula ninguna tarifa. */
@@ -134,6 +136,8 @@ export interface RoomInfo {
   tier: RoomTierId;
   size: number;
   entryFee: number;
+  /** En qué se paga `entryFee`. Hay que devolverla tal cual en `RoomEntryConfirmation`. */
+  currency: RoomCurrency;
   isFree: boolean;
   /** Bote que se reparte (ya sin la comisión de la plataforma). */
   prizePool: number;
@@ -145,10 +149,12 @@ export interface RoomInfo {
   canUseVoucher: boolean;
 }
 /**
- * F12.6a: confirmación EXPLÍCITA del jugador para entrar. `entryFee` es la entrada que se le enseñó: si Funtico ya pide
- * otra, `joinRoom` falla sin cobrar (`fee_changed`). También en las gratis (entryFee 0).
+ * F12.6a: confirmación EXPLÍCITA del jugador para entrar. `entryFee` y `currency` son las que se le enseñaron (las de
+ * `RoomInfo`): el servidor las compara con las de Funtico justo antes de cobrar y, si son otras, `joinRoom` falla sin
+ * cobrar (`fee_changed`). También en las gratis (entryFee 0, currency 0). `useVoucher` sin un vale que valga →
+ * `voucher_unavailable`, sin cobrar. Si la entrada ya estaba pagada, se recupera sin mirar el precio.
  */
-export interface RoomEntryConfirmation { confirmed: true; entryFee: number; useVoucher?: boolean }
+export interface RoomEntryConfirmation { confirmed: true; entryFee: number; currency: RoomCurrency; useVoucher?: boolean }
 export interface RoomSession { roomId: string; sessionId: string }
 /** F12.6a: `GET <apiBaseUrl>/room/<id>`: en qué punto está ESTE jugador en la sala. */
 export interface RoomState {
@@ -268,7 +274,10 @@ export interface FunticoPlatform {
   getRoomsEnabled(): Promise<boolean>;
   /** F12.6a: salas de 5 plazas sin contraseña (`GetRooms(0, limit)` + `GetPrizePoolDistribution`). */
   listRooms(limit?: number): Promise<RoomInfo[]>;
-  /** F12.6a: `JoinRoom`: COBRA la entrada y abre la sesión en Funtico. Exige la confirmación del jugador. */
+  /**
+   * F12.6a: COBRA la entrada y abre la sesión en Funtico. Exige la confirmación del jugador. Con code 'network' (o
+   * `room_join_in_progress`: otro dispositivo está entrando) se repite la misma llamada: no cobra dos veces.
+   */
   joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession>;
   /** F12.6a: estado del jugador en la sala (`GET /room/<id>`). */
   getRoomState(roomId: string): Promise<RoomState>;
@@ -540,7 +549,7 @@ export const MOCK_ROOMS: readonly RoomInfo[] = ([
 ] as const).map(([id, name, tier, entryFee]) => {
   const prizePool = entryFee * ROOM_SIZE * 0.8;
   return {
-    id, name, tier, size: ROOM_SIZE, entryFee, isFree: entryFee === 0, prizePool,
+    id, name, tier, size: ROOM_SIZE, entryFee, currency: entryFee ? 1 : 0, isFree: entryFee === 0, prizePool,
     prizes: [0.5, 0.3, 0.2].map((share, i) => ({ place: i + 1, amount: entryFee ? prizePool * share : null, prizes: [] })),
     prePaid: false, canUseVoucher: false,
   };
@@ -753,8 +762,10 @@ export class MockPlatform implements FunticoPlatform {
 
   async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
     const room = this.room(roomId);
-    checkFee(room.entryFee, confirmation);
-    if (confirmation.useVoucher) throw new BridgeFailure('invalid', 'voucher_unavailable', undefined, 'voucher_unavailable');
+    if (room.entryFee !== confirmation.entryFee || room.currency !== confirmation.currency) {
+      throw new BridgeFailure('rejected', `fee_changed: the entry is now ${room.entryFee}`, 409, 'fee_changed');
+    }
+    if (confirmation.useVoucher) throw new BridgeFailure('rejected', 'voucher_unavailable', 409, 'voucher_unavailable');
     const seat = this.seat(roomId);
     if (seat && (seat.score !== undefined || (seat.startedAt !== undefined && this.now() > seat.startedAt + MOCK_ROOM_WINDOW_MS))) {
       throw new BridgeFailure('rejected', 'room_already_played', 409, 'room_already_played');
@@ -1259,7 +1270,16 @@ export class LivePlatform implements FunticoPlatform {
 
   async listRooms(limit = 20): Promise<RoomInfo[]> {
     const sdk = this.s();
-    const rooms = (await sdk.GetRooms(0, limit)).filter((x) => x.RoomSize === ROOM_SIZE && x.HasPassword !== true && ROOM_ID_RE.test(x.Guid));
+    const all = await sdk.GetRooms(0, limit);
+    // el SDK pinta como gratis las salas que cobran un objeto: el tipo de entrada solo está en la respuesta cruda que guarda
+    const raw = (sdk as unknown as { lastRoomsResponse: { id: string; ticket?: { type?: number | null; currency_amount?: number | null } }[] | null }).lastRoomsResponse;
+    const currencyOf = (id: string): RoomCurrency | null => {
+      const ticket = raw?.find((r) => r.id === id)?.ticket;
+      if (!ticket) return null;
+      const type = ticket.type ?? 0;
+      return type === 0 || (type === 1 && typeof ticket.currency_amount === 'number') ? type as RoomCurrency : null;
+    };
+    const rooms = all.filter((x) => x.RoomSize === ROOM_SIZE && x.HasPassword !== true && ROOM_ID_RE.test(x.Guid) && currencyOf(x.Guid) !== null);
     return Promise.all(rooms.map(async (x): Promise<RoomInfo> => {
       let prizes: RoomPrizePlace[] | null = null;
       try {
@@ -1268,18 +1288,33 @@ export class LivePlatform implements FunticoPlatform {
         prizes = pool.PrizePlaces.map((p) => ({ place: p.Place, amount: p.RewardFeeRatio > 0 ? Math.round(p.RewardFeeRatio * x.EntryFee) : null, prizes: p.Prizes ?? [] }));
       } catch { /* sin reparto: la sala se enseña igual */ }
       return {
-        id: x.Guid, name: x.Name, tier: x.Tier as RoomTierId, size: ROOM_SIZE, entryFee: x.EntryFee, isFree: x.IsFree, prizePool: x.TotalPrize,
+        id: x.Guid, name: x.Name, tier: x.Tier as RoomTierId, size: ROOM_SIZE, entryFee: x.EntryFee, currency: currencyOf(x.Guid) as RoomCurrency, isFree: x.IsFree, prizePool: x.TotalPrize,
         prizes, prePaid: x.IsPrePaid, canUseVoucher: x.UserCanJoinWithVoucher,
       };
     }));
   }
 
   async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
-    const sdk = this.s();
-    checkFee((await sdk.GetRoom(roomId)).EntryFee, confirmation);
-    // siempre explícito: sin el segundo argumento, el SDK decide él solo gastar un vale
-    const joined = await sdk.JoinRoom(roomId, confirmation.useVoucher === true);
-    return { roomId, sessionId: joined.SessionOrMatchId };
+    // Los dos pasos de `JoinRoom` del SDK, hechos aquí: el SDK no deja mandar lo que confirmó el jugador y se come el motivo
+    // del fallo del segundo. Las comprobaciones (precio, vale, sala, entrada repetida) son del relay, justo antes de cobrar.
+    for (let again = false; ; again = true) {
+      const joined = await this.relay('POST', `/Rooms/join-room?idempotencyKey=${uuid()}&getLobbyQuote=true`, JSON.stringify({
+        tournamentId: roomId, communityId: null, password: '', UseVoucher: confirmation.useVoucher === true,
+        EntryFee: confirmation.entryFee, Currency: confirmation.currency,
+      })) as { game_session_id_or_match_id?: string | null; lobby_quote?: { id?: string } | null } | null;
+      const existing = joined?.game_session_id_or_match_id?.trim();
+      if (existing) return { roomId, sessionId: existing };
+      const quote = joined?.lobby_quote?.id;
+      if (!quote) throw new BridgeFailure('rejected', 'join-room: malformed response', 200);
+      try {
+        const started = await this.relay('POST', `/Rooms/start-room-sp?eventId=${roomId}&sessionOrMatchId=${encodeURIComponent(quote)}&isLobby=true`, '') as { id?: string } | null;
+        if (!started?.id) throw new BridgeFailure('network', 'start-room-sp: malformed response', 200);
+        return { roomId, sessionId: started.id };
+      } catch (e) {
+        // la reserva de un intento anterior ya no vale: se pregunta otra vez (si aquel cobró, da su sesión)
+        if (again || !(e instanceof BridgeFailure) || e.serverCode !== 'room_quote_rejected') throw e;
+      }
+    }
   }
 
   async getRoomState(roomId: string): Promise<RoomState> {
@@ -1303,14 +1338,19 @@ export class LivePlatform implements FunticoPlatform {
   async submitRoom(roomId: string, score: number, gameEvents: string[]): Promise<RoomSubmitResult> {
     const sdk = this.s();
     const sessionId = await this.roomSession(roomId);
-    const { UserId } = await sdk.GetUserData(true);
+    // sin red: la caché del SDK caduca a los 30 s y el relay no usa este UserId (pone el del token)
+    const UserId = sdk.GetCachedUserData()?.UserId ?? 0;
     let body: Partial<RoomSubmitResult> | null;
     try {
       body = await sdk.EndRoomSP(roomId, sessionId, score, UserId, undefined, gameEvents) as Partial<RoomSubmitResult> | null;
     } catch (e) {
       // el SDK aplana el estado HTTP: se separa lo que se puede repetir (la partida está guardada) de lo que no
-      const code = serverCodeOf(messageOf(e));
+      const text = messageOf(e);
+      const code = serverCodeOf(text);
       if (code && ROOM_RETRYABLE.has(code)) throw new BridgeFailure('network', `room submit: ${code}`, undefined, code);
+      // el save-server siempre da un motivo en sus 4xx: sin él contestó otro (nginx con el servidor caído) o fue un 5xx suyo
+      const reason = /"error"\s*:\s*"([^"]*)"/.exec(text)?.[1];
+      if (!reason || RELAY_5XX.has(reason)) throw new BridgeFailure('network', `room submit: ${reason ?? 'no answer from the server'}`);
       throw e;
     }
     if (!body || !Number.isFinite(body.score)) throw new BridgeFailure('rejected', 'end-room-sp: malformed response', 200);
@@ -1331,7 +1371,7 @@ export class LivePlatform implements FunticoPlatform {
     if (!jwt) throw new BridgeFailure('not_initialized', 'Funtico session token missing. Call init() first.');
     const doFetch = this.options.fetch ?? (globalThis.fetch as unknown as FetchLike | undefined);
     if (!doFetch) throw new BridgeFailure('network', 'fetch is not available');
-    const name = path.slice(1);
+    const name = path.slice(1).split('?')[0];
     let res: Awaited<ReturnType<FetchLike>>;
     try {
       res = await doFetch(`${this.options.apiBaseUrl}${path}`, method === 'POST'
@@ -1434,13 +1474,18 @@ class BridgeFailure extends Error {
 }
 
 /** F12.6a: fallos de `submitRoom` que se arreglan repitiendo la llamada. */
-const ROOM_RETRYABLE: ReadonlySet<string> = new Set(['funtico_unavailable', 'storage_unavailable', 'room_submit_in_progress']);
+const ROOM_RETRYABLE: ReadonlySet<string> = new Set(['funtico_unavailable', 'storage_unavailable', 'room_submit_in_progress', 'triage_unconfigured']);
+/** F12.6a: textos de los 5xx del relay que no son un código. */
+const RELAY_5XX: ReadonlySet<string> = new Set(['Upstream unavailable', 'Internal error', 'Validation failed', 'Funtico relay not configured']);
 
-/** F12.6a: la entrada que confirmó el jugador tiene que ser la que Funtico pide AHORA. */
-function checkFee(entryFee: number, confirmation: RoomEntryConfirmation): void {
-  if (entryFee !== confirmation.entryFee) {
-    throw new BridgeFailure('invalid', `fee_changed: the entry is now ${entryFee}, not ${confirmation.entryFee}`, undefined, 'fee_changed');
-  }
+/** UUID v4; `crypto.randomUUID` no existe fuera de https. */
+function uuid(): string {
+  const c = globalThis.crypto;
+  if (typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  return Array.from(b, (x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('');
 }
 
 /** Código `{"error":"<código>"}` del save-server dentro de un texto (cuerpo o mensaje de error del SDK). */
@@ -1588,7 +1633,7 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
       const p = roomCall(roomId, async () => {
         // los tipos no bastan: nadie paga por una llamada sin confirmar
         const c = confirmation as Partial<RoomEntryConfirmation> | undefined;
-        if (c?.confirmed !== true || typeof c.entryFee !== 'number' || !Number.isFinite(c.entryFee)) {
+        if (c?.confirmed !== true || typeof c.entryFee !== 'number' || !Number.isFinite(c.entryFee) || (c.currency !== 0 && c.currency !== 1)) {
           throw new BridgeFailure('invalid', 'joinRoom needs the player\'s explicit confirmation of the entry fee', undefined, 'not_confirmed');
         }
         return platform.joinRoom(roomId, confirmation);
