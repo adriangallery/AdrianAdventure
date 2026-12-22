@@ -8,6 +8,10 @@ import type { SkipAction, TransitionSpec } from './Cinematics';
 declare const __IS_STEAM__: boolean | undefined;
 const STEAM_BUILD: boolean = typeof __IS_STEAM__ !== 'undefined' && __IS_STEAM__ === true;
 
+/** Mismo `define` que IS_FUNTICO (platform.ts), aquí suelto como STEAM_BUILD: este módulo se prueba en Node. */
+declare const __IS_FUNTICO__: boolean | undefined;
+const FUNTICO_BUILD: boolean = typeof __IS_FUNTICO__ !== 'undefined' && __IS_FUNTICO__ === true;
+
 export interface MintResult {
   status: 'success' | 'pending' | 'failed' | 'not-configured';
   txHash?: string;
@@ -737,6 +741,8 @@ export class ScriptEngine {
       case 'showDashboard':
         // A3.10: { op: "showDashboard" } — panel del Mining Rig; el script sigue al cerrarlo (X, toque fuera, Esc)
         // A9.13: { op: "showDashboard", mode: "founder" } — Founder Mode: cifras globales reales del Diamond (sin cartera)
+        // F12.8b: en Funtico (IS_FUNTICO de src/config/platform.ts) no hay panel ni lectura de Base: el script sigue
+        if (FUNTICO_BUILD) break;
         if (this.ctx.showDashboard) await this.ctx.showDashboard(op.mode === 'founder' ? 'founder' : 'holder');
         else console.warn(`ScriptEngine: showDashboard sin panel en ${this.currentLabel || 'script'}`);
         break;
