@@ -202,5 +202,10 @@
   "hint.error": "残高を確認できませんでした。トークンは減っていません。",
   "hint.notsent": "購入を開始できませんでした。トークンは減っていません。",
   "hint.unavailable": "ヒントはまだ買えません。トークンは減っていません。",
-  "hint.guest": "無料ヒントは使用済みです。FUNTICOにログインすると追加できます。"
+  "hint.guest": "無料ヒントは使用済みです。FUNTICOにログインすると追加できます。",
+
+  "items.floppyOne": "ラボのフロッピー",
+  "items.floppyMany": "ラボのフロッピー x{n}",
+  "items.floppyLookOne": "Funticoのバックパックに入っていたフロッピー。本物のコンピューターで使いたい。",
+  "items.floppyLookMany": "Funticoのバックパックに入っていたフロッピーが{n}枚。使うのは1枚で十分。残りは心の支え。"
 }

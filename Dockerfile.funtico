@@ -23,6 +23,8 @@ ARG VITE_FUNTICO_HINTS_PRICE=
 ARG VITE_FUNTICO_HINTS_MAX=
 ARG VITE_FUNTICO_HINTS_PRODUCT=
 ARG VITE_FUNTICO_HINTS_ADS=
+# F12.8: disquetes de la mochila de Funtico en Campaign. Vacío = apagado; =1 encendido (y FUNTICO_ITEMS_ENABLED en el relay)
+ARG VITE_FUNTICO_ITEMS=
 
 RUN npm run build:funtico
 

@@ -12,6 +12,7 @@
 // - Nunca calcula ni devuelve X-Server-Key, nunca copia cabeceras de Funtico al cliente, el host no lo elige el
 //   cliente, y ni las claves ni los cuerpos descifrados van a los logs. Timeout o red caída → 502 genérico.
 // - F12.6a: salas (ROOM_ROUTES) solo con FUNTICO_ROOMS_ENABLED (apagado por defecto: 404 como cualquier ruta que no está).
+// - F12.8: mochila (ITEM_ROUTES, solo lectura) solo con FUNTICO_ITEMS_ENABLED (apagado por defecto: 404).
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -99,6 +100,11 @@ export const ROUTES = Object.freeze({
   'POST /Campaign/complete-level': { kind: 'signed' },                                 // CompleteCampaignLevel
   'POST /Session/create-session': { kind: 'signed' },                                  // CreateSession_Client
   'POST /Session/update-session': { kind: 'signed' },                                  // UpdateSession_Client
+});
+
+// F12.8: la mochila del jugador, SOLO lectura y solo los ítems de este juego (sin `all`), con FUNTICO_ITEMS_ENABLED.
+export const ITEM_ROUTES = Object.freeze({
+  'GET /Inventory': { kind: 'read' },                                                  // GetInventory
 });
 
 // F12.6a: salas. Aparte de ROUTES porque solo existen con FUNTICO_ROOMS_ENABLED. `query` = nombre → forma; todos son
@@ -219,6 +225,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   }
   const cfg = loaded.config;
   const roomsOn = isEnabled(env.FUNTICO_ROOMS_ENABLED);
+  const routes = isEnabled(env.FUNTICO_ITEMS_ENABLED) ? { ...ROUTES, ...ITEM_ROUTES } : ROUTES;
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -582,7 +589,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
 
   const handle = async function handle({ method, path, search = '', headers = {}, bodyText = '' }) {
     const routeKey = `${String(method).toUpperCase()} ${path}`;
-    const route = Object.hasOwn(ROUTES, routeKey) ? ROUTES[routeKey] : null;
+    const route = Object.hasOwn(routes, routeKey) ? routes[routeKey] : null;
     const roomRoute = roomsOn && Object.hasOwn(ROOM_ROUTES, routeKey) ? ROOM_ROUTES[routeKey] : null;
     // Rutas propias (F2.2): no salen a Funtico salvo para saber el UserId del token; nunca tapan una de la lista blanca.
     let own = !route && Object.hasOwn(local, routeKey) && typeof local[routeKey] === 'function' ? local[routeKey] : null;

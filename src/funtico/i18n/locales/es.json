@@ -202,5 +202,10 @@
   "hint.error": "NO SE PUDO CONSULTAR TU SALDO. NO SE HA COBRADO NADA.",
   "hint.notsent": "NO SE PUDO INICIAR LA COMPRA. NO SE HA COBRADO NADA.",
   "hint.unavailable": "AÚN NO SE PUEDEN COMPRAR PISTAS. NO SE HA COBRADO NADA.",
-  "hint.guest": "YA USASTE TU PISTA GRATIS. ENTRA EN FUNTICO PARA TENER MÁS."
+  "hint.guest": "YA USASTE TU PISTA GRATIS. ENTRA EN FUNTICO PARA TENER MÁS.",
+
+  "items.floppyOne": "Disquete del laboratorio",
+  "items.floppyMany": "Disquetes del laboratorio x{n}",
+  "items.floppyLookOne": "Un disquete de mi mochila de Funtico. Pide un ordenador. Uno de verdad.",
+  "items.floppyLookMany": "{n} disquetes de mi mochila de Funtico. Con uno basta para cualquier ordenador. El resto, apoyo moral."
 }

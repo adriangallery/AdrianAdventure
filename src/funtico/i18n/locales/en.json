@@ -202,5 +202,10 @@
   "hint.error": "COULDN'T CHECK YOUR BALANCE. NOTHING WAS CHARGED.",
   "hint.notsent": "THE PURCHASE COULDN'T START. NOTHING WAS CHARGED.",
   "hint.unavailable": "BUYING HINTS ISN'T AVAILABLE YET. NOTHING WAS CHARGED.",
-  "hint.guest": "YOUR FREE HINT IS USED. LOG IN TO FUNTICO TO GET MORE."
+  "hint.guest": "YOUR FREE HINT IS USED. LOG IN TO FUNTICO TO GET MORE.",
+
+  "items.floppyOne": "Lab Floppy",
+  "items.floppyMany": "Lab Floppies x{n}",
+  "items.floppyLookOne": "A floppy from my Funtico backpack. It wants a computer. A real one.",
+  "items.floppyLookMany": "{n} floppies from my Funtico backpack. One is enough for any computer. The rest are moral support."
 }
