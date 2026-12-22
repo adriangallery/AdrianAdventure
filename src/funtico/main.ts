@@ -99,6 +99,17 @@ function start(): void {
   installHover(game);
 }
 
+/**
+ * Para todo lo arrancado, también lo que aún está cargando: `getScenes(true)` solo da las escenas en marcha, y un lobby
+ * a medio `preload` acabaría de crearse debajo de la sala, con sus botones y textos vivos.
+ */
+function stopStarted(game: Phaser.Game): void {
+  for (const s of game.scene.getScenes(false)) {
+    const status = s.sys.settings.status;
+    if (status > Phaser.Scenes.PENDING && status < Phaser.Scenes.SHUTDOWN) game.scene.stop(s.scene.key);
+  }
+}
+
 /** F3.3: carrera de Triage en curso (sesión guardada del puente) → TriageScene con su estado; si no, nada. */
 async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<void> {
   const r = await bridge.getSession();
@@ -110,7 +121,7 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
     const room = duel ? null : await pendingRoom(bridge);
     if (!duel && !(room && await roomsEnabled(bridge))) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
     const goTo = () => {
-      for (const s of game.scene.getScenes(true)) game.scene.stop(s.scene.key);
+      stopStarted(game);
       if (duel) game.scene.start('TriageStartScene', { duel });
       else game.scene.start('RoomScene', { roomId: room });
     };

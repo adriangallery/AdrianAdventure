@@ -118,9 +118,10 @@ async function fits(page, tag) {
     for (const s of window.__funtico.game.scene.getScenes(true)) {
       for (const o of s.children.list) if (o.type === 'Text' && o.visible && String(o.text).trim()) { const b = o.getBounds(); labels.push({ text: o.text, x: b.x, y: b.y, w: b.width, h: b.height }); }
     }
-    return { list, labels, w: innerWidth, h: innerHeight };
+    const under = !!window.__funtico.screen && !!window.__funtico.menu?.scene?.sys.isActive();
+    return { list, labels, under, w: innerWidth, h: innerHeight };
   });
-  const bad = [];
+  const bad = r.under ? ['el lobby sigue vivo debajo de la pantalla'] : [];
   const out = (b) => b.x < -1 || b.y < -1 || b.x + b.w > r.w + 1 || b.y + b.h > r.h + 1;
   for (const b of r.list) if (out(b) && !b.id.startsWith('card-')) bad.push(`«${b.id}» fuera`);
   for (const b of r.labels) if (out(b) && b.y > 120 && !r.list.some((x) => x.id.startsWith('card-'))) bad.push(`texto «${b.text.slice(0, 20)}» fuera`);
