@@ -80,6 +80,9 @@ try {
   }
   const setFlags = (f) => page.evaluate((f) => { Object.assign(window.__game.registry.get('gameState').flags, f); }, f);
 
+  const floppyArt = new Set(); // F12.8b: qué archivo se carga para el disquete de la historia
+  page.on('request', (r) => { const m = /[^/]*floppy_disk[^/?]*\.png/.exec(r.url()); if (m) floppyArt.add(`${/sprites\/items/.test(r.url()) ? 'juego' : 'propio'}:${m[0]}`); });
+
   // Progreso sembrado: expedientes 1 y 2 hechos (como campaign-chapter-e2e.mjs)
   await page.goto(`${BASE}/index.html?view=campaign&mock=1&qa=1&howto=0`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, { timeout: 60_000, polling: 100 });
@@ -107,6 +110,12 @@ try {
   await callQa(page, { do: 'act', verb: 'PICK', target: 'hs_left_desk' });
   const both = await read();
   want(both.inv.includes('floppy_disk') && both.box.length === 1, `el disquete de la historia se coge igual (${both.inv})`);
+  want(floppyArt.size > 0 && [...floppyArt].every((x) => x.startsWith('propio:')), `F12.8b: el disquete lleva el arte sin marca (${[...floppyArt]})`);
+  // F12.8b: captura del inventario con el disquete y su texto pintado (el original dice «NFT»)
+  await callQa(page, { do: 'pick', verb: 'LOOK', item: 'floppy_disk' });
+  const painted = await page.evaluate(() => { const L = []; const walk = (o) => { if (o.text && o.visible) L.push(String(o.text)); (o.list ?? []).forEach(walk); }; window.__game.scene.getScene('UIScene').children.list.forEach(walk); return L.join('\n'); });
+  want(!/\$ZERO|NFT|holder/i.test(painted), 'F12.8b: nada pintado con $ZERO, NFT ni holder');
+  await page.screenshot({ path: `${OUT}/inventory-floppy-1280x720.png` });
   await setFlags({ crt_powered: true, computer_unlocked: true }); // la caja abierta, sin repetir sus puzles
   const before = await read();
   const secret = await said({ do: 'use', item: BOX, target: 'hs_main_computer' });
