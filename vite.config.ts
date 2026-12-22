@@ -179,7 +179,7 @@ const STEAM_FORBIDDEN_PKG = /^(viem|@walletconnect|@reown)(\/|$)/;
  */
 const STEAM_I18N_JSON = path.resolve(__dirname, 'src/i18n/adventure') + path.sep;
 /** Lo que no puede salir en un texto del build de Steam (mismas cadenas que scripts/check-steam-bundle.mjs). */
-const STEAM_FORBIDDEN_TEXT = /\bviem\b|walletconnect(?!ed)|@reown|eth_requestAccounts|signMessage|0x542b2B96|funtico|opensea|save-api|zerothetoken|adrianzero\.com|sendBeacon/i;
+const STEAM_FORBIDDEN_TEXT = /\bviem\b|walletconnect(?!ed)|@reown|eth_requestAccounts|signMessage|0x542b2B96|funtico|opensea|save-api|zerothetoken|adrianzero\.com|sendBeacon|web3 adventure|base chain/i;
 /** Páginas de public/ que son solo de la web: la política de privacidad web (wallets) y el editor de hotspots. */
 const STEAM_DROP_PUBLIC = ['privacy.html', 'editor.html'];
 
@@ -197,12 +197,13 @@ function steamStubsPlugin(): Plugin {
       const file = id.split('?')[0];
       if (!file.startsWith(STEAM_I18N_JSON) || !file.endsWith('.json')) return null;
       const data = JSON.parse(code) as Record<string, unknown>;
-      // S1b: se quita la ENTRADA de primer nivel entera (nunca un campo suelto de dentro, que dejaría la entrada a
-      // medias): esa frase sale en inglés, como cualquier texto sin traducir. «viem» va con límites de palabra para no
+      // S1b: se quita la ENTRADA entera de la tabla (nunca un campo suelto de dentro, que dejaría la entrada a
+      // medias; ni la tabla: es/ja/en guardan todas sus frases en `strings`): esa frase sale en inglés, como cualquier texto sin traducir. «viem» va con límites de palabra para no
       // llevarse palabras normales (p. ej. «viemos»).
-      for (const [k, v] of Object.entries(data)) {
+      const table = (data.strings ?? data) as Record<string, unknown>;
+      for (const [k, v] of Object.entries(table)) {
         const text = typeof v === 'string' ? v : JSON.stringify(v);
-        if (STEAM_FORBIDDEN_TEXT.test(text)) delete data[k];
+        if (STEAM_FORBIDDEN_TEXT.test(text)) delete table[k];
       }
       return { code: JSON.stringify(data), map: null };
     },
