@@ -75,12 +75,19 @@ const WAITS = {
 const waitFor = (page, k) => page.waitForFunction(WAITS[k], { timeout: 60000, polling: 100 }).catch(() => { throw new Error(`no llega «${k}» (${page.url()})`); });
 const bounds = (page) => page.evaluate(() => (window.__funtico.screen ?? window.__funtico.menu).uiBounds());
 async function tap(page, id) {
-  await sleep(120);
+  await sleep(id === 'room-main' ? 500 : 120); // recién pintada la confirmación, PAGAR no atiende (400 ms)
   const b = (await bounds(page)).find((x) => x.id === id);
   if (!b) throw new Error(`no está el botón ${id}`);
   await page.touchscreen.tap(b.x + b.w / 2, b.y + b.h / 2);
 }
 const scr = (page, m) => page.evaluate((k) => window.__funtico.screen[k](), m);
+/** Del lobby a la lista: tercera tarjeta y PLAY. */
+async function openRooms(page) {
+  await page.evaluate(() => window.__funtico.menu.select(2));
+  await sleep(300);
+  check(await page.evaluate(() => window.__funtico.menu.selected() === 'rooms'), 'la tercera tarjeta es ROOMS');
+  await tap(page, 'play');
+}
 /** Apunta cada llamada a joinRoom (lo único que cobra). */
 const spy = (page) => page.evaluate(() => {
   const b = window.__funtico.game.registry.get('funtico.bridge');
@@ -135,6 +142,14 @@ async function fits(page, tag) {
     const l = b.text && r.labels.find((x) => x.text === b.text && x.x + x.w / 2 > b.x && x.x + x.w / 2 < b.x + b.w && x.y + x.h / 2 > b.y && x.y + x.h / 2 < b.y + b.h);
     if (b.text && (!l || l.w > b.w || l.h > b.h)) bad.push(`el texto de «${b.id}» no cabe en su botón`);
   }
+  // tarjetas del lobby: título y subtítulo dentro de la suya y sin pisarse
+  for (const s of r.list.filter((b) => /^card-.+-sub$/.test(b.id))) {
+    const id = s.id.slice(0, -4);
+    const [card, title] = [r.list.find((b) => b.id === id), r.list.find((b) => b.id === `${id}-title`)];
+    for (const b of [title, s]) if (!card || !b || b.x < card.x || b.y < card.y || b.x + b.w > card.x + card.w || b.y + b.h > card.y + card.h) bad.push(`«${b?.id ?? id}» fuera de su tarjeta`);
+    if (title && title.y + title.h > s.y && s.y + s.h > title.y) bad.push(`«${title.id}» pisa «${s.id}»`);
+  }
+  if (tag.endsWith('lobby-salas') && !r.list.some((b) => b.id === 'card-rooms-sub')) bad.push('la tarjeta de salas no enseña su subtítulo');
   const solid = r.list.filter((b) => b.kind !== 'area');
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
     const [p, q] = [solid[i], solid[j]];
@@ -144,7 +159,8 @@ async function fits(page, tag) {
   check(!bad.length, `${tag}: todo dentro y sin pisarse${bad.length ? ` → ${bad.slice(0, 5).join(' · ')}` : ` (${btn.length} botones)`}`);
 }
 const SHOT_OF = { en: '390x844', es: '844x390', ja: '844x390' };
-const SIZES = ['390x844', '844x390', '568x320', '1280x720'];
+// SIZES=568x320,844x390 acota la maquetación mientras se itera; sin ella, los cuatro
+const SIZES = process.env.SIZES?.split(',') ?? ['390x844', '844x390', '568x320', '1280x720'];
 /** La pantalla actual en los cuatro tamaños (giro en caliente: no se recarga) y su captura. */
 async function sizes(page, lang, name, back = '390x844') {
   await page.evaluate(() => { window.__sinRecarga = true; });
@@ -152,7 +168,7 @@ async function sizes(page, lang, name, back = '390x844') {
     await page.setViewport(vp(s));
     await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(s).width);
     await fits(page, `[${lang} ${s}] ${name}`);
-    if (SHOTS && SHOT_OF[lang] === s) await page.screenshot({ path: path.join(SHOTS, `${name}-${s}-${lang}.png`) });
+    if (SHOTS && [SHOT_OF[lang], '568x320', '844x390'].includes(s)) await page.screenshot({ path: path.join(SHOTS, `${name}-${s}-${lang}.png`) });
   }
   await page.setViewport(vp(back));
   await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(back).width);
@@ -165,23 +181,30 @@ async function main() {
   let ctx = await browser.createBrowserContext();
   let page = await open(ctx, { rooms: false });
   await sleep(500);
-  check(!(await page.evaluate(() => window.__funtico.menu.rooms())) && !(await bounds(page)).some((b) => b.id === 'rooms'), 'apagadas: el lobby no tiene entrada a ROOMS');
+  check(!(await page.evaluate(() => window.__funtico.menu.rooms())) && !(await bounds(page)).some((b) => b.id === 'rooms' || b.id === 'card-rooms'), 'apagadas: el lobby no tiene entrada a ROOMS');
   await page.close();
 
   console.log('(b) jugador a, en inglés');
   page = await open(ctx, { wait: 'entry' });
   await spy(page);
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   const list = await scr(page, 'rooms');
   check(list.length === 4 && list.every((r) => r.action === 'join'), `lista: ${list.length} salas, todas para entrar`);
   const real = await page.evaluate(() => window.__funtico.game.registry.get('funtico.bridge').listRooms());
   const texts = (await bounds(page)).map((b) => b.text).filter(Boolean).join('|').replace(/\u00a0/g, ' ');
-  check(real.value.every((r) => (r.isFree ? texts.includes('ENTRY FREE') && texts.includes('NO POT') : texts.includes(`ENTRY ${r.entryFee} TICO`) && texts.includes(`POT ${r.prizePool} TICO`) && texts.includes(`#1:${r.prizes[0].amount} `))), 'lista: entrada, bote y reparto son los del puente');
+  check(real.value.every((r) => (r.isFree ? texts.includes('JOIN · FREE') && texts.includes('NO POT') : texts.includes(`JOIN · ${r.entryFee}`) && texts.includes(`POT ${r.prizePool} TICO`) && texts.includes(`#1:${r.prizes[0].amount} `))), 'lista: precio en el botón, bote y reparto son los del puente');
+  check(list[0].tier === 3 && !texts.includes('SEATS'), 'lista: la gratis primero y sin «5 SEATS» por fila');
+  await tap(page, 'rooms-how');
+  const how = await scr(page, 'how');
+  check(how.includes('ONE ATTEMPT') && how.includes('TOP 3 GET PAID') && how.includes('PLAYER 5') && how.includes('CONFIRM'), 'cómo funcionan las salas: un intento, cierre al 5.º, cobran 3 y confirmación');
+  await tap(page, 'rooms-how-back');
   await tap(page, 'room-0-join');
   await waitFor(page, 'confirm');
   const conf = await bounds(page);
   check(conf.find((b) => b.id === 'room-main').text.replace(/\s+/g, ' ') === 'PAY 250 TICO AND PLAY' && (await scr(page, 'note')).includes('ONLY ONE ATTEMPT'), 'confirmación: precio exacto y un solo intento');
+  const split = (await scr(page, 'split')).map((c) => c.replace('\n', ' '));
+  check(JSON.stringify(split) === JSON.stringify(['#1 500', '#2 300', '#3 200', '#4 —', '#5 —']) && (await scr(page, 'fee')).includes('COMMISSION'), `confirmación: reparto 1.º–5.º y comisión → ${split.join(' | ')}`);
   await tap(page, 'room-exit');
   await waitFor(page, 'list');
   const after = await scr(page, 'rooms');
@@ -240,18 +263,19 @@ async function main() {
   check((await joins(page)).length === 0 && sA.value.sessionId === sess && sA.value.submitted, 'un solo cobro en todo el recorrido: misma sesión de sala, entregada');
   const tabA = await scr(page, 'table');
   check(tabA.length === 1 && tabA[0].me && tabA[0].score === (await scr(page, 'score')) && /WAITING FOR THE OTHERS: 1 OF 5/.test(await scr(page, 'note')), `resultado de a: ${JSON.stringify(tabA)} y esperando a los demás`);
+  check((await scr(page, 'prizes'))[0] === '500\u00a0TICO' && (await scr(page, 'info')).includes('ENTRY 250'), 'resultado: premio en la fila y entrada pagada');
   await page.reload({ waitUntil: 'load' });
   await waitFor(page, 'entry');
   await sleep(400);
   check(await page.evaluate(() => !!window.__funtico.menu && !window.__funtico.triage), 'recargar con todo entregado: lobby, sin repetir la partida');
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   check((await scr(page, 'rooms')).find((r) => r.id === CONTENDER).action === 'view', 'la sala jugada queda en la lista para ver la tabla');
   await page.close();
 
   console.log('(c) jugador b, en japonés, misma sala');
   page = await open(ctx, { user: 'b', lang: 'ja', size: '844x390', wait: 'entry' });
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   await tap(page, 'room-0-join');
   await waitFor(page, 'confirm');
@@ -271,7 +295,7 @@ async function main() {
   page = await open(c3, { lang: 'ja', wait: 'entry' });
   const jaT = JSON.parse(await readFile('src/funtico/i18n/locales/ja.json', 'utf8'));
   const mainText = async () => (await bounds(page)).find((b) => b.id === 'room-main')?.text;
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   await tap(page, 'room-0-join');
   await waitFor(page, 'confirm');
@@ -288,7 +312,7 @@ async function main() {
   await tap(page, 'room-exit');
   await waitFor(page, 'entry');
   await patch(page, 'submitRoom', null);
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   await tap(page, 'room-0-resume');
   await waitFor(page, 'result');
@@ -309,7 +333,7 @@ async function main() {
   await patch(page, 'getRoomState', { ok: true, value: { joined: false } });
   await tap(page, 'room-exit');
   await waitFor(page, 'entry');
-  await tap(page, 'rooms');
+  await openRooms(page);
   await waitFor(page, 'list');
   check((await scr(page, 'rooms')).some((r) => r.tier === 1 && r.action === 'check'), 'entrada sin confirmar en una sala que ya no se lista: la fila sigue');
   await tap(page, 'room-1-check');
@@ -330,13 +354,27 @@ async function main() {
     const c2 = await browser.createBrowserContext();
     page = await open(c2, { lang, wait: 'entry' });
     await sizes(page, lang, 'lobby');
-    await tap(page, 'rooms');
+    await page.evaluate(() => window.__funtico.menu.select(2));
+    await sleep(300);
+    await sizes(page, lang, 'lobby-salas');
+    await openRooms(page);
     await waitFor(page, 'list');
     await sizes(page, lang, 'lista');
+    await tap(page, 'rooms-how');
+    await sizes(page, lang, 'como-funcionan');
+    await tap(page, 'rooms-how-back');
     await tap(page, 'room-0-join');
     await waitFor(page, 'confirm');
     await sizes(page, lang, 'confirmacion');
     const J = JSON.parse(await readFile(`src/funtico/i18n/locales/${lang}.json`, 'utf8'));
+    await tap(page, 'room-exit');
+    await waitFor(page, 'list');
+    await patch(page, 'canAffordRoom', { ok: true, value: false });
+    await tap(page, 'room-0-join');
+    await page.waitForFunction(() => window.__funtico.screen?.phase?.() === 'confirm' && window.__funtico.screen.alert(), { timeout: 10000 });
+    check((await scr(page, 'alert')) === J['rooms.lowBalance'], `[${lang}] sin saldo: se avisa antes de pagar`);
+    await sizes(page, lang, 'sin-saldo');
+    await patch(page, 'canAffordRoom', null);
     // Comprobar una entrada que no se cobró: confirmación normal. Precio cambiado: el caso con más texto
     await patch(page, 'joinRoom', no({ code: 'rejected', message: 'fee', status: 409, serverCode: 'fee_changed' }));
     await tap(page, 'room-main');
@@ -366,7 +404,7 @@ async function main() {
       await tap(page, 'room-exit');
       await waitFor(page, 'entry');
       // sin respuesta clara queda pendiente: la confirmación avisa de que no se paga dos veces
-      await tap(page, 'rooms');
+      await openRooms(page);
       await waitFor(page, 'list');
       await tap(page, 'room-0-join');
       await waitFor(page, 'confirm');
@@ -425,6 +463,20 @@ async function main() {
     check(!!jp && jp.shown === 'レオ' && jp.initial === 'レ' && wide(jp.font) && wide(jp.initialFont) && loaded, `[${lang}] fila japonesa con DotGothic16: ${JSON.stringify(jp)} cargada=${loaded}`);
     if (lang !== 'ja') check(rows.filter((r) => r.full !== 'レオ').every((r) => !r.font.includes('DotGothic16')), `[${lang}] las filas latinas siguen con la fuente del juego`);
     await sizes(page, lang, 'resultado');
+    // «Otra»: el simulado tiene una sala por nivel, así que se le enseña otra del mismo; al volver a abrir el resultado
+    await tap(page, 'room-exit');
+    await waitFor(page, 'entry');
+    await openRooms(page);
+    await waitFor(page, 'list');
+    await page.evaluate((id) => {
+      const b = window.__funtico.game.registry.get('funtico.bridge');
+      const real = b.listRooms;
+      b.listRooms = async () => { const r = await real(); const c = r.value.find((x) => x.id === id); return { ok: true, value: [...r.value, { ...c, id: '00000000-0000-4000-8000-0000000000b0', prePaid: false }] }; };
+    }, CONTENDER);
+    await tap(page, 'room-0-view');
+    await waitFor(page, 'result');
+    check((await bounds(page)).find((b) => b.id === 'room-main')?.text.includes('250'), `[${lang}] resultado: «otra» con su precio`);
+    await sizes(page, lang, 'resultado-otra');
     await tap(page, 'room-exit');
     await waitFor(page, 'entry');
     await c2.close();

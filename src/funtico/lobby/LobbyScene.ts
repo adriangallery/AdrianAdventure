@@ -28,6 +28,9 @@ const MODES = [
   { id: 'campaign', art: 'campaign' as ArtId, title: 'mode.campaign', sub: 'mode.campaign.sub' },
 ];
 
+/** F12.12a: tercera tarjeta, solo con las salas encendidas (PLAY abre la lista). El arte se pide solo entonces. */
+const ROOMS_MODE = { id: 'rooms', art: 'campaign2' as ArtId, title: 'rooms.title', sub: '' };
+
 let lastSelected = 0;
 /** F8.2: el How to play se abre solo como mucho una vez por carga de página (desmarcar «no volver a mostrar» no lo
  * reabre al volver al lobby; sí al recargar). */
@@ -39,9 +42,9 @@ export class LobbyScene extends Phaser.Scene {
   /** F9.2: entrada a la semilla diaria; oculta salvo que el servidor la tenga encendida. */
   private daily!: Button;
   private dailyOn = false;
-  /** F12.6b: entrada a las salas; oculta salvo que estén encendidas. */
-  private rooms!: Button;
+  /** F12.6b: ¿están encendidas las salas? (entonces hay tercera tarjeta) */
   private roomsOn = false;
+  private modes: typeof MODES = [...MODES];
   private play!: Button;
   private cards: Card[] = [];
   private dots: Phaser.GameObjects.Rectangle[] = [];
@@ -62,28 +65,17 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     // F8.3a: la música del menú la pone LobbyMusic.ts (centralizado); aquí nada
-    this.selected = lastSelected;
+    this.modes = [...MODES];
+    this.selected = Math.min(lastSelected, this.modes.length - 1);
     this.pos = this.selected;
     this.bar = new TopBar(this, { here: LOBBY });
-    this.howto = new Button(this, 'howto', t('lobby.howto'), () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: MODES[this.selected].id }));
+    this.howto = new Button(this, 'howto', t('lobby.howto'), () => this.scene.start('HowToPlayScene', { from: LOBBY, mode: this.modes[this.selected].id === 'campaign' ? 'campaign' : 'triage' }));
     this.dailyOn = false;
     this.daily = new Button(this, 'daily', t('lobby.daily'), () => this.scene.start('TriageStartScene', { daily: true }), { fill: 0x2a2450 });
     this.daily.setVisible(false);
     this.roomsOn = false;
-    this.rooms = new Button(this, 'rooms', t('rooms.title'), () => this.scene.start('RoomsScene', { from: LOBBY }), { fill: 0x2a2450 });
-    this.rooms.setVisible(false);
-    this.cards = MODES.map((m) => ({
-      ...m,
-      title: t(m.title),
-      sub: t(m.sub),
-      frame: hoverable(this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0).setName(`card-${m.id}`)),
-      img: this.add.image(0, 0, ART[m.art].key),
-      band: this.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0),
-      t1: txt(this, t(m.title), 18, C.white, 'center').setOrigin(0.5, 0.5),
-      t2: txt(this, t(m.sub), MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0.5),
-      x: 0, y: 0, w: 0, h: 0,
-    }));
-    this.dots = MODES.map(() => this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
+    this.cards = this.modes.map((m) => this.makeCard(m, t(m.sub)));
+    this.dots = this.modes.map(() => this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
     this.play = new Button(this, 'play', t('lobby.play'), () => this.startMode(), { fill: 0x2a2450 });
     this.play.bg.setStrokeStyle(3, C.yellowN);
     this.setupInput();
@@ -100,7 +92,7 @@ export class LobbyScene extends Phaser.Scene {
       daily: () => this.dailyOn,
       rooms: () => this.roomsOn,
       uiBounds: () => this.uiBounds(),
-      selected: () => MODES[this.selected].id,
+      selected: () => this.modes[this.selected].id,
       select: (i: number) => this.select(i),
       /** F5.1 (QA): rectángulos sin recortar de las tarjetas no elegidas del carrusel vertical (asoman a propósito). */
       neighbourCards: () => (this.portrait ? this.cards.filter((_, i) => i !== this.selected).map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h })) : []),
@@ -127,23 +119,58 @@ export class LobbyScene extends Phaser.Scene {
     this.layout();
   }
 
+  private makeCard(m: (typeof MODES)[number], sub: string): Card {
+    return {
+      ...m,
+      title: t(m.title),
+      sub,
+      frame: hoverable(this.add.rectangle(0, 0, 10, 10, C.panelN).setOrigin(0, 0).setName(`card-${m.id}`)),
+      img: this.add.image(0, 0, ART[m.art].key),
+      band: this.add.rectangle(0, 0, 10, 10, C.panel2N).setOrigin(0, 0),
+      t1: txt(this, t(m.title), 18, C.white, 'center').setOrigin(0.5, 0.5),
+      t2: txt(this, sub, MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0.5),
+      x: 0, y: 0, w: 0, h: 0,
+    };
+  }
+
   /** F12.6b: solo si las salas están encendidas; si no, el lobby queda como siempre. */
   private async checkRooms(): Promise<void> {
-    if (!(await roomsEnabled(this.registry.get(REG.bridge) as FunticoBridge | undefined)) || !this.sys.isActive()) return;
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!(await roomsEnabled(bridge)) || !this.sys.isActive()) return;
+    preloadArt(this, [ROOMS_MODE.art]);
+    if (!this.textures.exists(ART[ROOMS_MODE.art].key)) {
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => void this.addRoomsCard(bridge));
+      this.load.start();
+    } else void this.addRoomsCard(bridge);
+  }
+
+  /** La tarjeta sale ya; plazas y si hay gratis se rellenan cuando llega la lista (si no llega, va sin subtítulo). */
+  private async addRoomsCard(bridge: FunticoBridge | undefined): Promise<void> {
+    if (!this.sys.isActive() || this.roomsOn) return;
     this.roomsOn = true;
-    this.rooms.setVisible(true);
+    this.modes.push(ROOMS_MODE);
+    const card = this.makeCard(ROOMS_MODE, '');
+    this.cards.push(card);
+    this.dots.push(this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
+    if (lastSelected === this.modes.length - 1) this.selected = lastSelected;
+    this.layout();
+    const list = await bridge?.listRooms();
+    if (!this.sys.isActive() || !this.cards.includes(card) || !list?.ok || !list.value.length) return;
+    card.t2.setText([t('mode.rooms.sub', { n: list.value[0].size }), ...(list.value.some((r) => r.isFree) ? [t('mode.rooms.free')] : [])].join(' · '));
     this.layout();
   }
 
   private startMode(): void {
-    if (MODES[this.selected].id === 'triage') startTriage(this);
+    const mode = this.modes[this.selected].id;
+    if (mode === 'rooms') this.scene.start('RoomsScene', { from: LOBBY });
+    else if (mode === 'triage') startTriage(this);
     // F5.1a: la primera vez que se entra a la historia se pregunta el idioma (salvo `?lang=` o `?howto=0` de QA)
     else if (shouldAskLang()) this.scene.start('LanguageScene', { next: 'CampaignMapScene' });
     else this.scene.start('CampaignMapScene');
   }
 
   select(i: number): void {
-    this.selected = Phaser.Math.Clamp(i, 0, MODES.length - 1);
+    this.selected = Phaser.Math.Clamp(i, 0, this.modes.length - 1);
     lastSelected = this.selected;
     if (this.portrait) {
       this.tweens.killTweensOf(this);
@@ -162,7 +189,7 @@ export class LobbyScene extends Phaser.Scene {
       const dx = p.x - this.drag.x;
       if (Math.abs(dx) > 10) this.drag.moved = true;
       if (this.portrait && this.drag.moved) {
-        this.pos = Phaser.Math.Clamp(this.drag.pos - dx / (this.cardW + this.gap), -0.3, MODES.length - 0.7);
+        this.pos = Phaser.Math.Clamp(this.drag.pos - dx / (this.cardW + this.gap), -0.3, this.modes.length - 0.7);
         this.placeCards();
       }
     });
@@ -194,7 +221,6 @@ export class LobbyScene extends Phaser.Scene {
       const hh = this.howto.place(ax, y, hw, 48);
       if (this.dailyOn) this.daily.place(ax + hw + 8, y, Math.min(200, aw - hw - 8), 48);
       y += hh + 16;
-      if (this.roomsOn) y += this.rooms.place(ax, y - 8, aw, 48) + 8;
       const playH = 68;
       const playY = bottom - playH;
       this.play.place(ax, playY, aw, playH, 24);
@@ -203,23 +229,21 @@ export class LobbyScene extends Phaser.Scene {
       this.cardW = Math.min(Math.round(aw * 0.7), Math.round(cardH * 0.68), 340);
       this.band = { y, h: cardH };
       this.cards.forEach((c) => { c.y = y; c.h = cardH; c.w = this.cardW; });
-      this.dots.forEach((d, i) => d.setPosition(Math.round(width / 2 - 14 + i * 20), dotsY).setSize(10, 10).setVisible(true));
+      this.dots.forEach((d, i) => d.setPosition(Math.round(width / 2 - (this.dots.length * 20 - 12) / 2 + i * 20), dotsY).setSize(10, 10).setVisible(true));
       this.pos = this.selected;
     } else {
-      const rowW = Math.min(aw, 2 * 300 + this.gap);
+      const n = this.cards.length;
+      const rowW = Math.min(aw, n * 300 + (n - 1) * this.gap);
       const rx = ax + (aw - rowW) / 2;
-      const both = this.dailyOn && this.roomsOn;
-      const hw = both ? Math.round((rowW - 20) * 0.42) : Math.min(260, rowW);
-      const ew = both ? Math.round((rowW - 20) * 0.29) : Math.min(200, rowW - hw - 10);
-      let hh = this.howto.place(rx, y, hw, 44);
-      if (this.dailyOn) this.daily.place(rx + hw + 10, y, ew, 44);
-      if (this.roomsOn) hh = Math.max(hh, this.rooms.place(rx + hw + 10 + (both ? ew + 10 : 0), y, ew, 44));
+      const hw = Math.min(260, rowW);
+      const hh = this.howto.place(rx, y, hw, 44);
+      if (this.dailyOn) this.daily.place(rx + hw + 10, y, Math.min(200, rowW - hw - 10), 44);
       y += hh + 10;
       const playH = 52;
       const playY = bottom - playH;
       this.play.place(width / 2 - 140, playY, 280, playH, 20);
       const cardH = Math.max(120, playY - 10 - y);
-      this.cardW = (rowW - this.gap) / 2;
+      this.cardW = (rowW - (n - 1) * this.gap) / n;
       this.band = { y, h: cardH };
       this.cards.forEach((c, i) => { c.x = rx + i * (this.cardW + this.gap); c.y = y; c.w = this.cardW; c.h = cardH; });
       this.dots.forEach((d) => d.setVisible(false));
@@ -227,20 +251,40 @@ export class LobbyScene extends Phaser.Scene {
     this.placeCards();
   }
 
+  private titlePx(c: Card): number { return Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9))); }
+
+  /** Con salas: parte los subtítulos al ancho de su tarjeta y da el alto de rótulo (el mismo en todas) en el que caben. */
+  private measureCards(): number {
+    return Math.ceil(Math.max(...this.cards.map((c) => {
+      c.t1.setFontSize(this.titlePx(c));
+      c.t2.setWordWrapWidth(null);
+      if (c.id === ROOMS_MODE.id) c.t2.setText(c.t2.text.replace('\n', ' · '));
+      // si no cabe en una línea, cada dato en la suya
+      if (c.id === ROOMS_MODE.id && c.t2.width > c.w - 12) c.t2.setText(c.t2.text.replace(' · ', '\n'));
+      c.t2.setWordWrapWidth(c.w - 12, true);
+      return c.t1.height + 2 + c.t2.height + 8;
+    })));
+  }
+
   private placeCards(): void {
     const width = this.scale.width;
+    const textsH = this.roomsOn ? this.measureCards() : 0;
     this.cards.forEach((c, i) => {
       if (this.portrait) c.x = Math.round(width / 2 - this.cardW / 2 + (i - this.pos) * (this.cardW + this.gap));
       const sel = i === this.selected;
-      const labelH = Math.min(72, Math.max(56, Math.round(c.h * 0.2)));
+      const labelH = Math.max(textsH, Math.min(72, Math.max(56, Math.round(c.h * 0.2))));
       c.frame.setPosition(c.x, c.y).setSize(c.w, c.h).setStrokeStyle(sel ? 4 : 2, sel ? C.yellowN : C.borderN);
       coverImage(c.img, c.x + 4, c.y + 4, c.w - 8, c.h - labelH - 4);
       c.img.setAlpha(sel ? 1 : 0.55);
       c.band.setPosition(c.x + 4, c.y + c.h - labelH).setSize(c.w - 8, labelH - 4).setFillStyle(sel ? 0x2a2450 : C.panel2N);
-      const tp = Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9)));
-      // F12.6b: con la fila de salas las tarjetas son más bajas: título y subtítulo, más separados (la Ñ los juntaba)
-      const [r1, r2] = this.roomsOn ? [0.28, 0.77] : [0.33, 0.72];
-      c.t1.setFontSize(tp).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
+      let [r1, r2] = [0.33, 0.72];
+      // F12.12a: con el subtítulo en varias líneas, los dos se colocan por su alto medido, uno debajo del otro
+      if (this.roomsOn && c.t2.height > 20) {
+        const top = (labelH - 4 - c.t1.height - 2 - c.t2.height) / 2;
+        r1 = (top + c.t1.height / 2) / (labelH - 4);
+        r2 = (top + c.t1.height + 2 + c.t2.height / 2) / (labelH - 4);
+      }
+      c.t1.setFontSize(this.titlePx(c)).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
       c.t2.setColor(sel ? C.lilac : C.lilacDim).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r2));
     });
     this.dots.forEach((d, i) => d.setFillStyle(i === this.selected ? C.yellowN : 0x5c587a));
@@ -248,7 +292,7 @@ export class LobbyScene extends Phaser.Scene {
 
   uiBounds(): UiBound[] {
     const w = this.scale.width;
-    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound(), ...(this.dailyOn ? [this.daily.bound()] : []), ...(this.roomsOn ? [this.rooms.bound()] : [])];
+    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound(), ...(this.dailyOn ? [this.daily.bound()] : [])];
     this.cards.forEach((c) => {
       // Recortada al viewport (en el carrusel la otra tarjeta asoma por el borde)
       const x0 = Math.max(0, c.x);
@@ -258,6 +302,8 @@ export class LobbyScene extends Phaser.Scene {
       if (c.t1.x > 0 && c.t1.x < w) {
         const b = c.t1.getBounds();
         if (b.x >= 0 && b.right <= w) out.push(textBound(`card-${c.id}-title`, c.t1));
+        const s = c.t2.getBounds();
+        if (this.roomsOn && c.t2.text && s.x >= 0 && s.right <= w) out.push(textBound(`card-${c.id}-sub`, c.t2));
       }
     });
     return out;

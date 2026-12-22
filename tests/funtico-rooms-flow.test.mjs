@@ -19,7 +19,7 @@ const STUBS = {
     export const C={},REG={bridge:'b'},MIN_TEXT=12,MIN_TOUCH=44;export const textBound=()=>({}),safeInsets=()=>({}),fitNameFont=()=>{};`,
   screen: `export const LOBBY='FunticoMenuScene';export class Screen{setupScreen(){this.heading={setText(){}};window.__funtico.screen={}}doLayout(){}}
     export class ScrollList{rows=[];setRows(r){this.rows=r}overflow(){return{}}step(){}}`,
-  hof: `export class HofRow{constructor(_s,_i,e,me,_c,rank=String(e.rank)){this.e=e;this.me=me;this.rank=rank}destroy(){}setVisible(){}}`,
+  hof: `export class HofRow{constructor(_s,_i,e,me,_c,rank=String(e.rank),foot=''){this.e=e;this.me=me;this.rank=rank;this.foot=foot}footText(){return this.foot}destroy(){}setVisible(){}}`,
   icons: `export const iconTexture=()=>'';`,
   i18n: `export const t=(k,v)=>k+(v?JSON.stringify(v):'');export const ensureNameFont=async()=>{};`,
 };
@@ -362,4 +362,63 @@ test('menores: las notas sin terminar no se tiran; fila propia y puesto provisio
   x.s.info = null;
   await x.s.loadBoard();
   assert.equal(x.s.noteTxt.text, 'rooms.pending');
+});
+
+test('F12.12a: tabla de reparto: un puesto por plaza, «—» el que no cobra; bote menor que las entradas', async () => {
+  const { M } = await setup();
+  const [paid, , , free] = M.MOCK_ROOMS;
+  assert.deepEqual(M.flow.splitTable(paid).map((x) => [x.place, x.prize]), [[1, '500'], [2, '300'], [3, '200'], [4, '—'], [5, '—']]);
+  assert.deepEqual(M.flow.splitTable(free).map((x) => x.prize), ['—', '—', '—', '—', '—']);
+  assert.equal(M.flow.potBelowEntries(paid), true);
+  assert.equal(M.flow.potBelowEntries({ ...paid, prizePool: paid.entryFee * paid.size }), false);
+  assert.equal(M.flow.potBelowEntries({ ...paid, prizePool: 0 }), false, 'sin bote no se dice nada');
+  assert.equal(M.flow.potBelowEntries(free), false);
+});
+
+test('F12.12a: la lista pone las gratis primero, detrás de las salas con plaza; el precio del botón y «cómo funcionan» salen de la sala', async () => {
+  const { M } = await setup();
+  const [a, b, , free] = M.MOCK_ROOMS;
+  const seat = { ok: true, value: { joined: true } };
+  assert.deepEqual(M.flow.roomRows([{ info: b, at: 1, done: false }], [seat], [...M.MOCK_ROOMS]).map((r) => r.info.tier), [b.tier, free.tier, a.tier, 2]);
+  assert.deepEqual([M.flow.feeLabel(a), M.flow.feeLabel(free)], ['250', 'rooms.free']);
+  assert.equal(M.flow.paidPlaces([...M.MOCK_ROOMS]), 3, 'la gratis, sin premios, no cuenta');
+  assert.equal(M.flow.paidPlaces([a, { ...b, prizes: b.prizes.slice(0, 2) }]), null);
+  assert.ok(M.flow.howLines([a]).includes('rooms.how.paid{"n":3}') && M.flow.howLines([a]).includes('rooms.how.close{"n":5}'));
+  assert.ok(M.flow.howLines([]).includes('rooms.how.paidAny'));
+});
+
+test('F12.12a: resultado con premio por puesto, la entrada y «Otra», que solo abre la confirmación', async () => {
+  const x = await setup();
+  const { flow, MOCK_ROOMS } = x.M;
+  const [a] = MOCK_ROOMS;
+  assert.deepEqual([1, 3, 4].map((n) => flow.placePrize(a, n)), ['500\u00a0TICO', '200\u00a0TICO', '']);
+  // forma real del SDK: el propio premio en TICO viene también en `prizes`, sin nombre
+  const real = { ...a, prizes: [{ place: 1, amount: 750, prizes: [{ type: 'DepositStakePerPlayer', Currency: 1, Value: 750 }] }, { place: 2, amount: 300, prizes: [{ Name: 'Gorra' }] }] };
+  assert.deepEqual([1, 2].map((n) => flow.placePrize(real, n)), ['750\u00a0TICO', '300\u00a0TICO+Gorra']);
+  const other = { ...a, id: 'otra', entryFee: 300 };
+  assert.equal(flow.nextRoom([a, other], a, []), other);
+  assert.equal(flow.nextRoom([a, other], a, [{ info: other, at: 1, done: true }]), undefined);
+  assert.equal(flow.nextRoom([{ ...other, prePaid: true }, { ...other, tier: 1 }], a, []), undefined);
+  x.patch.listRooms = async () => ({ ok: true, value: [a, other] });
+  await x.enter(A);
+  x.go({ roomId: A, model: await x.playRun(A) }); await x.at('result');
+  assert.deepEqual(x.s.list.rows.map((r) => r.footText()), ['500\u00a0TICO']);
+  assert.ok(x.s.infoTxt.text.includes('rooms.entry') && x.s.noteTxt.text.includes('rooms.provisional'));
+  assert.equal(x.s.main.text, 'rooms.another{"fee":"300"}');
+  const paid = x.calls.joinRoom.length;
+  x.s.onMain();
+  assert.deepEqual([x.s.next.key, x.s.next.data], ['RoomScene', { roomId: 'otra' }]);
+  assert.equal(x.calls.joinRoom.length, paid, 'no cobra');
+});
+
+test('F12.12a: saldo insuficiente: solo se avisa con un «no» claro y no bloquea pagar', async () => {
+  for (const [r, warns] of [[{ ok: true, value: false }, true], [{ ok: true, value: true }, false], [{ ok: true, value: null }, false], [no(502, undefined, 'network'), false]]) {
+    const x = await setup();
+    x.patch.canAffordRoom = async () => r;
+    x.go({ roomId: A }); await x.at('confirm');
+    await new Promise((ok) => setTimeout(ok, 20));
+    assert.equal(x.s.alertTxt.text, warns ? 'rooms.lowBalance' : '', JSON.stringify(r));
+    assert.ok(x.s.onMain);
+    assert.equal(await x.M.flow.lowBalance({ canAffordRoom: async () => r }, x.M.MOCK_ROOMS[3]), false, 'gratis');
+  }
 });

@@ -27,13 +27,17 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  boardId, dropRun, entryText, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, openStep, potText, roomMarks, savedRun,
-  sendErrorText, sendStep, splitKnown, splitParts, unmarkRoom, unsentRun, type RoomMark,
+  boardId, dropRun, entryText, feeLabel, joinErrorText, joinRefused, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
+  potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unmarkRoom, unsentRun, type RoomMark,
 } from './flow';
 
 const CATALOG = catalog as unknown as TriageCatalog;
 /** Cada cuánto se vuelve a mirar la tabla mientras faltan jugadores. */
 const POLL_MS = 15000;
+/** Tope de espera a la lista de salas en el resultado: sin ella se enseña igual, sin «Otra». */
+const LIST_MS = 3000;
+/** Recién pintada la confirmación, PAGAR no atiende: el toque iba al botón de la pantalla anterior. */
+const PAY_GUARD_MS = 400;
 /**
  * Preguntar sin pagar: una entrada que ninguna sala tiene. El servidor da la plaza si ya estaba pagada (no mira el precio)
  * y, si no, responde `fee_changed` sin cobrar ni apuntar a nadie, tampoco en una gratis (con 0 sí entraría).
@@ -42,6 +46,10 @@ const ASK: RoomEntryConfirmation = { confirmed: true, entryFee: Number.MIN_VALUE
 
 type Phase = 'loading' | 'confirm' | 'seat' | 'error' | 'result';
 interface Area { x: number; y: number; w: number; h: number }
+/** Alto útil por debajo del cual la pantalla es «baja» (568x320 deja 188; 844x390, 258). */
+const LOW_H = 230;
+/** Interlineado apretado: se salta el mínimo del japonés (10 px, ver `txt`), que con 16 px de letra no cabe en pantallas bajas. */
+const tightLines = (o: Phaser.GameObjects.Text, px: number) => Phaser.GameObjects.Text.prototype.setLineSpacing.call(o, Math.max(3, Math.round(px * 0.3)));
 
 export class RoomScene extends Screen {
   private roomId = '';
@@ -54,6 +62,8 @@ export class RoomScene extends Screen {
   private score: number | null = null;
   private board: RoomLeaderboardViewModel | null = null;
   private error: FunticoError | null = null;
+  /** Otra sala del mismo nivel para «Otra · precio»; undefined = aún sin mirar. */
+  private another: RoomInfo | null | undefined;
   private main!: Button;
   private alt!: Button;
   private exit!: Button;
@@ -62,12 +72,22 @@ export class RoomScene extends Screen {
   private onAlt: (() => void) | null = null;
   /** Bloques de texto de arriba abajo: datos, aviso en rojo y nota en amarillo. */
   private infoTxt!: Phaser.GameObjects.Text;
+  /** Tabla de reparto (una columna por puesto) y la nota de la comisión; solo en la confirmación. */
+  private cols: Phaser.GameObjects.Text[] = [];
+  private feeTxt!: Phaser.GameObjects.Text;
   private alertTxt!: Phaser.GameObjects.Text;
   private noteTxt!: Phaser.GameObjects.Text;
+  /** Precio nuevo cuando ha cambiado: normalmente va en la nota; en `strip`, aparte y en la fila de los datos. */
+  private price = '';
+  private priceTxt!: Phaser.GameObjects.Text;
+  /** Textos que `strip` ha pasado a una línea, con el original para volver al girar. */
+  private joined = new Map<Phaser.GameObjects.Text, string>();
   private list!: ScrollList;
   private up!: IconButton;
   private down!: IconButton;
   private busy = false;
+  /** Cuándo se pintó la confirmación. */
+  private confirmAt = 0;
   private visit = 0;
   /** Nº de la última entrada pedida por sala: el «no» tardío de una anterior no borra la nota de la última. */
   private tries = new Map<string, number>();
@@ -93,11 +113,17 @@ export class RoomScene extends Screen {
     this.visit++;
     this.busy = false;
     this.board = null;
+    this.another = undefined;
     this.error = null;
     this.infoTxt = txt(this, '', 16, C.white, 'center').setOrigin(0.5, 0);
+    this.cols = [];
+    this.feeTxt = txt(this, '', 16, C.lilac, 'center').setOrigin(0.5, 0);
     this.alertTxt = txt(this, '', 16, C.red, 'center').setOrigin(0.5, 0);
     this.noteTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
-    this.main = new Button(this, 'room-main', '', () => this.onMain?.(), { fill: 0x2a2450 });
+    this.priceTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
+    this.price = '';
+    this.joined.clear();
+    this.main = new Button(this, 'room-main', '', () => { if (!this.tooSoon()) this.onMain?.(); }, { fill: 0x2a2450 });
     this.main.bg.setStrokeStyle(3, C.yellowN);
     this.alt = new Button(this, 'room-alt', '', () => this.onAlt?.());
     this.exit = new Button(this, 'room-exit', t('rooms.lobby'), () => this.leave());
@@ -107,9 +133,9 @@ export class RoomScene extends Screen {
     this.setupScreen('room', t('rooms.title'));
     const hook = (window as unknown as { __funtico: Record<string, unknown> }).__funtico.screen as Record<string, unknown>;
     Object.assign(hook, {
-      phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, note: () => this.noteTxt.text,
+      phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, split: () => this.cols.map((c) => c.text), fee: () => this.feeTxt.text, note: () => this.noteTxt.text,
       rows: () => (this.list.rows as HofRow[]).map((r) => r.shownName()),
-      score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
+      prizes: () => (this.list.rows as HofRow[]).map((r) => r.footText()), score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
       table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.rowId })),
     });
     this.time.addEvent({ delay: POLL_MS, loop: true, callback: () => { if (this.phase === 'result' && (!this.board || this.board.IsPending)) void this.loadBoard(); } });
@@ -121,18 +147,25 @@ export class RoomScene extends Screen {
   /** Tras una espera: ¿sigue esta misma visita a la pantalla? */
   private alive(visit: number): boolean { return visit === this.visit && this.sys.isActive(); }
 
+  private tooSoon(): boolean { return this.phase === 'confirm' && Date.now() - this.confirmAt < PAY_GUARD_MS; }
+
   // ───────────────────────────── Fases ─────────────────────────────
 
-  private show(phase: Phase, o: { info?: string[]; alert?: string; note?: string; main?: string; onMain?: () => void; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; price?: string; alert?: string; note?: string; main?: string; onMain?: () => void; alt?: string; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+    this.unjoin();
     this.phase = phase;
+    this.price = o.price ?? '';
     if (phase !== 'error') this.error = null;
     this.heading.setText(this.info ? t(`rooms.tier${this.info.tier}`) : t('rooms.title'));
     this.infoTxt.setText((o.info ?? []).filter(Boolean).join('\n'));
     this.alertTxt.setText(o.alert ?? '');
+    for (const c of this.cols) c.destroy();
+    this.cols = (o.split ? splitTable(o.split) : []).map((x) => txt(this, `${t('rooms.rank', { place: x.place })}\n${x.prize}`, 16, x.prize === '—' ? C.lilacDim : C.yellow, 'center').setOrigin(0.5, 0));
+    this.feeTxt.setText(o.fee ?? '');
     this.noteTxt.setText(o.note ?? '');
     this.main.setText(o.main ?? '').setVisible(!!o.main);
     this.onMain = o.onMain ?? null;
-    this.alt.setText(o.onAlt ? t('rooms.goBlind') : '').setVisible(!!o.onAlt);
+    this.alt.setText(o.onAlt ? o.alt ?? t('rooms.goBlind') : '').setVisible(!!o.onAlt);
     this.onAlt = o.onAlt ?? null;
     this.exit.setText(o.exit ?? t('rooms.lobby')).setVisible(phase !== 'loading');
     this.leave = o.onExit ?? (() => this.scene.start(LOBBY));
@@ -193,7 +226,7 @@ export class RoomScene extends Screen {
       // servidor recupera la plaza si está pagada y, si no lo estuviera, responde `fee_changed` sin cobrar.
       case 'prePaid': return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.enter({ confirmed: true, entryFee: 0, currency: 0 }) });
       case 'noSplit': return this.noSplit();
-      case 'confirm': return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure') } : {});
+      case 'confirm': return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure'), unsure: true } : {});
     }
   }
 
@@ -227,19 +260,32 @@ export class RoomScene extends Screen {
     return r ? [t('rooms.seats', { n: r.size }), entryText(r), potText(r), splitParts(r).join('  ')] : [];
   }
 
-  /** `changed`: el precio es otro que el que se confirmó; sale en amarillo, junto al aviso, y no entre los datos. */
-  private confirm({ alert = '', changed = false }: { alert?: string; changed?: boolean } = {}): void {
+  /** `changed`: el precio es otro que el que se confirmó; sale en amarillo, junto al aviso, y no entre los datos.
+   * `unsure`: puede que ya se cobrara, así que no se avisa del saldo. */
+  private confirm({ alert = '', changed = false, unsure = false }: { alert?: string; changed?: boolean; unsure?: boolean } = {}): void {
     const r = this.info;
     if (!r) return;
     if (!splitKnown(r)) return this.noSplit();
-    const info = this.facts();
+    const split = splitParts(r).length ? r : undefined; // una gratis sin premios no lleva tabla
     this.show('confirm', {
-      info: changed ? info.filter((x) => x !== entryText(r)) : info, alert,
-      note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
+      info: [changed ? '' : entryText(r), potText(r), split ? t('rooms.split') : ''], split,
+      fee: potBelowEntries(r) ? t('rooms.fee') : '', alert,
+      price: changed ? entryText(r) : '', note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
       main: r.isFree ? t('rooms.enterFree') : t('rooms.pay', { fee: money(r.entryFee) }),
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
     });
+    this.confirmAt = Date.now();
+    if (!unsure) void this.warnBalance(r);
+  }
+
+  /** Aviso antes de pagar; no bloquea el botón (el dato es el del arranque y puede estar viejo). */
+  private async warnBalance(r: RoomInfo): Promise<void> {
+    const v = this.visit;
+    if (!(await lowBalance(this.bridge, r)) || !this.alive(v) || this.phase !== 'confirm' || this.info !== r) return;
+    this.unjoin();
+    this.alertTxt.setText([this.alertTxt.text, t('rooms.lowBalance')].filter(Boolean).join('\n'));
+    this.doLayout();
   }
 
   /** Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador (o `ASK`: preguntar sin cobrar). */
@@ -364,19 +410,26 @@ export class RoomScene extends Screen {
 
   private async loadBoard(): Promise<void> {
     const v = this.visit;
-    const b = await this.bridge.getRoomLeaderboard(this.roomId);
+    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? Promise.race([this.bridge.listRooms(), new Promise<null>((done) => { setTimeout(() => done(null), LIST_MS); })]) : null]);
     if (!this.alive(v)) return;
+    if (open?.ok && this.info) this.another = nextRoom(open.value, this.info, roomMarks(this.userId)) ?? null;
     if (b.ok) {
       await ensureNameFont(b.value.LeaderboardItems.map((e) => e.PlayerName));
       if (!this.alive(v)) return;
       this.board = b.value;
       for (const r of this.list.rows as HofRow[]) r.destroy();
-      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.rowId, true, b.value.IsPending ? '-' : undefined)));
+      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.rowId, true, b.value.IsPending ? '-' : undefined, b.value.ClosedUnsuccessfully ? '' : placePrize(this.info, e.Place))));
     }
+    const next = this.another;
+    const others = () => this.scene.start('RoomsScene');
+    const provisional = !!this.board?.IsPending && (this.list.rows as HofRow[]).some((r) => r.footText() !== '');
     this.show('result', {
-      info: [this.score === null ? '' : t('rooms.score', { n: this.score })],
-      note: this.board ? this.boardText(this.board) : t('rooms.noTable'),
-      main: t('rooms.others'), onMain: () => this.scene.start('RoomsScene'),
+      info: [this.score === null ? '' : t('rooms.score', { n: this.score }), this.info ? entryText(this.info) : ''],
+      note: this.board ? [this.boardText(this.board), provisional ? t('rooms.provisional') : ''].filter(Boolean).join('\n') : t('rooms.noTable'),
+      // «Otra» abre la sala en su confirmación: aquí no se cobra nada
+      ...(next
+        ? { main: t('rooms.another', { fee: feeLabel(next) }), onMain: () => this.scene.start('RoomScene', { roomId: next.id }), alt: t('rooms.others'), onAlt: others }
+        : { main: t('rooms.others'), onMain: others }),
     });
   }
 
@@ -405,35 +458,123 @@ export class RoomScene extends Screen {
     this.up.icon.setAlpha(o.up ? 1 : 0.3); this.down.icon.setAlpha(o.down ? 1 : 0.3);
   }
 
-  private blocks(): Phaser.GameObjects.Text[] { return [this.infoTxt, this.alertTxt, this.noteTxt].filter((o) => o.text); }
+  /** Filas de arriba abajo; la de la tabla lleva una columna por puesto. */
+  private blocks(): Phaser.GameObjects.Text[][] {
+    return [[this.infoTxt], this.cols, [this.feeTxt], [this.alertTxt], [this.noteTxt]].filter((row) => row.length && row.some((o) => o.text));
+  }
 
-  /** Textos centrados en el hueco, con la fuente más grande con la que caben. Devuelve la y del final. */
-  private placeTexts(a: Area, center: boolean): number {
-    const bs = this.blocks();
+  /**
+   * Cada columna, con sus filas centradas en su hueco y la misma fuente en todas: la más grande con la que caben.
+   * `px` es esa fuente (0 si ni con 10 caben) y `end`, la y donde acaba la primera columna.
+   */
+  private placeTexts(columns: { area: Area; rows: Phaser.GameObjects.Text[][] }[], center: boolean, tight = false): { px: number; end: number } {
+    this.unjoin();
     let gap = 16;
-    const height = () => bs.reduce((s, o) => s + o.height, 0) + gap * Math.max(0, bs.length - 1);
-    for (let px = 18; px >= 10; px--) {
-      gap = px > MIN_TEXT ? 16 : 10;
-      for (const o of bs) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(a.w, true);
-      if (height() <= a.h) break;
+    const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
+    const height = (rows: Phaser.GameObjects.Text[][]) => rows.reduce((s, row) => s + rowH(row), 0) + gap * Math.max(0, rows.length - 1);
+    let px = 18;
+    let fits = false;
+    for (; ; px--) {
+      gap = px > MIN_TEXT ? 16 : px > 10 ? 10 : 6;
+      for (const c of columns) for (const row of c.rows) for (const o of row) {
+        o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(c.area.w / row.length - (row.length > 1 ? 4 : 0), true);
+        if (tight) tightLines(o, px);
+      }
+      // un puesto del reparto son dos líneas (puesto y premio): más es que se ha partido una palabra
+      fits = columns.every((c) => height(c.rows) <= c.area.h && c.rows.every((row) => row.length === 1 || row.every((o) => o.getWrappedText().length <= 2)));
+      if (fits || px === 10) break;
     }
-    let y = a.y + (center ? Math.max(0, (a.h - height()) / 2) : 0);
-    for (const o of bs) { o.setPosition(Math.round(a.x + a.w / 2), Math.round(y)); y += o.height + gap; }
-    return y - gap;
+    let end = 0;
+    columns.forEach(({ area: a, rows }, n) => {
+      let y = a.y + (center ? Math.max(0, (a.h - height(rows)) / 2) : 0);
+      for (const row of rows) {
+        row.forEach((o, i) => o.setPosition(Math.round(a.x + (a.w * (i + 0.5)) / row.length), Math.round(y)));
+        y += rowH(row) + gap;
+      }
+      if (n === 0) end = y - gap;
+    });
+    return { px: fits ? px : 0, end };
+  }
+
+  /**
+   * Repartos posibles de la pantalla, por orden de preferencia: se queda el primero que entra sin bajar del texto
+   * normal y, si ninguno (pantallas bajas), el que deje la fuente más grande. `rescue`: si no entra ninguno ni con 10.
+   */
+  private best(tries: (() => number)[], rescue: () => void): void {
+    let pick = 0;
+    let top = 0;
+    for (let i = 0; i < tries.length; i++) {
+      const px = tries[i]();
+      if (px >= MIN_TEXT) return;
+      if (px > top) { top = px; pick = i; }
+    }
+    if (top) tries[pick](); else rescue();
+  }
+
+  private join(o: Phaser.GameObjects.Text, s: string): void {
+    this.joined.set(o, o.text);
+    o.setText(s);
+  }
+
+  private unjoin(): void {
+    for (const [o, s] of this.joined) o.setText(s);
+    this.joined.clear();
+  }
+
+  /**
+   * Pantalla baja: renglones a todo el ancho y los botones en una fila debajo. Los datos (precio, bote, reparto) van uno
+   * al lado del otro en vez de apilados, y los avisos seguidos, sin cortes de línea. Está todo lo de las otras.
+   */
+  private strip(a: Area, buttons: Button[]): void {
+    this.unjoin();
+    this.join(this.infoTxt, this.infoTxt.text.replace(/\n/g, '   '));
+    for (const o of [...this.cols, this.alertTxt]) this.join(o, o.text.replace(/\n/g, ' '));
+    this.join(this.priceTxt, this.price);
+    this.join(this.noteTxt, (this.price ? this.noteTxt.text.slice(this.price.length + 1) : this.noteTxt.text).replace(/\n/g, ' '));
+    const top = this.row(buttons, a.x, a.y + a.h, a.w, 44, buttons.length === 2 ? 0.62 : undefined);
+    const h = top - 8 - a.y;
+    const rows = [[this.priceTxt, this.infoTxt], this.cols, [this.feeTxt], [this.alertTxt], [this.noteTxt]]
+      .map((row) => row.filter((o) => o.text)).filter((row) => row.length);
+    const wide = (row: Phaser.GameObjects.Text[]) => row.reduce((s, o) => s + o.width, 0);
+    const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
+    // Al confirmar, los datos van en una sola línea y sin ajustar: el ajuste junta los espacios que los separan
+    const oneLine = (row: Phaser.GameObjects.Text[]) => row.length > 1 || (this.phase === 'confirm' && row[0] === this.infoTxt);
+    let used = 0;
+    for (let px = MIN_TEXT; px >= 10; px--) {
+      for (const row of rows) for (const o of row) tightLines(o.setFontSize(px).setWordWrapWidth(oneLine(row) ? null : a.w, true), px);
+      used = rows.reduce((s, row) => s + rowH(row), 0);
+      if (used + 4 * (rows.length - 1) <= h && rows.every((row) => wide(row) + 12 * (row.length - 1) <= a.w)) break;
+    }
+    if (this.phase === 'confirm' && this.infoTxt.width > a.w) { // ni con la letra mínima: partida, pero con los datos separados
+      this.infoTxt.setText(this.infoTxt.text.replace(/ {3}/g, ' · ')).setWordWrapWidth(a.w, true);
+      used = rows.reduce((s, row) => s + rowH(row), 0);
+    }
+    const gap = Phaser.Math.Clamp((h - used) / Math.max(1, rows.length - 1), 4, 12);
+    let y = a.y + Math.max(0, (h - used - gap * (rows.length - 1)) / 2);
+    for (const row of rows) {
+      const sep = row.length > 1 ? Math.min(30, (a.w - wide(row)) / (row.length - 1)) : 0;
+      let x = a.x + (a.w - wide(row) - sep * (row.length - 1)) / 2;
+      for (const o of row) {
+        o.setPosition(Math.round(x + o.width / 2), Math.round(y));
+        x += o.width + sep;
+      }
+      y += rowH(row) + gap;
+    }
   }
 
   protected layoutBody(a: Area, portrait: boolean): void {
     const table = this.phase === 'result' && this.list.rows.length > 0;
     for (const r of this.list.rows) if (!table) r.setVisible(false);
     const buttons = this.phase === 'loading' ? [] : [...(this.onMain ? [this.main] : []), ...(this.onAlt ? [this.alt] : []), this.exit];
+    const rows = this.blocks();
     if (portrait) {
       const w = Math.min(a.w, 560);
       const x = a.x + (a.w - w) / 2;
       const top = this.stack(buttons, x, a.y + a.h, w, 56);
       const area = { x, y: a.y + 6, w, h: top - 16 - a.y - 6 };
-      if (!table) { this.placeTexts(area, true); return; }
+      if (!table) { this.placeTexts([{ area, rows }], true); return; }
       const need = this.list.rows.length * 60 - 8;
-      const y = this.placeTexts({ ...area, h: Math.max(90, area.h - need - 20) }, false) + 20;
+      const y = this.placeTexts([{ area: { ...area, h: Math.max(90, area.h - need - 20) }, rows }], false).end + 20;
       this.placeTable(x, y, w, top - 16 - y, 52);
       return;
     }
@@ -441,20 +582,77 @@ export class RoomScene extends Screen {
     const x = a.x + (a.w - w) / 2;
     if (table) {
       const lw = Math.round((w - 16) * 0.48);
-      // Muy bajo (568x320): solo LOBBY; a las salas se vuelve con la flecha de la barra
-      const few = a.h < 230;
-      this.main.setVisible(!few);
-      const top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
-      this.placeTexts({ x, y: a.y, w: lw, h: top - 8 - a.y }, true);
-      this.placeTable(x + lw + 16, a.y, w - lw - 16, a.h, 44);
+      const rx = x + lw + 16;
+      const rw = w - lw - 16;
+      // Con «Otra», los dos de salir van en una línea para no comer alto. Muy bajo (568x320): solo «Otra» y MENÚ (a las
+      // salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
+      const few = a.h < LOW_H;
+      const other = !!this.another;
+      this.main.setVisible(!few || other);
+      this.alt.setVisible(!few && !!this.onAlt);
+      const under = () => {
+        let top = a.y + a.h;
+        if (other) {
+          const [l, r] = [few ? this.main : this.alt, this.exit];
+          const bw = (lw - 8) / 2;
+          const hh = Math.max(l.place(x, 0, bw, 44), r.place(x, 0, bw, 44));
+          top -= hh;
+          l.place(x, top, bw, hh);
+          r.place(x + bw + 8, top, bw, hh);
+          if (!few) top = this.stack([this.main], x, top - 8, lw, 44);
+        } else top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
+        this.placeTable(rx, a.y, rw, a.h, 44);
+        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: top - 8 - a.y }, rows }], true).px;
+      };
+      // Si los textos no entran sobre los botones, estos pasan bajo la tabla (que se desplaza) y aquellos usan todo el alto
+      const beside = (tight = false) => {
+        const bs = few ? (other ? [this.main, this.exit] : [this.exit]) : buttons;
+        const top = this.row(bs, rx, a.y + a.h, rw, 44);
+        this.placeTable(rx, a.y, rw, top - 8 - a.y, 44);
+        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true, tight).px;
+      };
+      this.best([under, beside], () => beside(true));
       return;
     }
-    if (!buttons.length) { this.placeTexts({ x, y: a.y, w, h: a.h }, true); return; }
-    const lw = Math.round((w - 20) * 0.62);
-    const bx = x + lw + 20;
-    this.placeTexts({ x, y: a.y, w: lw, h: a.h }, true);
-    const top = this.stack(buttons, bx, a.y + a.h, w - lw - 20, 52);
-    this.stack(buttons, bx, a.y + a.h - (top - a.y) / 2, w - lw - 20, 52);
+    if (!buttons.length) { this.placeTexts([{ area: { x, y: a.y, w, h: a.h }, rows }], true); return; }
+    const strip = () => this.strip({ x, y: a.y, w, h: a.h }, buttons);
+    // Al confirmar, siempre la misma: el aviso de saldo llega tarde y no puede mover el botón de pagar bajo el dedo
+    if (this.phase === 'confirm' && a.h < LOW_H) { strip(); return; }
+    const side = () => {
+      const lw = Math.round((w - 20) * 0.62);
+      const bx = x + lw + 20;
+      const top = this.stack(buttons, bx, a.y + a.h, w - lw - 20, 52);
+      this.stack(buttons, bx, a.y + a.h - (top - a.y) / 2, w - lw - 20, 52);
+      return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true).px;
+    };
+    // Pantalla baja: a la izquierda lo que cuesta y lo que se gana; a la derecha los avisos
+    const isNotice = (row: Phaser.GameObjects.Text[]) => row[0] === this.alertTxt || row[0] === this.noteTxt;
+    const facts = rows.filter((row) => !isNotice(row));
+    const notices = rows.filter(isNotice);
+    const half = (w - 16) / 2;
+    const two = (leftH: number, rightH: number) => this.placeTexts([
+      { area: { x, y: a.y, w: half, h: leftH }, rows: facts },
+      { area: { x: x + half + 16, y: a.y, w: half, h: rightH }, rows: notices },
+    ], true).px;
+    const stacked = () => {
+      const top = this.stack(buttons, x + half + 16, a.y + a.h, half, 44);
+      return two(a.h, top - 10 - a.y);
+    };
+    const bottom = () => {
+      const top = this.row(buttons, x, a.y + a.h, w, 44);
+      return two(top - 8 - a.y, top - 8 - a.y);
+    };
+    this.best(facts.length && notices.length ? [side, stacked, bottom] : [side], strip);
+  }
+
+  /** Botones en una línea que acaba en `bottom`; devuelve su y. `first`: parte del ancho para el primero (o iguales). */
+  private row(bs: Button[], x: number, bottom: number, w: number, h: number, first = 1 / bs.length): number {
+    const free = w - 8 * (bs.length - 1);
+    const bw = (i: number) => (i === 0 ? free * first : (free * (1 - first)) / (bs.length - 1));
+    const hh = Math.max(...bs.map((b, i) => b.place(x, 0, bw(i), h)));
+    let bx = x;
+    bs.forEach((b, i) => { b.place(bx, bottom - hh, bw(i), hh); bx += bw(i) + 8; });
+    return bottom - hh;
   }
 
   /** Botones apilados con el último acabando en `bottom`; devuelve la y del primero. */
@@ -481,7 +679,9 @@ export class RoomScene extends Screen {
 
   protected bodyBounds(): UiBound[] {
     const out: UiBound[] = [];
-    for (const [id, o] of [['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
+    for (const [id, o] of [['price', this.priceTxt], ['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
+    this.cols.forEach((o, i) => out.push(textBound(`split-${i + 1}`, o)));
+    if (this.feeTxt.text) out.push(textBound('fee', this.feeTxt));
     for (const b of [this.main, this.alt, this.exit, this.up, this.down]) if (b.bg.visible) out.push(b.bound());
     if (this.phase === 'result') out.push(...this.list.bounds());
     return out;

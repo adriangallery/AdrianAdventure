@@ -108,7 +108,8 @@ export function roomRows(marks: RoomMark[], states: FunticoResult<RoomState>[], 
     mine.add(m.info.id);
     rows.push({ info: m.info, action: !s ? 'check' : s.validated || s.submitted || s.rejected || m.done ? 'view' : s.started ? 'resume' : 'play' });
   });
-  for (const o of open ?? []) if (!mine.has(o.id)) rows.push({ info: o, action: o.prePaid ? 'play' : 'join' });
+  // las abiertas: las gratis primero (orden estable)
+  for (const o of [...(open ?? [])].sort((a, b) => Number(b.isFree) - Number(a.isFree))) if (!mine.has(o.id)) rows.push({ info: o, action: o.prePaid ? 'play' : 'join' });
   return rows;
 }
 
@@ -179,13 +180,34 @@ export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: r.isFree
 /** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
 export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
 
-/** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. */
-function prizeText(p: RoomPrizePlace): string {
+/** Entrada como va dentro de un botón: la cifra sola, o «gratis». */
+export const feeLabel = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : String(r.entryFee));
+
+/** Puestos que cobran, si es el mismo número en todas las salas con premios; null si difiere o no ha llegado. */
+export function paidPlaces(rooms: RoomInfo[]): number | null {
+  const n = new Set(rooms.map((r) => splitParts(r).length).filter((x) => x > 0));
+  return n.size === 1 ? [...n][0] : null;
+}
+
+/** «Cómo funcionan las salas», con las cifras de las salas de la lista. */
+export function howLines(rooms: RoomInfo[]): string[] {
+  const n = rooms[0]?.size;
+  const paid = paidPlaces(rooms);
+  return [
+    t('rooms.how.try'),
+    ...(n ? [t('rooms.how.same', { n }), t('rooms.how.close', { n })] : []),
+    paid ? t('rooms.how.paid', { n: paid }) : t('rooms.how.paidAny'),
+    t('rooms.how.confirm'),
+  ];
+}
+
+/** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. `amount`: cómo se escribe la cantidad. */
+function prizeText(p: RoomPrizePlace, amount: (n: number) => string = String): string {
   const names = p.prizes.map((x) => {
     const o = x as { Name?: unknown; Item?: { name?: unknown } };
     return typeof o.Name === 'string' ? o.Name : typeof o.Item?.name === 'string' ? o.Item.name : '';
   });
-  return [...(p.amount === null ? [] : [String(p.amount)]), ...names].filter(Boolean).join('+');
+  return [...(p.amount === null ? [] : [amount(p.amount)]), ...names].filter(Boolean).join('+');
 }
 
 /** Reparto por puesto con lo que haya llegado. Un puesto sin nada no sale. */
@@ -193,9 +215,39 @@ export function splitParts(r: RoomInfo): string[] {
   return (r.prizes ?? []).flatMap((p) => { const prize = prizeText(p); return prize ? [t('rooms.place', { place: p.place, prize })] : []; });
 }
 
-/** ¿Se puede enseñar el reparto? Una sala de pago sin él (o con un puesto cuyo premio no se sabe leer) no se ofrece pagar. */
+/** ¿Se puede enseñar el reparto? Una sala de pago sin él (o con un puesto fuera de la sala o cuyo premio no se sabe leer) no se ofrece pagar. */
 export function splitKnown(r: RoomInfo): boolean {
-  return r.isFree || (splitParts(r).length > 0 && (r.prizes ?? []).every((p) => !p.prizes.length || prizeText(p) !== ''));
+  return r.isFree || (splitParts(r).length > 0 && (r.prizes ?? []).every((p) => Number.isInteger(p.place) && p.place >= 1 && p.place <= r.size && (!p.prizes.length || prizeText(p) !== '')));
+}
+
+/** Tabla de la confirmación: un puesto por plaza de la sala; el que no cobra, «—». */
+export function splitTable(r: RoomInfo): { place: number; prize: string }[] {
+  return Array.from({ length: r.size }, (_, i) => {
+    const p = r.prizes?.find((x) => x.place === i + 1);
+    return { place: i + 1, prize: (p && prizeText(p)) || '—' };
+  });
+}
+
+/** ¿El bote es menor que la suma de las entradas? (la comisión de Funtico; sin porcentaje: no está confirmado) */
+export const potBelowEntries = (r: RoomInfo): boolean => !r.isFree && r.prizePool > 0 && r.prizePool < r.entryFee * r.size;
+
+/** Premio del puesto en la tabla de la sala, o '' si ese puesto no cobra o no se sabe. */
+export function placePrize(r: RoomInfo | null, place: number): string {
+  const p = r?.prizes?.find((x) => x.place === place);
+  if (!r || !p) return '';
+  return prizeText(p, money); // el SDK mete en `prizes` el propio premio en TICO, sin nombre: la moneda va siempre con la cifra
+}
+
+/** Otra sala abierta del mismo nivel en la que este jugador no tiene ni ha tenido plaza (la de «Otra»), o undefined. */
+export function nextRoom(open: RoomInfo[], played: RoomInfo, mine: RoomMark[]): RoomInfo | undefined {
+  return open.find((o) => o.tier === played.tier && o.id !== played.id && !o.prePaid && splitKnown(o) && !mine.some((m) => m.info.id === o.id));
+}
+
+/** ¿Avisar de saldo insuficiente? Solo con un «no» claro: sin dato (null) o si falla la consulta, nada. */
+export async function lowBalance(bridge: FunticoBridge, r: RoomInfo): Promise<boolean> {
+  if (r.isFree) return false;
+  const can = await bridge.canAffordRoom(r.entryFee);
+  return can.ok && can.value === false;
 }
 
 const code = (e: FunticoError): string => (e.serverCode ? ` (${e.serverCode})` : '');

@@ -277,6 +277,8 @@ export interface FunticoPlatform {
   getRoomsEnabled(): Promise<boolean>;
   /** F12.6a: salas de 5 plazas sin contraseña (`GetRooms(0, limit)` + `GetPrizePoolDistribution`). */
   listRooms(limit?: number): Promise<RoomInfo[]>;
+  /** F12.12a: ¿llega el saldo para esta entrada? null = no hay dato. Solo sirve para avisar: quien cobra decide. */
+  canAffordRoom(entryFee: number): Promise<boolean | null>;
   /**
    * F12.6a: COBRA la entrada y abre la sesión en Funtico. Exige la confirmación del jugador. Con code 'network' (o
    * `room_join_in_progress`: otro dispositivo está entrando) se repite la misma llamada: no cobra dos veces.
@@ -354,6 +356,7 @@ export interface FunticoBridge {
   /** F12.6a: salas de Funtico (ver FunticoPlatform). */
   getRoomsEnabled(): Promise<FunticoResult<boolean>>;
   listRooms(limit?: number): Promise<FunticoResult<RoomInfo[]>>;
+  canAffordRoom(entryFee: number): Promise<FunticoResult<boolean | null>>;
   joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<FunticoResult<RoomSession>>;
   getRoomState(roomId: string): Promise<FunticoResult<RoomState>>;
   startRoom(roomId: string): Promise<FunticoResult<TriageRunTicket>>;
@@ -387,7 +390,7 @@ export interface FunticoBridge {
 /** Lo que el adaptador live usa del módulo del SDK (el `sdkLoader` de los tests lo falsea). */
 export type FunticoSdkModule = Pick<
   typeof import('./sdk/FunticoPhaserSDK'),
-  'FunticoSDK' | 'FunticoEnvironment' | 'HallOfFamePeriodMode' | 'HallOfFameGameModeFilter' | 'GameTypeEnum'
+  'FunticoSDK' | 'FunticoEnvironment' | 'HallOfFamePeriodMode' | 'HallOfFameGameModeFilter' | 'GameTypeEnum' | 'EntryFeeType'
 >;
 export type SdkLoader = () => Promise<FunticoSdkModule>;
 
@@ -779,6 +782,9 @@ export class MockPlatform implements FunticoPlatform {
   async getRoomsEnabled(): Promise<boolean> {
     return true;
   }
+
+  /** El simulado no tiene saldo. */
+  async canAffordRoom(): Promise<boolean | null> { return null; }
 
   async listRooms(limit = 20): Promise<RoomInfo[]> {
     return MOCK_ROOMS.slice(0, limit).map((room) => {
@@ -1344,6 +1350,14 @@ export class LivePlatform implements FunticoPlatform {
     }
   }
 
+  /** `CanAffordFromCache` del SDK (portal § Rooms), sobre el saldo que pidió al arrancar; sin él, null (diría que no). */
+  async canAffordRoom(entryFee: number): Promise<boolean | null> {
+    const sdk = this.s();
+    const balance = sdk.GetCachedBalance();
+    if (!balance || !Number.isFinite(balance.Diamonds)) return null;
+    return sdk.CanAffordFromCache(this.m().EntryFeeType.Tico, entryFee);
+  }
+
   async listRooms(limit = 20): Promise<RoomInfo[]> {
     const sdk = this.s();
     const all = await sdk.GetRooms(0, limit);
@@ -1754,6 +1768,7 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     submitDuel: (duelId, runId, gameEvents) => call(() => platform.submitDuel(duelId, runId, gameEvents)),
     getRoomsEnabled: () => call(() => platform.getRoomsEnabled()),
     listRooms: (limit) => call(() => platform.listRooms(limit)),
+    canAffordRoom: (entryFee) => call(() => platform.canAffordRoom(entryFee)),
     joinRoom: (roomId, confirmation) => {
       const key = String(roomId).toLowerCase();
       const pending = joins.get(key);

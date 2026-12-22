@@ -28,14 +28,14 @@ export class HofRow implements Row {
   private name: Phaser.GameObjects.Text;
   private pts: Phaser.GameObjects.Text;
   private date: Phaser.GameObjects.Text;
-  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean, private centered = false, rank = String(e.rank)) {
+  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean, private centered = false, rank = String(e.rank), foot = '') {
     this.bg = scene.add.rectangle(0, 0, 10, 10, me ? 0x2a2450 : C.panelN).setOrigin(0, 0).setStrokeStyle(2, me ? C.yellowN : C.borderN);
     this.rank = txt(scene, rank, MIN_TEXT, C.yellow).setOrigin(0, 0.5);
     this.av = new Avatar(scene, e.displayName, me);
     this.name = txt(scene, e.displayName, MIN_TEXT, C.white).setOrigin(0, 0);
     fitNameFont(this.name, e.displayName);
     this.pts = txt(scene, String(e.totalPoints), MIN_TEXT, C.yellow, 'right').setOrigin(1, 0);
-    this.date = txt(scene, e.playedAt ? shortDate(Date.parse(e.playedAt)).slice(0, 8) : '', MIN_TEXT, C.lilacDim, 'right').setOrigin(1, 1);
+    this.date = txt(scene, foot || (e.playedAt ? shortDate(Date.parse(e.playedAt)).slice(0, 8) : ''), MIN_TEXT, C.lilacDim, 'right').setOrigin(1, 1);
   }
   place(x: number, y: number, w: number, h: number): void {
     this.bg.setPosition(x, y).setSize(w, h);
@@ -52,7 +52,8 @@ export class HofRow implements Row {
     if (this.centered) fitLine(this.name, avail); // tabla de una sala: antes de cortarlo, letra más pequeña
     while (chars > 3 && this.name.width > avail) this.name.setText(fitName(full, --chars));
     // F12.6b: la tabla de una sala no lleva fecha: nombre y puntos, centrados en la fila
-    const ty = this.centered ? Math.round(y + (h - this.name.height) / 2) : y + 7;
+    const two = !this.centered || this.date.text !== '';
+    const ty = two ? y + 7 : Math.round(y + (h - this.name.height) / 2);
     this.name.setPosition(nx, ty);
     this.pts.setPosition(x + w - 10, ty);
     this.date.setPosition(x + w - 10, y + h - 6);
@@ -62,12 +63,13 @@ export class HofRow implements Row {
     this.av.setVisible(v);
   }
   /** Para el e2e: nombre completo, lo que se pinta y si la fila está a la vista (ScrollList solo coloca las visibles). */
+  footText(): string { return this.date.text; }
   shownName(): { full: string; shown: string; visible: boolean; font: string; initial: string; initialFont: string } {
     return { full: this.e.displayName, shown: this.name.text, visible: this.bg.visible, font: this.name.style.fontFamily, initial: this.av.letter.text, initialFont: this.av.letter.style.fontFamily };
   }
   bounds(): UiBound[] {
     return [{ id: this.id, kind: 'area', x: this.bg.x, y: this.bg.y, w: this.bg.width, h: this.bg.height },
-      textBound(`${this.id}-name`, this.name), textBound(`${this.id}-pts`, this.pts)];
+      textBound(`${this.id}-name`, this.name), textBound(`${this.id}-pts`, this.pts), ...(this.date.text ? [textBound(`${this.id}-foot`, this.date)] : [])];
   }
   destroy(): void { for (const o of [this.bg, this.rank, this.name, this.pts, this.date]) o.destroy(); this.av.destroy(); }
 }
