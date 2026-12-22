@@ -374,3 +374,15 @@ test('F12.12a: tabla de reparto: un puesto por plaza, «—» el que no cobra; b
   assert.equal(M.flow.potBelowEntries({ ...paid, prizePool: 0 }), false, 'sin bote no se dice nada');
   assert.equal(M.flow.potBelowEntries(free), false);
 });
+
+test('F12.12a: la lista pone las gratis primero, detrás de las salas con plaza; el precio del botón y «cómo funcionan» salen de la sala', async () => {
+  const { M } = await setup();
+  const [a, b, , free] = M.MOCK_ROOMS;
+  const seat = { ok: true, value: { joined: true } };
+  assert.deepEqual(M.flow.roomRows([{ info: b, at: 1, done: false }], [seat], [...M.MOCK_ROOMS]).map((r) => r.info.tier), [b.tier, free.tier, a.tier, 2]);
+  assert.deepEqual([M.flow.feeLabel(a), M.flow.feeLabel(free)], ['250', 'rooms.free']);
+  assert.equal(M.flow.paidPlaces([...M.MOCK_ROOMS]), 3, 'la gratis, sin premios, no cuenta');
+  assert.equal(M.flow.paidPlaces([a, { ...b, prizes: b.prizes.slice(0, 2) }]), null);
+  assert.ok(M.flow.howLines([a]).includes('rooms.how.paid{"n":3}') && M.flow.howLines([a]).includes('rooms.how.close{"n":5}'));
+  assert.ok(M.flow.howLines([]).includes('rooms.how.paidAny'));
+});

@@ -108,7 +108,8 @@ export function roomRows(marks: RoomMark[], states: FunticoResult<RoomState>[], 
     mine.add(m.info.id);
     rows.push({ info: m.info, action: !s ? 'check' : s.validated || s.submitted || s.rejected || m.done ? 'view' : s.started ? 'resume' : 'play' });
   });
-  for (const o of open ?? []) if (!mine.has(o.id)) rows.push({ info: o, action: o.prePaid ? 'play' : 'join' });
+  // las abiertas: las gratis primero (orden estable)
+  for (const o of [...(open ?? [])].sort((a, b) => Number(b.isFree) - Number(a.isFree))) if (!mine.has(o.id)) rows.push({ info: o, action: o.prePaid ? 'play' : 'join' });
   return rows;
 }
 
@@ -178,6 +179,27 @@ export const money = (n: number): string => `${n}\u00a0TICO`; // espacio duro: l
 export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: r.isFree ? t('rooms.free') : money(r.entryFee) });
 /** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
 export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
+
+/** Entrada como va dentro de un botón: la cifra sola, o «gratis». */
+export const feeLabel = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : String(r.entryFee));
+
+/** Puestos que cobran, si es el mismo número en todas las salas con premios; null si difiere o no ha llegado. */
+export function paidPlaces(rooms: RoomInfo[]): number | null {
+  const n = new Set(rooms.map((r) => splitParts(r).length).filter((x) => x > 0));
+  return n.size === 1 ? [...n][0] : null;
+}
+
+/** «Cómo funcionan las salas», con las cifras de las salas de la lista. */
+export function howLines(rooms: RoomInfo[]): string[] {
+  const n = rooms[0]?.size;
+  const paid = paidPlaces(rooms);
+  return [
+    t('rooms.how.try'),
+    ...(n ? [t('rooms.how.same', { n }), t('rooms.how.close', { n })] : []),
+    paid ? t('rooms.how.paid', { n: paid }) : t('rooms.how.paidAny'),
+    t('rooms.how.confirm'),
+  ];
+}
 
 /** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. */
 function prizeText(p: RoomPrizePlace): string {
