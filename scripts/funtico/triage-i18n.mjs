@@ -20,6 +20,7 @@ const CATALOG = path.join(ROOT, 'src/funtico/triage/catalog.json');
 const OUT_DIR = path.join(ROOT, 'src/funtico/i18n/triage');
 const LANGS = ['es', 'ja'];
 const EXTRA = path.join(ROOT, 'scripts/funtico/triage-relapse-extra.json');
+const TARGETS = path.join(ROOT, 'scripts/funtico/triage-targets-extra.json');
 const PHRASES = path.join(ROOT, 'scripts/funtico/triage-phrases-extra.json');
 
 /** Copia de `adventureKey` (src/i18n/adventureCore.ts). */
@@ -62,6 +63,10 @@ function main() {
     }
     if (fs.existsSync(PHRASES)) {
       for (const list of Object.values(JSON.parse(fs.readFileSync(PHRASES, 'utf8')))) for (const p of list) extra[p.en] = p[l];
+    }
+    // F12.5: nombre y frases de los objetivos extra
+    if (fs.existsSync(TARGETS)) {
+      for (const list of Object.values(JSON.parse(fs.readFileSync(TARGETS, 'utf8')))) for (const t of list) for (const p of [t.name, ...t.phrases]) extra[p.en] = p[l];
     }
     if (check) {
       const miss = strs.filter((s) => !prev[s]);
