@@ -6,6 +6,7 @@
  *   d.stop();
  */
 import Phaser from 'phaser';
+import { overrideAsset } from '@/platform/Localize';
 import { t } from '../i18n';
 import { C, txt, type Rect } from '../ui';
 import { ART, type ArtId } from '../lobby/widgets';
@@ -23,7 +24,7 @@ const itemKey = (n: string) => `guide-item-${n}`;
 export const HAND = 'guide-hand';
 
 export function preloadDemos(scene: Phaser.Scene): void {
-  for (const n of ITEMS) if (!scene.textures.exists(itemKey(n))) scene.load.image(itemKey(n), `assets/sprites/items/${n}.png`);
+  for (const n of ITEMS) if (!scene.textures.exists(itemKey(n))) scene.load.image(itemKey(n), overrideAsset(`assets/sprites/items/${n}.png`));
 }
 
 /** Mano píxel que señala (se genera una vez: celdas de 3 px, contorno oscuro y relleno claro). */

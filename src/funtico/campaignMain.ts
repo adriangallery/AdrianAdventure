@@ -40,6 +40,7 @@ import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
+import { installCleanContent } from './cleanContent';
 import { installFloppies } from './campaign/installFloppies';
 // F5.1b: textos de la aventura en el idioma activo (gancho neutro src/platform/Localize.ts)
 import { installAdventureLocalize } from '@/i18n/adventure';
@@ -51,6 +52,7 @@ const IDLE_BEFORE_RESULT_MS = 1200;
 const MAX_WAIT_RESULT_MS = 30_000;
 
 async function start(): Promise<void> {
+  installCleanContent(); // F12.8b: $ZERO y NFT solo en los créditos
   const chapter = chapterParam();
   const bridge = createBridge();
   // F5.1a: la fuente japonesa (solo si el idioma es ja) a la vez que el puente; nunca falla

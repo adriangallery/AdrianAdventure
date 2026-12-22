@@ -1,0 +1,145 @@
+{
+ "_doc": "F12.8b: textos de Funtico sin marca cripto. Clave = texto inglés del juego; sustituye a lo que se pinta en cada idioma y calla su voz (src/funtico/cleanContent.ts). Lo vigila tests/funtico-clean-content.test.mjs.",
+ "strings": {
+  "'ADRIANLAB FLOPPY COLLECTION DETECTED — HOLDER OVERRIDE ACTIVE. Decrypting Sector Zero...'": {
+   "en": "'FLOPPY COLLECTION DETECTED — COLLECTOR OVERRIDE ACTIVE. Decrypting Sector Zero...'",
+   "es": "«COLECCIÓN DE DISQUETES DETECTADA — MODO COLECCIONISTA ACTIVO. Descifrando Sector Cero...»",
+   "ja": "「FLOPPY COLLECTION DETECTED — COLLECTOR OVERRIDE ACTIVE。セクター0復号中…」"
+  },
+  "Below the message, a manifest: every floppy disc ever minted, every pack opened, every trait unlocked. The entire AdrianLAB creation history. On a 1.44MB floppy. Somehow.": {
+   "en": "Below the message, a manifest: every floppy disc ever labeled, every box opened, every sticker peeled. The entire history of the lab. On a 1.44MB floppy. Somehow.",
+   "es": "Debajo del mensaje, un manifiesto: cada disquete etiquetado, cada caja abierta, cada pegatina despegada. Toda la historia del laboratorio. En un disquete de 1.44MB. No sé cómo.",
+   "ja": "メッセージの下に一覧：ラベルを貼った全フロッピー、開封された全ての箱。ラボの歴史すべて。1.44MBのフロッピーに。どうやってか。"
+  },
+  "A vault dashboard. Portfolio, NFTs, and one line blinking: 'INSERT BACKUP'.": {
+   "en": "A vault dashboard. Portfolio, regrets, and one line blinking: 'INSERT BACKUP'.",
+   "es": "Un panel de cámara acorazada. Portfolio, disgustos y una línea parpadeando: «INTRODUZCA COPIA».",
+   "ja": "金庫のダッシュボード。ポートフォリオ、後悔、点滅する一行：「INSERT BACKUP」。"
+  },
+  "\"Treating On-Chain Addiction Since Block 0\"": {
+   "en": "\"Treating Chart Addiction Since Day 0\"",
+   "es": "\"Tratando la adicción a los gráficos desde el día 0\"",
+   "ja": "「0日目よりチャート依存症を治療」"
+  },
+  "I'm Dr. Satoshi. No, not THAT Satoshi. I run this clinic. We treat all forms of on-chain addiction here.": {
+   "en": "I'm Dr. Satoshi. No, not THAT Satoshi. I run this clinic. We treat all forms of chart addiction here.",
+   "es": "Soy el Dr. Satoshi. No, ESE Satoshi no. Dirijo esta clínica. Aquí tratamos todas las adicciones a los gráficos.",
+   "ja": "サトシです。いえ、「あの」サトシではない。院長です。ここではあらゆるチャート依存を治療します。"
+  },
+  "Ah, a holder. The blockchain doesn't lie. I'll tell Chad you're with me. He respects bags. He'll skip the warm-up, but you still have to beat him.": {
+   "en": "Ah, a VIP. The paperwork doesn't lie. I'll tell Chad you're with me. He respects bags. He'll skip the warm-up, but you still have to beat him.",
+   "es": "Ah, un VIP. El papeleo no miente. Le diré a Chad que vienes de mi parte. Respeta las bags. Se saltará el calentamiento, pero aún tendrás que ganarle.",
+   "ja": "おや、VIPですか。書類は嘘をつかない。チャドには私の客だと伝えましょう。彼は持っている者を尊敬する。前座は省けますが、勝つのは自力ですぞ。"
+  },
+  "The Doc says you respect holders.": {
+   "en": "The Doc says you respect VIPs.",
+   "es": "El doctor dice que respetas a los VIP.",
+   "ja": "先生が、VIPは尊重するって。"
+  },
+  "A holder? Respect, bro. We skip the warm-up. Final round, right now.": {
+   "en": "A VIP? Respect, bro. We skip the warm-up. Final round, right now.",
+   "es": "¿Un VIP? Respeto, bro. Nos saltamos el calentamiento. Ronda final, ya.",
+   "ja": "VIP？リスペクトだぜブロ。前座は飛ばす。いきなり最終ラウンドだ。"
+  },
+  "'Adrian's ledger?! Put that away! If the auditors see that, we're ALL going to on-chain jail.'": {
+   "en": "'Adrian's ledger?! Put that away! If the auditors see that, we're ALL going to spreadsheet jail.'",
+   "es": "«¡¿El ledger de Adrian?! ¡Guarda eso! Si lo ven los auditores, vamos TODOS a la cárcel de las hojas de cálculo.»",
+   "ja": "「エイドリアンのレジャー？！しまって！監査に見つかったら、全員スプレッドシート刑務所行きです」"
+  },
+  "[Requires AdrianZERO] Show my badge.": {
+   "en": "[VIP only] Show my badge.",
+   "es": "[Solo VIP] Enseñar mi placa.",
+   "ja": "[VIP限定] バッジを見せる。"
+  },
+  "[Requires AdrianZERO] I have VIP access.": {
+   "en": "[VIP only] I have VIP access.",
+   "es": "[Solo VIP] Tengo acceso VIP.",
+   "ja": "[VIP限定] VIPアクセスがある。"
+  },
+  "An AdrianZERO holder. Fine. There's a trapdoor under the front doormat. Same locks as the roof hatch, minus the weather vane.": {
+   "en": "A VIP. Fine. There's a trapdoor under the front doormat. Same locks as the roof hatch, minus the weather vane.",
+   "es": "Un VIP. Vale. Hay una trampilla bajo el felpudo de la entrada. Las mismas cerraduras que la trampilla del tejado, sin la veleta.",
+   "ja": "VIPの方ですね。わかりました。玄関マットの下に落とし戸があります。鍵は屋上のハッチと同じ、風見鶏は不要です。"
+  },
+  "Under the mat: a trapdoor with the AdrianZERO logo. Card reader, keyhole, no weather vane. A shortcut.": {
+   "en": "Under the mat: a trapdoor with a VIP logo. Card reader, keyhole, no weather vane. A shortcut.",
+   "es": "Bajo el felpudo: una trampilla con un logo VIP. Lector de tarjetas, cerradura, sin veleta. Un atajo.",
+   "ja": "マットの下：VIPロゴ入りの落とし戸。カードリーダー、鍵穴、風見鶏なし。近道だ。"
+  },
+  "VIP ACCESS — Took the holder trapdoor to the basement": {
+   "en": "VIP ACCESS — Took the trapdoor to the basement",
+   "es": "ACCESO VIP — Bajaste al sótano por la trampilla",
+   "ja": "VIPアクセス――落とし戸で地下室へ"
+  },
+  "Card, key, click. Holders skip the weather vane. Not the paperwork.": {
+   "en": "Card, key, click. VIPs skip the weather vane. Not the paperwork.",
+   "es": "Tarjeta, llave, clic. Los VIP se saltan la veleta. El papeleo, no.",
+   "ja": "カード、鍵、カチッ。VIPは風見鶏を飛ばせる。書類仕事は飛ばせないが。"
+  },
+  "A FROG. I MINTED THAT FROG. NICE TRY.": {
+   "en": "A FROG. I DREW THAT FROG. NICE TRY.",
+   "es": "UNA RANA. ESA RANA LA DIBUJÉ YO. BUEN INTENTO.",
+   "ja": "カエル。ソノカエルハ ワタシガカイタ。残念。"
+  },
+  "The display splits. On the left: my wallet history. On the right: the floppy collection's on-chain data. The timestamps match.": {
+   "en": "The display splits. On the left: my browser history. On the right: the floppy collection's file dates. The timestamps match.",
+   "es": "La pantalla se divide. A la izquierda: mi historial de navegación. A la derecha: las fechas de la colección de disquetes. Las marcas de tiempo coinciden.",
+   "ja": "画面が二つに分かれる。左に俺の閲覧履歴。右にフロッピーコレクションの日付データ。タイムスタンプが一致する。"
+  },
+  "Every floppy I minted corresponds to a moment in my crypto journey. Each one a snapshot. A backup of who I was at every turning point.": {
+   "en": "Every floppy I labeled corresponds to a moment in my life. Each one a snapshot. A backup of who I was at every turning point.",
+   "es": "Cada disquete que etiqueté corresponde a un momento de mi vida. Cada uno, una instantánea. Una copia de quién era en cada punto de inflexión.",
+   "ja": "俺がラベルを貼ったフロッピーは、どれも俺の人生の一瞬に対応している。一枚ずつがスナップショット。分岐点ごとの俺のバックアップだ。"
+  },
+  "The computer runs TraitLab and the openPack program. Needs 1000 $ZERO for full access.": {
+   "en": "The computer runs TraitLab and the openPack program. Full access needs the admin's blessing.",
+   "es": "El ordenador ejecuta TraitLab y el programa openPack. El acceso completo necesita la bendición del admin.",
+   "ja": "パソコンではTraitLabとopenPackが動いてる。フルアクセスには管理者の祝福が必要だ。"
+  },
+  "A box of AdrianLAB Floppy Discs. Each disc shimmers with holographic labels — token IDs 10000 through 10010. They feel warm, like freshly minted blocks. The box says 'PROPERTY OF ADRIANLAB — HOLDER EXCLUSIVE'. Not everyone can see these. I should try using them with any computer I find.": {
+   "en": "A box of floppy discs. Each disc shimmers with holographic labels — numbers 10000 through 10010. They feel warm, like fresh toast. The box says 'PROPERTY OF THE LAB — DO NOT LICK'. I should try using them with any computer I find.",
+   "es": "Una caja de disquetes. Cada disco brilla con etiquetas holográficas: números del 10000 al 10010. Están calentitos, como tostadas recién hechas. La caja dice «PROPIEDAD DEL LABORATORIO — NO LAMER». Debería probarlos con cualquier ordenador que encuentre.",
+   "ja": "フロッピーの箱。どのディスクもホログラムラベルできらめく。番号は10000から10010。焼きたてのトーストみたいに温かい。箱には「ラボの所有物 — なめるな」。見つけたパソコンで片っ端から使ってみよう。"
+  },
+  "A 3.5\" floppy labeled 'BACKUP'. 1.44 MB of pure nostalgia. That's like... half an NFT image.": {
+   "en": "A 3.5\" floppy labeled 'BACKUP'. 1.44 MB of pure nostalgia. That's like... half a cat photo.",
+   "es": "Un disquete de 3,5\" con la etiqueta «BACKUP». 1,44 MB de pura nostalgia. O sea... media foto de un gato.",
+   "ja": "「BACKUP」と書かれた3.5インチのフロッピー。1.44MBの純粋な懐かしさ。猫の写真の…半分くらいか。"
+  },
+  "A VIP floppy disc with a gold label. Holders only. I'm not sure I'm a holder. The floppy seems sure.": {
+   "en": "A VIP floppy disc with a gold label. VIPs only. I'm not sure I'm a VIP. The floppy seems sure.",
+   "es": "Un disquete VIP con etiqueta dorada. Solo para VIP. No sé si soy VIP. El disquete lo tiene claro.",
+   "ja": "金色ラベルのVIPフロッピー。VIP限定。俺がVIPかは怪しい。フロッピーは確信してるらしい。"
+  },
+  "I close the box carefully. These floppies are worth more than most NFTs I've owned. And they actually store data.": {
+   "en": "I close the box carefully. These floppies are worth more than most hard drives I've owned. And they still work.",
+   "es": "Cierro la caja con cuidado. Estos disquetes valen más que casi todos los discos duros que he tenido. Y encima funcionan.",
+   "ja": "箱を慎重に閉じる。このフロッピーは俺が持ってたたいていのハードディスクより価値がある。しかもまだ動く。"
+  },
+  "Trust is earned, not minted.": {
+   "en": "Trust is earned, not printed.",
+   "es": "La confianza se gana, no se imprime.",
+   "ja": "信頼は印刷できない。勝ち取るものだ。"
+  },
+  "Brewing on-chain coffee...": {
+   "en": "Brewing off-brand coffee...",
+   "es": "Preparando café de marca blanca...",
+   "ja": "ノーブランドのコーヒーを抽出中…"
+  },
+  "Minting loading screen NFT...": {
+   "en": "Framing the loading screen...",
+   "es": "Enmarcando la pantalla de carga...",
+   "ja": "ロード画面を額に入れています…"
+  },
+  "Downloading more RAM (on-chain)...": {
+   "en": "Downloading more RAM (by fax)...",
+   "es": "Descargando más RAM (por fax)...",
+   "ja": "RAMを追加ダウンロード中（ファックスで）…"
+  },
+  "★ HOLDER EXCLUSIVE": {
+   "en": "★ SECRETS",
+   "es": "★ SECRETOS",
+   "ja": "★ シークレット"
+  }
+ }
+}
