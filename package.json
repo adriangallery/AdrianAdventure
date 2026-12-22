@@ -40,7 +40,7 @@
     "test:funtico:rewards-e2e": "node scripts/funtico/campaign-rewards-e2e.mjs",
     "test:funtico:campaign-gif": "bash scripts/funtico/campaign-gif.sh",
     "build:campaign-states": "node scripts/funtico/build-campaign-states.mjs",
-    "test:lint": "node --test tests/lint-scenes.test.mjs tests/no-emoji-ui.test.mjs tests/no-old-domain.test.mjs tests/achievement-mint-off.test.mjs tests/check-no-funtico.test.mjs",
+    "test:lint": "node --test tests/lint-scenes.test.mjs tests/no-emoji-ui.test.mjs tests/no-old-domain.test.mjs tests/achievement-mint-off.test.mjs tests/check-no-funtico.test.mjs tests/steam-licencias.test.mjs",
     "lint:scenes": "node scripts/lint-scenes.mjs",
     "test:voices": "node --test tests/voice-coverage.test.mjs tests/eleven-voices.test.mjs tests/voice-lang.test.mjs",
     "lint:voices": "node scripts/voice-coverage.mjs",
@@ -54,9 +54,9 @@
     "build:steam": "tsc && vite build --mode steam && cp -r assets dist-steam/",
     "check:steam": "node scripts/check-steam-bundle.mjs dist-steam",
     "test:steam:gamepad": "node scripts/steam/gamepad-e2e.mjs",
-    "package:steam": "npm run build:steam && electron-builder --dir",
-    "build:steam:win": "npm run build:steam && electron-builder --win --x64 --dir",
-    "build:steam:linux": "npm run build:steam && electron-builder --linux --x64 --dir",
+    "package:steam": "npm run build:steam && node scripts/steam/licencias.mjs && electron-builder --dir",
+    "build:steam:win": "npm run build:steam && node scripts/steam/licencias.mjs && electron-builder --win --x64 --dir",
+    "build:steam:linux": "npm run build:steam && node scripts/steam/licencias.mjs && electron-builder --linux --x64 --dir",
     "dev:steam": "npm run build:steam && electron ."
   },
   "dependencies": {
@@ -89,6 +89,7 @@
     },
     "files": [
       "dist-steam/**/*",
+      "!dist-steam/**/*.map",
       "electron/**/*.cjs",
       "electron/icon.png",
       "!node_modules/**/*",
@@ -100,6 +101,12 @@
     ],
     "asarUnpack": [
       "node_modules/steamworks.js/dist/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "dist-steam/THIRD_PARTY_LICENSES.txt",
+        "to": "THIRD_PARTY_LICENSES.txt"
+      }
     ],
     "npmRebuild": false,
     "win": {
