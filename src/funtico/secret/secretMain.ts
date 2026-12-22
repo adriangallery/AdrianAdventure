@@ -28,6 +28,7 @@ import { t } from '../i18n';
 import beep from './beep.json';
 import { buildSecretScene, secretTextKey, type SecretFile } from './secretScene';
 import type { SecretFiles } from './secrets';
+import { withTimeout } from './openSecret';
 
 const FILES: Readonly<Record<string, SecretFile>> = { beep: beep as unknown as SecretFile };
 
@@ -37,22 +38,20 @@ const secretText = (en: string): string | null => {
 };
 const backToMap = { id: 'notice-map', get label() { return t('camp.backMap'); }, onClick: () => go(mapUrl()) };
 
-export async function startSecret(files: SecretFiles, id: string): Promise<void> {
+async function fetchScene(id: string): Promise<SceneData> {
+  const r = await fetch(`assets/scenes/${id}/scene.json${ASSET_V}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.json()) as SceneData;
+}
+
+/** `fail` = el aviso de que no se abre (campaignMain.ts); lo que lance de aquí también acaba en él. */
+export async function startSecret(files: SecretFiles, id: string, fail: (messageKey: string, e: unknown) => void): Promise<void> {
   const file = FILES[id];
   showNotice(t('secret.checking'), []);
   const access = await files.check();
   if (access === 'closed') { go(mapUrl()); return; } // la tarjeta dice qué falta
-  let scene: SceneData;
-  try {
-    if (access !== 'open') throw new Error('mochila no leída');
-    const r = await fetch(`assets/scenes/${file.scene}/scene.json${ASSET_V}`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    scene = buildSecretScene((await r.json()) as SceneData, file);
-  } catch (e) {
-    console.warn('[funtico] archivo secreto no abierto', e);
-    showNotice(t(access === 'open' ? 'secret.error' : 'gate.bag'), [{ id: 'notice-retry', label: t('camp.tryAgain'), onClick: () => location.reload() }, backToMap]);
-    return;
-  }
+  if (access !== 'open') { fail('gate.bag', new Error('mochila no leída')); return; }
+  const scene = buildSecretScene(await withTimeout(fetchScene(file.scene)), file);
   document.getElementById('funtico-notice')?.remove();
 
   installCleanContent(secretText);

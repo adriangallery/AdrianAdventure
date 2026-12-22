@@ -15,6 +15,16 @@ const CHAIN_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 /** Rechazos definitivos de `attempt/complete`: ese intento ya no contará; se puede empezar otro más adelante. */
 const DEAD_ATTEMPT = new Set(['AttemptNotFound', 'AttemptExpired', 'CompletionTooFast', 'InvalidContribution', 'InvalidSignature', 'GoalNotFound']);
+/**
+ * F12.13a: un intento apuntado que Funtico rechaza con un motivo que no conocemos se descarta al tercer rechazo (si no,
+ * ese jugador recibiría 502 para siempre). Solo cuentan rechazos y no el tiempo, para no contar dos veces: si una
+ * respuesta perdida SÍ contó, repetir el intento devuelve su primer resultado y nunca un rechazo; tirarlo por viejo,
+ * sin respuesta, podría duplicarlo. Descartarlo no libera nada mientras siga vivo en Funtico: `attempt/start` devuelve
+ * el mismo intento hasta su `ExpiresAt`, y entonces se abre otro.
+ */
+export const MAX_REJECTIONS = 3;
+/** 4xx que no hablan del intento: sesión, permiso (o un cortafuegos), espera y límite de peticiones. */
+const NOT_A_REJECTION = new Set([401, 403, 408, 425, 429]);
 const CLOSED = Object.freeze({ status: 200, body: { open: false } });
 const reply = (status, error) => ({ status, body: { error } });
 const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
@@ -74,7 +84,7 @@ export function createCommunity({ chain, env, privateKey, dir, log = console }) 
   }
   const view = (s, extra = {}) => (s ? { status: 200, body: { open: true, current: s.current, target: s.target, mine: s.mine, ...extra } } : CLOSED);
 
-  /** Cierra un intento apuntado. → 'sent' | 'dead' | 'pending'. Repetirlo devuelve en Funtico el primer resultado. */
+  /** Cierra un intento apuntado. → 'sent' | 'dead' | 'rejected' (descartado por el tope de rechazos) | 'pending'. Repetirlo devuelve en Funtico el primer resultado. */
   async function complete(upstream, userId, ledger, chapter) {
     const e = ledger[chapter];
     const id = e.attemptId.toLowerCase();
@@ -91,13 +101,24 @@ export function createCommunity({ chain, env, privateKey, dir, log = console }) 
       save(userId, ledger);
       return 'sent';
     }
-    if (r.status >= 400 && r.status < 500 && DEAD_ATTEMPT.has(body?.Error)) {
-      log.warn(`[funtico] intento del objetivo de comunidad descartado: ${body.Error}`);
-      delete ledger[chapter];
-      save(userId, ledger);
-      return 'dead';
+    // Rechazo = 4xx con el `Error` de Funtico. Red caída, 5xx o una página de un proxy no lo son: el intento se conserva
+    if (r.status < 400 || r.status >= 500) return 'pending';
+    if (typeof body?.Error !== 'string') {
+      // solo el código: el cuerpo es de fuera y no se sabe qué trae
+      log.warn(`[funtico] cierre del objetivo de comunidad: ${r.status} sin Error de Funtico; el intento se conserva`);
+      return 'pending';
     }
-    return 'pending';
+    const dead = DEAD_ATTEMPT.has(body.Error);
+    if (!dead && NOT_A_REJECTION.has(r.status)) return 'pending';
+    const rejected = (count(e.rejected) ?? 0) + 1;
+    const drop = dead || rejected >= MAX_REJECTIONS;
+    if (drop) {
+      log.warn(`[funtico] intento del objetivo de comunidad descartado: ${body.Error.slice(0, 64)}`);
+      delete ledger[chapter];
+    } else ledger[chapter] = { ...e, rejected };
+    save(userId, ledger);
+    if (dead) return 'dead';
+    return drop ? 'rejected' : 'pending';
   }
 
   /** ¿Dice Funtico que este jugador tiene COMPLETADO el nivel de ese capítulo? null = no contesta. */
@@ -112,7 +133,10 @@ export function createCommunity({ chain, env, privateKey, dir, log = console }) 
     const ledger = load(userId);
     // primero lo que quedara a medias (también con el objetivo ya cerrado: un intento empezado antes cuenta)
     for (const k of Object.keys(ledger)) {
-      if (ledger[k].status === 'pending' && (await complete(upstream, userId, ledger, k)) === 'pending') return UNAVAILABLE;
+      if (ledger[k].status !== 'pending') continue;
+      const r = await complete(upstream, userId, ledger, k);
+      // recién descartado por el tope: el mismo capítulo no se reabre en esta petición (volvería a bloquear a los demás)
+      if (r === 'pending' || (r === 'rejected' && k === String(chapter))) return UNAVAILABLE;
     }
     const state = await read(upstream);
     if (ledger[chapter]) return view(state, { added: ledger[chapter].accepted, repeated: true });

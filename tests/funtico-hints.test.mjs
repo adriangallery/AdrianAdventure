@@ -27,8 +27,7 @@ function fakeUi(...answers) {
 }
 
 let ids = 0;
-function setup({ store = memStore(), balance = 100, answers = [], config = {}, shop, ...rest } = {}) {
-  const ui = fakeUi(...answers);
+function setup({ store = memStore(), balance = 100, answers = [], config = {}, shop, ui = fakeUi(...answers), ...rest } = {}) {
   const s = shop ?? new H.MockHintShop(store, balance);
   const gate = new H.HintGate({ config: { ...CONFIG, ...config }, store, key: KEY, shop: s, ui, newId: () => `id${++ids}`, timeoutMs: 40, ...rest });
   return { store, ui, shop: s, gate };
@@ -378,4 +377,151 @@ test('webLock: pide navigator.locks por nombre, no espera para siempre y sin él
     if (old) Object.defineProperty(globalThis, 'navigator', old);
     else delete globalThis.navigator;
   }
+});
+
+// ─── F12.13a ───
+
+/** Almacén con fallos de escritura a voluntad y tienda idempotente que apunta los ids cobrados. */
+function flaky() {
+  const s = memStore();
+  const w = { full: false, getItem: s.getItem, setItem(k, v) { if (w.full) throw new Error('quota'); s.setItem(k, v); } };
+  return w;
+}
+function countingShop(reply = async () => 'confirmed') {
+  const ids = new Set();
+  return { blocked: null, ids, balance: async () => 100, async purchase(p) { ids.add(p.id); return reply(p); } };
+}
+const saved = (store) => JSON.parse(store.getItem(KEY));
+
+test('caso G: un guardado de A falla, B compra la pista y A la pide: vale la de B, un solo cobro', async () => {
+  const store = flaky();
+  const shop = countingShop();
+  const a = setup({ store, shop, answers: ['buy'] });
+  const b = setup({ store, shop, answers: ['buy'] });
+  store.full = true;
+  a.gate.beforeHint(hint(1));
+  assert.equal(a.gate.ledger().freeUsed, true, 'mientras nadie escriba, vale la copia en memoria');
+  store.full = false;
+  b.gate.beforeHint(hint(1));
+  assert.equal(await b.gate.beforeHint(hint(2)), 'allow');
+  assert.equal(await a.gate.beforeHint(hint(2)), 'allow');
+  assert.equal(shop.ids.size, 1);
+  assert.deepEqual(kinds(a.ui), []);
+  assert.deepEqual(saved(store).given, ['p:1', 'p:2']);
+});
+
+test('pagada sin poder apuntarla y otra pestaña escribe: la pagada sigue dada, no se vuelve a cobrar', async () => {
+  for (const other of ['usa la pendiente', 'escribe sin tocarla']) {
+    const store = flaky();
+    let failing = true;
+    const shop = countingShop(async () => { store.full = failing; return 'confirmed'; });
+    const a = setup({ store, shop, answers: ['buy', 'buy'], config: { maxPaid: 5 } });
+    a.gate.beforeHint(hint(1));
+    assert.equal(await a.gate.beforeHint(hint(2)), 'allow');
+    store.full = failing = false;
+    assert.ok(saved(store).pending, 'en el almacén quedó la compra sin cerrar');
+    if (other === 'usa la pendiente') {
+      const b = setup({ store, shop, answers: ['buy'], config: { maxPaid: 5 } });
+      assert.equal(await b.gate.beforeHint(hint(1, 'q')), 'allow');
+      assert.deepEqual(kinds(b.ui), ['retry']);
+    } else store.setItem(KEY, JSON.stringify({ ...saved(store), given: ['p:1', 'z:1'] }));
+    assert.equal(shop.ids.size, 1);
+    assert.equal(a.gate.beforeHint(hint(2)), 'allow', other);
+    assert.equal(a.gate.ledger().paid, 1, other);
+    // La siguiente es otra compra, y deja escrito todo
+    assert.equal(await a.gate.beforeHint(hint(3)), 'allow');
+    assert.equal(shop.ids.size, 2, other);
+    const led = saved(store);
+    assert.ok(['p:1', 'p:2', 'p:3'].every((k) => led.given.includes(k)), other);
+    assert.deepEqual([led.paid, led.pending], [2, null], other);
+  }
+});
+
+test('dos pagadas sin poder apuntarlas, con otra pestaña escribiendo entre medias: ninguna se vuelve a cobrar', async () => {
+  const store = flaky();
+  let failing = true;
+  const shop = countingShop(async () => { store.full = failing; return 'confirmed'; });
+  const { gate } = setup({ store, shop, answers: ['buy', 'buy'], config: { maxPaid: 9 } });
+  const other = (patch) => { store.full = false; store.setItem(KEY, JSON.stringify({ ...saved(store), ...patch })); store.full = true; };
+  gate.beforeHint(hint(1));
+  assert.equal(await gate.beforeHint(hint(1, 'x')), 'allow');
+  other({ given: ['p:1', 'z:1'], pending: { id: 'b1', productId: 'hint', price: 10 } });
+  assert.equal(await gate.beforeHint(hint(1, 'y')), 'allow'); // repite b1
+  other({ given: ['p:1', 'z:1', 'w:1'], pending: null });
+  assert.equal(shop.ids.size, 2);
+  store.full = failing = false;
+  assert.equal(await gate.beforeHint(hint(1, 'x')), 'allow');
+  assert.equal(await gate.beforeHint(hint(1, 'y')), 'allow');
+  assert.equal(shop.ids.size, 2);
+  assert.deepEqual(gate.ledger().given, ['p:1', 'z:1', 'w:1', 'x:1', 'y:1']);
+});
+
+/** Ventana que deja cerrar durante la espera `stage`. */
+function closingUi(stage, ...answers) {
+  const ui = fakeUi(...answers);
+  ui.stages = [];
+  ui.busy = (s, cancel) => { ui.stages.push(s); if (s === stage) ui.cancel = cancel; };
+  return ui;
+}
+
+test('cerrar mientras se compra: responde al momento; la pagada queda apuntada y sale sin otro cobro', async () => {
+  const { promise: answer, resolve: reply } = later();
+  const shop = countingShop(() => answer);
+  const ui = closingUi('buying', 'buy');
+  const { gate, store } = setup({ shop, ui, timeoutMs: 1000 });
+  gate.beforeHint(hint(1));
+  const r = gate.beforeHint(hint(2));
+  await settle();
+  ui.cancel?.();
+  assert.equal(await Promise.race([r, settle().then(() => 'sigue abierta')]), 'deny');
+  assert.equal(ui.closed, 1);
+  assert.equal(saved(store).given.includes('p:2'), false);
+  reply('confirmed');
+  await settle();
+  assert.deepEqual([saved(store).given, saved(store).paid, saved(store).pending], [['p:1', 'p:2'], 1, null]);
+  assert.equal(gate.beforeHint(hint(2)), 'allow');
+  assert.equal(shop.ids.size, 1);
+});
+
+test('cerrar y volver a pedirla con el cobro en camino: se espera a ese cobro, no se abre otro', async () => {
+  const { promise: answer, resolve: reply } = later();
+  let sent = 0;
+  const shop = countingShop(() => { sent++; return answer; });
+  const ui = closingUi('buying', 'buy');
+  const { gate } = setup({ shop, ui, timeoutMs: 1000 });
+  gate.beforeHint(hint(1));
+  const first = gate.beforeHint(hint(2));
+  await settle();
+  ui.cancel?.();
+  assert.equal(await Promise.race([first, settle().then(() => 'sigue abierta')]), 'deny');
+  const again = gate.beforeHint(hint(2));
+  await settle();
+  reply('confirmed');
+  assert.equal(await again, 'allow');
+  assert.deepEqual([sent, shop.ids.size, ui.views.length], [1, 1, 1]);
+});
+
+test('cerrar antes de que la compra salga (sin turno, o mirando el saldo): no se cobra', async () => {
+  const { promise: turn, resolve: go } = later();
+  const shop = countingShop();
+  const ui = closingUi('buying', 'buy');
+  const { gate, store } = setup({ shop, ui, lock: async (_n, fn) => { await turn; return fn(); } });
+  gate.beforeHint(hint(1));
+  const r = gate.beforeHint(hint(2));
+  await settle();
+  ui.cancel?.();
+  go();
+  assert.equal(await r, 'deny');
+  await settle();
+  assert.equal(shop.ids.size, 0);
+  assert.equal(saved(store).pending, null);
+
+  const ui2 = closingUi('balance');
+  const slow = { ...countingShop(), balance: () => new Promise(() => {}) };
+  const b = setup({ shop: slow, ui: ui2, timeoutMs: 1000 });
+  b.gate.beforeHint(hint(1));
+  const q = b.gate.beforeHint(hint(2));
+  await settle();
+  ui2.cancel?.();
+  assert.equal(await Promise.race([q, settle().then(() => 'sigue abierta')]), 'deny');
 });

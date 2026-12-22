@@ -12,8 +12,9 @@ export class HintDialog extends PixelDialog<HintAnswer> implements HintUi {
     return t('hint.title');
   }
 
-  busy(): void {
-    this.wait();
+  busy(stage: 'balance' | 'buying', cancel: () => void): void {
+    if (stage === 'buying') this.wait(t('hint.buying'), { label: t('hint.close'), cancel });
+    else this.wait(t('hint.busy'), { label: t('hint.cancel'), cancel });
   }
 
   ask(v: HintView): Promise<HintAnswer> {

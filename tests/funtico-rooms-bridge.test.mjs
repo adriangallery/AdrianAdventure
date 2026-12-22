@@ -75,7 +75,7 @@ const ROOM = '11111111-aaaa-4aaa-8aaa-111111111111';
 const FEE = 250;
 async function liveSetup(dir, { rooms = '1' } = {}) {
   const clock = { t: Date.now() };
-  const up = { reqs: [], joins: [], ends: [], fail: null, session: null, voucherCount: 3, fee: FEE, prePaid: true, down: false, clientReads: new Set() };
+  const up = { reqs: [], joins: [], ends: [], fail: null, session: null, voucherCount: 3, fee: FEE, prePaid: false, down: false, clientReads: new Set() };
   const realKey = 'Real' + 'TestKey-xyz-' + randomBytes(8).toString('hex');
   const res = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } });
   const cfg = (id, size) => ({
@@ -145,6 +145,7 @@ test('live con las salas apagadas: getRoomsEnabled → false; listar y entrar fa
 }, { rooms: null }));
 
 test('live: listar → entrar → empezar → Funtico caído → reintentar → clasificación, con el SDK real', live(async ({ b, up, clock }) => {
+  up.prePaid = true;
   assert.equal(val(await b.getRoomsEnabled()), true);
   const rooms = val(await b.listRooms());
   assert.equal(rooms.length, 1, 'solo la de 5 plazas y con entrada en moneda');
@@ -266,4 +267,22 @@ test('F12.6b live: entrada dudosa que no se cobró → comprobar no la repite', 
   assert.equal(up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length, 1);
   up.startMode = undefined;
   val(await b.joinRoom(ROOM, yes(FEE)));
+}));
+
+test('F12.13b-3 live: presupuesto rechazado (room_quote_rejected) → se pregunta otra vez y no se cobra con otra reserva', live(async ({ b, up }) => {
+  const starts = () => up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length;
+  up.startMode = 'lost';
+  assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
+  up.session = null; up.startMode = 'used';
+  const joins = up.joins.length;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_quote_rejected', 'rejected');
+  assert.equal(starts(), 2, 'el cortado y su repetición: ninguno con otra reserva');
+  assert.ok(up.joins.length > joins + 1, 'ha vuelto a preguntar');
+  assert.equal(val(await b.getRoomState(ROOM)).joined, false);
+}));
+
+test('F12.13b-1 live: pagada según Funtico y sin sesión → room_paid_no_session sin start', live(async ({ b, up }) => {
+  up.prePaid = true;
+  for (const c of [yes(0), yes(FEE)]) err(await b.joinRoom(ROOM, c), 'room_paid_no_session', 'rejected');
+  assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
 }));

@@ -44,6 +44,9 @@ const PAY_GUARD_MS = 400;
  */
 const ASK: RoomEntryConfirmation = { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 };
 
+/** Veces que la sesión guardada no se deja leer antes de ofrecer seguir sin ella: el SDK no distingue un corte de red. */
+const BLIND_AFTER = 2;
+
 type Phase = 'loading' | 'confirm' | 'seat' | 'error' | 'result';
 interface Area { x: number; y: number; w: number; h: number }
 /** Alto útil por debajo del cual la pantalla es «baja» (568x320 deja 188; 844x390, 258). */
@@ -91,6 +94,10 @@ export class RoomScene extends Screen {
   private visit = 0;
   /** Nº de la última entrada pedida por sala: el «no» tardío de una anterior no borra la nota de la última. */
   private tries = new Map<string, number>();
+  /** Último fallo al entrar: el mismo dos veces seguidas ya no ofrece repetir la entrada. */
+  private lastFail = '';
+  /** Fallos seguidos leyendo la sesión guardada. */
+  private unread = 0;
   /** La sesión activa del puente es la de esta carrera (se viene de jugarla). */
   private ownSession = false;
 
@@ -115,6 +122,8 @@ export class RoomScene extends Screen {
     this.board = null;
     this.another = undefined;
     this.error = null;
+    this.lastFail = '';
+    this.unread = 0;
     this.infoTxt = txt(this, '', 16, C.white, 'center').setOrigin(0.5, 0);
     this.cols = [];
     this.feeTxt = txt(this, '', 16, C.lilac, 'center').setOrigin(0.5, 0);
@@ -251,6 +260,12 @@ export class RoomScene extends Screen {
     });
   }
 
+  /** Final de una entrada que no se aclara: no se repite; lo único que queda es preguntar, que nunca cobra. */
+  private unclear(e: FunticoError, text: string): void {
+    this.show('error', { info: [text], main: t('rooms.checkEntry'), onMain: () => void this.enter(ASK) });
+    this.error = e;
+  }
+
   private noSplit(): void {
     this.fail({ code: 'rejected', message: 'no prize split' }, t('rooms.err.noSplit'), () => void this.open());
   }
@@ -276,6 +291,7 @@ export class RoomScene extends Screen {
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
     });
     this.confirmAt = Date.now();
+    this.lastFail = '';
     if (!unsure) void this.warnBalance(r);
   }
 
@@ -306,8 +322,15 @@ export class RoomScene extends Screen {
     this.busy = false;
     if (j.ok) return c === ASK ? this.seat() : this.play();
     const e = j.error;
-    if (e.serverCode === 'fee_changed') return this.feeChanged();
+    // con `room_quote_rejected` el puente ya ha vuelto a preguntar y no consta el cobro: se enseña el precio otra vez
+    if (e.serverCode === 'fee_changed' || e.serverCode === 'room_quote_rejected') return this.feeChanged();
+    if (e.serverCode === 'room_paid_no_session') return this.unclear(e, t('rooms.err.paidNoSeat'));
     if (e.serverCode === 'room_already_played') return this.open();
+    const same = `${e.code} ${e.status} ${e.serverCode}`;
+    const again = this.lastFail === same;
+    this.lastFail = same;
+    // la sesión caducada (401) tiene su propio texto y no llega a cobrar
+    if (again && !joinRefused(e) && e.status !== 401 && e.code !== 'not_initialized') return this.unclear(e, t('rooms.err.unclear'));
     this.fail(e, joinErrorText(e), joinRefused(e) ? null : () => void this.enter(c));
   }
 
@@ -321,6 +344,10 @@ export class RoomScene extends Screen {
     const now = rooms.value.find((r) => r.id === this.roomId);
     if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.joinGone'), null);
     this.info = now;
+    if (now.prePaid) { // la lista dice que sí está pagada: no se invita a pagar
+      markRoom(this.userId, now, false);
+      return this.unclear({ code: 'rejected', message: 'prepaid without a seat', serverCode: 'room_paid_no_session' }, t('rooms.err.paidNoSeat'));
+    }
     const changed = !!was && was.entryFee !== now.entryFee;
     this.confirm({ alert: changed ? t('rooms.changed', { fee: was.isFree ? t('rooms.free') : money(was.entryFee) }) : t('rooms.notCharged'), changed });
   }
@@ -360,6 +387,7 @@ export class RoomScene extends Screen {
     if (saved && !saved.ok) {
       const canLose = saved.error.code !== 'network' && startedWallMs !== null && Date.now() - startedWallMs < run.durationMs;
       if (!canLose) return this.fail(saved.error, loadErrorText(saved.error), () => void this.play());
+      if (!blind && ++this.unread < BLIND_AFTER) return this.fail(saved.error, loadErrorText(saved.error), () => void this.play());
       if (!blind) return this.fail(saved.error, t('rooms.err.unread'), () => void this.play(), () => void this.play(true));
     }
     this.scene.start('TriageScene', { run, runId: k.runId, room: this.roomId, startedWallMs });

@@ -420,13 +420,21 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     return null;
   }
 
-  /** ¿Dice Funtico que este jugador ya pagó la sala y le queda jugarla? Ante la duda, no. */
+  /**
+   * ¿Dice Funtico que este jugador ya pagó la sala? → { paid, left } (`left`: le queda jugarla). Sin una respuesta clara
+   * lanza: no saberlo no es un «no», y con un «no» se le volvería a enseñar el botón de pagar.
+   */
   async function prePaid(eventId, auth) {
-    try {
-      const r = await upstream('GET', '/Rooms/pre-paid', '', auth);
-      const { data } = ok2xx(r) ? jsonOr502(r.text) : {};
-      return Array.isArray(data) && data.some((x) => String(x?.id).toLowerCase() === eventId.toLowerCase() && x.attempts_left > 0);
-    } catch { return false; }
+    const r = await upstream('GET', '/Rooms/pre-paid', '', auth);
+    if (r.status === 401) throw new Reject(401, 'Unauthorized');
+    const { data } = ok2xx(r) ? jsonOr502(r.text) : {};
+    if (!Array.isArray(data)) throw new Reject(502, 'funtico_unavailable');
+    const mine = data.filter((x) => String(x?.id).toLowerCase() === eventId.toLowerCase());
+    return { paid: mine.length > 0, left: mine.some((x) => x.attempts_left > 0) };
+  }
+  /** Pagada según Funtico pero sin sesión: un start podría cobrarla otra vez. En una gratis no hay nada que cobrar. */
+  async function neverTwice(eventId, auth, fee) {
+    if (fee?.entryFee !== 0 && (await prePaid(eventId, auth)).paid) throw new Reject(409, 'room_paid_no_session');
   }
 
   const joinBody = (eventId, UseVoucher) => JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher });
@@ -441,17 +449,17 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   }
   /**
    * Reserva incierta: ¿cobró aquel start? join-room con `getLobbyQuote` no cobra: si pagó, da su sesión (se apunta la
-   * entrada y se devuelve); si da otra reserva, no hubo cobro → null, y esa reserva se tira sin guardarla. Sin una
-   * respuesta clara lanza: nunca se repite el start a ciegas. La clave de idempotencia es siempre nueva: con la del
+   * entrada y se devuelve); si da otra reserva y tampoco consta como pagada, no hubo cobro → null, y esa reserva se tira
+   * sin guardarla. Sin una respuesta clara lanza: nunca se repite el start a ciegas. La clave de idempotencia es siempre nueva: con la del
    * cliente, Funtico podría repetir una respuesta de antes del cobro.
    */
-  async function paidSession(userId, eventId, auth) {
+  async function paidSession(userId, eventId, auth, fee) {
     const r = await upstream('POST', '/Rooms/join-room', `?idempotencyKey=${randomUUID()}&getLobbyQuote=true`, auth, joinBody(eventId, false));
     record('POST /Rooms/join-room', r.status);
     if (r.status === 401) throw new Reject(401, 'Unauthorized');
     if (!ok2xx(r)) throw new Reject(502, 'funtico_unavailable');
     const { sessionId } = joinAnswer(r.text);
-    if (!sessionId) return null;
+    if (!sessionId) { await neverTwice(eventId, auth, fee); return null; }
     orReject(rooms.joined({ userId, eventId, sessionId }));
     rooms.link({ userId, eventId, token: tokenHash(auth) });
     return sessionId;
@@ -470,8 +478,10 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (s.sessionId) { rooms.link({ userId, eventId, token: tokenHash(auth) }); return inRoom(eventId, s.sessionId); }
       const fee = { entryFee: b.EntryFee, currency: b.Currency, useVoucher: b.UseVoucher === true };
       if (s.uncertain) {
-        const paid = await paidSession(userId, eventId, auth);
+        const paid = await paidSession(userId, eventId, auth, s.fee);
         if (paid) return inRoom(eventId, paid);
+      }
+      if (s.uncertain && !s.rejected) {
         if (s.blocked) throw new Reject(409, s.blocked);
         // la reserva cobra lo que se confirmó al pedirla, no lo de ahora
         if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
@@ -482,11 +492,13 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
       }
       // nada de esto impide recuperar una entrada ya pagada; una sala que no se sabe si se puede jugar aquí, sí
-      if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)))) throw stop;
+      if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)).left)) throw stop;
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
       if (!ok2xx(r)) return passThrough(r);
       const { sessionId, quoteId } = joinAnswer(r.text);
+      // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar
+      if (stop && !sessionId) throw new Reject(409, 'room_paid_no_session');
       orReject(rooms.joined({ userId, eventId, quoteId, sessionId, fee }));
       if (sessionId) rooms.link({ userId, eventId, token: tokenHash(auth) });
       return passThrough(r);
@@ -503,9 +515,12 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     try {
       const s = rooms.beforeStart({ userId, eventId, id: q.sessionOrMatchId, isLobby: q.isLobby === 'true' });
       if (!s.ok) throw new Reject(s.status, s.error);
-      const paid = s.sessionId ?? (s.retry ? await paidSession(userId, eventId, auth) : null);
+      const paid = s.sessionId ?? (s.retry ? await paidSession(userId, eventId, auth, s.fee) : null);
       if (paid) return json(200, { id: paid, game_session_id_or_match_id: null, lobby_quote: null });
-      if (s.retry && s.blocked) throw new Reject(409, s.blocked);
+      if (!s.retry) await neverTwice(eventId, auth, s.fee);
+      // también sin reintento: un despliegue pudo cambiar el catálogo entre la reserva y este start, que es lo que cobra
+      if (s.blocked) throw new Reject(409, s.blocked);
+      orReject(rooms.starting({ userId, eventId }));
       // a partir de aquí la reserva es «incierta»: si esto se corta, lo siguiente es preguntar a Funtico si cobró
       const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);
       record('POST /Rooms/start-room-sp', r.status);
