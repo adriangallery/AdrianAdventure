@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { achievementDecision, POLL_MS as ACH_POLL_MS, type ScreenBusy, type Rect } from '@/ui/achievementLayout';
+import { steamAchievement } from '@/platform/steamDesktop';
 import { ScummUI } from '@/ui/ScummUI';
 import { DialogueBox, type SpeechState } from '@/ui/DialogueBox';
 import { ChoicePanel } from '@/ui/ChoicePanel';
@@ -351,6 +352,7 @@ export class UIScene extends Phaser.Scene {
       // Track achievement in gameState
       const achDef = getAchievementByText(text);
       if (achDef) {
+        steamAchievement(achDef.id); // solo build Steam; idempotente
         const state = this.registry.get('gameState') as GameState | undefined;
         if (state) {
           if (!state.achievements) state.achievements = [];
