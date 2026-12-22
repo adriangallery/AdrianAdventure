@@ -22,9 +22,9 @@ export abstract class PixelDialog<A extends string> {
     if (e.type === 'keydown' && e.key === 'Escape') this.reply('cancel');
   };
 
-  /** Pinta la pregunta y espera su respuesta. */
-  protected question(state: string, lines: [string, string][], buttons: [string, string, A | 'cancel'][]): Promise<A | 'cancel'> {
-    this.paint(state, lines, buttons);
+  /** Pinta la pregunta y espera su respuesta. Los toques de los primeros `graceMs` no cuentan (Escape sí). */
+  protected question(state: string, lines: [string, string][], buttons: [string, string, A | 'cancel'][], graceMs = 0): Promise<A | 'cancel'> {
+    this.paint(state, lines, buttons, graceMs);
     return new Promise((resolve) => { this.answer = resolve; });
   }
 
@@ -48,7 +48,8 @@ export abstract class PixelDialog<A extends string> {
     f?.(a);
   }
 
-  private paint(state: string, lines: [string, string][], buttons: [string, string, A | 'cancel'][]): void {
+  private paint(state: string, lines: [string, string][], buttons: [string, string, A | 'cancel'][], graceMs = 0): void {
+    const since = performance.now() + graceMs;
     const { wrap, box } = this.mount();
     wrap.dataset.state = state;
     const title = document.createElement('h2');
@@ -71,7 +72,7 @@ export abstract class PixelDialog<A extends string> {
       b.dataset.id = id;
       b.textContent = label;
       b.style.cssText = `min-height:${MIN_TOUCH + 4}px;padding:10px 12px;background:#1c1a30;color:${a === 'cancel' ? C.white : C.yellow};border:2px solid ${a === 'cancel' ? '#4a4280' : C.yellow};font-family:inherit;font-size:${MIN_TEXT}px;line-height:1.3;cursor:pointer;flex:1 1 180px;`;
-      b.addEventListener('click', () => this.reply(a));
+      b.addEventListener('click', (e) => { if (!graceMs || e.timeStamp >= since) this.reply(a); });
       row.appendChild(b);
     }
     box.replaceChildren(title, ...body, ...(buttons.length ? [row] : []));

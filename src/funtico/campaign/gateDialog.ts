@@ -5,6 +5,9 @@ import type { CaseGates, GateAnswer, GateUi, GateView } from './gates';
 import { PixelDialog } from './pixelDialog';
 
 const items = (n: number): string => (n === 1 ? t('gate.items1') : t('gate.items', { n }));
+/** La confirmación sale donde estaba el botón de pagar: este rato no se puede contestar (doble toque sin leer). */
+const CONFIRM_GRACE_MS = 400;
+
 const tokens = (n: number): string => (n === 1 ? t('gate.tokens1') : t('gate.tokens', { n }));
 
 /** «N ítems o T tokens»; solo los ítems donde no se puede pagar. */
@@ -51,11 +54,12 @@ export class GateDialog extends PixelDialog<GateAnswer> implements GateUi {
       const ready = v.kind === 'ready' || v.kind === 'nosave';
       if (!ready) lines.push(['gate-ask', t('gate.opens', { ask: askText(v.need, v.price, v.canPay) })]);
       if (v.itemId === FLOPPY_GAME_ITEM_ID) lines.push(['gate-item', t('gate.item', { name: t('items.floppyOne') })]);
-      lines.push(['gate-have', t('gate.have', { have: v.have ?? 0, need: v.need })], ['gate-keep', t('gate.keep')]);
+      if (v.have !== null) lines.push(['gate-have', t('gate.have', { have: v.have, need: v.need })]);
+      lines.push(['gate-keep', t('gate.keep')]);
       if (ready) buttons.push(['gate-open', t('gate.open'), 'items']);
       else if (v.canPay) buttons.push(['gate-buy', v.kind === 'retry' ? t('camp.tryAgain') : t('gate.pay', { tokens: tokens(v.price) }), 'buy']);
     }
     buttons.push(['gate-cancel', t(buttons.length ? 'hint.cancel' : 'hint.close'), 'cancel']);
-    return this.question(v.kind, lines, buttons);
+    return this.question(v.kind, lines, buttons, v.kind === 'confirm' ? CONFIRM_GRACE_MS : 0);
   }
 }

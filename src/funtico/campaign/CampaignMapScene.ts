@@ -12,7 +12,7 @@
  *
  * F12.3: cada expediente enseña las recompensas de Funtico por estrellas (1★/2★/3★) de su nivel, leídas de
  * `GetCampaignLevels` (en live y en simulado); si el nivel no trae `Rewards`, la tarjeta no cambia (ni hueco). Con
- * recompensas, si el mapa no cabe se aprieta por pasos (`Density`) y, si ni así, se desplaza con BACK siempre a la vista.
+ * recompensas (o con textos largos), si el mapa no cabe se aprieta por pasos (`Density`) y, si ni así, se desplaza con BACK siempre a la vista.
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
@@ -105,6 +105,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private scrollMax = 0;
   /** Banda opaca detrás de BACK en vertical, mientras hay desplazamiento. */
   private footer!: Phaser.GameObjects.Rectangle;
+  /** F12.3: apaisado estrecho con premios: los desbloqueos van tras los expedientes y se desplazan con ellos. */
+  private narrow = false;
   private drag: { y: number; from: number } | null = null;
   /** El gesto en curso ha desplazado: al soltar no se abre ni se pulsa nada. */
   private dragged = false;
@@ -220,7 +222,12 @@ export class CampaignMapScene extends Phaser.Scene {
       // F12.2: invitado (sin token) con sus claves; con jugador, lo del invitado pasa a él sin pisar nada mejor
       this.userId = campaignUserId(this.guest, u.ok ? u.value.UserId : null);
       if (!this.guest) this.guestMigration = migrateGuest(localStorage, this.userId, storageKeys(localStorage));
-      this.gates = installGates(bridge, { guest: this.guest, userId: this.userId, search: location.search });
+      const gates = installGates(bridge, { guest: this.guest, userId: this.userId, player: u.ok ? u.value.UserId : null, search: location.search });
+      if (gates === 'no-user') { // F12.9: con candado y sin saber de quién es el libro no se abre nada
+        this.showNotice(t('camp.errRetry'));
+        return;
+      }
+      this.gates = gates;
       if (bridge.mode === 'live') {
         const r = await bridge.getCampaignLevels(false);
         if (!this.sys.isActive()) return;
@@ -356,7 +363,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const best = rec.bestTimeS !== null ? formatTime(rec.bestTimeS) : null;
       const set = (line: string, short: string, color: string): void => { c.statusLine = line; c.statusShort = short; c.status.setColor(color); };
       if (c.state === 'soon') set(t('map.soon'), t('map.soon'), C.grey);
-      else if (c.state === 'locked') set(t('map.locked', { n: c.chapter - 1 }), t('map.lockedShort', { n: c.chapter - 1 }), C.grey);
+      else if (c.state === 'locked') set(t('map.locked', { n: c.chapter - 1 }), t('map.lockedShort', { n: c.chapter - 1 }), C.lilacDim);
       else if (c.state === 'gated' && this.gates) set(t('gate.opens', { ask: gateAsk(this.gates) }), gateAsk(this.gates), C.yellow);
       else if (this.inProgress(c.chapter)) set(best !== null ? t('map.bestResume', { time: best }) : t('map.resume'), t('map.resume'), C.yellow);
       else if (best !== null) set(t('map.bestPlay', { time: best }), best, C.green);
@@ -365,7 +372,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const rules = this.server?.cases[c.chapter - 1]?.rules;
       c.hint = c.state === 'open' && rules ? t('camp.hint3', { rule: ruleLines(rules, t)[2] }) : '';
       c.rewards.setVisible(this.tiersOf(c).length > 0);
-      c.rewards.setAlpha(c.state === 'open' ? 1 : 0.75);
+      c.rewards.setAlpha(1);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);
@@ -510,18 +517,17 @@ export class CampaignMapScene extends Phaser.Scene {
     this.community?.setFontSize(base);
     this.extrasTitle.setFontSize(base);
     let gap = Math.max(6, Math.round(base * 0.5));
-    // F12.3: sin recompensas, el mapa de siempre; con ellas, la primera densidad que cabe
+    // F12.3: la primera densidad que cabe (si cabe la de siempre, el mapa de siempre)
     const withRewards = this.cards.some((c) => c.rewards.visible);
-    // Si en apaisado BACK no cabe bajo el panel izquierdo (es a 568x320, con o sin candado), una columna como en
-    // vertical: se desplaza y BACK queda fijo
-    const sideOverflows = !portrait && !this.sideFits(aw, ah, base, gap, withRewards);
-    // F12.9: con un candado a la vista, igual (su línea es más larga)
-    const fits = withRewards || sideOverflows || this.cards.some((c) => c.state === 'gated');
-    const densities: Density[] = fits ? ['full', 'compact', 'tight'] : ['full'];
+    // (sin recompensas solo se aprieta si no cabe: en es los textos son largos)
+    const densities: Density[] = ['full', 'compact', 'tight'];
     let density: Density = 'full';
     this.scrollMax = 0;
     this.footer.setVisible(false);
-    const stacked = portrait || sideOverflows;
+    this.narrow = !portrait && withRewards && aw < 760;
+    // Si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320, con o sin candado u objetivo de comunidad), una
+    // columna como en vertical (en `narrow` los desbloqueos ya van en la columna que se desplaza)
+    const stacked = portrait || (!this.narrow && !this.sideFits(aw, ah, base, gap, withRewards));
     if (stacked) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
@@ -566,7 +572,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const grow = total < ah && cardsH > 0 ? Math.min(0.45, ((ah - total) * 0.75) / cardsH) : 0;
       if (grow > 0) total = place(ay, grow);
       if (total < ah) place(ay + Math.round((ah - total) / 2), grow);
-      else if (fits && total > ah) {
+      else if (total > ah) {
         // ni apretado cabe: lo de arriba se desplaza y BACK se queda abajo, sobre una banda opaca
         const by = ay + ah - this.back.bg.height;
         this.back.place(x, by, w, MIN_TOUCH + 4, base);
@@ -574,6 +580,8 @@ export class CampaignMapScene extends Phaser.Scene {
         this.footer.input?.hitArea.setTo(0, 0, width, height - by + gap);
         this.scrollMax = Math.ceil(total - ah);
       }
+    } else if (this.narrow) {
+      this.layoutNarrow(ax, ay, aw, ah, base, gap);
     } else {
       // F12.3: con recompensas, el panel cede ancho a los expedientes
       const lw = this.sideWidth(aw, withRewards);
@@ -619,7 +627,7 @@ export class CampaignMapScene extends Phaser.Scene {
         top += h + gap;
       });
       // ni apretado cabe: se desplazan los expedientes; el panel de la izquierda (con BACK) se queda quieto
-      if (fits && blockH > ah) this.scrollMax = Math.ceil(blockH - ah);
+      if (blockH > ah) this.scrollMax = Math.ceil(blockH - ah);
     }
     const keep = Math.min(this.scrollY, this.scrollMax);
     this.scrollY = 0;
@@ -658,6 +666,27 @@ export class CampaignMapScene extends Phaser.Scene {
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (this.confirmFor === null) this.scrollTo(this.scrollY + dy); });
   }
 
+  /**
+   * F12.3: apaisado estrecho con premios (568x320, 667x375): a la izquierda solo cabecera, estrellas y BACK fijo; a la
+   * derecha, una columna con los expedientes (sin recortar premios) y los desbloqueos, que se desplaza.
+   */
+  private layoutNarrow(ax: number, ay: number, aw: number, ah: number, fs: number, gap: number): void {
+    const lw = Math.max(210, Math.round(aw * 0.34)); // «EXPEDIENTES» a 18 px y «ESTRELLAS 0/15» caben
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40)).setPosition(ax, ay);
+    this.total.setPosition(ax, ay + this.heading.height + gap);
+    this.community?.setWordWrapWidth(lw, true).setPosition(ax, this.total.y + this.total.height + gap);
+    this.back.place(ax, ay + ah - (MIN_TOUCH + 4), lw, MIN_TOUCH + 4, fs);
+    const x = ax + lw + 2 * gap + 8;
+    const w = ax + aw - x;
+    let y = ay;
+    for (const c of this.cards) y += this.placeCard(c, x, y, w, fs, 0, 'compact') + gap;
+    y += gap;
+    this.extrasTitle.setPosition(x, y);
+    y += this.extrasTitle.height + gap;
+    for (const { btn } of this.cosmetics) y += btn.place(x, y, w, 48, fs) + gap;
+    this.scrollMax = Math.max(0, Math.ceil(y - gap - ay - ah));
+  }
+
   /** Lleva el desplazamiento a `to` (entre 0 y el tope) moviendo lo ya colocado. */
   private scrollTo(to: number): void {
     const next = Math.round(Phaser.Math.Clamp(to, 0, this.scrollMax));
@@ -666,7 +695,8 @@ export class CampaignMapScene extends Phaser.Scene {
     if (!d) return;
     const moved: Array<{ y: number }> = this.cards.flatMap((c) => [c.bg, c.head, c.title, c.status, c.rewards, c.hintText, ...c.stars.stars, c.restart.bg, c.restart.label]);
     // en vertical se mueve todo menos BACK
-    if (this.footer.visible) moved.push(this.heading, this.total, ...(this.community ? [this.community] : []), this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
+    if (this.footer.visible) moved.push(this.heading, this.total, ...(this.community ? [this.community] : []));
+    if (this.footer.visible || this.narrow) moved.push(this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
     for (const o of moved) o.y += d;
   }
 

@@ -159,16 +159,22 @@ export class CaseGates {
     return base === 'open' && this.closed(chapter, progress, completed) ? 'gated' : base;
   }
 
-  /** Al terminar un expediente: si el siguiente aún estaba bloqueado, se abre con el candado puesto. */
+  /** Al terminar un expediente: si el siguiente aún no estaba abierto (bloqueado o sin nivel), se abrirá con el candado puesto. */
   noteFinished(chapter: number, nextWas: CaseState): void {
     const next = chapter + 1;
-    if (nextWas !== 'locked' || !GATED_CASES.includes(next)) return;
+    if (nextWas === 'open' || !GATED_CASES.includes(next)) return;
     this.write(next, { ...this.ledger(next), needs: true });
   }
 
-  /** Entrar en un expediente ya abierto (también por URL): true si no tiene candado o se abre ahora. */
+  /**
+   * Entrar en un expediente ya abierto (también por URL): true si no tiene candado o se abre ahora. Si tenía la marca pero
+   * se entra por otra cosa (partida guardada, completado), queda abierto: esa partida se puede borrar después.
+   */
   async enter(chapter: number, progress: CampaignProgress, completed = false): Promise<boolean> {
-    return !this.closed(chapter, progress, completed) || this.request(chapter);
+    if (this.closed(chapter, progress, completed)) return this.request(chapter);
+    const led = this.ledger(chapter);
+    if (led.needs && !led.open) this.write(chapter, { ...led, open: true });
+    return true;
   }
 
   /** Pregunta y abre. true = abierto (y guardado). Nunca lanza. */
@@ -220,21 +226,21 @@ export class CaseGates {
       const price = pending?.price ?? this.config.price;
       const view = (kind: GateViewKind): GateView => ({ kind, chapter, have, need, itemId: this.config.itemId, price, canPay: this.canPay, balance });
       let kind: GateViewKind;
-      if (have === null) kind = 'bag';
-      else if (have >= need) kind = after === 'nosave' ? 'nosave' : 'ready';
-      else if (pending && this.canPay) kind = 'retry';
+      if (have !== null && have >= need) kind = after === 'nosave' ? 'nosave' : 'ready';
+      else if (pending && this.canPay) kind = 'retry'; // también sin mochila: puede que ya se cobrara
+      else if (have === null) kind = 'bag';
       else kind = after ?? 'offer';
       after = null;
       const answer = await ui.ask(view(kind));
       if (answer === 'cancel') return false;
-      if (have === null || answer === 'again') continue;
+      if (answer === 'again' || (have === null && (answer !== 'buy' || !pending))) continue; // sin mochila, solo repetir
       if (answer === 'items') {
-        if (have < need) continue;
+        if (have === null || have < need) continue;
         if (this.write(chapter, { ...this.ledger(chapter), open: true })) return true;
         after = 'nosave';
         continue;
       }
-      if (!this.canPay || have >= need) continue; // con los ítems no se cobra
+      if (!this.canPay || (have !== null && have >= need)) continue; // con los ítems no se cobra
       if (!pending) {
         ui.busy(chapter);
         balance = await readBalance(shop, this.timeoutMs, this.d.log);

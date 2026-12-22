@@ -1,11 +1,15 @@
-/** F12.9: monta el candado de los expedientes 3-5 (reglas en gates.ts). null = apagado (lo normal): no cambia nada. */
+/**
+ * F12.9: monta el candado de los expedientes 3-5 (reglas en gates.ts). null = apagado (lo normal): no cambia nada.
+ * En live el libro es SIEMPRE el de `player` (el jugador del token), aunque la URL diga `guest=1` y el progreso sea el del
+ * invitado; si no se sabe quién es, 'no-user': quien llama avisa y no deja entrar. En simulado, el de `userId`.
+ */
 import type { FunticoBridge } from '../FunticoBridge';
 import { campaignHook } from './context';
 import { GateDialog } from './gateDialog';
 import { CaseGates, gatesConfig, qaGatesConfig } from './gates';
 import { campaignShop, newPurchaseId } from './installHints';
 
-export function installGates(bridge: FunticoBridge, o: { guest: boolean; userId: number | string | null; search: string }): CaseGates | null {
+export function installGates(bridge: FunticoBridge, o: { guest: boolean; userId: number | string | null; player: number | string | null; search: string }): CaseGates | 'no-user' | null {
   const live = bridge.mode === 'live';
   const qa = live ? null : qaGatesConfig(o.search);
   // Cada variable por su nombre: Vite las sustituye al compilar
@@ -18,9 +22,11 @@ export function installGates(bridge: FunticoBridge, o: { guest: boolean; userId:
   };
   const config = qa ?? gatesConfig(env, (m) => console.warn(m));
   if (!config) return null;
+  const owner = live ? o.player : o.userId;
+  if (live && (owner ?? '') === '') return 'no-user';
   const shop = campaignShop({ live, guest: o.guest, search: o.search }, qa?.balance ?? 0);
   const gates = new CaseGates({
-    config, store: localStorage, userId: o.userId, shop, ui: new GateDialog(), newId: newPurchaseId,
+    config, store: localStorage, userId: owner, shop, ui: new GateDialog(), newId: newPurchaseId,
     read: () => bridge.getInventory(),
     bagMs: qa ? 1500 : undefined,
     log: (m, e) => console.warn(m, e ?? ''),
