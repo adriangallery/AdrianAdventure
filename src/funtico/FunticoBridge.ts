@@ -41,6 +41,8 @@ import type {
 // el servidor. Solo las usa MockPlatform: en live los niveles vienen de `GetCampaignLevels`.
 import { MOCK_CAMPAIGN_FILE } from './campaign/levels.generated.js';
 import { evaluateRules } from './campaign/rules.js';
+import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './campaign/floppyItem.js';
+import type { OwnedItem } from './campaign/floppies';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 
@@ -307,6 +309,8 @@ export interface FunticoPlatform {
   getCampaignAvailability(useCache?: boolean): Promise<CampaignAvailabilityViewModel>;
   /** `GetCampaignLevels(useCache)`. */
   getCampaignLevels(useCache?: boolean): Promise<CampaignLevelsViewModel>;
+  /** F12.8: ítems de ESTE juego en la mochila (`GetInventory`). Solo lectura: el SDK no deja gastar ni entregar. */
+  getInventory(): Promise<OwnedItem[]>;
   /** `StartCampaignLevel(levelId)`. */
   startCampaignLevel(levelId: string): Promise<CampaignAttemptData>;
   /** `GetActiveCampaignAttempt()`. */
@@ -358,6 +362,8 @@ export interface FunticoBridge {
   getRecordedEvents(): string[];
   getCampaignAvailability(useCache?: boolean): Promise<FunticoResult<CampaignAvailabilityViewModel>>;
   getCampaignLevels(useCache?: boolean): Promise<FunticoResult<CampaignLevelsViewModel>>;
+  /** F12.8 (ver FunticoPlatform). */
+  getInventory(): Promise<FunticoResult<OwnedItem[]>>;
   startCampaignLevel(levelId: string): Promise<FunticoResult<CampaignAttemptData>>;
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<FunticoResult<CampaignCompletionResult>>;
@@ -604,6 +610,8 @@ export interface MockPlatformOptions {
    * staging. Solo las pone el e2e (`?mock=1&qa=1&rewards=1`, ver `QA_MOCK_REWARDS`); en live no existe.
    */
   rewards?: ReadonlyArray<readonly CampaignRewardViewModel[]>;
+  /** F12.8: disquetes de la mochila simulada (solo pruebas); por defecto, vacía. */
+  floppies?: number | 'fail' | 'slow' | null;
   /** F12.6a: jugador fijo de `MOCK_ROOM_USERS` en vez del usuario de prueba guardado. */
   user?: 'a' | 'b';
 }
@@ -635,8 +643,10 @@ export class MockPlatform implements FunticoPlatform {
   private sessionCounter = 0;
   private readonly rewards: ReadonlyArray<readonly CampaignRewardViewModel[]>;
   private readonly fixedUser: FunticoUser | null;
+  private readonly floppies: number | 'fail' | 'slow' | null;
 
   constructor(options: MockPlatformOptions = {}) {
+    this.floppies = options.floppies ?? null;
     this.rewards = options.rewards ?? [];
     const fixed = options.user ? MOCK_ROOM_USERS[options.user] : null;
     this.fixedUser = fixed ? { ...fixed, PlatformId: fixed.UserId, AvatarUrl: null } : null;
@@ -997,6 +1007,12 @@ export class MockPlatform implements FunticoPlatform {
 
   async getCampaignAvailability(): Promise<CampaignAvailabilityViewModel> {
     return { IsAvailable: true, LevelCount: MOCK_LEVELS.length, MaxStars: MOCK_LEVELS.length * MAX_STARS_PER_LEVEL };
+  }
+
+  async getInventory(): Promise<OwnedItem[]> {
+    if (this.floppies === 'fail') throw new BridgeFailure('network', 'mock inventory failure');
+    if (this.floppies === 'slow') return new Promise(() => { /* no contesta nunca */ });
+    return this.floppies ? [{ gameItemId: FLOPPY_GAME_ITEM_ID, count: this.floppies }] : [];
   }
 
   async getCampaignLevels(): Promise<CampaignLevelsViewModel> {
@@ -1432,6 +1448,11 @@ export class LivePlatform implements FunticoPlatform {
     return this.s().GetCampaignAvailability(useCache);
   }
 
+  async getInventory(): Promise<OwnedItem[]> {
+    const inv = await this.s().GetInventory(false);
+    return inv.Items.filter((i) => i.IsGameItem).map((i) => ({ gameItemId: i.GameItemId, count: i.Count }));
+  }
+
   async getCampaignLevels(useCache = true): Promise<CampaignLevelsViewModel> {
     return this.s().GetCampaignLevels(useCache);
   }
@@ -1664,6 +1685,7 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     getRecordedEvents: () => quiet(() => platform.getRecordedEvents(), []),
     getCampaignAvailability: (useCache) => call(() => platform.getCampaignAvailability(useCache)),
     getCampaignLevels: (useCache) => call(() => platform.getCampaignLevels(useCache)),
+    getInventory: () => call(() => platform.getInventory()),
     startCampaignLevel: (levelId) => call(() => platform.startCampaignLevel(levelId)),
     getActiveCampaignAttempt: () => quiet(() => platform.getActiveCampaignAttempt(), null),
     completeCampaignLevel: (metrics, attempt) => call(() => platform.completeCampaignLevel(metrics, attempt)),
@@ -1686,7 +1708,7 @@ export function createBridge(options: CreateBridgeOptions = {}): FunticoBridge {
   if (mode === 'mock') {
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
     const rewards = wantsQaRewards(search) ? QA_MOCK_REWARDS : undefined;
-    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards, user: mockUserFrom(search) }));
+    return wrapPlatform(new MockPlatform({ storage, now: options.now, random: options.random, rewards, floppies: qaFloppies(search), user: mockUserFrom(search) }));
   }
   const token = (new URLSearchParams(search).get('token') ?? '').trim();
   const origin = options.origin ?? defaultOrigin();

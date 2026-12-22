@@ -40,6 +40,7 @@ import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
+import { installFloppies } from './campaign/installFloppies';
 // F5.1b: textos de la aventura en el idioma activo (gancho neutro src/platform/Localize.ts)
 import { installAdventureLocalize } from '@/i18n/adventure';
 
@@ -72,7 +73,10 @@ async function start(): Promise<void> {
   }
   // F3.3: abrir un expediente con un intento en curso (autoguardado + métricas) lo REANUDA; `?fresh=1` (a propósito,
   // desde el mapa) lo descarta y empieza en el canónico. Al cerrar el capítulo el intento se borra (onRecorded).
-  const saveStore = chapterSaveStore(localStorage, userId, chapter);
+  // F12.8: disquetes de la mochila de Funtico (null = apagado). Se leen en paralelo: la carga no los espera
+  const floppies = installFloppies(bridge, { guest, search: location.search });
+  const chapterStore = chapterSaveStore(localStorage, userId, chapter);
+  const saveStore = floppies?.wrapStore(chapterStore) ?? chapterStore;
   const metricsKey = campaignKey(userId, `ch${chapter}_metrics`);
   const fresh = new URLSearchParams(location.search).get('fresh') === '1';
   const resumed = campaignResume(saveStore.getItem('adrian_adventure_save'), localStorage.getItem(metricsKey), fresh);
@@ -124,6 +128,7 @@ async function start(): Promise<void> {
   game.registry.set(REG.bridge, bridge);
   game.registry.set(CAMPAIGN_CTX, ctx);
   (window as unknown as { __game?: Phaser.Game }).__game = game;
+  floppies?.attach(game);
   // P1: sin MenuScene nadie desbloqueaba el audio en móvil; el primer gesto lo hace (respetando el silencio guardado)
   const audioState = installAudioUnlock(game);
   game.events.once('ready', () => game.scale.refresh());
@@ -141,6 +146,7 @@ async function start(): Promise<void> {
   window.addEventListener('pagehide', saveMetrics); // F3.3: recargar guarda lo último medido
 
   const hook = campaignHook();
+  if (floppies) hook.floppies = floppies.status;
   Object.assign(hook, { chapter, userId, ctx, saveKey: campaignKey(userId, `ch${chapter}_save`), metricsKey, resumed: resumed.resume, saveMetrics, state: 'playing', audio: audioState, phoneTheme, chain, chapterEnds: [] as number[], waitIdle: () => waitIdle(game) });
 
   // Los ganchos: el recolector y, además, el cierre del capítulo que se juega
