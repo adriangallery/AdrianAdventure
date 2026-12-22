@@ -151,3 +151,45 @@ test('los ítems con «$ZERO» o «$Z» en el arte tienen sustituto en la tabla,
     assert.deepEqual(size(`src/funtico/art/${n}.png`), size(`assets/sprites/items/${n}.png`), n);
   }
 });
+
+test('showDashboard: en Funtico ninguna rama abre el panel (cifras de $ZERO y lectura de Base) y el script sigue', async () => {
+  // mismo `define` que pone vite con --mode funtico; el motor lo lee al cargarse
+  globalThis.__IS_FUNTICO__ = true;
+  const { ScriptEngine } = await import('../src/systems/ScriptEngine.ts');
+  const branches = [];
+  const find = (v) => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v) && v.some((x) => x?.op === 'showDashboard')) branches.push(v);
+    Object.values(v).forEach(find);
+  };
+  SCENES.forEach(([, s]) => find(s));
+  assert.equal(branches.length, 4, 'rig: cartera y Steam; Founder Mode: primera vez y repetida');
+  for (const ops of branches) {
+    for (const seen of [false, true]) {
+      let opened = 0;
+      const said = [];
+      let state = { flags: { rig_dashboard_seen: seen }, inventory: [], visited: [], achievements: [] };
+      const ctx = {
+        getState: () => state,
+        setState: (f) => { state = f(state); },
+        say: async (t) => { said.push(t); },
+        sayOnScreen: async (r) => { said.push(r.text); },
+        removeItem: () => {},
+        showAchievement: () => {},
+        showToast: () => {},
+        playSound: () => {},
+        showDashboard: async () => { opened++; },
+      };
+      await new ScriptEngine(ctx).execute(ops.map((o) => (o.op === 'wait' ? { ...o, ms: 0 } : o)));
+      assert.equal(opened, 0, JSON.stringify(ops[0]));
+      assert.ok(said.length >= 1, `silencio: ${JSON.stringify(ops[0])}`);
+    }
+  }
+  // el motor es la única puerta: el panel y sus lecturas solo se usan dentro del gancho `showDashboard`
+  const scene = text('src/scenes/GameScene.ts');
+  const hook = scene.slice(scene.indexOf('showDashboard: async'), scene.indexOf('sayOnScreen: (req)'));
+  for (const use of ['new DashboardPanel(', 'loadDashboard()', 'loadFounderStats()']) {
+    assert.equal(scene.split(use).length, 2, use);
+    assert.ok(hook.includes(use), use);
+  }
+});
