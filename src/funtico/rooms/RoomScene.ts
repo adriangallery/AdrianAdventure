@@ -476,18 +476,21 @@ export class RoomScene extends Screen {
     const x = a.x + (a.w - w) / 2;
     if (table) {
       const lw = Math.round((w - 16) * 0.48);
-      // Muy bajo (568x320): «Otra» y MENÚ en una línea (a las salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
+      // Con «Otra», los dos de salir van en una línea para no comer alto. Muy bajo (568x320): solo «Otra» y MENÚ (a las
+      // salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
       const few = a.h < 230;
-      const pair = few && !!this.another;
-      this.main.setVisible(!few || pair);
+      const other = !!this.another;
+      this.main.setVisible(!few || other);
       this.alt.setVisible(!few && !!this.onAlt);
       let top = a.y + a.h;
-      if (pair) {
+      if (other) {
+        const [l, r] = [few ? this.main : this.alt, this.exit];
         const bw = (lw - 8) / 2;
-        const hh = Math.max(this.main.place(x, 0, bw, 44), this.exit.place(x, 0, bw, 44));
+        const hh = Math.max(l.place(x, 0, bw, 44), r.place(x, 0, bw, 44));
         top -= hh;
-        this.main.place(x, top, bw, hh);
-        this.exit.place(x + bw + 8, top, bw, hh);
+        l.place(x, top, bw, hh);
+        r.place(x + bw + 8, top, bw, hh);
+        if (!few) top = this.stack([this.main], x, top - 8, lw, 44);
       } else top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
       this.placeTexts({ x, y: a.y, w: lw, h: top - 8 - a.y }, true);
       this.placeTable(x + lw + 16, a.y, w - lw - 16, a.h, 44);

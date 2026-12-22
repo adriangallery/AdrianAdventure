@@ -137,25 +137,26 @@ export class LobbyScene extends Phaser.Scene {
   private async checkRooms(): Promise<void> {
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     if (!(await roomsEnabled(bridge)) || !this.sys.isActive()) return;
-    // plazas y si hay gratis salen de la lista; si no llega, la tarjeta va sin subtítulo
-    const list = await bridge?.listRooms();
-    if (!this.sys.isActive()) return;
-    const rooms = list?.ok ? list.value : [];
-    const sub = rooms.length ? [t('mode.rooms.sub', { n: rooms[0].size }), ...(rooms.some((r) => r.isFree) ? [t('mode.rooms.free')] : [])].join(' · ') : '';
     preloadArt(this, [ROOMS_MODE.art]);
     if (!this.textures.exists(ART[ROOMS_MODE.art].key)) {
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => this.addRoomsCard(sub));
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => void this.addRoomsCard(bridge));
       this.load.start();
-    } else this.addRoomsCard(sub);
+    } else void this.addRoomsCard(bridge);
   }
 
-  private addRoomsCard(sub: string): void {
-    if (!this.sys.isActive()) return;
+  /** La tarjeta sale ya; plazas y si hay gratis se rellenan cuando llega la lista (si no llega, va sin subtítulo). */
+  private async addRoomsCard(bridge: FunticoBridge | undefined): Promise<void> {
+    if (!this.sys.isActive() || this.roomsOn) return;
     this.roomsOn = true;
     this.modes.push(ROOMS_MODE);
-    this.cards.push(this.makeCard(ROOMS_MODE, sub));
+    const card = this.makeCard(ROOMS_MODE, '');
+    this.cards.push(card);
     this.dots.push(this.add.rectangle(0, 0, 10, 10, C.yellowN).setOrigin(0, 0));
     if (lastSelected === this.modes.length - 1) this.selected = lastSelected;
+    this.layout();
+    const list = await bridge?.listRooms();
+    if (!this.sys.isActive() || !this.cards.includes(card) || !list?.ok || !list.value.length) return;
+    card.t2.setText([t('mode.rooms.sub', { n: list.value[0].size }), ...(list.value.some((r) => r.isFree) ? [t('mode.rooms.free')] : [])].join(' · '));
     this.layout();
   }
 
@@ -263,7 +264,7 @@ export class LobbyScene extends Phaser.Scene {
       const tp = Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9)));
       // F12.12a: el subtítulo de salas puede ir en dos líneas: el título sube
       c.t2.setWordWrapWidth(this.roomsOn ? c.w - 12 : null, true);
-      const [r1, r2] = c.t2.height > 20 ? [0.24, 0.68] : [0.33, 0.72];
+      const [r1, r2] = this.roomsOn && c.t2.height > 20 ? [0.24, 0.68] : [0.33, 0.72];
       c.t1.setFontSize(tp).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
       c.t2.setColor(sel ? C.lilac : C.lilacDim).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r2));
     });
