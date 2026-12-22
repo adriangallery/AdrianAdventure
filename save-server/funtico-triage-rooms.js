@@ -13,8 +13,32 @@
 // start-room-sp de la reserva que él mismo vio) → `POST /room/:id/start` da la semilla y arranca el reloj → end-room-sp
 // pasa por el replay y se manda la puntuación del servidor.
 //
+// Estados de un jugador en una sala y qué hace cada llamada. Solo cobra start-room-sp; join-room va siempre con
+// `getLobbyQuote=true` (da la sesión que ya hubiera o una reserva, sin cobrar). Todo bajo `paying.json`: con otro
+// dispositivo a medias → 409 room_join_in_progress. El estado está en disco, así que reiniciar no lo cambia.
+//
+//   estado       en disco               POST join-room                          POST start-room-sp (isLobby=true)
+//   sin reserva  nada (o quote          comprueba sala, precio y vale;          409 room_join_first
+//                `rejected`)            reenvía → reservada / con entrada
+//   reservada    quote                  como sin reserva: la nueva sustituye    solo con ESA reserva: pasa a incierta y se
+//                                       a la vieja, que deja de poder pagarse   envía. 2xx → con entrada; 4xx → reservada;
+//                                                                               5xx, 408, 429, corte → sigue incierta
+//   incierta     quote `uncertain`      PREGUNTA (otro join-room, sin vale):    PREGUNTA igual: sesión → con entrada, sin
+//                                       sesión → con entrada, sin mirar el      cobrar; fallo o ambiguo → 502; otra reserva →
+//                                       precio; fallo o ambiguo → 502; otra     se tira, y se envía la VIEJA. Si ahora da
+//                                       reserva (no hubo cobro) → se tira, y    4xx → `rejected` y 409 room_quote_rejected
+//                                       si precio, moneda y vale confirmados
+//                                       son los de la vieja, devuelve la vieja;
+//                                       si no, 409 fee_changed
+//   con entrada  entry                  la sesión, sin salir a Funtico          la sesión, sin salir a Funtico
+//   jugada       result, sent o         409 room_already_played                 409 room_already_played
+//                attempt caducado
+//
+// Con isLobby=false nunca se reenvía: con entrada → la sesión, jugada → 409 room_already_played, resto → 409
+// room_join_first. Incierta sin cobro y con el catálogo cambiado → 409 room_catalog_changed (join y start).
+//
 // Volumen: `<dataDir>/funtico/triage/rooms/<eventId>/room.json` (catálogo con el que se empezó a jugar) y
-// `<eventId>/<userId>/`: quote.json (reserva; `uncertain` = se mandó el start y no se sabe si cobró), entry.json (sesión pagada), attempt.json (el intento), result.json
+// `<eventId>/<userId>/`: quote.json (reserva y lo que confirmó el jugador, `fee`; `uncertain` = se mandó el start y no se sabe si cobró), entry.json (sesión pagada), attempt.json (el intento), result.json
 // (veredicto; una vez escrito, los reintentos mandan ESE y no otros toques), tried.json (ya se intentó enviar),
 // sending.json (envío en curso), paying.json (entrada en curso) y sent.json (Funtico lo aceptó).
 // `<eventId>/tokens/<sha256 del token>.json`: de quién es el token con el que se entró o empezó, para poder validar y
@@ -122,6 +146,11 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
   const tokenFile = (eventId, token) => join(dir, eventId.toLowerCase(), 'tokens', `${token}.json`);
   const played = (s) => s.result || s.sent || (s.attempt && now() > s.attempt.expiresAt);
   const sameCatalog = (a) => a.catalog === catId && a.v === version;
+  /** Catálogo con el que se empezó a jugar la sala y, si ya no es el de ahora, el motivo para no dejar pagar. */
+  const roomBlock = (eventId) => {
+    const room = readJson(join(dir, eventId.toLowerCase(), 'room.json'));
+    return { room, blocked: room && !sameCatalog(room) ? 'room_catalog_changed' : null };
+  };
   const storage = () => { log.error('[funtico-triage] no se pudo guardar el estado de una sala'); return fail(503, 'storage_unavailable'); };
 
   // ---- lo que usa el relay (userId siempre del token) ----
@@ -161,8 +190,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     endPay({ userId, eventId, lock }) { freeLock(join(userDir(eventId, userId), 'paying.json'), lock); },
 
     /**
-     * Antes de reenviar join-room. → { ok, sessionId } (ya está dentro) | { ok, quoteId } (hay un start de resultado
-     * incierto: se repite con ESA reserva) | { ok, blocked, known } | { ok:false, … }. `blocked` = motivo para no pagar,
+     * Antes de reenviar join-room. → { ok, sessionId } (ya está dentro) | { ok, uncertain, quoteId, fee, blocked } (hay un
+     * start de resultado incierto: preguntar a Funtico si cobró y, si no, seguir con ESA reserva) | { ok, blocked, known } | { ok:false, … }. `blocked` = motivo para no pagar,
      * que no vale para quien ya pagó; `known` = este relay ya dio por buena la sala.
      */
     beforeJoin({ userId, eventId }) {
@@ -170,23 +199,24 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       if (played(s)) return fail(409, 'room_already_played');
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
       const q = readJson(s.f('quote'));
-      if (q?.uncertain && !q.rejected) return { ok: true, quoteId: q.quoteId };
-      const room = readJson(join(dir, eventId.toLowerCase(), 'room.json'));
-      return { ok: true, blocked: room && !sameCatalog(room) ? 'room_catalog_changed' : null, known: !!(q || room) };
+      const { room, blocked } = roomBlock(eventId);
+      if (q?.uncertain && !q.rejected) return { ok: true, uncertain: true, quoteId: q.quoteId, fee: q.fee, blocked };
+      return { ok: true, blocked, known: !!(q || room) };
     },
 
-    /** join-room respondió bien: reserva (quoteId) o sesión que ya existía (sessionId = entrada hecha). */
-    joined({ userId, eventId, quoteId, sessionId }) {
+    /** join-room respondió bien: reserva (quoteId, con lo que confirmó el jugador en `fee`) o sesión que ya existía (sessionId = entrada hecha). */
+    joined({ userId, eventId, quoteId, sessionId, fee }) {
       const { f } = seat(eventId, userId);
       try {
-        if (sessionId) { replaceJson(f('entry'), { sessionId, at: now() }); drop(f('quote')); } else replaceJson(f('quote'), { quoteId, at: now() });
+        if (sessionId) { replaceJson(f('entry'), { sessionId, at: now() }); drop(f('quote')); } else replaceJson(f('quote'), { quoteId, fee, at: now() });
       } catch { return storage(); }
       return null;
     },
 
     /**
      * Antes de reenviar start-room-sp: solo con la reserva que este relay vio de este jugador en esta sala, y dejándola
-     * marcada como incierta hasta saber el resultado. → { ok, sessionId } (ya está dentro) | { ok, retry } | { ok:false, … }.
+     * marcada como incierta hasta saber el resultado. → { ok, sessionId } (ya está dentro) | { ok, retry, blocked } | { ok:false, … }.
+     * `retry` = ya se envió antes sin saber qué pasó: hay que preguntar a Funtico si cobró ANTES de repetirlo.
      */
     beforeStart({ userId, eventId, id, isLobby }) {
       const s = seat(eventId, userId);
@@ -195,7 +225,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       const q = readJson(s.f('quote'));
       if (!isLobby || !q?.quoteId || q.quoteId !== id || q.rejected) return fail(409, 'room_join_first');
       try { replaceJson(s.f('quote'), { ...q, uncertain: true }); } catch { return storage(); }
-      return { ok: true, retry: q.uncertain === true };
+      return { ok: true, retry: q.uncertain === true, blocked: roomBlock(eventId).blocked };
     },
 
     /** Funtico dijo que no (4xx claro). En un reintento la reserva pudo gastarse antes: se retira y se vuelve a preguntar. */

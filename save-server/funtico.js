@@ -15,7 +15,7 @@
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, sessionKey, signKey } from './funtico-crypto.js';
 
 /**
@@ -415,6 +415,34 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     } catch { return false; }
   }
 
+  const joinBody = (eventId, UseVoucher) => JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher });
+  /** Respuesta 2xx de join-room: la sesión que ya existía o una reserva. Cualquier otra cosa → 502. */
+  function joinAnswer(text) {
+    const j = jsonOr502(text);
+    const existing = typeof j.game_session_id_or_match_id === 'string' ? j.game_session_id_or_match_id.trim() : '';
+    const sessionId = ID_RE.test(existing) ? existing : null;
+    const quoteId = !existing && typeof j.lobby_quote?.id === 'string' && ID_RE.test(j.lobby_quote.id) ? j.lobby_quote.id : null;
+    if (!sessionId && !quoteId) throw new Reject(502, 'Upstream unavailable');
+    return { sessionId, quoteId };
+  }
+  /**
+   * Reserva incierta: ¿cobró aquel start? join-room con `getLobbyQuote` no cobra: si pagó, da su sesión (se apunta la
+   * entrada y se devuelve); si da otra reserva, no hubo cobro → null, y esa reserva se tira sin guardarla. Sin una
+   * respuesta clara lanza: nunca se repite el start a ciegas. La clave de idempotencia es siempre nueva: con la del
+   * cliente, Funtico podría repetir una respuesta de antes del cobro.
+   */
+  async function paidSession(userId, eventId, auth) {
+    const r = await upstream('POST', '/Rooms/join-room', `?idempotencyKey=${randomUUID()}&getLobbyQuote=true`, auth, joinBody(eventId, false));
+    record('POST /Rooms/join-room', r.status);
+    if (r.status === 401) throw new Reject(401, 'Unauthorized');
+    if (!ok2xx(r)) throw new Reject(502, 'funtico_unavailable');
+    const { sessionId } = joinAnswer(r.text);
+    if (!sessionId) return null;
+    orReject(rooms.joined({ userId, eventId, sessionId }));
+    rooms.link({ userId, eventId, token: tokenHash(auth) });
+    return sessionId;
+  }
+
   async function joinRoom(qs, auth, bodyText) {
     const b = parseJson(bodyText);
     checkJoinBody(b);
@@ -426,22 +454,26 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       const s = rooms.beforeJoin({ userId, eventId });
       if (!s.ok) throw new Reject(s.status, s.error);
       if (s.sessionId) { rooms.link({ userId, eventId, token: tokenHash(auth) }); return inRoom(eventId, s.sessionId); }
-      if (s.quoteId) return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
+      const fee = { entryFee: b.EntryFee, currency: b.Currency, useVoucher: b.UseVoucher === true };
+      if (s.uncertain) {
+        const paid = await paidSession(userId, eventId, auth);
+        if (paid) return inRoom(eventId, paid);
+        if (s.blocked) throw new Reject(409, s.blocked);
+        // la reserva cobra lo que se confirmó al pedirla, no lo de ahora
+        if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
+        return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
+      }
       let stop = s.blocked ? new Reject(409, s.blocked) : null;
       if (!stop) {
         try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
       }
       // nada de esto impide recuperar una entrada ya pagada; una sala que no se sabe si se puede jugar aquí, sí
       if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)))) throw stop;
-      const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher: !stop && b.UseVoucher })));
+      const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
       if (!ok2xx(r)) return passThrough(r);
-      const j = jsonOr502(r.text);
-      const existing = typeof j.game_session_id_or_match_id === 'string' ? j.game_session_id_or_match_id.trim() : '';
-      const sessionId = ID_RE.test(existing) ? existing : null;
-      const quoteId = !existing && typeof j.lobby_quote?.id === 'string' && ID_RE.test(j.lobby_quote.id) ? j.lobby_quote.id : null;
-      if (!sessionId && !quoteId) throw new Reject(502, 'Upstream unavailable');
-      orReject(rooms.joined({ userId, eventId, quoteId, sessionId }));
+      const { sessionId, quoteId } = joinAnswer(r.text);
+      orReject(rooms.joined({ userId, eventId, quoteId, sessionId, fee }));
       if (sessionId) rooms.link({ userId, eventId, token: tokenHash(auth) });
       return passThrough(r);
     } finally {
@@ -457,8 +489,10 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     try {
       const s = rooms.beforeStart({ userId, eventId, id: q.sessionOrMatchId, isLobby: q.isLobby === 'true' });
       if (!s.ok) throw new Reject(s.status, s.error);
-      if (s.sessionId) return json(200, { id: s.sessionId, game_session_id_or_match_id: null, lobby_quote: null });
-      // a partir de aquí la reserva es «incierta»: si esto se corta, el siguiente join devuelve la misma
+      const paid = s.sessionId ?? (s.retry ? await paidSession(userId, eventId, auth) : null);
+      if (paid) return json(200, { id: paid, game_session_id_or_match_id: null, lobby_quote: null });
+      if (s.retry && s.blocked) throw new Reject(409, s.blocked);
+      // a partir de aquí la reserva es «incierta»: si esto se corta, lo siguiente es preguntar a Funtico si cobró
       const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);
       record('POST /Rooms/start-room-sp', r.status);
       orTransient(r);

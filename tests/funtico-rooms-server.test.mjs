@@ -3,7 +3,7 @@
 //   npm run test:funtico-server
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -32,8 +32,11 @@ function fakeFuntico(clock) {
   const fail = {};                       // 'POST /Rooms/…' → 'net' | 'lost' (Funtico lo aplica y se pierde la respuesta) | nº de estado
   const sessions = new Map();            // sessionId → { userId, eventId, scoredAt, score }
   const quotes = new Map();
+  const charges = [];                    // reserva de cada cobro: tiene que haber UNO por jugador y sala
+  // ctl.spent = qué hace start-room-sp con una reserva ya gastada (el SDK no lo aclara): 'charge' cobra otra vez y abre otra
+  // sesión (lo peor, y por eso lo normal aquí) | 'same' idempotente, la misma sesión | '5xx' | '4xx'
   const starts = [];                     // reserva de cada start-room-sp que llegó a Funtico
-  const ctl = { down: false, hold: {}, prePaid: [], vouchers: [], quoteOnce: false }; // down = 503 en todo; hold: clave → promesa
+  const ctl = { down: false, hold: {}, prePaid: [], vouchers: [], spent: 'charge' }; // down = 503 en todo; hold: clave → promesa
   const cfg = (id, over = {}) => ({
     id, type: 'singleplayer', size: 5, ticket: { type: 1, currency_amount: 250, item_id: null, item: null },
     computed: { stake: 1250, deposit_stake: 1250, platform_fee: 250 }, prize_distribution: [], details: { name: 'x', tier: 0, has_password: false }, ...over,
@@ -45,6 +48,7 @@ function fakeFuntico(clock) {
     if (key === 'GET /Rooms/get-room') { const r = rooms[q.get('roomId').toLowerCase()]; return r ? res(200, r) : res(404, {}); }
     if (key === 'GET /Rooms/get-rooms') return res(200, { Data: Object.values(rooms), Cursor: '' });
     if (key === 'POST /Rooms/join-room') {
+      if (ctl.answer !== undefined) return new Response(ctl.answer, { status: 200 });
       const ev = JSON.parse(init.body).tournamentId.toLowerCase();
       for (const [id, s] of sessions) if (s.userId === userId && s.eventId === ev && !s.scoredAt) return res(200, { id: ev, game_session_id_or_match_id: id, lobby_quote: null });
       const quote = randomUUID();
@@ -52,11 +56,12 @@ function fakeFuntico(clock) {
       return res(200, { id: ev, game_session_id_or_match_id: null, lobby_quote: { id: quote, exp: 'x' } });
     }
     if (key === 'POST /Rooms/start-room-sp') {
-      // cada reserva se cobra una vez, pero dos reservas de la misma sala son dos cobros: atar eso le toca al relay
       const quote = q.get('sessionOrMatchId');
       starts.push(quote);
       const used = quotes.get(quote)?.sid;
-      if (used) return ctl.quoteOnce ? res(409, { message: 'quote already used' }) : res(200, { id: used, game_session_id_or_match_id: null, lobby_quote: null });
+      if (used && ctl.spent === 'same') return res(200, { id: used, game_session_id_or_match_id: null, lobby_quote: null });
+      if (used && ctl.spent !== 'charge') return res(ctl.spent === '5xx' ? 500 : 409, { message: 'quote already used' });
+      charges.push(quote);
       const id = randomUUID();
       if (quotes.has(quote)) quotes.get(quote).sid = id;
       sessions.set(id, { userId, eventId: q.get('eventId').toLowerCase(), scoredAt: null, score: null });
@@ -98,7 +103,7 @@ function fakeFuntico(clock) {
     if (f === 'lost') throw new TypeError('fetch failed');
     return r;
   };
-  return { fetch, seen, ends, fail, sessions, rooms, clock, starts, ctl };
+  return { fetch, seen, ends, fail, sessions, rooms, clock, starts, charges, ctl };
 }
 
 const DEFAULT_SALT = randomBytes(32).toString('hex');
@@ -558,27 +563,131 @@ test('B2: dos dispositivos a la vez: con un start en curso no entra ni otro join
   assert.equal(fx.starts.length, 1); assert.equal(fx.sessions.size, 1);
 }));
 
-test('B2: start cortado: se reintenta con la MISMA reserva, también desde otro dispositivo y tras reiniciar', withDir(async (dir) => {
-  for (const [room, quoteOnce] of [[R1, false], [R2, true]]) {
+test('B2: start cortado sin cobrar: se sigue con la MISMA reserva, también desde otro dispositivo y tras reiniciar', withDir(async (dir) => {
+  for (const [room, spent] of [[R1, 'same'], [R2, '4xx']]) {
     const clock = { t: T0 };
     const { relay, fx, fail } = boot(dir, { clock });
-    fx.ctl.quoteOnce = quoteOnce;
+    fx.ctl.spent = spent;
     const quote = (await joinLeg(relay, room, ANA)).body.lobby_quote.id;
-    fail[START] = 'lost';
+    fail[START] = 'net';
     assert.equal((await startLeg(relay, room, ANA, quote)).status, 502);
     delete fail[START];
     const next = boot(dir, { clock, fx }).relay;
     const n = count(fx, JOIN);
     const j = await joinLeg(next, room, ANA2);
-    assert.equal(j.body.lobby_quote?.id, quote); assert.equal(count(fx, JOIN), n, 'no pide otra reserva');
+    assert.equal(j.body.lobby_quote?.id, quote, 'la reserva nueva de Funtico no sale de aquí');
+    assert.equal(count(fx, JOIN), n + 1, 'pregunta antes si cobró');
     const s = await startLeg(next, room, ANA2, quote);
-    if (quoteOnce) { // Funtico dice que esa reserva ya no vale: entonces sí se vuelve a preguntar, y da la sesión pagada
-      assert.equal(s.status, 409); assert.equal(s.body.error, 'room_quote_rejected');
-      await enter(next, room, ANA2);
-    } else assert.equal(s.status, 200);
-    assert.deepEqual([...new Set(fx.starts)], [quote]); assert.equal(fx.sessions.size, 1);
+    assert.equal(s.status, 200);
+    assert.deepEqual(fx.charges, [quote]); assert.equal(fx.sessions.size, 1);
     assert.equal((await begin(next, room, ANA)).status, 200);
   }
+}));
+
+/** Como el puente: join → (sesión | start) → si room_quote_rejected, otra vuelta. → { sid } | { status, error } */
+async function bridgeEnter(relay, room, auth, over) {
+  for (let again = false; ; again = true) {
+    const j = await joinLeg(relay, room, auth, over);
+    if (j.status !== 200) return { status: j.status, error: j.body.error };
+    if (j.body.game_session_id_or_match_id) return { sid: j.body.game_session_id_or_match_id };
+    const s = await startLeg(relay, room, auth, j.body.lobby_quote.id);
+    if (s.status === 200) return { sid: s.body.id };
+    if (again || s.body.error !== 'room_quote_rejected') return { status: s.status, error: s.body.error };
+  }
+}
+
+for (const spent of ['same', 'charge', '5xx']) {
+  test(`C1: start cobrado sin respuesta, y repetirlo (${spent}): exactamente un cobro y el jugador entra`, withDir(async (dir) => {
+    // vuelve por el puente, repitiendo el start a pelo, desde otro dispositivo, y tras reiniciar
+    const ways = {
+      puente: (relay) => bridgeEnter(relay, R1, ANA),
+      'start directo': async (relay, quote) => ({ sid: (await startLeg(relay, R1, ANA, quote)).body.id }),
+      'otro dispositivo': (relay) => bridgeEnter(relay, R1, ANA2),
+      'dos a la vez': async (relay, quote) => { await Promise.all([bridgeEnter(relay, R1, ANA), startLeg(relay, R1, ANA2, quote)]); return bridgeEnter(relay, R1, ANA); },
+    };
+    for (const [name, back] of Object.entries(ways)) for (const restart of [false, true]) {
+      const at = join(dir, `${name}-${restart}`); mkdirSync(at);
+      const clock = { t: T0 };
+      const b = boot(at, { clock }); const { fx, fail } = b;
+      fx.ctl.spent = spent;
+      const quote = (await joinLeg(b.relay, R1, ANA)).body.lobby_quote.id;
+      fail[START] = 'lost';
+      assert.equal((await startLeg(b.relay, R1, ANA, quote)).status, 502);
+      delete fail[START];
+      const relay = restart ? boot(at, { clock, fx }).relay : b.relay;
+      const { sid } = await back(relay, quote);
+      assert.equal(fx.charges.length, 1, `${name}: cobros`);
+      assert.ok(fx.sessions.has(sid), `${name}: entra`);
+      assert.equal((await begin(relay, R1, ANA)).body.sessionId, sid);
+      assert.equal(await enter(relay, R1, ANA2), sid);
+      assert.equal(fx.starts.length, 1, `${name}: ni un start más`);
+    }
+  }));
+}
+
+test('C1: reserva incierta y join-room caído, ambiguo o que dice que no: error reintentable y ningún start', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const quote = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'lost'; await startLeg(relay, R1, ANA, quote); delete fail[START];
+  const legs = async (status, why) => {
+    for (const r of [await joinLeg(relay, R1, ANA), await startLeg(relay, R1, ANA, quote)]) assert.equal(r.status, status, why);
+    assert.equal((await startLeg(relay, R1, ANA, quote, false)).status, 409, 'isLobby=false no se reenvía');
+  };
+  for (const f of ['net', 500, 429, 400, 409]) { fail[JOIN] = f; await legs(502, String(f)); }
+  fail[JOIN] = 401; await legs(401, '401');
+  delete fail[JOIN];
+  for (const body of ['', '[]', '{}', '{"game_session_id_or_match_id":"no vale","lobby_quote":{"id":"q-2"}}', '{"game_session_id_or_match_id":null,"lobby_quote":{}}']) {
+    fx.ctl.answer = body; await legs(502, body);
+  }
+  delete fx.ctl.answer;
+  assert.equal(fx.starts.length, 1);
+  assert.ok(fx.sessions.has((await bridgeEnter(relay, R1, ANA)).sid));
+  assert.equal(fx.starts.length, 1); assert.equal(fx.charges.length, 1);
+}));
+
+test('C2: reserva incierta sin cobro y ahora se confirma otro precio, moneda o vale: 409 fee_changed y ningún start', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  fail[START] = 'net';
+  assert.equal((await bridgeEnter(relay, R1, ANA)).status, 502);
+  delete fail[START];
+  fx.starts.length = 0; const n = count(fx, START);
+  const ticket = fx.rooms[R1].ticket;
+  fx.ctl.vouchers = [{ tier: 0, count: 1, play_count: 5, plays_required_to_activate: 5 }];
+  for (const [over, now] of [[{ EntryFee: 100 }, { currency_amount: 100 }], [{ EntryFee: 0, Currency: 0 }, { type: 0, currency_amount: 0 }], [{ UseVoucher: true }, {}], [{ EntryFee: 100, UseVoucher: true }, { currency_amount: 100 }]]) {
+    fx.rooms[R1].ticket = { ...ticket, ...now };
+    assert.deepEqual(await bridgeEnter(relay, R1, ANA, over), { status: 409, error: 'fee_changed' }, JSON.stringify(over));
+  }
+  assert.equal(count(fx, START), n, '0 starts nuevos');
+  fx.rooms[R1].ticket = ticket;
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid, 'con lo mismo que confirmó, entra');
+  assert.equal(fx.charges.length, 1);
+}));
+
+test('C2: el vale con el que se reservó también cuenta; y si aquel start cobró, se entra confirme lo que confirme', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  fx.ctl.vouchers = [{ tier: 0, count: 1, play_count: 5, plays_required_to_activate: 5 }];
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA, { UseVoucher: true }); delete fail[START];
+  assert.deepEqual(await bridgeEnter(relay, R1, ANA), { status: 409, error: 'fee_changed' }, 'reservó con vale y ahora sin él');
+  assert.ok((await bridgeEnter(relay, R1, ANA, { UseVoucher: true })).sid);
+  fail[START] = 'lost'; await bridgeEnter(relay, R2, ANA); delete fail[START];
+  fx.rooms[R2].ticket.currency_amount = 100;
+  const { sid } = await bridgeEnter(relay, R2, ANA, { EntryFee: 100, UseVoucher: true });
+  assert.equal(fx.sessions.get(sid)?.eventId, R2);
+  assert.equal(fx.charges.length, 2, 'uno por sala');
+}));
+
+test('reserva incierta sin cobro y catálogo cambiado por un despliegue: ni join ni start llevan a pagar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const b = boot(dir, { clock }); const { fx, fail } = b;
+  await enter(b.relay, R1, BOB); await begin(b.relay, R1, BOB);
+  const quote = (await joinLeg(b.relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'net'; await startLeg(b.relay, R1, ANA, quote); delete fail[START];
+  const { relay } = boot(dir, { clock, fx, cat: { ...catalog, hash: 'f'.repeat(String(catalog.hash).length) } });
+  for (const r of [await joinLeg(relay, R1, ANA), await startLeg(relay, R1, ANA, quote)]) { assert.equal(r.status, 409); assert.equal(r.body.error, 'room_catalog_changed'); }
+  assert.equal(fx.charges.length, 1, 'solo Bob');
 }));
 
 test('B2: con entrada válida, start devuelve esa y no llega a Funtico; jugada la sala, 409 (lobby o no)', withDir(async (dir) => {
@@ -687,11 +796,8 @@ test('entrada ya pagada: ni el catálogo, ni el precio, ni get-room caído impid
   const b = boot(dir, { clock });
   const { fx, fail } = b;
   await enter(b.relay, R1, BOB); await begin(b.relay, R1, BOB); // la sala ya tiene catálogo
-  // Ana pagó, pero la respuesta se perdió y la reserva ya no vale: solo Funtico sabe que está dentro
-  fx.ctl.quoteOnce = true;
-  const quote = (await joinLeg(b.relay, R1, ANA)).body.lobby_quote.id;
-  fail[START] = 'lost'; await startLeg(b.relay, R1, ANA, quote); delete fail[START];
-  await startLeg(b.relay, R1, ANA, quote);
+  // Ana pagó, pero aquí no hay ni reserva: solo Funtico sabe que está dentro
+  fx.sessions.set(randomUUID(), { userId: USERS[ANA], eventId: R1, scoredAt: null, score: null });
   const { relay } = boot(dir, { clock, fx, cat: { ...catalog, hash: 'f'.repeat(String(catalog.hash).length) } });
   fx.rooms[R1].ticket.currency_amount = 400;
   fail['GET /Rooms/get-room'] = 'net';
