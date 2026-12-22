@@ -328,7 +328,7 @@ export class MockHintShop implements HintShop {
 
   async purchase(p: PendingPurchase): Promise<PurchaseStatus> {
     const s = this.read();
-    if (!Object.hasOwn(s.done, p.id)) {
+    if (s.done[p.id] === undefined) {
       if (s.balance < p.price) return 'insufficient';
       this.store.setItem(MOCK_KEY, JSON.stringify({ balance: s.balance - p.price, done: { ...s.done, [p.id]: p.price } }));
     }
