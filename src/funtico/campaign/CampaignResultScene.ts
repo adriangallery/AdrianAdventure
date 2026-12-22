@@ -51,6 +51,8 @@ export interface ResultData {
   };
   /** F12.9: el candado de los expedientes 3-5 (ausente o null = apagado). */
   gates?: CaseGates | null;
+  /** F12.11: objetivo de comunidad encendido: pistas apuntadas en el caso. Ausente = apagado. */
+  community?: { clues: number };
   /** Se llama al guardar el resultado (borra la partida en curso del capítulo). */
   onRecorded?: () => void;
 }
@@ -68,6 +70,9 @@ export class CampaignResultScene extends Phaser.Scene {
   private news!: Phaser.GameObjects.Text;
   /** F12.3: «FUNTICO REWARDS» y un escalón por línea ('' si el nivel no trae recompensas). */
   private rewards!: Phaser.GameObjects.Text;
+  /** F12.11: progreso común y «tu aportación»; solo existe si hay algo que enseñar. */
+  private community: Phaser.GameObjects.Text | null = null;
+  private communityAsked = false;
   private next!: Button;
   private map!: Button;
   private retry!: Button;
@@ -83,6 +88,8 @@ export class CampaignResultScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.community = null;
+    this.communityAsked = false;
     if (this.data0.live) {
       this.createLive();
       return;
@@ -99,7 +106,8 @@ export class CampaignResultScene extends Phaser.Scene {
     this.data0.onRecorded?.();
     const hook = campaignHook();
     hook.result = { chapter, stars: this.starCount, metrics, outcome: this.outcome, uiBounds: () => this.uiBounds(), bridge: null };
-    void this.report(hook.result as Record<string, unknown>);
+    // F12.11: después del resultado (en simulado el nivel queda completado al apuntarlo)
+    void this.report(hook.result as Record<string, unknown>).then(() => this.reportCommunity());
 
     this.dim = this.add.rectangle(0, 0, 10, 10, C.bgN, 0.88).setOrigin(0, 0).setInteractive();
     this.panel = this.add.rectangle(0, 0, 10, 10, C.panelN, 0.96).setOrigin(0, 0).setStrokeStyle(2, C.borderN);
@@ -274,6 +282,23 @@ export class CampaignResultScene extends Phaser.Scene {
     const tiers = parseRewards(this.data0.live?.rewards);
     if (tiers.length) this.paintRewards(tiers, this.data0.live?.bestBefore ?? 0, result.BestStars);
     this.layout(this.scale.width, this.scale.height);
+    if (result.IsWin) void this.reportCommunity();
+  }
+
+  /** F12.11: cuenta el caso en el objetivo común. Nada bloquea ni avisa: sin respuesta, no se enseña nada. */
+  private async reportCommunity(): Promise<void> {
+    const c = this.data0.community;
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!c || !bridge || this.communityAsked || !this.sys.isActive()) return;
+    this.communityAsked = true;
+    const r = await bridge.contributeCommunity(this.data0.chapter, c.clues);
+    const v = r.ok ? r.value : null;
+    const hook = campaignHook().result as Record<string, unknown> | undefined;
+    if (hook) hook.community = v;
+    if (!v || !this.sys.isActive()) return;
+    const mine = v.added ? t('community.mineAdded', { mine: v.mine, n: v.added }) : t('community.mine', { mine: v.mine });
+    this.community = txt(this, `${t('community.goal', { current: v.current, target: v.target })}\n${mine}`, MIN_TEXT, C.green, 'center').setOrigin(0.5, 0);
+    this.layout(this.scale.width, this.scale.height);
   }
 
   /** Avisa al puente (en mock calcula y guarda sus propias estrellas; F3.4 usará las del servidor). */
@@ -326,6 +351,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     const gap = Math.max(6, Math.round(base * 0.6));
     for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
+    this.community?.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
     const starSize = Math.round(base * 2.6);
     const placeButtons = (x: number, y: number, w: number): number => {
       const bw = (w - 2 * gap) / 3;
@@ -363,6 +389,10 @@ export class CampaignResultScene extends Phaser.Scene {
           this.news.setPosition(cx, y);
           y += this.news.height + gap * 2;
         }
+        if (this.community) {
+          this.community.setWordWrapWidth(w - 2 * gap, true).setPosition(cx, y);
+          y += this.community.height + gap * 2;
+        }
         y += placeButtons(x, y, w) + gap;
         return y - top;
       };
@@ -395,6 +425,10 @@ export class CampaignResultScene extends Phaser.Scene {
           this.news.setPosition(lcx, y);
           y += this.news.height + gap;
         }
+        if (this.community) {
+          this.community.setWordWrapWidth(lw - 2 * gap, true).setPosition(lcx, y);
+          y += this.community.height + gap;
+        }
         let ry = top + gap;
         this.stats.setPosition(rx, ry);
         ry += this.stats.height + gap * 2;
@@ -422,6 +456,7 @@ export class CampaignResultScene extends Phaser.Scene {
     for (const [id, t] of [['heading', this.heading], ['subtitle', this.sub], ['stats', this.stats], ['rules-title', this.rulesTitle], ['rules', this.rules], ['news', this.news], ['rewards', this.rewards]] as const) {
       if (t.text) out.push(textBound(id, t));
     }
+    if (this.community) out.push(textBound('community', this.community));
     return out;
   }
 }

@@ -13,11 +13,14 @@
 //   cliente, y ni las claves ni los cuerpos descifrados van a los logs. Timeout o red caída → 502 genérico.
 // - F12.6a: salas (ROOM_ROUTES) solo con FUNTICO_ROOMS_ENABLED (apagado por defecto: 404 como cualquier ruta que no está).
 // - F12.8: mochila (ITEM_ROUTES, solo lectura) solo con FUNTICO_ITEMS_ENABLED (apagado por defecto: 404).
+// - F12.11: objetivo de comunidad ('/community/*', funtico-community.js) solo con FUNTICO_COMMUNITY_ENABLED y
+//   FUNTICO_COMMUNITY_CHAIN (apagado por defecto: 404).
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, sessionKey, signKey } from './funtico-crypto.js';
+import { createCommunity } from './funtico-community.js';
 
 /**
  * Relleno público que el cliente pasa al SDK como `privateGameKey` (`FUNTICO_PLACEHOLDER` del puente). NO es secreto:
@@ -226,6 +229,10 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   const cfg = loaded.config;
   const roomsOn = isEnabled(env.FUNTICO_ROOMS_ENABLED);
   const routes = isEnabled(env.FUNTICO_ITEMS_ENABLED) ? { ...ROUTES, ...ITEM_ROUTES } : ROUTES;
+  const community = isEnabled(env.FUNTICO_COMMUNITY_ENABLED)
+    ? createCommunity({ chain: String(env.FUNTICO_COMMUNITY_CHAIN ?? '').trim(), env: cfg.env, privateKey: cfg.privateKey, dir: funticoDir, log })
+    : null;
+  const communityRoutes = community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {};
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -601,12 +608,26 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (m && typeof fn === 'function') { own = fn; params = { id: m[1] }; break; }
       }
     }
-    if (!route && !own && !roomRoute) return NOT_FOUND;
+    const shared = Object.hasOwn(communityRoutes, routeKey) ? communityRoutes[routeKey] : null; // F12.11
+    if (!route && !own && !roomRoute && !shared) return NOT_FOUND;
     try {
       if (Buffer.byteLength(bodyText || '') > MAX_BODY_BYTES) return json(413, { error: 'Too large' });
       const rawAuth = headers.authorization ?? headers.Authorization;
       const auth = typeof rawAuth === 'string' && BEARER_RE.test(rawAuth) ? rawAuth : null;
       if (rawAuth && !auth) throw new Reject(401, 'Unauthorized');
+      if (shared) {
+        if (!auth) throw new Reject(401, 'Unauthorized');
+        if (search && search !== '?') throw bad('Invalid query');
+        const userId = await userIdFor(auth);
+        const call = async (m, p, qs, b) => {
+          const r = await upstream(m, p, qs, auth, b);
+          if (r.status === 401) throw new Reject(401, 'Unauthorized');
+          if (m === 'POST') record(`${m} ${p}`, r.status);
+          return r;
+        };
+        const r = await shared({ userId, bodyText, upstream: call });
+        return json(r.status, r.body);
+      }
       if (roomRoute) return await handleRoom(roomRoute, { path, search, auth, bodyText });
       if (own) {
         if (!auth) throw new Reject(401, 'Unauthorized');

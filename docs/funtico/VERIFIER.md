@@ -144,3 +144,31 @@ Behind `FUNTICO_ROOMS_ENABLED` on our server. Off: every `/Rooms/*` call through
   that same score. A retry first checks `get-history`, and nothing is sent again once Funtico has the score.
 - **Content updates:** do not deploy a new content version while rooms are open. If it happens, new entries to rooms
   already being played are refused (`room_catalog_changed`); a paid player with an unfinished attempt gets a new one.
+
+## 8. Community goal (stories unlocked and clues found; switched off by default)
+
+Behind `FUNTICO_COMMUNITY_ENABLED` + `FUNTICO_COMMUNITY_CHAIN` on our server (and `VITE_FUNTICO_COMMUNITY` in the build).
+Off: `/community/*` answers 404 and the client makes no call.
+
+- **The browser never submits a contribution to Funtico.** `/CommunityGoal/*` is not on the relay's allow list. The
+  client only calls our `POST /community/contribute` with `{ "chapter": 1..5, "clues": <int> }`; our server starts the
+  attempt, computes the figure, signs it with the game key and completes it, with the player's token.
+- **Figure:** `1 + min(clues, notes in that chapter's journal)`. Caps: chapter 1: 9, 2: 12, 3: 10, 4: 16, 5: 6 (so a case
+  adds 7 to 17, and one player at most 58 to a chain).
+
+**What our server checks**
+
+- The player is the owner of the token (asked to Funtico).
+- Funtico's own `GET /Campaign/levels` says the level of that chapter is **Completed** for that player.
+- One contribution per player and chapter for the whole chain, kept on our server; a repeat answers the first result. An
+  interrupted send is repeated with the same attempt and the same figure, so it cannot count twice.
+- A goal is open (otherwise nothing is started), and the chain is `Sum` with `MinAttemptSeconds` 0.
+
+**What it cannot check**
+
+- **The number of clues.** Journal notes are written by the game in the browser and there is no server-side record of
+  them; we only cap the declared number per chapter. A modified client can claim every note of a case it completed.
+- "Completed" is as strong as the Campaign result itself: Funtico decides it from the metrics the client sends
+  (section 4 of the Campaign calls; our relay checks their shape, not the play) and from the level's minimum duration.
+- One person with several Funtico accounts counts once per account.
+- The record of who already contributed lives in our server's data volume: losing it would allow one repeat per case.

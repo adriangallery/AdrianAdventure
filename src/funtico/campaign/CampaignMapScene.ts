@@ -36,6 +36,7 @@ import { campaignErrorKind, serverMap, type ServerMap } from './levels';
 import { ruleLines } from './rules.js';
 import { levelForChapter } from './levels';
 import { packRewards, parseRewards, type RewardTier } from './rewards';
+import { communityOn } from './community.js';
 
 /**
  * F12.3: cómo se pinta una tarjeta. `full` = la de siempre (más las recompensas si las hay). `compact` = estado en la fila
@@ -76,6 +77,8 @@ interface Confirm {
 export class CampaignMapScene extends Phaser.Scene {
   private heading!: Phaser.GameObjects.Text;
   private total!: Phaser.GameObjects.Text;
+  /** F12.11: progreso del objetivo de comunidad; solo existe si hay algo que enseñar. */
+  private community: Phaser.GameObjects.Text | null = null;
   private extrasTitle!: Phaser.GameObjects.Text;
   private cards: Card[] = [];
   private cosmetics: Array<{ id: CosmeticId; btn: Button }> = [];
@@ -114,6 +117,7 @@ export class CampaignMapScene extends Phaser.Scene {
     this.cards = [];
     this.cosmetics = [];
     this.ready = false;
+    this.community = null;
     this.server = null;
     this.notice = false;
     this.rewardTiers = new Map();
@@ -190,9 +194,21 @@ export class CampaignMapScene extends Phaser.Scene {
       notice: () => (this.notice ? this.confirm.text.text : null),
       toggle: (id: CosmeticId) => this.toggle(id),
       /** F12.3: el texto de recompensas de cada expediente ('' si su nivel no trae). */
+      community: () => this.community?.text ?? null,
       rewards: () => this.cards.map((c) => ({ chapter: c.chapter, tiers: this.rewardTiers.get(c.chapter) ?? [], text: c.rewards.visible ? c.rewards.text : '' })),
     };
-    void this.loadUser();
+    void this.loadUser().then(() => this.loadCommunity());
+  }
+
+  /** F12.11: después de todo lo demás y sin bloquear; apagado, cerrado o con fallo, el mapa no cambia. */
+  private async loadCommunity(): Promise<void> {
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!bridge || !this.ready || !this.sys.isActive()
+      || !communityOn({ flag: import.meta.env.VITE_FUNTICO_COMMUNITY, mode: bridge.mode, guest: this.guest, search: location.search })) return;
+    const r = await bridge.getCommunityGoal();
+    if (!r.ok || !r.value || !this.sys.isActive()) return;
+    this.community = txt(this, t('community.goal', { current: r.value.current, target: r.value.target }), MIN_TEXT, C.green, 'left');
+    this.layout(this.scale.width, this.scale.height);
   }
 
   private async loadUser(): Promise<void> {
@@ -491,6 +507,7 @@ export class CampaignMapScene extends Phaser.Scene {
     const portrait = height >= width;
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     this.total.setFontSize(base);
+    this.community?.setFontSize(base);
     this.extrasTitle.setFontSize(base);
     let gap = Math.max(6, Math.round(base * 0.5));
     // F12.3: sin recompensas, el mapa de siempre; con ellas, la primera densidad que cabe
@@ -516,6 +533,10 @@ export class CampaignMapScene extends Phaser.Scene {
         y += this.heading.height + gap;
         this.total.setPosition(x, y);
         y += this.total.height + gap * 2;
+        if (this.community) {
+          this.community.setWordWrapWidth(w, true).setPosition(x, y - gap);
+          y += this.community.height + gap;
+        }
         this.cards.forEach((c, i) => {
           const h = this.placeCard(c, x, y, w, base, grow > 0 ? Math.round((natural[i] ?? 0) * (1 + grow)) : 0, density);
           if (!grow) natural[i] = h;
@@ -561,6 +582,10 @@ export class CampaignMapScene extends Phaser.Scene {
       y += this.heading.height + gap;
       this.total.setPosition(lx, y);
       y += this.total.height + gap * 3;
+      if (this.community) {
+        this.community.setWordWrapWidth(lw, true).setPosition(lx, y - gap * 2);
+        y += this.community.height + gap;
+      }
       this.extrasTitle.setPosition(lx, y);
       y += this.extrasTitle.height + gap;
       for (const { btn } of this.cosmetics) y += btn.place(lx, y, lw, 48, base) + gap;
@@ -638,7 +663,7 @@ export class CampaignMapScene extends Phaser.Scene {
     if (!d) return;
     const moved: Array<{ y: number }> = this.cards.flatMap((c) => [c.bg, c.head, c.title, c.status, c.rewards, c.hintText, ...c.stars.stars, c.restart.bg, c.restart.label]);
     // en vertical se mueve todo menos BACK
-    if (this.footer.visible) moved.push(this.heading, this.total, this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
+    if (this.footer.visible) moved.push(this.heading, this.total, ...(this.community ? [this.community] : []), this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
     for (const o of moved) o.y += d;
   }
 
@@ -689,6 +714,7 @@ export class CampaignMapScene extends Phaser.Scene {
       out.push(textBound('confirm-text', this.confirm.text), this.confirm.no.bound());
       if (!this.notice) out.push(this.confirm.yes.bound());
     }
+    if (this.community) out.push(textBound('community', this.community));
     for (const { btn } of this.cosmetics) out.push(btn.bound());
     out.push(this.back.bound());
     for (const [id, t] of [['heading', this.heading], ['total', this.total], ['unlocks', this.extrasTitle]] as const) out.push(textBound(id, t));
