@@ -267,6 +267,8 @@
   "rooms.err.joinGone": "ESTA SALA YA NO ESTÁ ABIERTA.\nNO SE TE HA COBRADO.",
   "rooms.err.noSplit": "NO SE PUEDE VER EL REPARTO DE PREMIOS DE ESTA SALA. SIN ÉL NO SE PUEDE PAGAR.\nNO SE HA COBRADO NADA.",
   "rooms.err.sendKept": "FUNTICO AÚN NO HA ACEPTADO TU RESULTADO{code}.\nESTÁ GUARDADO: REINTENTA O ABRE EL JUEGO OTRA VEZ DESDE FUNTICO.",
+  "mode.rooms.sub": "{n} JUGADORES",
+  "mode.rooms.free": "HAY GRATIS",
   "rooms.joinFee": "ENTRAR · {fee}",
   "rooms.how": "CÓMO FUNCIONAN LAS SALAS",
   "rooms.how.try": "UN INTENTO POR JUGADOR.",
