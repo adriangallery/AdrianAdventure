@@ -254,5 +254,10 @@
   "rooms.err.expired": "SE ACABÓ EL TIEMPO ANTES DE RECIBIR TU RESULTADO.\nEL INTENTO ESTÁ CERRADO.",
   "rooms.err.rejected": "LA CLÍNICA NO HA ACEPTADO ESTA PARTIDA{code}.",
   "rooms.err.session": "TU SESIÓN DE FUNTICO HA CADUCADO.\nABRE EL JUEGO OTRA VEZ DESDE FUNTICO.",
-  "rooms.err.version": "ESTA VERSIÓN DEL JUEGO ES ANTIGUA.\nRECARGA LA PÁGINA."
+  "rooms.err.version": "ESTA VERSIÓN DEL JUEGO ES ANTIGUA.\nRECARGA LA PÁGINA.",
+
+  "items.floppyOne": "Disquete del laboratorio",
+  "items.floppyMany": "Disquetes del laboratorio x{n}",
+  "items.floppyLookOne": "Un disquete de mi mochila de Funtico. Pide un ordenador. Uno de verdad.",
+  "items.floppyLookMany": "{n} disquetes de mi mochila de Funtico. Con uno basta para cualquier ordenador. El resto, apoyo moral."
 }

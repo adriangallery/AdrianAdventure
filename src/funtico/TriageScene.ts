@@ -9,6 +9,7 @@
  * generoso y se desplaza arrastrando (con inercia); en horizontal cabe entera a lo ancho en su panel.
  */
 import { fontStack, getLang, t } from './i18n';
+import { cleanText } from './cleanContent';
 import { triageText } from './i18n/triage';
 import { jaWrapCallback } from '@/i18n/phaserText';
 import Phaser from 'phaser';
@@ -455,7 +456,7 @@ export class TriageScene extends Phaser.Scene {
     } else if (st.kind === 'symptom') {
       this.cardTitle.setText(t('triage.patientSays'));
       this.cardText.setText(quoted(st.phrase ?? ''));
-      this.playVoice(st.voice ?? null);
+      this.playVoice(cleanText(st.phrase ?? '') === null ? st.voice ?? null : null); // F12.8b: frase sustituida, sin voz
     } else {
       const rel = st as RelapseStation;
       this.cardTitle.setText(t('triage.chadSays'));

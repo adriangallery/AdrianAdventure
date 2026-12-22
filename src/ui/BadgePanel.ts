@@ -10,11 +10,11 @@ import {
   mintAchievement, hasLabToken, type MintResult, ACHIEVEMENT_MINT_ENABLED, ACHIEVEMENT_MINT_SOON_TEXT,
 } from '@/web3/contracts';
 import type { Address } from 'viem';
-import { localize } from '@/platform/Localize';
-import { IS_STEAM_BUILD } from '@/config/platform';
+import { localize, overrideText } from '@/platform/Localize';
+import { IS_FUNTICO, IS_STEAM_BUILD } from '@/config/platform';
 
 // S1a (plan STEAM): en el build de Steam no hay enlace al mercado (scripts/check-steam-bundle.mjs)
-const OPENSEA_BASE = IS_STEAM_BUILD ? '' : 'https://opensea.io/assets/base/0x90546848474fb3c9fda3fdad887969bb244e7e58';
+const OPENSEA_BASE = IS_STEAM_BUILD || IS_FUNTICO ? '' : 'https://opensea.io/assets/base/0x90546848474fb3c9fda3fdad887969bb244e7e58';
 
 /**
  * Full-screen badge panel — brighter design, badge images, OpenSea links.
@@ -136,7 +136,7 @@ export class BadgePanel {
       if (badges.length === 0) continue;
 
       // Category header — bright, with separator line
-      const catLabel = this.scene.add.text(pad, curY, cat.label, {
+      const catLabel = this.scene.add.text(pad, curY, overrideText(cat.label) ?? cat.label, {
         fontFamily: FONT.FAMILY, fontSize: `${catSize}px`, color: '#c8b8e0',
       });
       this.container.add(catLabel);
@@ -208,7 +208,7 @@ export class BadgePanel {
         // Mint button for earned. A9.24: con ACHIEVEMENT_MINT_ENABLED apagado sale «SOON» atenuado y tocarlo
         // solo enseña una línea; no consulta la cartera ni llama a mintAchievement.
         if (isEarned && !ACHIEVEMENT_MINT_ENABLED) {
-          if (IS_STEAM_BUILD) return; // S1b: en Steam no hay mint ni «SOON»
+          if (IS_STEAM_BUILD || IS_FUNTICO) return; // S1b: en Steam (F12.8b: y Funtico) no hay mint ni «SOON»
           const soonBtn = this.scene.add.text(x, y + 16, 'SOON', {
             fontFamily: FONT.FAMILY, fontSize: `${Math.max(7, nameSize - 1)}px`, color: '#9890a8',
             backgroundColor: '#1c1a28', padding: { x: 6, y: 2 },
@@ -219,7 +219,7 @@ export class BadgePanel {
           });
           this.container.add(soonBtn);
         } else if (isEarned) {
-          if (IS_STEAM_BUILD) return; // S1b (plan STEAM): en Steam no hay mint (los logros serán de Steam)
+          if (IS_STEAM_BUILD || IS_FUNTICO) return; // S1b (plan STEAM): en Steam no hay mint (los logros serán de Steam)
           const mintBtn = this.scene.add.text(x, y + 16, 'MINT', {
             fontFamily: FONT.FAMILY, fontSize: `${Math.max(7, nameSize - 1)}px`, color: '#48d8e8',
             backgroundColor: '#0c1820', padding: { x: 6, y: 2 },

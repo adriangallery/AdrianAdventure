@@ -62,6 +62,7 @@ function fakeFuntico({ fail, createShape = 'full' } = {}) {
       case 'POST /Auth/funtico-auth': return res(200, { Token: 'jwt-of-test-player' });
       case 'GET /User/get-full-data': return res(200, { UserId: USER_ID, PlatformId: 9, Name: 'Tester' });
       case 'GET /User/get-balance': return res(200, { Tico: 0 });
+      case 'GET /Inventory': return res(200, { Items: [{ ItemId: 5, GameItemId: 'lab_floppy', Name: 'Lab Floppy', Count: 3, IsGameItem: true }] });
       case 'GET /User/vouchers': return res(200, { Data: [] });
       case 'GET /HallOfFame/global': return res(200, { Entries: [], Page: Number(u.searchParams.get('page')) });
       case 'POST /User/complete-practice': {
@@ -191,6 +192,22 @@ test('lista blanca: cada ruta existe en el SDK; fuera de ella → 404 sin fetch;
   const r = await relay({ method: 'GET', path: '/HallOfFame/global', search: '?page=1&url=https://evil.example', headers: { authorization: TOKEN } });
   assert.equal(r.status, 400);
   assert.equal(calls.length, 0);
+});
+
+test('F12.8: la mochila es solo lectura y solo con FUNTICO_ITEMS_ENABLED', async () => {
+  const off = mk();
+  const ask = (relay, method, search = '') => relay({ method, path: '/Inventory', search, headers: { authorization: TOKEN } });
+  assert.equal((await ask(off.relay, 'GET')).status, 404);
+  assert.equal(off.calls.length, 0);
+  const on = mk({ relay: { env: { ...baseEnv(), FUNTICO_ITEMS_ENABLED: '1' } } });
+  const r = await ask(on.relay, 'GET');
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(r.body).Items[0].Count, 3);
+  assert.match(on.calls[0].url, /\/Inventory$/);
+  for (const m of ['POST', 'PUT', 'DELETE']) assert.equal((await ask(on.relay, m)).status, 404, m);
+  assert.equal((await ask(on.relay, 'GET', '?all=true')).status, 400);
+  assert.equal((await on.relay({ method: 'GET', path: '/Inventory' })).status, 401);
+  assert.equal(on.calls.length, 1);
 });
 
 test('lectura: se reenvía a la URL del entorno con el token del jugador y la X-User-Key de la config; nada de X-Server-Key', async () => {

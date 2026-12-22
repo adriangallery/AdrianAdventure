@@ -31,6 +31,7 @@ import { TriageStartScene } from './TriageStartScene';
 import { CampaignMapScene } from './campaign/CampaignMapScene';
 import { FONT, REG } from './ui';
 import { ensureLangFont } from './i18n';
+import { installCleanContent } from './cleanContent';
 import { installAudioUnlock } from './audioUnlock';
 import { installLobbyMusic } from './lobby/LobbyMusic';
 import { installHover } from './hover';
@@ -56,6 +57,7 @@ function studioIntro(): Phaser.Scene[] {
 }
 
 function start(): void {
+  installCleanContent(); // F12.8b: $ZERO y NFT solo en los créditos
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game-container',

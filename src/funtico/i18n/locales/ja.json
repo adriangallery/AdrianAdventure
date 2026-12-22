@@ -254,5 +254,10 @@
   "rooms.err.expired": "結果が届く前に時間切れになりました。\nこの挑戦は終了です。",
   "rooms.err.rejected": "クリニックはこのプレイを受け付けませんでした{code}。",
   "rooms.err.session": "Funticoのセッションが切れました。\nFunticoからゲームを開き直してください。",
-  "rooms.err.version": "ゲームのバージョンが古いです。\nページを再読み込みしてください。"
+  "rooms.err.version": "ゲームのバージョンが古いです。\nページを再読み込みしてください。",
+
+  "items.floppyOne": "ラボのフロッピー",
+  "items.floppyMany": "ラボのフロッピー x{n}",
+  "items.floppyLookOne": "Funticoのバックパックに入っていたフロッピー。本物のコンピューターで使いたい。",
+  "items.floppyLookMany": "Funticoのバックパックに入っていたフロッピーが{n}枚。使うのは1枚で十分。残りは心の支え。"
 }
