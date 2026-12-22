@@ -1,7 +1,7 @@
 /**
  * F12.6b (plan FUNTICO_ADVENTURE): lista de salas. Cada fila lleva nivel, plazas, entrada, bote y reparto con las cifras
  * del puente; lo que no llega no se pinta. Arriba van las salas donde este jugador ya tiene plaza (aunque Funtico ya no
- * las liste). Tocar una fila o su botón abre RoomScene, que es donde se confirma y se paga.
+ * las liste). El botón de la fila abre RoomScene, que es donde se confirma y se paga.
  */
 import { t } from '../i18n';
 import Phaser from 'phaser';
@@ -27,7 +27,10 @@ class RoomRow implements Row {
     this.bg = scene.add.rectangle(0, 0, 10, 10, action === 'join' ? C.panelN : 0x2a2450).setOrigin(0, 0).setStrokeStyle(2, action === 'join' ? C.borderN : C.yellowN);
     const mk = (s: string, color: string) => txt(scene, s, MIN_TEXT, color).setOrigin(0, 0.5);
     this.lines = [mk(t(`rooms.tier${info.tier}`), C.yellow), mk(t('rooms.seats', { n: info.size }), C.lilac), mk(entryText(info), C.white), mk(potText(info), C.white), mk('', C.lilac)];
-    this.btn = new Button(scene, `room-${info.tier}-${action}`, t(`rooms.${action}`), open, { fill: 0x2a2450 });
+    this.btn = new Button(scene, `room-${info.tier}-${action}`, t(`rooms.${action}`), () => {
+      // arrastrar la lista empezando en el botón no es pulsarlo
+      if (scene.input.activePointer.getDistance() < 12) open();
+    }, { fill: 0x2a2450 });
   }
 
   place(x: number, y: number, w: number, h: number): void {

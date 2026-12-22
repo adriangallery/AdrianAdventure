@@ -9,7 +9,7 @@
 import { t } from '../i18n';
 import type { FunticoBridge, FunticoError, RoomInfo } from '../FunticoBridge';
 
-const KEY = 'adrian_adventure_funtico_rooms';
+const KEY = 'adrian_adventure_funtico_room_marks'; // «…_rooms» es del puente simulado
 const MAX_MARKS = 5;
 
 /** `done`: ya no queda nada por hacer en ella (entregada o cerrada); se guarda para poder volver a ver la tabla. */

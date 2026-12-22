@@ -215,6 +215,16 @@ async function main() {
   await spy(page);
   const m2 = await mid();
   check(m1.seed === m2.seed && m1.index === 3 && m2.index === 3 && JSON.stringify(m1.taps) === JSON.stringify(m2.taps) && m2.score === m1.score && m2.ms >= m1.ms, `recarga a mitad: misma carrera, estación ${m2.index}, ${m2.taps.length} toques y el reloj sigue (${m1.ms} → ${m2.ms} ms)`);
+  // Sin la sesión guardada (como si Funtico no la hubiera conservado): el mismo intento, sin reloj nuevo ni otro cobro
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => /session/i.test(k)).forEach((k) => localStorage.removeItem(k)));
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(page, 'seat');
+  await spy(page);
+  check((await scr(page, 'note')).includes('CLOCK HAS NOT STOPPED'), 'recarga sin sesión guardada: avisa de que el intento sigue en marcha');
+  await tap(page, 'room-main');
+  await waitFor(page, 'race');
+  const m3 = await mid();
+  check(m3.seed === m1.seed && m3.ms >= m2.ms, `sin sesión guardada: misma semilla y el reloj no se reinicia (${m2.ms} → ${m3.ms} ms)`);
   await finishRace(page);
   await waitFor(page, 'result');
   const sA = await page.evaluate((id) => window.__funtico.game.registry.get('funtico.bridge').getRoomState(id), CONTENDER);
