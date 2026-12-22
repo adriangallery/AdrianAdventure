@@ -11,6 +11,7 @@
 import jaFontUrl from './fonts/DotGothic16-subset.woff2?url';
 import capsFontUrl from './fonts/PressStart2P-caps.woff2?url';
 import { getLang, type Lang } from './core';
+import { gameFontCovers } from './nameFont';
 
 const LATIN = '"Press Start 2P", monospace';
 const JA_FAMILY = 'DotGothic16';
@@ -40,10 +41,24 @@ let jaLoad: Promise<void> | null = null;
 /** Carga la fuente del idioma (JA) y las mayúsculas acentuadas. Nunca falla: sin fuente, el navegador usa la suya. */
 export function ensureLangFont(l: Lang = getLang()): Promise<void> {
   const caps = ensureCapsFont();
-  if (l !== 'ja' || typeof document === 'undefined' || typeof FontFace === 'undefined') return caps;
+  if (l !== 'ja') return caps;
+  return Promise.all([caps, ensureJaFont()]).then(() => undefined);
+}
+
+function ensureJaFont(): Promise<void> {
+  if (typeof document === 'undefined' || typeof FontFace === 'undefined') return Promise.resolve();
   if (!jaLoad) {
     const face = new FontFace(JA_FAMILY, `url(${jaFontUrl}) format('woff2')`);
     jaLoad = face.load().then((f) => { document.fonts.add(f); }).catch(() => { jaLoad = null; });
   }
-  return Promise.all([caps, jaLoad]).then(() => undefined);
+  return jaLoad;
+}
+
+/**
+ * F12.6b: antes de pintar nombres de jugador. DotGothic16 solo se baja si alguno lleva caracteres que la fuente del
+ * juego no tiene (en cualquier idioma). Como al arrancar, no espera más de 3 s: después sale con la del sistema.
+ */
+export function ensureNameFont(names: readonly string[]): Promise<void> {
+  if (names.every(gameFontCovers)) return Promise.resolve();
+  return Promise.race([ensureJaFont(), new Promise<void>((r) => setTimeout(r, 3000))]);
 }

@@ -102,6 +102,14 @@ export class ScrollList {
     this.setScroll(this.scroll);
   }
 
+  /** F12.6b: avanza `n` filas (flechas, para quien no arrastra). */
+  step(n: number): void { this.setScroll(this.scroll + n * (this.rowH + this.gap)); }
+  /** F12.6b: ¿hay filas fuera de la vista, por arriba o por abajo? */
+  overflow(): { up: boolean; down: boolean } {
+    const total = this.rows.length * (this.rowH + this.gap) - this.gap;
+    return { up: this.scroll > 0.5, down: this.scroll < total - this.area.h - 0.5 };
+  }
+
   setScroll(s: number): void {
     const total = this.rows.length * (this.rowH + this.gap) - this.gap;
     this.scroll = Phaser.Math.Clamp(s, 0, Math.max(0, total - this.area.h));

@@ -243,3 +243,27 @@ test('live: vale pedido sin tenerlo → voucher_unavailable sin cobrar; reserva 
   up.startMode = 'used';
   assert.equal(val(await b.joinRoom(ROOM, yes(FEE))).sessionId, paid);
 }));
+
+test('F12.6b live: comprobar la entrada (una cifra que ninguna sala tiene) nunca cobra: da la sesión pagada o fee_changed', live(async ({ b, up }) => {
+  const ask = { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 };
+  const starts = () => up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length;
+  up.prePaid = false;
+  for (const fee of [FEE, 0]) { up.fee = fee; err(await b.joinRoom(ROOM, ask), 'fee_changed'); }
+  assert.equal(up.joins.length + starts(), 0, 'ni reserva ni cobro, tampoco en una gratis');
+  assert.equal(val(await b.getRoomState(ROOM)).joined, false);
+  up.fee = FEE; up.startMode = 'lost';
+  assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
+  const paid = up.session; assert.ok(paid);
+  assert.equal(val(await b.joinRoom(ROOM, ask)).sessionId, paid);
+  assert.equal(starts(), 1, 'un solo cobro');
+}));
+
+test('F12.6b live: entrada dudosa que no se cobró → comprobar no la repite', live(async ({ b, up }) => {
+  up.prePaid = false; up.startMode = 'lost';
+  assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
+  up.session = null; // aquel start no llegó a cobrar
+  err(await b.joinRoom(ROOM, { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 }), 'fee_changed');
+  assert.equal(up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length, 1);
+  up.startMode = undefined;
+  val(await b.joinRoom(ROOM, yes(FEE)));
+}));
