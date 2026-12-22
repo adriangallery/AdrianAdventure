@@ -103,6 +103,10 @@ export function installGamepad(game: Phaser.Game): void {
   };
 
   const press = (button: 0 | 2): void => {
+    // El navegador manda un mousemove cuando un panel se abre o se cierra bajo un ratón quieto; aquí hay que darlo a
+    // mano. Sin él, Phaser aún cree que el cursor está donde lo vio por última vez (p. ej. en el altavoz) y UIScene
+    // se queda el clic al procesar esa salida: GameScene no lo recibe y A no hace nada.
+    moved();
     const el = syncHover();
     mouseButtons |= button === 0 ? 1 : 2;
     if (button === 0) {
