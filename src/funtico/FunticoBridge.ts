@@ -772,15 +772,15 @@ export class MockPlatform implements FunticoPlatform {
 
   async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
     const room = this.room(roomId);
-    if (room.entryFee !== confirmation.entryFee || room.currency !== confirmation.currency) {
-      throw new BridgeFailure('rejected', `fee_changed: the entry is now ${room.entryFee}`, 409, 'fee_changed');
-    }
-    if (confirmation.useVoucher) throw new BridgeFailure('rejected', 'voucher_unavailable', 409, 'voucher_unavailable');
     const seat = this.seat(roomId);
     if (seat && (seat.score !== undefined || (seat.startedAt !== undefined && this.now() > seat.startedAt + MOCK_ROOM_WINDOW_MS))) {
       throw new BridgeFailure('rejected', 'room_already_played', 409, 'room_already_played');
     }
-    if (seat) return { roomId: room.id, sessionId: seat.sessionId };
+    if (seat) return { roomId: room.id, sessionId: seat.sessionId }; // como el servidor: pagada, ya no mira el precio
+    if (room.entryFee !== confirmation.entryFee || room.currency !== confirmation.currency) {
+      throw new BridgeFailure('rejected', `fee_changed: the entry is now ${room.entryFee}`, 409, 'fee_changed');
+    }
+    if (confirmation.useVoucher) throw new BridgeFailure('rejected', 'voucher_unavailable', 409, 'voucher_unavailable');
     const user = this.requireUser();
     const sessionId = `mock-room-${mockHex(`${room.id}:${user.UserId}:${this.now()}`, 16)}`;
     this.saveSeat(room.id, { name: user.Name, sessionId });
@@ -1597,6 +1597,17 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     }
   }
 
+  /**
+   * F12.6b: abrir o crear una sesión la deja como la activa cuando RESPONDE, no cuando se pide. En fila: así la respuesta
+   * tardía de una carrera que se dejó no quita de activa a la nueva (que guardaría sus toques encima de los de la otra).
+   */
+  let opening: Promise<unknown> = Promise.resolve();
+  function inOrder<T>(fn: () => Promise<T>): Promise<T> {
+    const p = opening.then(fn);
+    opening = p.catch(() => undefined);
+    return p;
+  }
+
   function roomCall<T>(roomId: string, fn: () => Promise<T>): Promise<FunticoResult<T>> {
     return call(() => {
       if (typeof roomId !== 'string' || !ROOM_ID_RE.test(roomId)) throw new BridgeFailure('invalid', 'bad room id');
@@ -1670,15 +1681,15 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     }),
     getRoomLeaderboard: (roomId) => roomCall(roomId, () => platform.getRoomLeaderboard(roomId)),
     getHallOfFame: (query) => call(() => platform.getHallOfFame(query)),
-    createSession: (json, gameType, eventId, saveSessionId) => call(() => platform.createSession(json, gameType, eventId, saveSessionId)),
+    createSession: (json, gameType, eventId, saveSessionId) => call(() => inOrder(() => platform.createSession(json, gameType, eventId, saveSessionId))),
     updateSession: (json) => call(() => platform.updateSession(json)),
     getUnfinishedSessions: () => call(() => platform.getUnfinishedSessions()),
-    reconnectSession: (id) => call(() => platform.reconnectSession(id)),
+    reconnectSession: (id) => call(() => inOrder(() => platform.reconnectSession(id))),
     getSession: () => call(async () => {
       const { SavedSessions } = await platform.getUnfinishedSessions();
       const session = SavedSessions?.[0];
       if (!session) return null;
-      return { session, json: await platform.reconnectSession(session.Id) };
+      return { session, json: await inOrder(() => platform.reconnectSession(session.Id)) };
     }),
     closeSession: () => quiet(() => platform.closeSession(), undefined),
     recordEvent: (eventInfo) => quiet(() => platform.recordEvent(eventInfo), undefined),

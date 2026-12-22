@@ -10,6 +10,7 @@
  *     reproducirlos (nunca se guardan aparte: no se puede «des-resolver» una estación);
  *   - `events`: el registro de eventos del Verifier (las líneas de RecordEvent_Client) enviado hasta ahora;
  *   - F9.2: `daily: true` solo si es la carrera del día (al reanudar se envía por `daily/submit`, no CompletePractice).
+ *   - F12.6b: `room` solo en la carrera de una sala (al reanudar se entrega con `submitRoom`).
  *     En una carrera normal la clave no aparece (el JSON es el mismo que antes).
  *
  * Servidor (save-server/funtico-triage-runs.js): la carrera es de un solo uso y se mide con la hora del servidor; al
@@ -36,6 +37,8 @@ export interface TriageSave {
   events: string[];
   /** F9.2: carrera del día (semilla diaria común). Ausente en las normales. */
   daily?: true;
+  /** F12.6b: id de la sala. Ausente en las demás. */
+  room?: string;
 }
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -46,9 +49,9 @@ function validTap(x: unknown): x is TapEvent {
   return isNum(t.t) && t.t >= 0 && Number.isInteger(t.est) && typeof t.obj === 'string' && isNum(t.x) && isNum(t.y);
 }
 
-export function serializeTriage(s: Omit<TriageSave, 'v' | 'kind' | 'daily'> & { daily?: boolean }): string {
-  const { daily, ...rest } = s;
-  const out: TriageSave = { v: 1, kind: 'triage', ...rest, taps: s.taps.map((t) => ({ ...t })), events: [...s.events], ...(daily ? { daily: true as const } : {}) };
+export function serializeTriage(s: Omit<TriageSave, 'v' | 'kind' | 'daily' | 'room'> & { daily?: boolean; room?: string | null }): string {
+  const { daily, room, ...rest } = s;
+  const out: TriageSave = { v: 1, kind: 'triage', ...rest, taps: s.taps.map((t) => ({ ...t })), events: [...s.events], ...(daily ? { daily: true as const } : {}), ...(room ? { room } : {}) };
   return JSON.stringify(out);
 }
 
@@ -66,6 +69,7 @@ export function parseTriage(raw: string | null | undefined): TriageSave | null {
   const events = Array.isArray(r.events) ? r.events.filter((e): e is string => typeof e === 'string') : [];
   const out: TriageSave = { v: 1, kind: 'triage', sessionId: r.sessionId, seed: r.seed, runId: (r.runId as string | null) ?? null, startedWallMs: r.startedWallMs, taps: r.taps as TapEvent[], events };
   if (r.daily === true) out.daily = true;
+  if (typeof r.room === 'string' && r.room) out.room = r.room;
   return out;
 }
 
@@ -73,8 +77,8 @@ export function parseTriage(raw: string | null | undefined): TriageSave | null {
  * Datos de TriageScene para reanudar una carrera guardada (main.ts). F9.2: conserva `daily`, para que la carrera del día
  * reanudada se envíe por `daily/submit` (CompletePractice la rechaza con 400 y se perdería el intento).
  */
-export function resumeSceneData<R>(saved: TriageSave, run: R): { run: R; runId: string | null; daily: boolean; resume: TriageSave } {
-  return { run, runId: saved.runId, daily: saved.daily === true, resume: saved };
+export function resumeSceneData<R>(saved: TriageSave, run: R): { run: R; runId: string | null; daily: boolean; room?: string; resume: TriageSave } {
+  return { run, runId: saved.runId, daily: saved.daily === true, ...(saved.room ? { room: saved.room } : {}), resume: saved };
 }
 
 /** ms de carrera transcurridos (hora de pared) desde `startedWallMs`; nunca negativo. */

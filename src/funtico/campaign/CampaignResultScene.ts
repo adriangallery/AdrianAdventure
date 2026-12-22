@@ -13,9 +13,10 @@
  * inventadas) con su marca: ganada con las mejores estrellas y «NEW» si la alcanza esta partida (§9: se comparan
  * estrellas). Sin `Rewards` en el nivel no sale nada. En simulado se leen del puente (GetCampaignLevels); en live, del
  * nivel que preparó la página.
- * Vertical y horizontal, recolocación en caliente.
+ * Vertical y horizontal, recolocación en caliente. F12.3: si no cabe (textos largos, pantalla baja), los botones se
+ * anclan abajo, el texto se aprieta (en horizontal, las métricas pasan a la izquierda) y, si ni así, se desplaza.
  */
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import Phaser from 'phaser';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import type { FunticoBridge } from '../FunticoBridge';
@@ -57,6 +58,10 @@ export interface ResultData {
   onRecorded?: () => void;
 }
 
+/** Alto de la franja de la flecha de arriba y de la franja «MÁS ▼» de abajo. */
+const STRIP = 12;
+const MORE = 20;
+
 export class CampaignResultScene extends Phaser.Scene {
   private data0!: ResultData;
   private dim!: Phaser.GameObjects.Rectangle;
@@ -75,6 +80,19 @@ export class CampaignResultScene extends Phaser.Scene {
   private retry!: Button;
   private starCount = 0;
   private outcome: RecordOutcome | null = null;
+  /** F12.3: banda opaca de los botones cuando el texto se desplaza por debajo. */
+  private footer!: Phaser.GameObjects.Rectangle;
+  /** Tapas de las líneas que quedarían a medias (arriba y abajo, por columna) y las flechas ▲ ▼. */
+  private covers: Phaser.GameObjects.Rectangle[] = [];
+  private arrows!: Phaser.GameObjects.Graphics;
+  private more!: Phaser.GameObjects.Text;
+  /** Zona de texto con desplazamiento; `split` es la x donde empieza la columna derecha (0: una sola). */
+  private view = { top: 0, bottom: 0, split: 0 };
+  private cuts: Array<{ top: number; bottom: number }> = [];
+  private scrollY = 0;
+  private scrollMax = 0;
+  private drag: { y: number; from: number } | null = null;
+  private dragged = false;
 
   constructor() {
     super('CampaignResultScene');
@@ -85,6 +103,10 @@ export class CampaignResultScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.scrollY = 0;
+    this.scrollMax = 0;
+    this.drag = null;
+    this.dragged = false;
     if (this.data0.live) {
       this.createLive();
       return;
@@ -130,9 +152,10 @@ export class CampaignResultScene extends Phaser.Scene {
     const nextCase = chapter + 1;
     const nextState = caseState(this.outcome.progress, nextCase);
     const nextOpen = PLAYABLE_CASES.includes(nextCase) && (userId === GUEST_ID ? guestCaseState(nextState, nextCase) : nextState) === 'open';
-    this.next = new Button(this, 'next', t('cres.next'), () => this.openNext(nextCase), { fill: 0x2a2450 }).setEnabled(nextOpen);
-    this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
-    this.retry = new Button(this, 'retry', t('cres.retry'), () => go(chapterUrl(chapter)));
+    this.next = new Button(this, 'next', t('cres.next'), () => this.tapped(() => this.openNext(nextCase)), { fill: 0x2a2450 }).setEnabled(nextOpen);
+    this.map = new Button(this, 'map', t('cres.map'), () => this.tapped(() => go(mapUrl())));
+    this.retry = new Button(this, 'retry', t('cres.retry'), () => this.tapped(() => go(chapterUrl(chapter))));
+    this.installScroll();
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
@@ -187,11 +210,12 @@ export class CampaignResultScene extends Phaser.Scene {
     this.rules = txt(this, '', MIN_TEXT, C.white, 'left');
     this.news = txt(this, t('camp.sending'), MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
     this.rewards = txt(this, '', MIN_TEXT, C.lilac, 'left');
-    this.next = new Button(this, 'next', t('cres.next'), () => this.nextAction(), { fill: 0x2a2450 }).setEnabled(false);
-    this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
-    this.retry = new Button(this, 'retry', t('cres.retry'), () => this.retryAction());
+    this.next = new Button(this, 'next', t('cres.next'), () => this.tapped(() => this.nextAction()), { fill: 0x2a2450 }).setEnabled(false);
+    this.map = new Button(this, 'map', t('cres.map'), () => this.tapped(() => go(mapUrl())));
+    this.retry = new Button(this, 'retry', t('cres.retry'), () => this.tapped(() => this.retryAction()));
     this.retryAction = () => go(chapterUrl(chapter));
     this.retry.setEnabled(false);
+    this.installScroll();
     this.paintRules(0);
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
@@ -329,19 +353,20 @@ export class CampaignResultScene extends Phaser.Scene {
     const gap = Math.max(6, Math.round(base * 0.6));
     for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
     const starSize = Math.round(base * 2.6);
-    const placeButtons = (x: number, y: number, w: number): number => {
-      const bw = (w - 2 * gap) / 3;
-      const hs = [this.next, this.map, this.retry].map((b, i) => b.place(x + i * (bw + gap), y, bw, 52, base));
-      const h = Math.max(...hs);
-      [this.next, this.map, this.retry].forEach((b, i) => b.place(x + i * (bw + gap), y, bw, h, base));
-      return h;
-    };
+    this.footer.setVisible(false);
+    this.arrows.clear();
+    this.more.setVisible(false);
+    for (const c of this.covers) c.setVisible(false);
+    // se recoloca desde cero; `fitLayout` recupera el desplazamiento
+    const keep = this.scrollY;
+    this.scrollY = 0;
+    this.scrollMax = 0;
     if (portrait) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
       const cx = x + w / 2;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((w - 2 * gap) / 16), 18, 32));
-      for (const t of [this.sub, this.rules, this.news, this.rewards]) t.setWordWrapWidth(w - 2 * gap, true);
+      for (const t of [this.heading, this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setWordWrapWidth(w - 2 * gap, true);
       const place = (top: number): number => {
         let y = top + gap;
         this.heading.setPosition(cx, y);
@@ -365,10 +390,11 @@ export class CampaignResultScene extends Phaser.Scene {
           this.news.setPosition(cx, y);
           y += this.news.height + gap * 2;
         }
-        y += placeButtons(x, y, w) + gap;
+        y += this.placeButtons(x, y, w, gap, base) + gap;
         return y - top;
       };
       const total = place(ay);
+      if (ay + total - gap > height - ins.bottom - 4) return this.fitLayout(width, height, x, w, false, keep);
       const top = ay + Math.max(0, Math.round((ah - total) / 2));
       place(top);
       this.panel.setPosition(x - 4, top - 4).setSize(w + 8, Math.min(total + 8, height - top + 4));
@@ -380,10 +406,8 @@ export class CampaignResultScene extends Phaser.Scene {
       const rx = x + lw + gap * 2;
       const rw = x + w - rx;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((lw - 2 * gap) / 16), 18, 36));
-      this.sub.setWordWrapWidth(lw - 2 * gap, true);
-      this.news.setWordWrapWidth(lw - 2 * gap, true);
-      this.rules.setWordWrapWidth(rw - gap, true);
-      this.rewards.setWordWrapWidth(rw - gap, true);
+      for (const t of [this.heading, this.sub, this.news]) t.setWordWrapWidth(lw - 2 * gap, true);
+      for (const t of [this.stats, this.rulesTitle, this.rules, this.rewards]) t.setWordWrapWidth(rw - gap, true);
       const place = (top: number): number => {
         let y = top + gap;
         this.heading.setPosition(lcx, y);
@@ -409,20 +433,219 @@ export class CampaignResultScene extends Phaser.Scene {
           ry += this.rewards.height + gap * 2;
         }
         let by = Math.max(y, ry);
-        by += placeButtons(x + gap, by, w - 2 * gap) + gap;
+        by += this.placeButtons(x + gap, by, w - 2 * gap, gap, base) + gap;
         return by - top;
       };
       const total = place(ay);
+      if (ay + total - gap > height - ins.bottom - 4) return this.fitLayout(width, height, x, w, true, keep);
       const top = ay + Math.max(0, Math.round((ah - total) / 2));
       place(top);
       this.panel.setPosition(x - 4, top - 4).setSize(w + 8, Math.min(total + 8, height - top + 4));
     }
   }
 
+  /**
+   * F12.3: NEXT / MAP / RETRY en una fila; si una palabra no cabe a 14 px («SIGUIENTE» en 390 de ancho), NEXT arriba a
+   * todo el ancho y los otros dos debajo (o los tres apilados). Devuelve el alto ocupado.
+   */
+  private placeButtons(x: number, y: number, w: number, gap: number, fs: number): number {
+    const all = [this.next, this.map, this.retry];
+    // misma cuenta que Button.place: fuente monoespaciada de 1 em, 10 px de aire a cada lado
+    const fits = (b: Button, bw: number): boolean => getLang() === 'ja' || Math.max(...b.label.text.split(/\s+/).map((wd) => wd.length)) * MIN_TEXT <= bw - 20;
+    const third = (w - 2 * gap) / 3;
+    const half = (w - gap) / 2;
+    const rows: Button[][] = all.every((b) => fits(b, third)) ? [all]
+      : fits(this.map, half) && fits(this.retry, half) ? [[this.next], [this.map, this.retry]]
+        : all.map((b) => [b]);
+    let yy = y;
+    for (const row of rows) {
+      const bw = (w - (row.length - 1) * gap) / row.length;
+      const place = (h: number): number[] => row.map((b, i) => b.place(x + i * (bw + gap), yy, bw, h, fs));
+      // apilados van a 44 px; en una fila sola, a 52 como siempre
+      const h = Math.max(...place(rows.length > 1 ? 44 : 52));
+      place(h);
+      yy += h + gap;
+    }
+    return yy - gap - y;
+  }
+
+  /**
+   * F12.3: no cabe como siempre. Botones anclados abajo; encima, el texto apretado (en horizontal, las métricas a la
+   * columna izquierda). Si ni así cabe, se desplaza por debajo de la banda de los botones.
+   */
+  private fitLayout(width: number, height: number, x: number, w: number, columns: boolean, keep: number): void {
+    const ins = safeInsets();
+    const fs = MIN_TEXT;
+    const gap = 6;
+    const top = ins.top + 8;
+    for (const o of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) o.setFontSize(fs).setLineSpacing(3);
+    const inner = w - 2 * gap;
+    const bh = this.placeButtons(x + gap, 0, inner, gap, fs);
+    const lw = columns ? Math.round(w * 0.45) : w;
+    const rw = columns ? w - lw - gap : w;
+    const rx = columns ? x + lw + gap : x;
+    const lcx = x + lw / 2;
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((lw - 2 * gap) / 16), 18, 28));
+    this.heading.setWordWrapWidth(lw - 2 * gap, true);
+    this.sub.setWordWrapWidth(lw - 2 * gap, true);
+    this.news.setWordWrapWidth(lw - 2 * gap, true);
+    this.stats.setWordWrapWidth(lw - 2 * gap, true);
+    for (const o of [this.rulesTitle, this.rules, this.rewards]) o.setWordWrapWidth(rw - 2 * gap, true);
+    const starSize = Math.round(fs * 1.8);
+    let y = top;
+    this.heading.setPosition(lcx, y);
+    y += this.heading.height + gap;
+    this.sub.setPosition(lcx, y);
+    y += this.sub.height + gap;
+    const sw = this.stars.place(0, 0, starSize, this.starCount);
+    this.stars.place(lcx - sw / 2, y, starSize, this.starCount);
+    y += starSize + gap;
+    this.stats.setPosition(x + gap, y);
+    y += this.stats.height + gap;
+    // lo que acaba de pasar, antes que las reglas
+    if (this.news.text) {
+      this.news.setPosition(lcx, y);
+      y += this.news.height + gap;
+    }
+    const stack = (order: Phaser.GameObjects.Text[]): number => {
+      let ry = columns ? top : y;
+      for (const o of order) {
+        if (!o.text) continue;
+        o.setPosition(rx + gap, ry);
+        ry += o.height + gap;
+      }
+      return Math.max(y, ry) - gap;
+    };
+    let bottom = stack([this.rulesTitle, this.rules, this.rewards]);
+    // si hay que desplazar, los premios van antes que las reglas: los tres se ven sin tocar nada
+    if (bottom > height - ins.bottom - 8 - bh - gap) bottom = stack([this.rewards, this.rulesTitle, this.rules]);
+    // 12 px bajo los botones si sobra sitio; si no, 8
+    const pad = bottom <= height - ins.bottom - 12 - bh - gap ? 12 : 8;
+    const by = Math.round(height - ins.bottom - pad - bh);
+    this.placeButtons(x + gap, by, inner, gap, fs);
+    this.panel.setPosition(x - 4, top - 4).setSize(w + 8, height - top + 4);
+    const fy = by - gap;
+    const scrolls = bottom > fy;
+    // con desplazamiento, una franja lisa arriba y otra abajo para las flechas
+    const strip = scrolls ? STRIP : 0;
+    this.view = { top: top + strip, bottom: fy - (scrolls ? MORE : 0), split: columns ? Math.round(rx) : 0 };
+    for (const o of this.scrolled()) o.y += strip;
+    this.scrollMax = scrolls ? Math.ceil(bottom + strip - this.view.bottom) : 0;
+    this.footer.setPosition(x - 4, this.view.bottom).setSize(w + 8, height - this.view.bottom).setVisible(scrolls);
+    this.scrollTo(keep);
+  }
+
+  /** Cajas de cada línea de texto (y de las estrellas) con su columna. */
+  private lineBoxes(): Array<{ col: number; y0: number; y1: number }> {
+    const out: Array<{ col: number; y0: number; y1: number }> = [];
+    const col = (bx: number): number => (this.view.split && bx >= this.view.split ? 1 : 0);
+    for (const o of [this.heading, this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) {
+      if (!o.text) continue;
+      const b = o.getBounds();
+      const n = Math.max(1, o.getWrappedText(o.text).length);
+      const pitch = (b.height + o.lineSpacing) / n;
+      for (let i = 0; i < n; i++) out.push({ col: col(b.x), y0: b.y + i * pitch, y1: b.y + (i + 1) * pitch - o.lineSpacing });
+    }
+    for (const s of this.stars.stars) {
+      const b = s.getBounds();
+      out.push({ col: col(b.x), y0: b.y, y1: b.y + b.height });
+    }
+    return out;
+  }
+
+  /** Tapa las líneas que cruzan el borde de la zona de texto y pinta las flechas. No crea objetos. */
+  private clip(): void {
+    this.arrows.clear();
+    this.more.setVisible(false);
+    for (const c of this.covers) c.setVisible(false);
+    this.cuts = [];
+    if (this.scrollMax <= 0) return;
+    const { top, bottom, split } = this.view;
+    const left = this.panel.x + 2;
+    const right = this.panel.x + this.panel.width - 2;
+    const lines = this.lineBoxes();
+    for (let col = 0; col < (split ? 2 : 1); col++) {
+      const mine = lines.filter((l) => l.col === col);
+      let c0 = top;
+      let b = bottom;
+      for (let hit = mine.find((l) => l.y0 < c0 - 0.5 && l.y1 > c0); hit; hit = mine.find((l) => l.y0 < c0 - 0.5 && l.y1 > c0)) c0 = hit.y1;
+      for (let hit = mine.find((l) => l.y0 < b && l.y1 > b + 0.5); hit; hit = mine.find((l) => l.y0 < b && l.y1 > b + 0.5)) b = hit.y0;
+      this.cuts.push({ top: c0, bottom: b });
+      const x0 = col === 0 ? left : split;
+      const x1 = col === 0 && split ? split : right;
+      this.covers[col * 2].setPosition(x0, 0).setSize(x1 - x0, c0).setVisible(true);
+      this.covers[col * 2 + 1].setPosition(x0, b).setSize(x1 - x0, Math.max(0, bottom - b)).setVisible(true);
+    }
+    const cx = Math.round(this.panel.x + this.panel.width / 2);
+    this.arrows.fillStyle(C.yellowN, 1);
+    // flechas de píxel: cuatro filas de 2 px
+    for (let i = 0; i < 4; i++) {
+      const half = 7 - i * 2;
+      if (this.scrollY > 0) this.arrows.fillRect(cx - half, top - 4 - i * 2, half * 2, 2);
+    }
+    if (this.scrollY >= this.scrollMax) return;
+    // franja amarilla «MÁS ▼» a todo el ancho: se quita al llegar al final
+    this.arrows.fillRect(left, bottom + 1, right - left, MORE - 2);
+    this.more.setText(t('cres.more')).setPosition(cx - 8, bottom + MORE / 2).setVisible(true);
+    this.arrows.fillStyle(C.bgN, 1);
+    const ax = Math.round(this.more.x + this.more.width / 2) + 14;
+    for (let i = 0; i < 4; i++) this.arrows.fillRect(ax - 7 + i * 2, bottom + 7 + i * 2, 14 - i * 4, 2);
+  }
+
+  private scrolled(): Array<{ y: number }> {
+    return [this.heading, this.sub, ...this.stars.stars, this.stats, this.rulesTitle, this.rules, this.news, this.rewards];
+  }
+
+  /** F12.3: arrastrar o rueda desplazan el texto cuando no cabe; los botones no se mueven. */
+  private installScroll(): void {
+    // banda opaca entre el texto (profundidad 0) y los botones
+    this.footer = this.add.rectangle(0, 0, 10, 10, C.panelN, 1).setOrigin(0, 0).setDepth(1).setVisible(false);
+    for (const b of [this.next, this.map, this.retry]) for (const o of [b.bg, b.label]) o.setDepth(2);
+    this.covers = [0, 1, 2, 3].map(() => this.add.rectangle(0, 0, 10, 10, C.panelN, 1).setOrigin(0, 0).setDepth(1).setVisible(false));
+    this.arrows = this.add.graphics().setDepth(3);
+    this.more = txt(this, '', MIN_TEXT, '#06060c', 'center').setOrigin(0.5, 0.5).setDepth(4).setVisible(false);
+    const down = (p: Phaser.Input.Pointer): void => { this.dragged = false; this.drag = this.scrollMax > 0 ? { y: p.y, from: this.scrollY } : null; };
+    const move = (p: Phaser.Input.Pointer): void => {
+      if (!this.drag || !p.isDown) return;
+      if (Math.abs(p.y - this.drag.y) > 8) this.dragged = true;
+      if (this.dragged) this.scrollTo(this.drag.from + this.drag.y - p.y);
+    };
+    const wheel = (_p: unknown, _o: unknown, _dx: number, dy: number): void => this.scrollTo(this.scrollY + dy);
+    this.input.on('pointerdown', down).on('pointermove', move).on('wheel', wheel);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointerdown', down).off('pointermove', move).off('wheel', wheel));
+  }
+
+  private tapped(action: () => void): void {
+    if (!this.dragged) action();
+  }
+
+  private scrollTo(to: number): void {
+    const next = Math.round(Phaser.Math.Clamp(to, 0, this.scrollMax));
+    const d = this.scrollY - next;
+    this.scrollY = next;
+    for (const o of this.scrolled()) o.y += d;
+    this.clip();
+  }
+
   uiBounds(): UiBound[] {
     const out: UiBound[] = [this.next.bound(), this.map.bound(), this.retry.bound()];
     for (const [id, t] of [['heading', this.heading], ['subtitle', this.sub], ['stats', this.stats], ['rules-title', this.rulesTitle], ['rules', this.rules], ['news', this.news], ['rewards', this.rewards]] as const) {
-      if (t.text) out.push(textBound(id, t));
+      if (!t.text) continue;
+      const b = textBound(id, t);
+      // F12.3: con desplazamiento, solo la parte que se ve (encima de los botones)
+      if (this.scrollMax > 0) {
+        const cut = this.cuts[this.view.split && b.x >= this.view.split ? 1 : 0];
+        const y0 = Math.max(cut.top, b.y);
+        b.h = Math.min(cut.bottom, b.y + b.h) - y0;
+        b.y = y0;
+        if (b.h <= 0) continue;
+      }
+      out.push(b);
+    }
+    if (this.scrollMax > 0) {
+      const x = Math.round(this.panel.x + this.panel.width / 2) - 7;
+      if (this.scrollY < this.scrollMax) out.push({ ...textBound('more-down', this.more), kind: 'area' });
+      if (this.scrollY > 0) out.push({ id: 'more-up', kind: 'area', x, y: this.view.top - 10, w: 14, h: 8 });
     }
     return out;
   }

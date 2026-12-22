@@ -4,7 +4,7 @@
  * (Scale.RESIZE sin resolución extra), así que los tamaños de aquí ya son px CSS.
  */
 import Phaser from 'phaser';
-import { fontStack, getLang } from './i18n';
+import { fontStack, getLang, nameFontStack } from './i18n';
 
 export const FONT = '"Press Start 2P", monospace';
 export const C = {
@@ -81,6 +81,12 @@ export function txt(scene: Phaser.Scene, s: string, px: number, color: string = 
     o.setLineSpacing = (v: number) => setGap(Math.max(v, Math.round(langPx(MIN_TEXT) * 0.6)));
   }
   return o;
+}
+
+/** F12.6b: fuente para un texto que lleva nombres de jugador (llamar antes a `ensureNameFont`). */
+export function fitNameFont(o: Phaser.GameObjects.Text, name: string): void {
+  const want = nameFontStack(name, fontStack());
+  if (o.style.fontFamily !== want) o.setFontFamily(want);
 }
 
 /** F5.1: tamaño real para el idioma actual (en japonés, más grande para que se lea; en/es sin cambios). */

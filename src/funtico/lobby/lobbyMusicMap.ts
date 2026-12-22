@@ -20,6 +20,8 @@ export const LOBBY_MUSIC: Readonly<Record<string, ThemeLevel>> = {
   SettingsScene: { theme: LOBBY_THEME, level: CALMA },
   LanguageScene: { theme: LOBBY_THEME, level: CALMA },
   TriageStartScene: { theme: LOBBY_THEME, level: CALMA },
+  RoomsScene: { theme: LOBBY_THEME, level: CALMA },
+  RoomScene: { theme: LOBBY_THEME, level: ACTIVO },
   MyResultsScene: { theme: LOBBY_THEME, level: ACTIVO },
   HallOfFameScene: { theme: LOBBY_THEME, level: TRIUNFO },
 };
