@@ -3,7 +3,7 @@
  * no hay ninguno y `itemText()` devuelve null, así que el juego usa sus textos de siempre. Un build de plataforma puede
  * poner los suyos ANTES de arrancar. Se piden en el momento de pintarlos (el idioma puede cambiar en caliente).
  */
-export interface GateSay { op: 'say'; text: string; screen?: string }
+export type GateSay = { op: 'say'; text: string; screen?: string };
 
 export interface ItemText {
   look?: () => string;
@@ -19,9 +19,11 @@ export function setItemTexts(o: Readonly<Record<string, ItemText>> | null): void
   overrides = o ?? {};
 }
 
+const own = (id: string): ItemText | undefined => (Object.prototype.hasOwnProperty.call(overrides, id) ? overrides[id] : undefined);
+
 /** Texto propio de `id` para `verb`, o null si no hay (o falla): entonces manda el texto del juego. */
 export function itemText(id: string, verb: string): string | null {
-  const it = Object.hasOwn(overrides, id) ? overrides[id] : undefined;
+  const it = own(id);
   const fn = verb === 'LOOK' ? it?.look : it?.verbs?.[verb];
   if (!fn) return null;
   try {
@@ -34,7 +36,7 @@ export function itemText(id: string, verb: string): string | null {
 
 /** ¿El objeto no vale aún con ese hotspot? El guion que corre en lugar del combo; null (por defecto) = el combo. */
 export function itemGate(id: string, hotspotId: string, getFlag: (f: string) => boolean): GateSay[] | null {
-  const gate = Object.hasOwn(overrides, id) ? overrides[id].gate : undefined;
+  const gate = own(id)?.gate;
   if (!gate) return null;
   try { return gate(hotspotId, getFlag); } catch { return null; }
 }

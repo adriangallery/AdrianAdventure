@@ -41,7 +41,8 @@ import type {
 // el servidor. Solo las usa MockPlatform: en live los niveles vienen de `GetCampaignLevels`.
 import { MOCK_CAMPAIGN_FILE } from './campaign/levels.generated.js';
 import { evaluateRules } from './campaign/rules.js';
-import { FLOPPY_GAME_ITEM_ID, qaFloppies, type OwnedItem } from './campaign/floppies.ts';
+import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './campaign/floppyItem.js';
+import type { OwnedItem } from './campaign/floppies';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 

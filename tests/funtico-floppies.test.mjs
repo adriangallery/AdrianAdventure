@@ -47,10 +47,10 @@ test('la lectura que falla, lanza, devuelve basura o no contesta → 0 y registr
 });
 
 test('puente simulado: vacía sin parámetro, N con él, y el fallo como error del puente', async () => {
-  const bridge = (search) => B.createBridge({ search, storage: kv() });
-  assert.deepEqual(await bridge('?mock=1&qa=1').getInventory(), { ok: true, value: [] });
-  assert.deepEqual(await bridge('?mock=1&qa=1&floppies=4').getInventory(), { ok: true, value: [own(F.FLOPPY_GAME_ITEM_ID, 4)] });
-  const r = await bridge('?mock=1&qa=1&floppies=fail').getInventory();
+  const bridge = async (search) => { const b = B.createBridge({ search, storage: kv() }); await b.init(); return b; };
+  assert.deepEqual(await (await bridge('?mock=1&qa=1')).getInventory(), { ok: true, value: [] });
+  assert.deepEqual(await (await bridge('?mock=1&qa=1&floppies=4')).getInventory(), { ok: true, value: [own(F.FLOPPY_GAME_ITEM_ID, 4)] });
+  const r = await (await bridge('?mock=1&qa=1&floppies=fail')).getInventory();
   assert.equal(r.ok, false); assert.equal(r.error.code, 'network');
 });
 

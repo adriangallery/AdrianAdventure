@@ -13,9 +13,10 @@
  */
 import type { GateSay } from '@/platform/ItemText';
 import type { KV } from './progress';
+import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './floppyItem.js';
 
-/** Clave del ítem en el portal de Funtico (`GameItemId`). La misma que en la ficha. */
-export const FLOPPY_GAME_ITEM_ID = 'lab_floppy';
+export { FLOPPY_GAME_ITEM_ID, qaFloppies };
+
 /** El objeto del juego que ya tiene los efectos en los ordenadores. */
 export const FLOPPY_ITEM = 'floppy_box';
 /** Tope de la lectura: pasado esto, se juega sin disquetes. */
@@ -28,15 +29,6 @@ const ON = /^(1|true|on)$/i;
 
 export function itemsEnabled(flag: unknown): boolean {
   return typeof flag === 'string' && ON.test(flag.trim());
-}
-
-/** Solo pruebas en simulado: cuántos disquetes finge la mochila, o que falle / no conteste. null = no se pide. */
-export function qaFloppies(search: string): number | 'fail' | 'slow' | null {
-  const p = new URLSearchParams(search);
-  if (p.get('mock') !== '1' || p.get('qa') !== '1') return null;
-  const v = p.get('floppies');
-  if (v === 'fail' || v === 'slow') return v;
-  return v !== null && /^\d{1,6}$/.test(v) ? Number(v) : null;
 }
 
 /** Cuántos disquetes hay en la mochila (suma si el ítem viniera partido). Lo que no sea un entero positivo no cuenta. */
