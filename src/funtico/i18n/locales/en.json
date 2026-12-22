@@ -183,5 +183,21 @@
   "duel.full": "THIS DUEL ALREADY HAS TWO PLAYERS.",
   "duel.played": "YOU ALREADY PLAYED THIS DUEL.",
   "duel.expired": "THIS DUEL HAS EXPIRED.",
-  "duel.unknown": "DUEL NOT FOUND."
+  "duel.unknown": "DUEL NOT FOUND.",
+  "hint.title": "ANOTHER HINT?",
+  "hint.price": "PRICE: {price} TOKENS",
+  "hint.balance": "YOUR BALANCE: {balance} TOKENS",
+  "hint.left": "PAID HINTS LEFT THIS RUN: {left}",
+  "hint.buy": "BUY FOR {price}",
+  "hint.cancel": "CANCEL",
+  "hint.close": "CLOSE",
+  "hint.ad": "WATCH AN AD",
+  "hint.busy": "ONE MOMENT...",
+  "hint.poor": "NOT ENOUGH TOKENS. NOTHING WAS CHARGED.",
+  "hint.cap": "NO MORE HINTS THIS RUN: THE LIMIT IS {max} PAID HINTS.",
+  "hint.retry": "PAYMENT NOT CONFIRMED. TRY AGAIN: YOU WON'T BE CHARGED TWICE.",
+  "hint.failed": "THE PAYMENT FAILED. NOTHING WAS CHARGED.",
+  "hint.error": "COULDN'T CHECK YOUR BALANCE. NOTHING WAS CHARGED.",
+  "hint.unavailable": "BUYING HINTS ISN'T AVAILABLE YET. NOTHING WAS CHARGED.",
+  "hint.guest": "YOUR FREE HINT IS USED. LOG IN TO FUNTICO TO GET MORE."
 }

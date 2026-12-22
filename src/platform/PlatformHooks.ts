@@ -47,6 +47,18 @@ export interface PlatformHooks {
   onPlayTime(ms: number): void;
 }
 
+/** F12.7: pista que se está a punto de dar. `repeat` = ya se dio antes (el último nivel del puzle, otra vez). */
+export interface HintRequest extends PlatformHint {
+  repeat: boolean;
+}
+export type HintDecision = 'allow' | 'deny';
+
+/** F12.7: preguntas (no avisos) del juego a la plataforma. Todas opcionales; sin ellas el juego sigue como siempre. */
+export interface PlatformGates {
+  /** Antes de dar una pista. Una promesa la deja en espera (p. ej. mientras el jugador confirma una compra). */
+  beforeHint?(hint: HintRequest): HintDecision | Promise<HintDecision>;
+}
+
 export type PlatformHookName = keyof PlatformHooks;
 
 const noop = (): void => {};
@@ -62,9 +74,11 @@ export const NOOP_PLATFORM_HOOKS: Readonly<PlatformHooks> = Object.freeze({
 });
 
 let current: PlatformHooks = NOOP_PLATFORM_HOOKS;
+let hintGate: PlatformGates['beforeHint'];
 
 /** Instala los ganchos de la plataforma (los que falten siguen sin hacer nada). null = vuelve al no-op. */
-export function setPlatformHooks(hooks: Partial<PlatformHooks> | null | undefined): void {
+export function setPlatformHooks(hooks: (Partial<PlatformHooks> & PlatformGates) | null | undefined): void {
+  hintGate = typeof hooks?.beforeHint === 'function' ? hooks.beforeHint.bind(hooks) : undefined;
   if (!hooks) { current = NOOP_PLATFORM_HOOKS; return; }
   // Métodos atados a su objeto (vale una instancia de clase: sus métodos están en el prototipo, no se pueden esparcir)
   const bound = { ...NOOP_PLATFORM_HOOKS } as Record<PlatformHookName, (...a: never[]) => void>;
@@ -87,5 +101,23 @@ export function emitPlatform<K extends PlatformHookName>(name: K, ...args: Param
     (hooks[name] as (...a: Parameters<PlatformHooks[K]>) => void)(...args);
   } catch (err) {
     try { console.warn(`[platform] el gancho ${name} ha fallado`, err); } catch { /* sin consola */ }
+  }
+}
+
+/**
+ * F12.7: ¿se da esta pista? Sin plataforma que pregunte responde 'allow' al momento (sin promesa: nada cambia de orden).
+ * Si la pregunta falla, la pista no se da (podría ser de pago). Nunca lanza ni rechaza.
+ */
+export function beforeHint(hint: HintRequest): HintDecision | Promise<HintDecision> {
+  if (!hintGate) return 'allow';
+  const failed = (err: unknown): HintDecision => {
+    try { console.warn('[platform] beforeHint ha fallado', err); } catch { /* sin consola */ }
+    return 'deny';
+  };
+  try {
+    const r = hintGate(hint);
+    return typeof r === 'string' ? r : r.catch(failed);
+  } catch (err) {
+    return failed(err);
   }
 }

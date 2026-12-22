@@ -183,5 +183,21 @@
   "duel.full": "このデュエルはすでに2人います。",
   "duel.played": "このデュエルはプレイ済みです。",
   "duel.expired": "このデュエルは期限切れです。",
-  "duel.unknown": "デュエルが見つかりません。"
+  "duel.unknown": "デュエルが見つかりません。",
+  "hint.title": "ヒントを追加?",
+  "hint.price": "価格: {price}トークン",
+  "hint.balance": "残高: {balance}トークン",
+  "hint.left": "有料ヒント 残り{left}回",
+  "hint.buy": "{price}トークンで買う",
+  "hint.cancel": "キャンセル",
+  "hint.close": "閉じる",
+  "hint.ad": "広告を見る",
+  "hint.busy": "お待ちください...",
+  "hint.poor": "トークンが足りません。支払いは発生していません。",
+  "hint.cap": "このプレイではもうヒントを使えません。有料ヒントは{max}回までです。",
+  "hint.retry": "支払いを確認できませんでした。もう一度お試しください。二重に支払うことはありません。",
+  "hint.failed": "支払いに失敗しました。トークンは減っていません。",
+  "hint.error": "残高を確認できませんでした。トークンは減っていません。",
+  "hint.unavailable": "ヒントはまだ買えません。トークンは減っていません。",
+  "hint.guest": "無料ヒントは使用済みです。FUNTICOにログインすると追加できます。"
 }

@@ -183,5 +183,21 @@
   "duel.full": "ESTE DUELO YA TIENE DOS JUGADORES.",
   "duel.played": "YA HAS JUGADO ESTE DUELO.",
   "duel.expired": "ESTE DUELO HA CADUCADO.",
-  "duel.unknown": "NO SE ENCUENTRA EL DUELO."
+  "duel.unknown": "NO SE ENCUENTRA EL DUELO.",
+  "hint.title": "¿OTRA PISTA?",
+  "hint.price": "PRECIO: {price} TOKENS",
+  "hint.balance": "TU SALDO: {balance} TOKENS",
+  "hint.left": "PISTAS DE PAGO QUE TE QUEDAN: {left}",
+  "hint.buy": "COMPRAR POR {price}",
+  "hint.cancel": "CANCELAR",
+  "hint.close": "CERRAR",
+  "hint.ad": "VER UN ANUNCIO",
+  "hint.busy": "UN MOMENTO...",
+  "hint.poor": "NO TE LLEGAN LOS TOKENS. NO SE HA COBRADO NADA.",
+  "hint.cap": "NO HAY MÁS PISTAS EN ESTA PARTIDA: EL LÍMITE ES {max} DE PAGO.",
+  "hint.retry": "PAGO SIN CONFIRMAR. REINTENTA: NO SE COBRA DOS VECES.",
+  "hint.failed": "EL PAGO HA FALLADO. NO SE HA COBRADO NADA.",
+  "hint.error": "NO SE PUDO CONSULTAR TU SALDO. NO SE HA COBRADO NADA.",
+  "hint.unavailable": "AÚN NO SE PUEDEN COMPRAR PISTAS. NO SE HA COBRADO NADA.",
+  "hint.guest": "YA USASTE TU PISTA GRATIS. ENTRA EN FUNTICO PARA TENER MÁS."
 }

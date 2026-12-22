@@ -17,6 +17,13 @@ COPY src ./src
 COPY assets ./assets
 COPY public ./public
 
+# F12.7: pistas de pago en Campaign. Vacío = apagado; encendido (=1) necesita además PRICE, MAX y PRODUCT
+ARG VITE_FUNTICO_HINTS=
+ARG VITE_FUNTICO_HINTS_PRICE=
+ARG VITE_FUNTICO_HINTS_MAX=
+ARG VITE_FUNTICO_HINTS_PRODUCT=
+ARG VITE_FUNTICO_HINTS_ADS=
+
 RUN npm run build:funtico
 
 FROM nginx:alpine AS runner
