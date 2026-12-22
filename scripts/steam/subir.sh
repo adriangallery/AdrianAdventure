@@ -25,6 +25,7 @@ build() {
   local tgt="$1" dir="$2"
   if [ "$SINBUILD" = 1 ] || { [ "$SECO" = 1 ] && [ -d "$ROOT/steam-build/$dir" ]; }; then
     [ -d "$ROOT/steam-build/$dir" ] || { echo "falta steam-build/$dir" >&2; exit 1; }
+    [ -f "$ROOT/steam-build/$dir/THIRD_PARTY_LICENSES.txt" ] || { echo "steam-build/$dir es antiguo: sin THIRD_PARTY_LICENSES.txt, vuelve a compilar" >&2; exit 1; }
     return
   fi
   if command -v turno-pesado >/dev/null; then turno-pesado -e 4 -n STEAM_LANZAMIENTO -- npm run "$tgt"; else npm run "$tgt"; fi
