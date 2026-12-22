@@ -427,6 +427,10 @@ async function main() {
     await patch(page, 'getUnfinishedSessions', no({ code: 'rejected', message: 'Failed to check unfinished sessions' }));
     await tap(page, 'room-main');
     await waitFor(page, 'error');
+    // F12.13b: con un solo fallo se reintenta; perder los toques solo se ofrece desde el segundo
+    check((await scr(page, 'info')) !== J['rooms.err.unread'] && !(await bounds(page)).some((b) => b.id === 'room-alt'), `[${lang}] toques ilegibles: el primer fallo solo deja reintentar`);
+    await tap(page, 'room-main');
+    await page.waitForFunction((t) => window.__funtico.screen.phase() === 'error' && window.__funtico.screen.info() === t, { timeout: 60000, polling: 100 }, J['rooms.err.unread']).catch(() => {}); // si no llega, lo dice el check
     check((await scr(page, 'info')) === J['rooms.err.unread'] && (await bounds(page)).some((b) => b.id === 'room-alt'), `[${lang}] toques ilegibles: avisa de que se pierden, en otro botón`);
     await sizes(page, lang, 'toques-ilegibles');
     await patch(page, 'getUnfinishedSessions', null);
