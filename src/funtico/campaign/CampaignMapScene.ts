@@ -27,6 +27,9 @@ import {
 } from './progress';
 import { campaignUserId, guestCaseState, isGuestSearch, migrateGuest, storageKeys } from './progress';
 import { StarRow } from './widgets';
+import { gateAsk } from './gateDialog';
+import type { CaseGates } from './gates';
+import { installGates } from './installGates';
 import { campaignHook, chapterUrl, go } from './context';
 import { savedState } from './resume';
 import { campaignErrorKind, serverMap, type ServerMap } from './levels';
@@ -91,6 +94,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private notice = false;
   /** F12.3: recompensas por expediente, tal como las trae el nivel de Funtico. */
   private rewardTiers = new Map<number, RewardTier[]>();
+  /** F12.9: el candado de los expedientes 3-5 (null = apagado). */
+  private gates: CaseGates | null = null;
 
   /** F12.3: desplazamiento (solo con recompensas y si no cabe de ninguna forma legible): px subidos y tope. */
   private scrollY = 0;
@@ -143,7 +148,7 @@ export class CampaignMapScene extends Phaser.Scene {
       bg.on('pointerout', () => bg.setFillStyle(card.state === 'open' ? C.panel2N : C.panelN));
       bg.on('pointerup', () => {
         bg.setFillStyle(card.state === 'open' ? C.panel2N : C.panelN);
-        if (card.state === 'open' && !this.dragged) this.openCase(n);
+        if (!this.dragged) this.openCase(n);
       });
       this.cards.push(card);
     }
@@ -201,6 +206,12 @@ export class CampaignMapScene extends Phaser.Scene {
       // F12.2: invitado (sin token) con sus claves; con jugador, lo del invitado pasa a él sin pisar nada mejor
       this.userId = campaignUserId(this.guest, u.ok ? u.value.UserId : null);
       if (!this.guest) this.guestMigration = migrateGuest(localStorage, this.userId, storageKeys(localStorage));
+      const gates = installGates(bridge, { guest: this.guest, userId: this.userId, player: u.ok ? u.value.UserId : null, search: location.search });
+      if (gates === 'no-user') { // F12.9: con candado y sin saber de quién es el libro no se abre nada
+        this.showNotice(t('camp.errRetry'));
+        return;
+      }
+      this.gates = gates;
       if (bridge.mode === 'live') {
         const r = await bridge.getCampaignLevels(false);
         if (!this.sys.isActive()) return;
@@ -246,8 +257,10 @@ export class CampaignMapScene extends Phaser.Scene {
 
   /** F3.4: estado de un expediente: el del servidor en live, el del progreso local en simulado. */
   private stateOf(n: number): CaseState {
-    if (this.server) return this.server.cases[n - 1]?.state ?? 'soon';
-    return this.guest ? guestCaseState(caseState(this.progress, n), n) : caseState(this.progress, n);
+    const c = this.server?.cases[n - 1];
+    const local = this.guest ? guestCaseState(caseState(this.progress, n), n) : caseState(this.progress, n);
+    const base = this.server ? c?.state ?? 'soon' : local;
+    return this.gates?.state(base, n, this.progress, c?.completed) ?? base; // F12.9
   }
 
   /** F3.4: aviso con un solo botón (BACK → menú), sobre la capa de confirmación. */
@@ -263,7 +276,14 @@ export class CampaignMapScene extends Phaser.Scene {
 
   /** F3.3: abrir reanuda el intento en curso (si lo hay); `fresh` lo descarta. */
   private openCase(n: number, fresh = false): void {
-    if (!this.ready || this.stateOf(n) !== 'open') return;
+    if (!this.ready) return;
+    const state = this.stateOf(n);
+    if (state === 'gated') {
+      // F12.9: la ventana del candado; si se abre, se entra
+      void this.gates?.request(n).then((ok) => { if (ok) go(chapterUrl(n)); });
+      return;
+    }
+    if (state !== 'open') return;
     go(fresh ? chapterUrl(n).replace('?', '?fresh=1&') : chapterUrl(n));
   }
 
@@ -328,6 +348,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const set = (line: string, short: string, color: string): void => { c.statusLine = line; c.statusShort = short; c.status.setColor(color); };
       if (c.state === 'soon') set(t('map.soon'), t('map.soon'), C.grey);
       else if (c.state === 'locked') set(t('map.locked', { n: c.chapter - 1 }), t('map.lockedShort', { n: c.chapter - 1 }), C.lilacDim);
+      else if (c.state === 'gated' && this.gates) set(t('gate.opens', { ask: gateAsk(this.gates) }), gateAsk(this.gates), C.yellow);
       else if (this.inProgress(c.chapter)) set(best !== null ? t('map.bestResume', { time: best }) : t('map.resume'), t('map.resume'), C.yellow);
       else if (best !== null) set(t('map.bestPlay', { time: best }), best, C.green);
       else set(t('map.play'), t('map.play'), C.green);
@@ -422,7 +443,7 @@ export class CampaignMapScene extends Phaser.Scene {
     const inner = Math.max(40, w - 2 * pad);
     const left = Math.round(x + pad);
     for (const o of [c.head, c.title, c.status, c.rewards]) o.setFontSize(fs).setLineSpacing(line);
-    const showStars = c.state !== 'soon' && c.state !== 'locked';
+    const showStars = c.state === 'open';
     const starSize = fs + 1;
     const starsW = showStars ? 3 * starSize + 2 * Math.round(starSize * 0.25) : 0;
     c.stars.setVisible(showStars);
@@ -430,11 +451,14 @@ export class CampaignMapScene extends Phaser.Scene {
     const right = x + w - pad - (showStars ? starsW + 10 : 0);
     const room = right - left - c.head.width - 10;
     if (this.lineWidth(c.status, c.statusLine) > room) c.status.setText(c.statusShort);
-    const statusW = c.status.width;
+    // F12.9: con candado, el estado que no cabe junto al caso (lo que pide, o «TRAS CASO n» en dos columnas estrechas)
+    // va en su propia línea (abajo)
+    const below = this.gates !== null && c.status.width > room;
+    const statusW = below ? 0 : c.status.width;
     c.title.setWordWrapWidth(null);
     const inline = c.title.width + fs <= room - statusW;
     if (!inline) c.title.setWordWrapWidth(inner, true);
-    const rowH = Math.max(c.head.height, c.status.height, starSize);
+    const rowH = Math.max(c.head.height, below ? 0 : c.status.height, starSize);
     let yy = Math.round(y + pad);
     c.head.setPosition(left, yy);
     c.status.setPosition(Math.round(right - statusW), yy);
@@ -444,6 +468,10 @@ export class CampaignMapScene extends Phaser.Scene {
     if (!inline) {
       c.title.setPosition(left, yy);
       yy += c.title.height + line;
+    }
+    if (below) {
+      c.status.setWordWrapWidth(inner, true).setText(c.statusLine).setPosition(left, yy);
+      yy += c.status.height + line;
     }
     this.fitRewards(c, inner, density === 'tight');
     c.hintText.setVisible(c.hint !== '' && density === 'compact');
@@ -480,7 +508,10 @@ export class CampaignMapScene extends Phaser.Scene {
     this.scrollMax = 0;
     this.footer.setVisible(false);
     this.narrow = !portrait && withRewards && aw < 760;
-    if (portrait) {
+    // F12.9: con candado, si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320), una columna como en vertical
+    // (en `narrow` los desbloqueos ya van en la columna que se desplaza)
+    const stacked = portrait || (!this.narrow && this.cards.some((c) => c.state === 'gated') && !this.sideFits(aw, ah, base, gap, withRewards));
+    if (stacked) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(w / 12), 18, 36));
@@ -532,7 +563,7 @@ export class CampaignMapScene extends Phaser.Scene {
       this.layoutNarrow(ax, ay, aw, ah, base, gap);
     } else {
       // F12.3: con recompensas, el panel cede ancho a los expedientes
-      const lw = Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
+      const lw = this.sideWidth(aw, withRewards);
       const lx = ax;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
       let y = ay;
@@ -577,6 +608,20 @@ export class CampaignMapScene extends Phaser.Scene {
     this.scrollY = 0;
     this.scrollTo(keep);
     this.layoutConfirm(width, height, base);
+  }
+
+  /** Ancho del panel izquierdo en apaisado. */
+  private sideWidth(aw: number, withRewards: boolean): number {
+    return Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
+  }
+
+  /** F12.9: ¿cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
+  private sideFits(aw: number, ah: number, fs: number, gap: number, withRewards: boolean): boolean {
+    const lw = this.sideWidth(aw, withRewards);
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
+    let h = this.heading.height + this.total.height + this.extrasTitle.height + gap * 5;
+    for (const { btn } of this.cosmetics) h += btn.place(0, 0, lw, 48, fs) + gap;
+    return h + gap + MIN_TOUCH + 4 <= ah;
   }
 
   /** F12.3: arrastrar o rueda desplazan el mapa cuando no cabe (`scrollMax` > 0); si cabe, no hacen nada. */

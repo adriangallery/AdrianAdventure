@@ -32,9 +32,9 @@ export interface HintsConfig {
 }
 
 type Env = Record<string, unknown>;
-const ON = /^(1|true|on|yes)$/i;
-const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const positiveInt = (v: unknown): number | null => {
+export const ON = /^(1|true|on|yes)$/i;
+export const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+export const positiveInt = (v: unknown): number | null => {
   const s = text(v);
   const n = /^\d{1,9}$/.test(s) ? Number(s) : 0;
   return n > 0 ? n : null;
@@ -88,19 +88,24 @@ export interface HintStore {
 
 const emptyLedger = (): HintLedger => ({ v: 1, freeUsed: false, paid: 0, given: [], pending: null });
 
+/** La compra sin confirmar de un libro guardado; null si no la hay o no se entiende. */
+export function parsePending(v: unknown): PendingPurchase | null {
+  const p = v as Partial<PendingPurchase> | null | undefined;
+  return p && typeof p.id === 'string' && p.id && typeof p.productId === 'string' && typeof p.price === 'number' && p.price > 0
+    ? { id: p.id, productId: p.productId, price: p.price } : null;
+}
+
 export function parseLedger(raw: string | null): HintLedger {
   if (!raw) return emptyLedger();
   try {
     const r = JSON.parse(raw) as Partial<HintLedger> | null;
     if (!r || typeof r !== 'object' || r.v !== 1) return emptyLedger();
-    const p = r.pending;
     return {
       v: 1,
       freeUsed: r.freeUsed === true,
       paid: typeof r.paid === 'number' && Number.isInteger(r.paid) && r.paid > 0 ? r.paid : 0,
       given: Array.isArray(r.given) ? r.given.filter((x): x is string => typeof x === 'string') : [],
-      pending: p && typeof p.id === 'string' && p.id && typeof p.productId === 'string' && typeof p.price === 'number' && p.price > 0
-        ? { id: p.id, productId: p.productId, price: p.price } : null,
+      pending: parsePending(r.pending),
     };
   } catch {
     return emptyLedger();
@@ -112,7 +117,7 @@ export function readLedger(store: HintStore, key: string): HintLedger {
 }
 
 /** Guarda y relee: true solo si de verdad quedó escrito. */
-function writeLedger(store: HintStore, key: string, led: HintLedger): boolean {
+export function writeLedger(store: HintStore, key: string, led: object): boolean {
   try {
     const s = JSON.stringify(led);
     store.setItem(key, s);
@@ -173,6 +178,60 @@ export interface HintShop {
   purchase(p: PendingPurchase): Promise<PurchaseStatus>;
 }
 
+const LATE = Symbol('late');
+
+/** La respuesta de `p`, o LATE si pasan `ms`. */
+function limit<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(LATE), ms);
+    p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+
+type Log = (m: string, e?: unknown) => void;
+
+/** Saldo, o null si no se pudo leer a tiempo. */
+export async function readBalance(shop: HintShop, timeoutMs: number, log?: Log): Promise<number | null> {
+  try {
+    const b = await limit(shop.balance(), timeoutMs);
+    return typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : null;
+  } catch (e) {
+    log?.('[funtico] no se pudo leer el saldo', e);
+    return null;
+  }
+}
+
+/**
+ * Un envío del protocolo de cobro (cabecera), para cualquier producto: repite la compra pendiente o manda una nueva, con
+ * su id guardado ANTES. Se llama dentro del cerrojo y con el libro recién leído. `clear` olvida la pendiente: solo con
+ * una respuesta que asegura que no se cobró. Apuntar lo comprado (y olvidar la pendiente cobrada) es de quien llama.
+ */
+export async function chargeOnce(o: {
+  shop: HintShop;
+  pending: PendingPurchase | null;
+  fresh: () => PendingPurchase;
+  /** true solo si quedó guardada en firme. */
+  persist: (p: PendingPurchase) => boolean;
+  clear: () => void;
+  timeoutMs: number;
+  log?: Log;
+}): Promise<PurchaseStatus | 'not-sent'> {
+  const p = o.pending ?? o.fresh();
+  if (!o.pending && !o.persist(p)) {
+    o.log?.('[funtico] no se pudo guardar el id de la compra: no se envía');
+    return 'not-sent';
+  }
+  let status: PurchaseStatus = 'unknown';
+  try {
+    const r = await limit(o.shop.purchase(p), o.timeoutMs);
+    if (r !== LATE) status = r;
+  } catch (e) {
+    o.log?.('[funtico] compra sin respuesta', e);
+  }
+  if (status === 'insufficient' || status === 'rejected') o.clear();
+  return status;
+}
+
 // ─── Ventana ───
 
 export type HintViewKind =
@@ -214,8 +273,6 @@ export interface HintGateDeps {
   lock?: HintLock;
   log?: (m: string, e?: unknown) => void;
 }
-
-const LATE = Symbol('late');
 
 export class HintGate {
   private asking = false;
@@ -333,41 +390,24 @@ export class HintGate {
     return 'given';
   }
 
-  private async balance(): Promise<number | null> {
-    try {
-      const b = await this.limit(this.d.shop.balance());
-      return typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : null;
-    } catch (e) {
-      this.d.log?.('[funtico] no se pudo leer el saldo', e);
-      return null;
-    }
+  private balance(): Promise<number | null> {
+    return readBalance(this.d.shop, this.timeoutMs, this.d.log);
   }
 
   /** Envía la compra pendiente (la misma) o una nueva, guardada antes de salir. */
-  private async charge(): Promise<PurchaseStatus | 'not-sent'> {
-    const led = this.ledger();
-    const p = led.pending ?? { id: this.d.newId(), productId: this.d.config.productId, price: this.d.config.price };
-    // Sin id guardado en firme no se cobra: el libro en memoria no basta, se perdería al recargar
-    if (!led.pending && !writeLedger(this.d.store, this.d.key, { ...led, pending: p })) {
-      this.d.log?.('[funtico] no se pudo guardar el id de la compra: no se envía');
-      return 'not-sent';
-    }
-    if (!led.pending) this.memory = null; // el almacén vuelve a escribir y ya lo tiene todo
-    let status: PurchaseStatus = 'unknown';
-    try {
-      const r = await this.limit(this.d.shop.purchase(p));
-      if (r !== LATE) status = r;
-    } catch (e) {
-      this.d.log?.('[funtico] compra sin respuesta', e);
-    }
-    if (status === 'insufficient' || status === 'rejected') this.save({ ...this.ledger(), pending: null });
-    return status;
-  }
-
-  private limit<T>(p: Promise<T>): Promise<T | typeof LATE> {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => resolve(LATE), this.timeoutMs);
-      p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  private charge(): Promise<PurchaseStatus | 'not-sent'> {
+    const { config, shop, newId, store, key, log } = this.d;
+    return chargeOnce({
+      shop, timeoutMs: this.timeoutMs, log,
+      pending: this.ledger().pending,
+      fresh: () => ({ id: newId(), productId: config.productId, price: config.price }),
+      persist: (p) => {
+        // El libro en memoria no basta: se perdería al recargar
+        if (!writeLedger(store, key, { ...this.ledger(), pending: p })) return false;
+        this.memory = null; // el almacén vuelve a escribir y ya lo tiene todo
+        return true;
+      },
+      clear: () => this.save({ ...this.ledger(), pending: null }),
     });
   }
 }

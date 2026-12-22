@@ -111,7 +111,8 @@ export function totalStars(p: CampaignProgress): number {
   return Object.values(p.cases).reduce((n, c) => n + (c.stars || 0), 0);
 }
 
-export type CaseState = 'open' | 'locked' | 'soon';
+/** 'gated' (F12.9): abierto por progreso, a falta del candado (gates.ts); `caseState` nunca lo da. */
+export type CaseState = 'open' | 'locked' | 'soon' | 'gated';
 
 /** 1 siempre abierto; N abierto si N-1 tiene ≥ 1 estrella; fuera de PLAYABLE_CASES, «soon». */
 export function caseState(p: CampaignProgress, chapter: number): CaseState {

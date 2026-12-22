@@ -271,5 +271,22 @@
   "items.floppyOne": "Disquete del laboratorio",
   "items.floppyMany": "Disquetes del laboratorio x{n}",
   "items.floppyLookOne": "Un disquete de mi mochila de Funtico. Pide un ordenador. Uno de verdad.",
-  "items.floppyLookMany": "{n} disquetes de mi mochila de Funtico. Con uno basta para cualquier ordenador. El resto, apoyo moral."
+  "items.floppyLookMany": "{n} disquetes de mi mochila de Funtico. Con uno basta para cualquier ordenador. El resto, apoyo moral.",
+  "gate.title": "¿ABRIR EL CASO {n}?",
+  "gate.items": "{n} ÍTEMS",
+  "gate.items1": "1 ÍTEM",
+  "gate.tokens": "{n} TOKENS",
+  "gate.tokens1": "1 TOKEN",
+  "gate.either": "{items} O {tokens}",
+  "gate.opens": "SE ABRE CON {ask}",
+  "gate.news": "EL CASO {n} SE ABRE CON {ask}",
+  "gate.item": "ÍTEM: {name}",
+  "gate.have": "TIENES {have} DE {need}",
+  "gate.keep": "LOS ÍTEMS SOLO SE COMPRUEBAN. NO SE GASTAN.",
+  "gate.ready": "TIENES LOS ÍTEMS QUE PIDE.",
+  "gate.open": "ABRIR CASO",
+  "gate.pay": "PAGAR {tokens}",
+  "gate.confirm": "¿PAGAR {tokens} PARA ABRIR EL CASO {n} PARA SIEMPRE?",
+  "gate.bag": "NO SE PUDO LEER TU MOCHILA DE FUNTICO. NO SE HA ABIERTO NI COBRADO NADA.",
+  "gate.nosave": "NO SE PUDO GUARDAR EL CASO ABIERTO. NO SE HA COBRADO NADA."
 }
