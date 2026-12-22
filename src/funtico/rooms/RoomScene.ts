@@ -27,8 +27,8 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  boardId, dropRun, entryText, feeLabel, joinErrorText, joinRefused, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
-  potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unmarkRoom, unsentRun, type RoomMark,
+  boardId, dropRun, entryText, feeLabel, feeText, joinErrorText, joinRefused, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
+  potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unclearText, unmarkRoom, unsentRun, type RoomMark,
 } from './flow';
 
 const CATALOG = catalog as unknown as TriageCatalog;
@@ -326,11 +326,12 @@ export class RoomScene extends Screen {
     if (e.serverCode === 'fee_changed' || e.serverCode === 'room_quote_rejected') return this.feeChanged();
     if (e.serverCode === 'room_paid_no_session') return this.unclear(e, t('rooms.err.paidNoSeat'));
     if (e.serverCode === 'room_already_played') return this.open();
-    const same = `${e.code} ${e.status} ${e.serverCode}`;
+    // los fallos de red son el mismo, digan lo que digan: alternándose no se llegaría nunca a «comprobar»
+    const same = e.code === 'network' ? 'network' : `${e.code} ${e.status} ${e.serverCode}`;
     const again = this.lastFail === same;
     this.lastFail = same;
     // la sesión caducada (401) tiene su propio texto y no llega a cobrar
-    if (again && !joinRefused(e) && e.status !== 401 && e.code !== 'not_initialized') return this.unclear(e, t('rooms.err.unclear'));
+    if (again && !joinRefused(e) && e.status !== 401 && e.code !== 'not_initialized') return this.unclear(e, unclearText(e));
     this.fail(e, joinErrorText(e), joinRefused(e) ? null : () => void this.enter(c));
   }
 
@@ -338,18 +339,26 @@ export class RoomScene extends Screen {
   private async feeChanged(): Promise<void> {
     const v = this.visit;
     const was = this.info;
-    const rooms = await this.bridge.listRooms();
+    const [rooms, st] = await Promise.all([this.bridge.listRooms(), this.bridge.getRoomState(this.roomId)]);
     if (!this.alive(v)) return;
-    if (!rooms.ok) return this.fail(rooms.error, loadErrorText(rooms.error), () => void this.feeChanged());
+    const bad = !rooms.ok ? rooms.error : !st.ok && st.error.status !== 404 ? st.error : null;
+    if (!rooms.ok || bad) return this.fail(bad as FunticoError, loadErrorText(bad as FunticoError), () => void this.feeChanged());
     const now = rooms.value.find((r) => r.id === this.roomId);
     if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.joinGone'), null);
     this.info = now;
-    if (now.prePaid) { // la lista dice que sí está pagada: no se invita a pagar
+    if (now.prePaid && !now.isFree) { // la lista dice que sí está pagada: no se invita a pagar
       markRoom(this.userId, now, false);
       return this.unclear({ code: 'rejected', message: 'prepaid without a seat', serverCode: 'room_paid_no_session' }, t('rooms.err.paidNoSeat'));
     }
+    // Con una entrada anterior sin aclarar, el servidor solo sigue con el precio de aquella: es el que se enseña y se
+    // confirma. Si Funtico ya no la quiere, la retira sin cobrar y aquí se vuelve con el precio de la sala
+    const held = st.ok ? st.value.reserved : null;
+    if (held && (held.entryFee !== now.entryFee || held.currency !== now.currency)) {
+      this.info = { ...now, entryFee: held.entryFee, currency: held.currency, isFree: held.entryFee === 0 };
+      return this.confirm({ alert: t('rooms.reserved', { now: feeText(now), fee: feeText(this.info) }), changed: true });
+    }
     const changed = !!was && was.entryFee !== now.entryFee;
-    this.confirm({ alert: changed ? t('rooms.changed', { fee: was.isFree ? t('rooms.free') : money(was.entryFee) }) : t('rooms.notCharged'), changed });
+    this.confirm({ alert: changed ? t('rooms.changed', { fee: feeText(was) }) : t('rooms.notCharged'), changed });
   }
 
   /**

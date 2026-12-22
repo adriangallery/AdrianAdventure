@@ -176,7 +176,8 @@ export const boardId = (mode: FunticoBridge['mode'], me: { id: number | null; pl
 
 /** Entrada, bote y premios en la moneda de la sala. */
 export const money = (n: number): string => `${n}\u00a0TICO`; // espacio duro: la cifra no se separa de la moneda
-export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: r.isFree ? t('rooms.free') : money(r.entryFee) });
+export const feeText = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : money(r.entryFee));
+export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: feeText(r) });
 /** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
 export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
 
@@ -273,6 +274,9 @@ export function joinErrorText(e: FunticoError): string {
   if (e.code === 'network' || e.serverCode === 'room_join_in_progress' || e.status === 404 || e.status === 408 || e.status === 429) return t('rooms.err.joinDown');
   return t('rooms.err.refused', { code: code(e) });
 }
+
+/** Entrada que sigue sin aclararse al repetirla; con el motivo, si el «no» lo traía. */
+export const unclearText = (e: FunticoError): string => t('rooms.err.unclear', { code: e.code === 'network' ? '' : code(e) });
 
 /** Leer la sala o abrir la partida. */
 export const loadErrorText = (e: FunticoError): string => commonError(e) ?? t('rooms.err.down');

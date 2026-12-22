@@ -446,7 +446,7 @@ test('F12.13b-4: la misma respuesta al repetir la entrada acaba en «comprobar»
     assert.equal(x.s.main.text, 'rooms.retry');
     for (let i = 0; i < 3; i++) {
       x.s.onMain(); await x.at('error');
-      assert.equal(x.s.infoTxt.text, 'rooms.err.unclear');
+      assert.equal(x.s.infoTxt.text, 'rooms.err.unclear{"code":""}');
       assert.equal(x.s.main.text, 'rooms.checkEntry');
     }
     assert.deepEqual(x.calls.joinRoom.map((c) => c[1].entryFee), [250, 250, Number.MIN_VALUE, Number.MIN_VALUE]);
@@ -469,4 +469,60 @@ test('F12.13b-1 y 6: pagada sin plaza, o la lista dice que está pagada: nunca s
     assert.equal(x.s.main.text, 'rooms.checkEntry');
     assert.deepEqual(x.marks(), { A: false }, 'la nota sigue');
   }
+});
+
+test('F12.13c-1: con una entrada anterior sin aclarar se confirma el precio de aquella, y si ya no vale, el de ahora', async () => {
+  const x = await setup();
+  let reserved = { entryFee: 250, currency: 1 };
+  x.patch.listRooms = async () => ({ ok: true, value: [{ ...x.M.MOCK_ROOMS[0], entryFee: 400 }] });
+  x.patch.getRoomState = async (id) => { const r = await x.real.getRoomState(id); return { ok: true, value: { ...r.value, reserved } }; };
+  // como el servidor: con reserva solo vale su precio; Funtico la rechaza y desde entonces vale el nuevo
+  x.patch.joinRoom = async (_id, c) => {
+    if (c.entryFee !== (reserved?.entryFee ?? 400)) return no(409, 'fee_changed');
+    if (reserved) { reserved = null; return no(409, 'fee_changed'); }
+    return no(409, 'room_full');
+  };
+  const press = async () => { const k = x.calls.joinRoom.length; x.s.onMain(); await wait(() => x.calls.joinRoom.length > k && x.s.phase !== 'loading', 'la respuesta'); };
+  x.go({ roomId: A }); await x.at('confirm');
+  await press();
+  assert.equal(x.s.phase, 'confirm');
+  assert.equal(x.s.main.text, 'rooms.pay{"fee":"250\u00a0TICO"}');
+  assert.equal(x.s.alertTxt.text, 'rooms.reserved{"now":"400\u00a0TICO","fee":"250\u00a0TICO"}');
+  await press();
+  assert.equal(x.s.main.text, 'rooms.pay{"fee":"400\u00a0TICO"}');
+  await press();
+  assert.equal(x.s.phase, 'error');
+  assert.deepEqual(x.calls.joinRoom.map((c) => c[1].entryFee), [400, 250, 400]);
+});
+
+test('F12.13c-2: fallos de red distintos que se alternan cuentan como el mismo y llevan a «comprobar»', async () => {
+  const x = await setup();
+  const seq = [no(502, undefined, 'network'), no(502, 'funtico_unavailable', 'network'), no(undefined, undefined, 'network')];
+  let i = 0; x.patch.joinRoom = async () => seq[i++ % 3];
+  x.go({ roomId: A }); await x.at('confirm'); x.s.onMain(); await x.at('error');
+  assert.equal(x.s.main.text, 'rooms.retry');
+  x.s.onMain(); await x.at('error');
+  assert.equal(x.s.main.text, 'rooms.checkEntry');
+  x.s.onMain(); await x.at('error');
+  assert.equal(x.s.main.text, 'rooms.checkEntry');
+  assert.deepEqual(x.calls.joinRoom.map((c) => c[1].entryFee), [250, 250, Number.MIN_VALUE]);
+});
+
+test('F12.13c-4: un 4xx repetido conserva su motivo', async () => {
+  const x = await setup();
+  x.patch.joinRoom = async () => no(400, 'level_too_low');
+  x.go({ roomId: A }); await x.at('confirm'); x.s.onMain(); await x.at('error');
+  assert.equal(x.s.infoTxt.text, 'rooms.err.refused{"code":" (level_too_low)"}');
+  x.s.onMain(); await x.at('error');
+  assert.equal(x.s.infoTxt.text, 'rooms.err.unclear{"code":" (level_too_low)"}');
+  assert.equal(x.s.main.text, 'rooms.checkEntry');
+});
+
+test('F12.13c-5: una gratis que la lista da por pagada vuelve a la confirmación, no a «pagada sin plaza»', async () => {
+  const x = await setup();
+  const free = x.M.MOCK_ROOMS[3];
+  x.patch.listRooms = async () => ({ ok: true, value: [{ ...free, prePaid: true }] });
+  x.patch.joinRoom = async () => no(409, 'fee_changed');
+  x.go({ roomId: free.id }); await x.at('seat'); x.s.onMain(); await x.at('confirm');
+  assert.equal(x.s.main.text, 'rooms.enterFree');
 });

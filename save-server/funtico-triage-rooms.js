@@ -56,9 +56,11 @@ export const ROOM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 const ROOM_KEY_LABEL = 'funtico-triage/room-seed/v1';
 /**
  * Un cerrojo (`sending.json`, `paying.json`) más viejo que esto es de un proceso que murió a medias: el relay corta a los
- * 10 s por llamada y con un cerrojo echado hace cuatro como mucho.
+ * 10 s por llamada y con un cerrojo echado hace siete como mucho (entrar con la reserva retirada: join-room, pre-paid, vouchers,
+ * get-room, pre-paid, join-room y get-room), o sea 70 s. Si caducara antes, el que
+ * va lento pisaría la reserva «incierta» de otro, que es lo que impide el segundo cobro.
  */
-const LOCK_STALE_MS = 60 * 1000;
+const LOCK_STALE_MS = 90 * 1000;
 
 /** Semilla de una sala = HMAC(HMAC(sal, etiqueta propia), 'room:' + eventId). Nunca coincide con otro modo. */
 export function roomSeedFor(salt, eventId) {
@@ -343,8 +345,11 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     if (bodyText) return reply(400, { error: 'unexpected_body' });
     if (!ROOM_ID_RE.test(params.id ?? '')) return badId;
     const eventId = params.id.toLowerCase();
-    const { entry, attempt, result, sent } = seat(eventId, userId);
+    const { f, entry, attempt, result, sent } = seat(eventId, userId);
+    const q = entry ? null : readJson(f('quote'));
     return reply(200, {
+      // entrada enviada sin saber si se cobró: solo se puede seguir confirmando ESTE precio
+      reserved: q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null,
       roomId: eventId, joined: !!entry, sessionId: entry?.sessionId ?? null, started: !!attempt,
       startedAt: attempt?.startedAt ?? null, expiresAt: attempt?.expiresAt ?? null, serverTime: now(),
       validated: result?.ok === true, submitted: sent, score: result?.ok ? result.score : null,

@@ -437,6 +437,15 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     if (fee?.entryFee !== 0 && (await prePaid(eventId, auth)).paid) throw new Reject(409, 'room_paid_no_session');
   }
 
+  /** ¿Es gratis ahora mismo? Solo con un sí claro de Funtico. */
+  async function freeNow(eventId, auth) {
+    try {
+      const r = await upstream('GET', '/Rooms/get-room', `?roomId=${eventId}`, auth);
+      const cfgRoom = ok2xx(r) ? jsonOr502(r.text) : null;
+      return rooms.supported(cfgRoom, eventId) && rooms.feeOf(cfgRoom)?.entryFee === 0;
+    } catch (err) { if (err instanceof Reject) return false; throw err; }
+  }
+
   const joinBody = (eventId, UseVoucher) => JSON.stringify({ tournamentId: eventId, communityId: null, password: '', UseVoucher });
   /** Respuesta 2xx de join-room: la sesión que ya existía o una reserva. Cualquier otra cosa → 502. */
   function joinAnswer(text) {
@@ -483,7 +492,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       }
       if (s.uncertain && !s.rejected) {
         if (s.blocked) throw new Reject(409, s.blocked);
-        // la reserva cobra lo que se confirmó al pedirla, no lo de ahora
+        // la reserva cobra lo que se confirmó al pedirla, no lo de ahora. La salida: `GET /room/:id` dice por cuánto está
+        // (`reserved`) y, confirmando eso, se sigue con ella; si Funtico ya no la quiere, se retira y se pide otra
         if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
         return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
       }
@@ -497,8 +507,9 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       record('POST /Rooms/join-room', r.status);
       if (!ok2xx(r)) return passThrough(r);
       const { sessionId, quoteId } = joinAnswer(r.text);
-      // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar
-      if (stop && !sessionId) throw new Reject(409, 'room_paid_no_session');
+      // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar.
+      // En una gratis no hay entrada pagada que esperar: se da el motivo de verdad, que tiene salida
+      if (stop && !sessionId) throw (await freeNow(eventId, auth)) ? stop : new Reject(409, 'room_paid_no_session');
       orReject(rooms.joined({ userId, eventId, quoteId, sessionId, fee }));
       if (sessionId) rooms.link({ userId, eventId, token: tokenHash(auth) });
       return passThrough(r);
