@@ -75,7 +75,7 @@ const WAITS = {
 const waitFor = (page, k) => page.waitForFunction(WAITS[k], { timeout: 60000, polling: 100 }).catch(() => { throw new Error(`no llega «${k}» (${page.url()})`); });
 const bounds = (page) => page.evaluate(() => (window.__funtico.screen ?? window.__funtico.menu).uiBounds());
 async function tap(page, id) {
-  await sleep(120);
+  await sleep(id === 'room-main' ? 500 : 120); // recién pintada la confirmación, PAGAR no atiende (400 ms)
   const b = (await bounds(page)).find((x) => x.id === id);
   if (!b) throw new Error(`no está el botón ${id}`);
   await page.touchscreen.tap(b.x + b.w / 2, b.y + b.h / 2);
@@ -142,6 +142,14 @@ async function fits(page, tag) {
     const l = b.text && r.labels.find((x) => x.text === b.text && x.x + x.w / 2 > b.x && x.x + x.w / 2 < b.x + b.w && x.y + x.h / 2 > b.y && x.y + x.h / 2 < b.y + b.h);
     if (b.text && (!l || l.w > b.w || l.h > b.h)) bad.push(`el texto de «${b.id}» no cabe en su botón`);
   }
+  // tarjetas del lobby: título y subtítulo dentro de la suya y sin pisarse
+  for (const s of r.list.filter((b) => /^card-.+-sub$/.test(b.id))) {
+    const id = s.id.slice(0, -4);
+    const [card, title] = [r.list.find((b) => b.id === id), r.list.find((b) => b.id === `${id}-title`)];
+    for (const b of [title, s]) if (!card || !b || b.x < card.x || b.y < card.y || b.x + b.w > card.x + card.w || b.y + b.h > card.y + card.h) bad.push(`«${b?.id ?? id}» fuera de su tarjeta`);
+    if (title && title.y + title.h > s.y && s.y + s.h > title.y) bad.push(`«${title.id}» pisa «${s.id}»`);
+  }
+  if (tag.endsWith('lobby-salas') && !r.list.some((b) => b.id === 'card-rooms-sub')) bad.push('la tarjeta de salas no enseña su subtítulo');
   const solid = r.list.filter((b) => b.kind !== 'area');
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
     const [p, q] = [solid[i], solid[j]];

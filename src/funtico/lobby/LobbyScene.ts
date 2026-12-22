@@ -251,21 +251,40 @@ export class LobbyScene extends Phaser.Scene {
     this.placeCards();
   }
 
+  private titlePx(c: Card): number { return Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9))); }
+
+  /** Con salas: parte los subtítulos al ancho de su tarjeta y da el alto de rótulo (el mismo en todas) en el que caben. */
+  private measureCards(): number {
+    return Math.ceil(Math.max(...this.cards.map((c) => {
+      c.t1.setFontSize(this.titlePx(c));
+      c.t2.setWordWrapWidth(null);
+      if (c.id === ROOMS_MODE.id) c.t2.setText(c.t2.text.replace('\n', ' · '));
+      // si no cabe en una línea, cada dato en la suya
+      if (c.id === ROOMS_MODE.id && c.t2.width > c.w - 12) c.t2.setText(c.t2.text.replace(' · ', '\n'));
+      c.t2.setWordWrapWidth(c.w - 12, true);
+      return c.t1.height + 2 + c.t2.height + 8;
+    })));
+  }
+
   private placeCards(): void {
     const width = this.scale.width;
+    const textsH = this.roomsOn ? this.measureCards() : 0;
     this.cards.forEach((c, i) => {
       if (this.portrait) c.x = Math.round(width / 2 - this.cardW / 2 + (i - this.pos) * (this.cardW + this.gap));
       const sel = i === this.selected;
-      const labelH = Math.min(72, Math.max(56, Math.round(c.h * 0.2)));
+      const labelH = Math.max(textsH, Math.min(72, Math.max(56, Math.round(c.h * 0.2))));
       c.frame.setPosition(c.x, c.y).setSize(c.w, c.h).setStrokeStyle(sel ? 4 : 2, sel ? C.yellowN : C.borderN);
       coverImage(c.img, c.x + 4, c.y + 4, c.w - 8, c.h - labelH - 4);
       c.img.setAlpha(sel ? 1 : 0.55);
       c.band.setPosition(c.x + 4, c.y + c.h - labelH).setSize(c.w - 8, labelH - 4).setFillStyle(sel ? 0x2a2450 : C.panel2N);
-      const tp = Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9)));
-      // F12.12a: el subtítulo de salas puede ir en dos líneas: el título sube
-      c.t2.setWordWrapWidth(this.roomsOn ? c.w - 12 : null, true);
-      const [r1, r2] = this.roomsOn && c.t2.height > 20 ? [0.24, 0.68] : [0.33, 0.72];
-      c.t1.setFontSize(tp).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
+      let [r1, r2] = [0.33, 0.72];
+      // F12.12a: con el subtítulo en varias líneas, los dos se colocan por su alto medido, uno debajo del otro
+      if (this.roomsOn && c.t2.height > 20) {
+        const top = (labelH - 4 - c.t1.height - 2 - c.t2.height) / 2;
+        r1 = (top + c.t1.height / 2) / (labelH - 4);
+        r2 = (top + c.t1.height + 2 + c.t2.height / 2) / (labelH - 4);
+      }
+      c.t1.setFontSize(this.titlePx(c)).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
       c.t2.setColor(sel ? C.lilac : C.lilacDim).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r2));
     });
     this.dots.forEach((d, i) => d.setFillStyle(i === this.selected ? C.yellowN : 0x5c587a));
@@ -283,6 +302,8 @@ export class LobbyScene extends Phaser.Scene {
       if (c.t1.x > 0 && c.t1.x < w) {
         const b = c.t1.getBounds();
         if (b.x >= 0 && b.right <= w) out.push(textBound(`card-${c.id}-title`, c.t1));
+        const s = c.t2.getBounds();
+        if (this.roomsOn && c.t2.text && s.x >= 0 && s.right <= w) out.push(textBound(`card-${c.id}-sub`, c.t2));
       }
     });
     return out;

@@ -1316,7 +1316,8 @@ export class LivePlatform implements FunticoPlatform {
   /** `CanAffordFromCache` del SDK (portal § Rooms), sobre el saldo que pidió al arrancar; sin él, null (diría que no). */
   async canAffordRoom(entryFee: number): Promise<boolean | null> {
     const sdk = this.s();
-    if (!sdk.GetCachedBalance()) return null;
+    const balance = sdk.GetCachedBalance();
+    if (!balance || !Number.isFinite(balance.Diamonds)) return null;
     return sdk.CanAffordFromCache(this.m().EntryFeeType.Tico, entryFee);
   }
 

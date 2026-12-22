@@ -34,6 +34,10 @@ import {
 const CATALOG = catalog as unknown as TriageCatalog;
 /** Cada cuánto se vuelve a mirar la tabla mientras faltan jugadores. */
 const POLL_MS = 15000;
+/** Tope de espera a la lista de salas en el resultado: sin ella se enseña igual, sin «Otra». */
+const LIST_MS = 3000;
+/** Recién pintada la confirmación, PAGAR no atiende: el toque iba al botón de la pantalla anterior. */
+const PAY_GUARD_MS = 400;
 /**
  * Preguntar sin pagar: una entrada que ninguna sala tiene. El servidor da la plaza si ya estaba pagada (no mira el precio)
  * y, si no, responde `fee_changed` sin cobrar ni apuntar a nadie, tampoco en una gratis (con 0 sí entraría).
@@ -82,6 +86,8 @@ export class RoomScene extends Screen {
   private up!: IconButton;
   private down!: IconButton;
   private busy = false;
+  /** Cuándo se pintó la confirmación. */
+  private confirmAt = 0;
   private visit = 0;
   /** Nº de la última entrada pedida por sala: el «no» tardío de una anterior no borra la nota de la última. */
   private tries = new Map<string, number>();
@@ -117,7 +123,7 @@ export class RoomScene extends Screen {
     this.priceTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
     this.price = '';
     this.joined.clear();
-    this.main = new Button(this, 'room-main', '', () => this.onMain?.(), { fill: 0x2a2450 });
+    this.main = new Button(this, 'room-main', '', () => { if (!this.tooSoon()) this.onMain?.(); }, { fill: 0x2a2450 });
     this.main.bg.setStrokeStyle(3, C.yellowN);
     this.alt = new Button(this, 'room-alt', '', () => this.onAlt?.());
     this.exit = new Button(this, 'room-exit', t('rooms.lobby'), () => this.leave());
@@ -140,6 +146,8 @@ export class RoomScene extends Screen {
 
   /** Tras una espera: ¿sigue esta misma visita a la pantalla? */
   private alive(visit: number): boolean { return visit === this.visit && this.sys.isActive(); }
+
+  private tooSoon(): boolean { return this.phase === 'confirm' && Date.now() - this.confirmAt < PAY_GUARD_MS; }
 
   // ───────────────────────────── Fases ─────────────────────────────
 
@@ -218,7 +226,7 @@ export class RoomScene extends Screen {
       // servidor recupera la plaza si está pagada y, si no lo estuviera, responde `fee_changed` sin cobrar.
       case 'prePaid': return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.enter({ confirmed: true, entryFee: 0, currency: 0 }) });
       case 'noSplit': return this.noSplit();
-      case 'confirm': return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure') } : {});
+      case 'confirm': return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure'), unsure: true } : {});
     }
   }
 
@@ -252,8 +260,9 @@ export class RoomScene extends Screen {
     return r ? [t('rooms.seats', { n: r.size }), entryText(r), potText(r), splitParts(r).join('  ')] : [];
   }
 
-  /** `changed`: el precio es otro que el que se confirmó; sale en amarillo, junto al aviso, y no entre los datos. */
-  private confirm({ alert = '', changed = false }: { alert?: string; changed?: boolean } = {}): void {
+  /** `changed`: el precio es otro que el que se confirmó; sale en amarillo, junto al aviso, y no entre los datos.
+   * `unsure`: puede que ya se cobrara, así que no se avisa del saldo. */
+  private confirm({ alert = '', changed = false, unsure = false }: { alert?: string; changed?: boolean; unsure?: boolean } = {}): void {
     const r = this.info;
     if (!r) return;
     if (!splitKnown(r)) return this.noSplit();
@@ -266,7 +275,8 @@ export class RoomScene extends Screen {
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
     });
-    void this.warnBalance(r);
+    this.confirmAt = Date.now();
+    if (!unsure) void this.warnBalance(r);
   }
 
   /** Aviso antes de pagar; no bloquea el botón (el dato es el del arranque y puede estar viejo). */
@@ -400,7 +410,7 @@ export class RoomScene extends Screen {
 
   private async loadBoard(): Promise<void> {
     const v = this.visit;
-    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? this.bridge.listRooms() : null]);
+    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? Promise.race([this.bridge.listRooms(), new Promise<null>((done) => { setTimeout(() => done(null), LIST_MS); })]) : null]);
     if (!this.alive(v)) return;
     if (open?.ok && this.info) this.another = nextRoom(open.value, this.info, roomMarks(this.userId)) ?? null;
     if (b.ok) {
@@ -527,11 +537,17 @@ export class RoomScene extends Screen {
       .map((row) => row.filter((o) => o.text)).filter((row) => row.length);
     const wide = (row: Phaser.GameObjects.Text[]) => row.reduce((s, o) => s + o.width, 0);
     const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
+    // Al confirmar, los datos van en una sola línea y sin ajustar: el ajuste junta los espacios que los separan
+    const oneLine = (row: Phaser.GameObjects.Text[]) => row.length > 1 || (this.phase === 'confirm' && row[0] === this.infoTxt);
     let used = 0;
     for (let px = MIN_TEXT; px >= 10; px--) {
-      for (const row of rows) for (const o of row) tightLines(o.setFontSize(px).setWordWrapWidth(row.length > 1 ? null : a.w, true), px);
+      for (const row of rows) for (const o of row) tightLines(o.setFontSize(px).setWordWrapWidth(oneLine(row) ? null : a.w, true), px);
       used = rows.reduce((s, row) => s + rowH(row), 0);
       if (used + 4 * (rows.length - 1) <= h && rows.every((row) => wide(row) + 12 * (row.length - 1) <= a.w)) break;
+    }
+    if (this.phase === 'confirm' && this.infoTxt.width > a.w) { // ni con la letra mínima: partida, pero con los datos separados
+      this.infoTxt.setText(this.infoTxt.text.replace(/ {3}/g, ' · ')).setWordWrapWidth(a.w, true);
+      used = rows.reduce((s, row) => s + rowH(row), 0);
     }
     const gap = Phaser.Math.Clamp((h - used) / Math.max(1, rows.length - 1), 4, 12);
     let y = a.y + Math.max(0, (h - used - gap * (rows.length - 1)) / 2);
