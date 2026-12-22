@@ -350,7 +350,8 @@ export class TriageScene extends Phaser.Scene {
     if (this.closed) return;
     this.closed = true;
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
-    void (this.sessionReady ?? Promise.resolve(false)).then(() => bridge?.closeSession());
+    // sin sesión propia no se cierra nada: la activa podría ser ya la de la carrera siguiente
+    void (this.sessionReady ?? Promise.resolve(false)).then((ok) => { if (ok) bridge?.closeSession(); });
   }
 
   // ───────────────────────────── Bucle ─────────────────────────────
