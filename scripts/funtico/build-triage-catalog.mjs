@@ -36,6 +36,11 @@ export const DEFAULT_SCENES = ['outside', 'lobby', 'rooftop', 'basement', 'clini
 const RELAPSE_EXTRA = 'scripts/funtico/triage-relapse-extra.json';
 /** Redacciones de SYMPTOM escritas para Triage (en/es/ja, sin voz), por id de objetivo. */
 const PHRASES_EXTRA = 'scripts/funtico/triage-phrases-extra.json';
+/**
+ * F12.5: objetivos de cosas que se ven en el fondo y no son hotspot del juego normal (el scene.json no se toca):
+ * { escena: [{ id, name, bounds, phrases }] }, con name y phrases en en/es/ja, sin voz. Los ids llevan `ex_`.
+ */
+export const TARGETS_EXTRA = 'scripts/funtico/triage-targets-extra.json';
 /** Opciones por ronda de RELAPSE (como el duelo: 1 buena + 3 réplicas de otras rondas). */
 export const RELAPSE_OPTIONS = 4;
 /** Redacciones de SYMPTOM por objetivo (frases LOOK del estado inicial que no dicen el nombre). */
@@ -49,6 +54,8 @@ const VOICE_DIR = 'assets/audio/voice';
 export const MIN_SIDE_PX = 48;
 /** Solape máximo con otro hotspot visible (fracción del área del menor): por encima, el objetivo es ambiguo. */
 export const MAX_OVERLAP = 0.5;
+/** El mismo solape para un objetivo extra, más estricto: contra otro objetivo del catálogo de su escena. */
+export const MAX_OVERLAP_EXTRA = 0.25;
 /**
  * Cubos: «tamaño» = raíz del área en píxeles del mundo dividida por el alto del mundo (1 = un cuadrado del alto de la
  * escena); con un vecino parecido se multiplica por SIMILAR_PENALTY («tamaño efectivo»). Difícil si el efectivo es
@@ -85,11 +92,20 @@ export const TRIM = Object.freeze({
   'rooftop:hs_satellite_dish': { x: 28.5, y: 1, w: 14, h: 40 },
   // la veleta con su mástil hasta el pretil (13×55,5) → la ₿, la flecha y la rosa de los vientos
   'rooftop:hs_weather_vane': { x: 66, y: 6, w: 12, h: 36 },
+  // F12.5: cajas que no cubrían lo que se ve (el scene.json no se toca)
+  // la caja quedaba debajo de los tubos → los tres tubos del techo
+  'clinic_interior:hs_fluorescent_lights': { x: 22.8, y: 11.5, w: 55, h: 12.5 },
+  // cortaba los carteles → los tres enteros
+  'clinic_interior:hs_posters': { x: 44.5, y: 33.8, w: 21.6, h: 25.4 },
+  // dejaba fuera «CLINIC» y los bordes → el letrero entero
+  'clinic_exterior:hs_clinic_sign': { x: 42, y: 16.5, w: 17, h: 24.6 },
+  // solo el centro → el banco entero
+  'clinic_exterior:hs_bench': { x: 56.7, y: 69.4, w: 14.2, h: 21.4 },
 });
 
 /**
  * EXCLUDE: objetivos sin parte reconocible (degradado o textura que llena la pantalla): como SAMPLE el recorte es
- * igual en cualquier punto y como SYMPTOM se acierta tocando a ciegas.
+ * igual en cualquier punto y como SYMPTOM se acierta tocando a ciegas. También los que la imagen contradice.
  */
 export const EXCLUDE = Object.freeze({
   'outside:hs_sunset_sky': 'cielo: degradado sin parte reconocible',
@@ -97,6 +113,39 @@ export const EXCLUDE = Object.freeze({
   'rooftop:hs_night_sky': 'cielo: degradado sin parte reconocible',
   // F8.1 (revisión visual de las escenas nuevas): franja del 70 % del ancho que cae sobre la viga, no sobre las tuberías
   'basement:hs_ceiling_pipes': 'tuberías: la caja del hotspot cubre la viga del techo, no las tuberías',
+  // F12.5: texto o caja que contradice la imagen (injustos en Triage; en el juego normal siguen igual)
+  'lobby:hs_poster': 'la caja cae sobre pared vacía',
+  'outside:hs_upper_windows': 'la caja cae sobre el tejadillo del porche',
+  'outside:hs_main_window': 'el texto dice que hay luz y se ve a oscuras',
+  'outside:hs_left_window': 'el texto dice que hay luz y se ve a oscuras',
+  'basement:hs_main_computer': 'el texto dice pantalla apagada y está encendida',
+  'basement:hs_armchair': 'el texto dice cuero y es una silla de madera',
+  'basement:hs_equipment': 'el texto habla de altavoces y es un rack',
+  'basement:hs_wall_notes': 'la caja cae sobre cables',
+  'basement:hs_floor': 'el texto dice baldosas blancas y negras y son naranjas',
+  'clinic_interior:hs_lightbulb_poster': 'la caja cae sobre la alarma roja, no sobre el póster',
+  'clinic_interior:hs_clinic_photo': 'la caja cae sobre una silla',
+  'clinic_interior:hs_dr_coat': 'la caja cae sobre una silla',
+  'clinic_exterior:hs_posters': 'cita textos que no están en los carteles',
+  'memelab:hs_chemicals': 'la caja cae sobre la torre de equipos, no sobre los matraces',
+  'memelab:hs_do_not_push': 'el texto dice botón redondo ilegible y es una palanca con «DO NOT PULL»',
+  'memelab:hs_pepememe': 'el texto dice una rana y es una máquina de escribir',
+  'memelab:hs_exit_door': 'el texto habla de la piscina de los monos, que no se ve',
+  'memelab:hs_meme_virus_screen': 'el texto dice 99 % ilegible y pone «98 %» bien claro',
+  'mountain:hs_mountain_range': 'la caja cae sobre pinos y cielo, no sobre los picos',
+  'mountain:hs_spring': 'la caja cae sobre una montaña y no se ve agua',
+  'mountain:hs_wildflowers': 'el texto dice flores y son matas marrones',
+  'mountain:hs_building': 'el texto dice humo, que no se ve, y la caja corta la cabaña',
+  'mountain:hs_warning_signs': 'cita textos que no están y la caja cubre una sola señal',
+  'mountain:hs_trees': 'la caja cubre sobre todo cielo',
+  'mountain:hs_boulders': 'el texto dice musgosas y son moradas y lisas',
+  'server_room:hs_wall_schematics': 'cita el título de otro póster',
+  'server_room:hs_emergency_switch': 'cita una pegatina que no se ve',
+  'server_room:hs_cable_conduit': 'cita un cable azul que no se ve',
+  'upstairs:hs_energy_drink': 'la caja cae sobre bolígrafos, no sobre las latas',
+  'upstairs:hs_alphapack': 'el texto dice mochila y es una caja',
+  'upstairs:hs_boxes': 'cita rótulos que no son los de las cajas',
+  'upstairs:hs_armchair': 'el texto dice de masaje mirando a los monitores y es un sillón de frente',
 });
 
 const STOP = new Set(['the', 'and', 'of', 'to', 'a', 'an', 'in', 'on', 'below', 'upper', 'floor', 'main', 'side', 'lobby', 'roof']);
@@ -183,7 +232,7 @@ function pickPhrase(lines, name, extra = []) {
   return { index: i, nameLeak: leaks(lines[i]), alts };
 }
 
-function overlapFrac(a, b) {
+export function overlapFrac(a, b) {
   const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   return (ix * iy) / Math.min(a.w * a.h, b.w * b.h);
@@ -278,6 +327,58 @@ export function extraRelapseRounds(root, treeRounds) {
 
 // ── catálogo ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Lee los objetivos extra → { escena: [...] }. */
+export function loadExtraTargets(root = DEFAULT_ROOT) {
+  const file = path.join(root, TARGETS_EXTRA);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
+
+/**
+ * Objetivos extra de una escena, con la misma forma que los demás más `source: 'triage'`. El cubo sale de la misma
+ * regla (tamaño y vecinos parecidos, contando hotspots y extras); el de los objetivos de siempre no cambia. Un extra
+ * mal puesto es un error del fichero, no un descarte: revienta con el motivo.
+ */
+function extraTargets(sceneId, world, list, existing) {
+  const all = [...existing.map((t) => ({ id: t.id, name: t.name, bounds: t.bounds })),
+    ...list.map((e) => ({ id: `${sceneId}:${e.id}`, name: e.name.en, bounds: ensureMinBox({ ...e.bounds }, world) }))];
+  return list.map((e) => {
+    const id = `${sceneId}:${e.id}`;
+    const fail = (why) => { throw new Error(`${TARGETS_EXTRA}: ${id}: ${why}`); };
+    if (!/^ex_[a-z0-9_]+$/.test(e.id)) fail('el id tiene que empezar por ex_');
+    const self = all.find((o) => o.id === id);
+    const { bounds } = self;
+    const clash = all.find((o) => o !== self && overlapFrac(bounds, o.bounds) > MAX_OVERLAP_EXTRA);
+    if (clash) fail(`solapa ${Math.round(overlapFrac(bounds, clash.bounds) * 100)} % con ${clash.id}`);
+    const chance = chanceBound(bounds, layoutView(PORTRAIT.w, PORTRAIT.h, world).viewPct);
+    if (chance > SYMPTOM_CHANCE_MAX) fail(`área: un toque al azar acierta ${chance.toFixed(3)} > 1/5`);
+    const lines = e.phrases.map((p) => p.en);
+    const pick = pickPhrase(lines, e.name.en);
+    if (pick.alts.length !== lines.length || pick.nameLeak) fail('una frase dice el nombre, está repetida o pasa de MAX_PHRASES');
+    const px = pxBox(bounds, world);
+    const size = Math.sqrt(px.w * px.h) / world.height;
+    const neighbours = all.filter((o) => o !== self && similar(self, o, world)).map((o) => o.id);
+    const effective = neighbours.length ? size * SIMILAR_PENALTY : size;
+    return {
+      id,
+      scene: sceneId,
+      hotspot: e.id,
+      name: e.name.en,
+      bounds,
+      hotspotBounds: { ...e.bounds },
+      look: lines,
+      phrase: lines[0],
+      voice: null,
+      phrases: lines.map((text) => ({ text, voice: null })),
+      nameLeak: false,
+      size: r4(size),
+      effective: r4(effective),
+      similar: neighbours,
+      bucket: effective < HARD_SIZE ? 'hard' : effective >= EASY_SIZE ? 'easy' : 'medium',
+      source: 'triage',
+    };
+  });
+}
+
 function readScene(root, id) {
   return JSON.parse(fs.readFileSync(path.join(root, 'assets/scenes', id, 'scene.json'), 'utf8'));
 }
@@ -290,6 +391,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
   const excluded = [];
   const extraFile = path.join(root, PHRASES_EXTRA);
   const phrasesExtra = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, 'utf8')) : {};
+  const targetsExtra = loadExtraTargets(root);
   for (const sceneId of scenes) {
     const data = readScene(root, sceneId);
     const world = data.render?.world;
@@ -300,7 +402,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
     const cands = [];
     for (const hs of all) {
       const why = (reason) => excluded.push({ id: `${sceneId}:${hs.id}`, reason });
-      if (EXCLUDE[`${sceneId}:${hs.id}`]) { why(`ajuste de áreas: ${EXCLUDE[`${sceneId}:${hs.id}`]}`); continue; }
+      if (EXCLUDE[`${sceneId}:${hs.id}`]) { why(`excluido a mano: ${EXCLUDE[`${sceneId}:${hs.id}`]}`); continue; }
       if (!visibleAtStart(hs)) { why('no visible al empezar (showWhenFlag/hideWhen)'); continue; }
       const lines = initialLookLines(hs.scripts?.LOOK, voices);
       if (!lines.length) { why('sin frase LOOK de Dex en el estado inicial'); continue; }
@@ -345,6 +447,7 @@ export function buildCatalog({ root = DEFAULT_ROOT, scenes = DEFAULT_SCENES } = 
         bucket,
       });
     }
+    out.targets.push(...extraTargets(sceneId, world, targetsExtra[sceneId] ?? [], out.targets.filter((t) => t.scene === sceneId)));
   }
   const pool = readScene(root, 'recovery_pool');
   const tree = pool.dialogues?.chad_fud;

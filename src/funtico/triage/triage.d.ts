@@ -25,6 +25,8 @@ export interface CatalogTarget {
   voice: VoiceRef | null;
   /** F8.1: redacciones de SYMPTOM (la primera = `phrase`); la carrera elige una por la semilla. */
   phrases?: Array<{ text: string; voice: VoiceRef | null }>;
+  /** F12.5: `triage` = objetivo extra (scripts/funtico/triage-targets-extra.json), sin hotspot ni voz; los demás no lo llevan. */
+  source?: 'triage';
   nameLeak: boolean;
   size: number;
   effective: number;

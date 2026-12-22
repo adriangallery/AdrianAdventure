@@ -16,8 +16,8 @@ test('50 semillas: solapamiento medio entre pares < 25 % en objetivos y en ronda
   assert.ok(m.relapse < OVERLAP_MAX, `RELAPSE ${(m.relapse * 100).toFixed(1)} %`);
 });
 
-test('bote: ≥ 24 rondas de RELAPSE (3 por carrera), ≥ 8 objetivos por cubo en el bote y redacciones de SYMPTOM', () => {
-  assert.ok(catalog.relapse.rounds.length >= 24, `${catalog.relapse.rounds.length} rondas`);
+test('bote: ≥ 89 rondas de RELAPSE (F12.5: neededPool(3)), ≥ 8 objetivos por cubo en el bote y redacciones de SYMPTOM', () => {
+  assert.ok(catalog.relapse.rounds.length >= 89, `${catalog.relapse.rounds.length} rondas`);
   for (const b of BUCKETS) {
     const n = catalog.targets.filter((t) => t.bucket === b).length;
     assert.ok(n >= 8, `${b}: ${n}`);

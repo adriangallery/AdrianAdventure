@@ -344,7 +344,7 @@ app.on(['GET', 'POST'], '/stats/*', async (c) => {
 // F2.2: Triage en servidor (run/start + validador de CompletePractice con puntuación recalculada). Apagado (sin
 // FUNTICO_ENABLED) no lee FUNTICO_SEED_SALT ni toca el volumen. Ver docs/progreso/F2.2.md.
 const funticoTriage = createTriageRuns({ env: process.env, dataDir: DATA_DIR });
-const funticoRelay = createFunticoRelay({ env: process.env, dataDir: DATA_DIR, validators: funticoTriage.validators, local: funticoTriage.local });
+const funticoRelay = createFunticoRelay({ env: process.env, dataDir: DATA_DIR, validators: funticoTriage.validators, local: funticoTriage.local, rooms: funticoTriage.rooms });
 const funticoHandler = async (c) => {
   if (!funticoRelay.enabled) return c.notFound();
   const len = Number(c.req.header('content-length') || 0);
