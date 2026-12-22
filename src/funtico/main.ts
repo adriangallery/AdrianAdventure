@@ -100,14 +100,26 @@ function start(): void {
 }
 
 /**
- * Para todo lo arrancado, también lo que aún está cargando: `getScenes(true)` solo da las escenas en marcha, y un lobby
- * a medio `preload` acabaría de crearse debajo de la sala, con sus botones y textos vivos.
+ * Cambia la pantalla de arranque (lobby o intro del estudio) por otra, con la seguridad de que no queda viva debajo.
+ *
+ * Lo que cuenta es `game.scene.isBooted`, no `game.isBooted`: este último ya es true antes de que el gestor de escenas
+ * arranque (espera a las texturas), y en ese hueco no hay nada que parar y un `start` solo se apunta, AL LADO del
+ * arranque automático de la primera escena: se abrirían las dos. En 'ready' el gestor va primero (se apuntó antes) y
+ * esto detrás, en la misma pasada: el lobby no llega a pintarse.
  */
-function stopStarted(game: Phaser.Game): void {
-  for (const s of game.scene.getScenes(false)) {
-    const status = s.sys.settings.status;
-    if (status > Phaser.Scenes.PENDING && status < Phaser.Scenes.SHUTDOWN) game.scene.stop(s.scene.key);
-  }
+function replaceBootScene(game: Phaser.Game, open: () => void): void {
+  const go = () => {
+    // Un `this.scene.start()` ya pedido (intro → lobby, How to play automático) espera en cola: se resuelve antes de parar
+    game.scene.processQueue();
+    // Por estado y no con `getScenes(true)`: una escena a medio `preload` también acabaría de crearse
+    for (const s of game.scene.getScenes(false)) {
+      const status = s.sys.settings.status;
+      if (status > Phaser.Scenes.INIT && status < Phaser.Scenes.SHUTDOWN) game.scene.stop(s.scene.key);
+    }
+    open();
+  };
+  if (game.scene.isBooted) go();
+  else game.events.once('ready', go);
 }
 
 /** F3.3: carrera de Triage en curso (sesión guardada del puente) → TriageScene con su estado; si no, nada. */
@@ -120,22 +132,14 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
     // F12.6b: entró (o estaba entrando) en una sala y no la ha terminado: se abre esa sala, con lo que pasa con su plaza
     const room = duel ? null : await pendingRoom(bridge);
     if (!duel && !(room && await roomsEnabled(bridge))) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
-    const goTo = () => {
-      stopStarted(game);
+    replaceBootScene(game, () => {
       if (duel) game.scene.start('TriageStartScene', { duel });
       else game.scene.start('RoomScene', { roomId: room });
-    };
-    if (game.isBooted) goTo();
-    else game.events.once('ready', goTo);
+    });
     return;
   }
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);
-  const go = () => {
-    for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'TriageScene') game.scene.stop(s.scene.key);
-    game.scene.start('TriageScene', resumeSceneData(saved, run));
-  };
-  if (game.isBooted) go();
-  else game.events.once('ready', go);
+  replaceBootScene(game, () => game.scene.start('TriageScene', resumeSceneData(saved, run)));
 }
 
 // La fuente se carga antes de pintar el texto (si no llega en 3 s, arranca con la de reserva)
