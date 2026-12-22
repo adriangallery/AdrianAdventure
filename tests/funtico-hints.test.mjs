@@ -67,7 +67,9 @@ test('configuración: apagada por defecto y con cualquier cosa a medias', () => 
   assert.deepEqual(H.hintsConfig(full), { price: 12, maxPaid: 3, productId: 'x', ads: false });
   assert.equal(H.qaHintsConfig('?mock=1&hints=1'), null);
   assert.equal(H.qaHintsConfig('?mock=1&qa=1'), null);
-  assert.equal(H.qaHintsConfig('?qa=1&hints=1&hintBalance=0').balance, 0);
+  assert.equal(H.qaHintsConfig('?qa=1&hints=1'), null);
+  assert.equal(H.qaHintsConfig('?mock=0&qa=1&hints=1'), null);
+  assert.equal(H.qaHintsConfig('?mock=1&qa=1&hints=1&hintBalance=0').balance, 0);
 });
 
 test('la primera es gratis y al momento; la frase de relleno no la gasta', () => {
@@ -206,7 +208,7 @@ test('sin poder guardar el id no se envía la compra', async () => {
   gate.beforeHint(hint(1));
   store.setItem = () => { throw new Error('lleno'); };
   assert.equal(await gate.beforeHint(hint(2)), 'deny');
-  assert.deepEqual(kinds(ui), ['offer', 'error']);
+  assert.deepEqual(kinds(ui), ['offer', 'notsent']);
   assert.equal(sent, 0);
 });
 
@@ -246,4 +248,134 @@ test('anuncio: el botón solo sale encendido Y con quien lo ponga; visto entero 
 test('libro estropeado: se empieza limpio, nunca lanza', () => {
   for (const raw of [null, '', '{', '[]', '{"v":2}', 'null']) assert.equal(H.parseLedger(raw).freeUsed, false);
   assert.equal(H.parseLedger('{"v":1,"paid":-3,"given":[1,"a:1"],"pending":{"id":""}}').paid, 0);
+});
+
+/** Cerrojo de mentira compartido por varias «pestañas» (como navigator.locks: por nombre y en orden). */
+function sharedLock() {
+  const tail = new Map();
+  return (name, fn) => {
+    const run = (tail.get(name) ?? Promise.resolve()).then(fn);
+    tail.set(name, run.catch(() => {}));
+    return run;
+  };
+}
+/** Respuesta de la ventana que se da cuando la prueba quiere. */
+function later() {
+  let resolve;
+  const promise = new Promise((r) => { resolve = r; });
+  return { promise, resolve };
+}
+const settle = () => new Promise((r) => { setTimeout(r, 5); });
+
+for (const [name, lock] of [['con cerrojo', sharedLock()], ['sin navigator.locks', undefined]]) {
+  test(`dos pestañas, la misma pista (${name}): un solo cobro, compren a la vez o una después de otra`, async () => {
+    for (const together of [false, true]) {
+      const store = memStore();
+      const [wa, wb] = [later(), later()];
+      const a = setup({ store, answers: [wa.promise], lock });
+      const b = setup({ store, answers: [wb.promise], lock });
+      a.gate.beforeHint(hint(1));
+      const ra = a.gate.beforeHint(hint(2));
+      const rb = b.gate.beforeHint(hint(2));
+      await settle(); // las dos ventanas abiertas con el mismo libro
+      wa.resolve('buy');
+      if (!together) await ra;
+      wb.resolve('buy');
+      assert.deepEqual([await ra, await rb], ['allow', 'allow']);
+      assert.equal(a.shop.read().balance, 90, `a la vez: ${together}`);
+      assert.deepEqual(a.gate.ledger(), { v: 1, freeUsed: true, paid: 1, given: ['p:1', 'p:2'], pending: null });
+    }
+  });
+
+  test(`dos pestañas, pistas distintas y tope 1 (${name}): la segunda ve el tope y no paga`, async () => {
+    const store = memStore();
+    const [wa, wb] = [later(), later()];
+    const a = setup({ store, answers: [wa.promise], config: { maxPaid: 1 }, lock });
+    const b = setup({ store, answers: [wb.promise, 'cancel'], config: { maxPaid: 1 }, lock });
+    a.gate.beforeHint(hint(1));
+    const ra = a.gate.beforeHint(hint(2));
+    const rb = b.gate.beforeHint(hint(1, 'q'));
+    await settle();
+    wa.resolve('buy');
+    assert.equal(await ra, 'allow');
+    wb.resolve('buy');
+    assert.equal(await rb, 'deny');
+    assert.deepEqual(kinds(b.ui), ['offer', 'cap']);
+    assert.equal(a.shop.read().balance, 90);
+    assert.equal(a.gate.ledger().paid, 1);
+  });
+}
+
+test('dos pestañas a la vez, pistas distintas y tope 1, con cerrojo: se cobra una', async () => {
+  const store = memStore();
+  const lock = sharedLock();
+  const [wa, wb] = [later(), later()];
+  const a = setup({ store, answers: [wa.promise], config: { maxPaid: 1 }, lock });
+  const b = setup({ store, answers: [wb.promise, 'cancel'], config: { maxPaid: 1 }, lock });
+  a.gate.beforeHint(hint(1));
+  const ra = a.gate.beforeHint(hint(2));
+  const rb = b.gate.beforeHint(hint(1, 'q'));
+  await settle();
+  wa.resolve('buy');
+  wb.resolve('buy');
+  assert.deepEqual([await ra, await rb], ['allow', 'deny']);
+  assert.equal(a.shop.read().balance, 90);
+});
+
+test('reintento de una compra que otra pestaña ya resolvió: se vuelve a preguntar, no se cobra otra sin avisar', async () => {
+  const store = memStore();
+  const a = setup({ store, answers: ['buy', 'cancel'] });
+  a.gate.beforeHint(hint(1));
+  a.shop.lose = true;
+  await a.gate.beforeHint(hint(2)); // cobrada, respuesta perdida: pendiente
+  const wb = later();
+  const b = setup({ store, answers: [wb.promise, 'cancel'] });
+  const rb = b.gate.beforeHint(hint(1, 'q'));
+  await settle();
+  a.ui.answers.push('buy');
+  assert.equal(await a.gate.beforeHint(hint(2)), 'allow');
+  wb.resolve('buy');
+  assert.equal(await rb, 'deny');
+  assert.deepEqual(kinds(b.ui), ['retry', 'offer']);
+  assert.equal(b.shop.read().balance, 90);
+});
+
+test('el cerrojo no llega nunca: aviso sin cobro, y se puede cancelar', async () => {
+  const { gate, ui, shop } = setup({ answers: ['buy', 'cancel'], lock: () => Promise.reject(new Error('AbortError')) });
+  gate.beforeHint(hint(1));
+  assert.equal(await gate.beforeHint(hint(2)), 'deny');
+  assert.deepEqual(kinds(ui), ['offer', 'notsent']);
+  assert.equal(shop.read().balance, 100);
+});
+
+test('almacén que no se puede escribir: el libro vale en memoria (una gratis, no todas)', async () => {
+  const store = { getItem: () => null, setItem() { throw new Error('lleno'); } };
+  const { gate, ui } = setup({ store, shop: H.closedShop('guest'), answers: ['cancel', 'cancel'] });
+  assert.equal(gate.beforeHint(hint(1)), 'allow');
+  assert.equal(gate.beforeHint(hint(1)), 'allow'); // ya dada
+  assert.equal(await gate.beforeHint(hint(2)), 'deny');
+  assert.deepEqual(kinds(ui), ['guest']);
+  gate.reset(); // partida nueva: otra gratis
+  assert.equal(gate.beforeHint(hint(2)), 'allow');
+});
+
+test('webLock: pide navigator.locks por nombre, no espera para siempre y sin él ejecuta igual', async () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const nav = (locks) => Object.defineProperty(globalThis, 'navigator', { value: { locks }, configurable: true });
+  const run = () => H.webLock(20)('k', async () => 'hecho');
+  try {
+    const names = [];
+    nav({ request: async (name, _o, fn) => { names.push(name); return fn(); } });
+    assert.equal(await run(), 'hecho');
+    assert.deepEqual(names, ['k']);
+    nav({ request: (_n, o) => new Promise((_r, reject) => { o.signal.addEventListener('abort', () => reject(new Error('AbortError'))); }) });
+    await assert.rejects(run(), /AbortError/);
+    nav({ request: () => Promise.reject(new Error('SecurityError')) });
+    assert.equal(await run(), 'hecho');
+    nav(undefined);
+    assert.equal(await run(), 'hecho');
+  } finally {
+    if (old) Object.defineProperty(globalThis, 'navigator', old);
+    else delete globalThis.navigator;
+  }
 });

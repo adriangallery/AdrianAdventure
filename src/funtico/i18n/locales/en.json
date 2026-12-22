@@ -186,7 +186,9 @@
   "duel.unknown": "DUEL NOT FOUND.",
   "hint.title": "ANOTHER HINT?",
   "hint.price": "PRICE: {price} TOKENS",
+  "hint.price1": "PRICE: 1 TOKEN",
   "hint.balance": "YOUR BALANCE: {balance} TOKENS",
+  "hint.balance1": "YOUR BALANCE: 1 TOKEN",
   "hint.left": "PAID HINTS LEFT THIS RUN: {left}",
   "hint.buy": "BUY FOR {price}",
   "hint.cancel": "CANCEL",
@@ -198,6 +200,7 @@
   "hint.retry": "PAYMENT NOT CONFIRMED. TRY AGAIN: YOU WON'T BE CHARGED TWICE.",
   "hint.failed": "THE PAYMENT FAILED. NOTHING WAS CHARGED.",
   "hint.error": "COULDN'T CHECK YOUR BALANCE. NOTHING WAS CHARGED.",
+  "hint.notsent": "THE PURCHASE COULDN'T START. NOTHING WAS CHARGED.",
   "hint.unavailable": "BUYING HINTS ISN'T AVAILABLE YET. NOTHING WAS CHARGED.",
   "hint.guest": "YOUR FREE HINT IS USED. LOG IN TO FUNTICO TO GET MORE."
 }

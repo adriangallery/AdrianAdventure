@@ -81,6 +81,27 @@ test('migrateGuest: no pisa un progreso ni una partida mejores del jugador', () 
   assert.deepEqual(s.keys().filter((k) => k.includes('_guest_')), []);
 });
 
+test('migrateGuest: la compra de pista sin confirmar del jugador sobrevive a la copia', () => {
+  const pending = { id: 'compra-1', productId: 'hint', price: 10 };
+  const guestLedger = { v: 1, freeUsed: true, paid: 0, given: ['g:1'], pending: null };
+  for (const raw of [JSON.stringify(guestLedger), '{roto']) {
+    const s = memStore();
+    s.setItem(P.campaignKey(77, 'ch1_hints'), JSON.stringify({ v: 1, freeUsed: true, paid: 1, given: ['p:1', 'p:2'], pending }));
+    s.setItem(P.campaignKey('guest', 'ch1_save'), 'G');
+    s.setItem(P.campaignKey('guest', 'ch1_hints'), raw);
+    assert.deepEqual(G.migrateGuest(s, 77, s.keys()).copiedSaves, [1]);
+    const led = JSON.parse(s.getItem(P.campaignKey(77, 'ch1_hints')));
+    assert.deepEqual(led.pending, pending);
+    if (raw !== '{roto') assert.deepEqual(led, { ...guestLedger, pending }); // lo demás, de la partida copiada
+  }
+  // Sin compra pendiente se copia tal cual
+  const s = memStore();
+  s.setItem(P.campaignKey('guest', 'ch1_save'), 'G');
+  s.setItem(P.campaignKey('guest', 'ch1_hints'), JSON.stringify(guestLedger));
+  G.migrateGuest(s, 77, s.keys());
+  assert.equal(s.getItem(P.campaignKey(77, 'ch1_hints')), JSON.stringify(guestLedger));
+});
+
 test('migrateGuest: sin jugador, como invitado o sin invitado no hace nada', () => {
   const s = memStore();
   P.saveProgressTo(s, 'guest', prog({ 1: { stars: 1, bestTimeS: 9, completions: 1 } }));

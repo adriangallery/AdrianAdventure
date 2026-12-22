@@ -186,7 +186,9 @@
   "duel.unknown": "NO SE ENCUENTRA EL DUELO.",
   "hint.title": "¿OTRA PISTA?",
   "hint.price": "PRECIO: {price} TOKENS",
+  "hint.price1": "PRECIO: 1 TOKEN",
   "hint.balance": "TU SALDO: {balance} TOKENS",
+  "hint.balance1": "TU SALDO: 1 TOKEN",
   "hint.left": "PISTAS DE PAGO QUE TE QUEDAN: {left}",
   "hint.buy": "COMPRAR POR {price}",
   "hint.cancel": "CANCELAR",
@@ -198,6 +200,7 @@
   "hint.retry": "PAGO SIN CONFIRMAR. REINTENTA: NO SE COBRA DOS VECES.",
   "hint.failed": "EL PAGO HA FALLADO. NO SE HA COBRADO NADA.",
   "hint.error": "NO SE PUDO CONSULTAR TU SALDO. NO SE HA COBRADO NADA.",
+  "hint.notsent": "NO SE PUDO INICIAR LA COMPRA. NO SE HA COBRADO NADA.",
   "hint.unavailable": "AÚN NO SE PUEDEN COMPRAR PISTAS. NO SE HA COBRADO NADA.",
   "hint.guest": "YA USASTE TU PISTA GRATIS. ENTRA EN FUNTICO PARA TENER MÁS."
 }

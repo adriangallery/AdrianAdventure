@@ -12,6 +12,9 @@
  * rechazada). Una respuesta perdida deja la compra «pendiente» y el siguiente intento repite el MISMO id, precio y
  * producto: quien cobra tiene que tratar un id repetido como la misma compra. La pendiente vale para la próxima pista
  * que se pida (el producto es «una pista», no una concreta) y sobrevive a empezar la partida de cero.
+ *
+ * Varias pestañas del mismo expediente comparten libro: tras «comprar» se relee, se cobra y se apunta dentro de un
+ * cerrojo entre pestañas (`webLock`), así que no se cobra dos veces la misma pista ni se pasa del tope.
  */
 import type { HintDecision, HintRequest } from '../../platform/PlatformHooks';
 
@@ -56,7 +59,7 @@ export function hintsConfig(env: Env, warn: (m: string) => void = () => {}): Hin
 /** Solo pruebas, en simulado (`?mock=1&qa=1&hints=1`): precio, tope y saldo de mentira. Quien llama comprueba el modo. */
 export function qaHintsConfig(search: string): (HintsConfig & { balance: number }) | null {
   const p = new URLSearchParams(search);
-  if (p.get('qa') !== '1' || p.get('hints') !== '1') return null;
+  if (p.get('mock') !== '1' || p.get('qa') !== '1' || p.get('hints') !== '1') return null;
   const balance = p.get('hintBalance');
   return {
     price: positiveInt(p.get('hintPrice')) ?? 7,
@@ -120,9 +123,38 @@ function writeLedger(store: HintStore, key: string, led: HintLedger): boolean {
 }
 
 /** Partida nueva del expediente (de cero, o la anterior terminada): se olvida todo menos una compra sin confirmar. */
+const newRun = (led: HintLedger): HintLedger => ({ ...emptyLedger(), pending: led.pending });
+
 export function resetLedger(store: HintStore, key: string): void {
-  const { pending } = readLedger(store, key);
-  writeLedger(store, key, { ...emptyLedger(), pending });
+  writeLedger(store, key, newRun(readLedger(store, key)));
+}
+
+// ─── Cerrojo entre pestañas ───
+
+/** Ejecuta `fn` sin que otra pestaña ejecute la suya con el mismo nombre. Rechaza si no consigue el turno. */
+export type HintLock = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+
+/**
+ * `navigator.locks`, esperando el turno como mucho `waitMs`. Sin él (navegador viejo o página sin https) se ejecuta sin
+ * cerrojo: releer el libro justo antes de cobrar cubre casi todo, y si dos pestañas compran en el mismo instante la
+ * segunda encuentra la compra pendiente de la primera y repite su id, que se cobra una sola vez.
+ */
+export function webLock(waitMs: number): HintLock {
+  return async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
+    const locks = typeof navigator === 'undefined' ? undefined : (navigator.locks as LockManager | undefined);
+    if (!locks) return fn();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), waitMs);
+    let entered = false;
+    try {
+      return (await locks.request(name, { signal: ctl.signal }, () => { entered = true; clearTimeout(timer); return fn(); })) as T;
+    } catch (e) {
+      if (entered || ctl.signal.aborted) throw e;
+      return fn(); // los cerrojos existen pero aquí no se dejan usar
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 }
 
 // ─── Cobro ───
@@ -147,7 +179,8 @@ export type HintViewKind =
   | 'offer' // comprar o cancelar
   | 'retry' // una compra sin confirmar: repetirla (mismo id) o cancelar
   | 'failed' // rechazada, sin cobro: otra vez o cancelar
-  | 'error' // no se pudo leer el saldo o guardar: otra vez o cancelar
+  | 'error' // no se pudo leer el saldo: otra vez o cancelar
+  | 'notsent' // la compra no llegó a salir (no se pudo guardar su id, o sin turno): otra vez o cancelar
   | 'poor' | 'cap' | 'guest' | 'unavailable'; // solo cerrar
 
 export interface HintView {
@@ -177,6 +210,8 @@ export interface HintGateDeps {
   /** Anuncio: sin implementar. true = visto entero. */
   watchAd?: () => Promise<boolean>;
   timeoutMs?: number;
+  /** Cerrojo entre pestañas; por defecto `webLock`. */
+  lock?: HintLock;
   log?: (m: string, e?: unknown) => void;
 }
 
@@ -185,13 +220,24 @@ const LATE = Symbol('late');
 export class HintGate {
   private asking = false;
   private readonly d: HintGateDeps;
+  private readonly timeoutMs: number;
+  private readonly lock: HintLock;
+  /** El libro cuando el almacén no se deja escribir: vale durante la sesión. null = manda el almacén. */
+  private memory: HintLedger | null = null;
 
   constructor(deps: HintGateDeps) {
     this.d = deps;
+    this.timeoutMs = deps.timeoutMs ?? 15_000;
+    this.lock = deps.lock ?? webLock(this.timeoutMs * 1.5); // más que un cobro ajeno sin respuesta
   }
 
   ledger(): HintLedger {
-    return readLedger(this.d.store, this.d.key);
+    return this.memory ?? readLedger(this.d.store, this.d.key);
+  }
+
+  /** Partida terminada: la siguiente vuelve a tener su pista gratis. */
+  reset(): void {
+    this.save(newRun(this.ledger()));
   }
 
   /** El gancho `beforeHint`. Responde al momento si la pista no se cobra. */
@@ -211,13 +257,19 @@ export class HintGate {
       .finally(() => { this.asking = false; this.d.ui.close(); });
   }
 
-  private save(led: HintLedger): boolean {
-    return writeLedger(this.d.store, this.d.key, led);
+  private save(led: HintLedger): void {
+    this.memory = writeLedger(this.d.store, this.d.key, led) ? null : led;
   }
 
   private give(key: string, paid: boolean): HintDecision {
     const led = this.ledger();
-    this.save({ ...led, given: [...led.given, key], paid: led.paid + (paid ? 1 : 0), pending: paid ? null : led.pending });
+    const again = led.given.includes(key); // sin cerrojo, otra pestaña pudo apuntar esta misma compra
+    this.save({
+      ...led,
+      given: again ? led.given : [...led.given, key],
+      paid: led.paid + (paid && !again ? 1 : 0),
+      pending: paid ? null : led.pending,
+    });
     return 'allow';
   }
 
@@ -225,7 +277,8 @@ export class HintGate {
     const { config, shop, ui } = this.d;
     let after: HintViewKind | null = null;
     for (;;) {
-      const { paid, pending } = this.ledger();
+      const { paid, pending, given } = this.ledger();
+      if (given.includes(key)) return 'allow'; // la dio otra pestaña mientras tanto
       const price = pending?.price ?? config.price;
       const view = (kind: HintViewKind, balance: number | null = null): HintView => ({
         kind, price, balance, left: Math.max(0, config.maxPaid - paid), max: config.maxPaid, ad: config.ads && !!this.d.watchAd,
@@ -251,14 +304,33 @@ export class HintGate {
         continue;
       }
       if (answer !== 'buy' || kind === 'poor') return 'deny';
-      if (kind === 'error') continue;
+      if (kind === 'error' || kind === 'notsent') continue;
       ui.busy();
-      const status = await this.charge();
-      if (status === 'confirmed') return this.give(key, true);
+      const status = await this.lock(this.d.key, () => this.buy(key, price, pending)).catch((e): 'not-sent' => {
+        this.d.log?.('[funtico] sin turno para comprar: otra pestaña lo tiene', e);
+        return 'not-sent';
+      });
+      if (status === 'given') return 'allow';
       if (status === 'insufficient') after = 'poor';
       else if (status === 'rejected') after = 'failed';
-      else if (status === 'not-sent') after = 'error';
+      else if (status === 'not-sent') after = 'notsent';
+      // 'changed' y 'unknown': se vuelve a preguntar con el libro al día
     }
+  }
+
+  /**
+   * Dentro del cerrojo: relee el libro (otra pestaña pudo escribirlo con la ventana abierta), cobra y apunta la pista.
+   * `changed` = lo que se aceptó ya no vale (tope alcanzado, otro precio, o la compra pendiente ya se resolvió).
+   */
+  private async buy(key: string, price: number, shown: PendingPurchase | null): Promise<PurchaseStatus | 'not-sent' | 'given' | 'changed'> {
+    const { given, paid, pending } = this.ledger();
+    if (given.includes(key)) return 'given';
+    if (paid >= this.d.config.maxPaid) return 'changed';
+    if ((pending?.price ?? this.d.config.price) !== price || (shown && pending?.id !== shown.id)) return 'changed';
+    const status = await this.charge();
+    if (status !== 'confirmed') return status;
+    this.give(key, true);
+    return 'given';
   }
 
   private async balance(): Promise<number | null> {
@@ -275,10 +347,12 @@ export class HintGate {
   private async charge(): Promise<PurchaseStatus | 'not-sent'> {
     const led = this.ledger();
     const p = led.pending ?? { id: this.d.newId(), productId: this.d.config.productId, price: this.d.config.price };
-    if (!led.pending && !this.save({ ...led, pending: p })) {
+    // Sin id guardado en firme no se cobra: el libro en memoria no basta, se perdería al recargar
+    if (!led.pending && !writeLedger(this.d.store, this.d.key, { ...led, pending: p })) {
       this.d.log?.('[funtico] no se pudo guardar el id de la compra: no se envía');
       return 'not-sent';
     }
+    if (!led.pending) this.memory = null; // el almacén vuelve a escribir y ya lo tiene todo
     let status: PurchaseStatus = 'unknown';
     try {
       const r = await this.limit(this.d.shop.purchase(p));
@@ -292,7 +366,7 @@ export class HintGate {
 
   private limit<T>(p: Promise<T>): Promise<T | typeof LATE> {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => resolve(LATE), this.d.timeoutMs ?? 15_000);
+      const timer = setTimeout(() => resolve(LATE), this.timeoutMs);
       p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
     });
   }

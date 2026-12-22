@@ -24,13 +24,13 @@ export class HintDialog implements HintUi {
     const lines: [string, string][] = [];
     if (v.kind !== 'offer') lines.push(['hint-message', t(`hint.${v.kind}`, { max: v.max })]);
     if (sells || v.kind === 'poor') {
-      lines.push(['hint-price', t('hint.price', { price: v.price })]);
-      if (v.balance !== null) lines.push(['hint-balance', t('hint.balance', { balance: v.balance })]);
+      lines.push(['hint-price', v.price === 1 ? t('hint.price1') : t('hint.price', { price: v.price })]);
+      if (v.balance !== null) lines.push(['hint-balance', v.balance === 1 ? t('hint.balance1') : t('hint.balance', { balance: v.balance })]);
     }
     if (sells) lines.push(['hint-left', t('hint.left', { left: v.left })]);
     const buttons: [string, string, HintAnswer][] = [];
     if (v.kind === 'offer') buttons.push(['hint-buy', t('hint.buy', { price: v.price }), 'buy']);
-    else if (sells || v.kind === 'error') buttons.push(['hint-buy', t('camp.tryAgain'), 'buy']);
+    else if (sells || v.kind === 'error' || v.kind === 'notsent') buttons.push(['hint-buy', t('camp.tryAgain'), 'buy']);
     if (v.ad && (sells || v.kind === 'poor')) buttons.push(['hint-ad', t('hint.ad'), 'ad']);
     buttons.push(['hint-cancel', t(buttons.length ? 'hint.cancel' : 'hint.close'), 'cancel']);
     this.paint(v.kind, lines, buttons);

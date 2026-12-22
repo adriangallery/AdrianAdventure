@@ -30,5 +30,5 @@ export function installHints(o: { live: boolean; guest: boolean; fresh: boolean;
     newId: () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
     log: (m, e) => console.warn(m, e ?? ''),
   });
-  return { gate, shop, reset: () => resetLedger(localStorage, o.key) };
+  return { gate, shop, reset: () => gate.reset() };
 }

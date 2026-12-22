@@ -262,6 +262,21 @@ export interface GuestMigration {
 }
 
 /**
+ * F12.7: el libro de pistas del invitado va con su partida, pero la compra sin confirmar del jugador (`pending`, ver
+ * hints.ts) se conserva: perder su id haría cobrarla otra vez.
+ */
+function keepPendingHint(guestRaw: string, ownRaw: string | null): string {
+  const read = (raw: string | null): Record<string, unknown> => {
+    try {
+      const r: unknown = JSON.parse(raw ?? 'null');
+      return r && typeof r === 'object' ? r as Record<string, unknown> : {};
+    } catch { return {}; }
+  };
+  const { pending } = read(ownRaw);
+  return pending ? JSON.stringify({ ...read(guestRaw), v: 1, pending }) : guestRaw;
+}
+
+/**
  * Pasa el progreso del invitado al jugador `userId` y borra las claves del invitado. `keys` = las claves que hay en el
  * almacén (`Object.keys(localStorage)`). Sin jugador, o sin nada del invitado, no hace nada. Nunca lanza.
  */
@@ -287,7 +302,8 @@ export function migrateGuest(store: KV, userId: number | string | null, keys: re
     try {
       for (const k of group) {
         const v = store.getItem(k);
-        if (v !== null) store.setItem(campaignKey(userId, k.slice(prefix.length)), v);
+        const own = campaignKey(userId, k.slice(prefix.length));
+        if (v !== null) store.setItem(own, k === `${chPrefix}hints` ? keepPendingHint(v, store.getItem(own)) : v);
       }
       copiedSaves.push(ch);
     } catch { /* se queda sin copiar */ }
