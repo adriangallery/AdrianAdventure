@@ -2,8 +2,9 @@
 // (`?mock=1&qa=1&community=1|closed|fail`; sin el parámetro, el interruptor está apagado).
 //   off / closed / fail  el mapa es el de siempre
 //   1                    línea del progreso en el mapa; se juega el expediente 1 y sale «tu aportación» en el resultado
-//                        (en, es y ja; 390×844 y 844×390 sin salirse ni pisar nada; a 568×320 no hay hueco y el
-//                        resultado no la pinta); el mapa la suma
+//                        (sin salirse ni pisar nada; en pantalla apaisada baja, si no cabe entera, no se pinta y
+//                        lo dice `communityHidden`); el mapa la suma. En es y ja, el resultado se abre sin jugar,
+//                        con y sin recompensas de prueba
 //   fail                 se juega igual: resultado completo, sin nada de comunidad
 // Uso: BASE_URL=http://127.0.0.1:4175 OUT=… node scripts/funtico/campaign-community-e2e.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -41,20 +42,20 @@ try {
   });
 
   /** `map`/`result`: los uiBounds de la escena; lo de comunidad no puede salirse ni pisar otro texto o botón. */
-  async function shoot(scene, tag, lang) {
+  async function shoot(scene, tag, lang, rewards = false) {
     for (const [w, h] of VIEWPORTS) {
       await page.setViewport({ width: w, height: h });
       await sleep(700);
       const list = await page.evaluate((s) => window.__funtico.campaign[s].uiBounds(), scene);
       const c = list.find((b) => b.id === 'community');
-      // en el resultado a 568×320 no hay hueco: no se pinta (el mapa la enseña); en el resto se ve
-      const hidden = scene === 'result' && h <= 320;
+      // en el resultado puede faltar solo si no cabe entera: a 568×320, o a 844×390 con el bloque de recompensas
+      const mayHide = scene === 'result' && (h <= 320 || (rewards && h <= 390));
       if (scene === 'result') {
         const flag = await page.evaluate(() => window.__funtico.campaign.result.communityHidden);
-        want(flag === hidden, `${tag} ${lang} ${w}x${h}: communityHidden=${flag}`);
-        want(list.some((b) => b.id === 'rewards'), `${tag} ${lang} ${w}x${h}: con recompensas`);
+        want(flag === !c, `${tag} ${lang} ${w}x${h}: communityHidden=${flag} y ${c ? 'se ve' : 'no se ve'}`);
+        want(list.some((b) => b.id === 'rewards') === rewards, `${tag} ${lang} ${w}x${h}: ${rewards ? 'con' : 'sin'} recompensas`);
       }
-      want(!!c === !hidden, `${tag} ${lang} ${w}x${h}: ${hidden ? 'sin línea de comunidad (pantalla baja)' : 'se ve'}`);
+      want(!!c || mayHide, `${tag} ${lang} ${w}x${h}: ${c ? 'se ve' : 'sin línea de comunidad'}`);
       if (c) {
         // el mapa puede desplazarse (tarjetas bajo el borde); el resultado entero tiene que caber
         want(c.x >= -0.5 && c.y >= -0.5 && c.x + c.w <= w + 0.5 && c.y + c.h <= h + 0.5 && c.fontPx >= 14, `${tag} ${w}x${h}: dentro y legible (${JSON.stringify([c.x, c.y, c.w, c.h, c.fontPx].map(Math.round))})`);
@@ -121,11 +122,25 @@ try {
   await shoot('result', 'result', 'en');
   const after = await openMap('tras-jugar', '&community=1');
   want(after.text === `COMMUNITY GOAL ${1234 + (v?.added ?? 0)}/5000`, `mapa tras jugar: «${after.text}»`);
+  const uid = await page.evaluate(() => window.__funtico.campaign.map.userId());
 
+  /** Abre el resultado del expediente 1 sin jugarlo (como campaign-rewards-e2e): es la misma escena, con otras métricas. */
+  async function openResult(name, query) {
+    console.log(`resultado ${name}  (${Math.round((Date.now() - t0) / 1000)} s)`);
+    await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&qa=1&howto=0&community=1${query}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await page.waitForFunction(() => window.__game?.scene?.scenes?.length > 2, { timeout: 60_000, polling: 200 });
+    await sleep(4000); // el capítulo termina de arrancar
+    await page.evaluate((userId) => window.__game.scene.start('CampaignResultScene', {
+      chapter: 1, userId, metrics: { completed: true, time_s: 700, hints: 0, hint_max_level: 0, fails: 1, duel_losses: 0, optional: 2, actions: 50 },
+    }), uid);
+    await page.waitForFunction(() => !!window.__funtico?.campaign?.result?.community, { timeout: 20_000, polling: 200 });
+    await sleep(400);
+  }
   for (const lang of ['es', 'ja']) {
-    const r = await play(lang, `&community=1&lang=${lang}`);
-    want(!!r.community, `resultado ${lang}: llega la comunidad`);
-    await shoot('result', 'result', lang);
+    for (const rewards of [false, true]) {
+      await openResult(`${lang}${rewards ? ' con recompensas' : ''}`, `&lang=${lang}${rewards ? '&rewards=1' : ''}`);
+      await shoot('result', rewards ? 'result-rewards' : 'result', lang, rewards);
+    }
   }
 
   const failed = await play('fail', '&community=fail');
