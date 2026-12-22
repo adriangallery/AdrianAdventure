@@ -27,7 +27,7 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  boardId, dropRun, entryText, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, openStep, potText, roomMarks, savedRun,
+  boardId, dropRun, entryText, feeLabel, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
   potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unmarkRoom, unsentRun, type RoomMark,
 } from './flow';
 
@@ -54,6 +54,8 @@ export class RoomScene extends Screen {
   private score: number | null = null;
   private board: RoomLeaderboardViewModel | null = null;
   private error: FunticoError | null = null;
+  /** Otra sala del mismo nivel para «Otra · precio»; undefined = aún sin mirar. */
+  private another: RoomInfo | null | undefined;
   private main!: Button;
   private alt!: Button;
   private exit!: Button;
@@ -96,6 +98,7 @@ export class RoomScene extends Screen {
     this.visit++;
     this.busy = false;
     this.board = null;
+    this.another = undefined;
     this.error = null;
     this.infoTxt = txt(this, '', 16, C.white, 'center').setOrigin(0.5, 0);
     this.cols = [];
@@ -114,7 +117,7 @@ export class RoomScene extends Screen {
     Object.assign(hook, {
       phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, split: () => this.cols.map((c) => c.text), fee: () => this.feeTxt.text, note: () => this.noteTxt.text,
       rows: () => (this.list.rows as HofRow[]).map((r) => r.shownName()),
-      score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
+      prizes: () => (this.list.rows as HofRow[]).map((r) => r.footText()), score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
       table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.rowId })),
     });
     this.time.addEvent({ delay: POLL_MS, loop: true, callback: () => { if (this.phase === 'result' && (!this.board || this.board.IsPending)) void this.loadBoard(); } });
@@ -128,7 +131,7 @@ export class RoomScene extends Screen {
 
   // ───────────────────────────── Fases ─────────────────────────────
 
-  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; alert?: string; note?: string; main?: string; onMain?: () => void; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; alert?: string; note?: string; main?: string; onMain?: () => void; alt?: string; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
     this.phase = phase;
     if (phase !== 'error') this.error = null;
     this.heading.setText(this.info ? t(`rooms.tier${this.info.tier}`) : t('rooms.title'));
@@ -140,7 +143,7 @@ export class RoomScene extends Screen {
     this.noteTxt.setText(o.note ?? '');
     this.main.setText(o.main ?? '').setVisible(!!o.main);
     this.onMain = o.onMain ?? null;
-    this.alt.setText(o.onAlt ? t('rooms.goBlind') : '').setVisible(!!o.onAlt);
+    this.alt.setText(o.onAlt ? o.alt ?? t('rooms.goBlind') : '').setVisible(!!o.onAlt);
     this.onAlt = o.onAlt ?? null;
     this.exit.setText(o.exit ?? t('rooms.lobby')).setVisible(phase !== 'loading');
     this.leave = o.onExit ?? (() => this.scene.start(LOBBY));
@@ -373,19 +376,26 @@ export class RoomScene extends Screen {
 
   private async loadBoard(): Promise<void> {
     const v = this.visit;
-    const b = await this.bridge.getRoomLeaderboard(this.roomId);
+    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? this.bridge.listRooms() : null]);
     if (!this.alive(v)) return;
+    if (open?.ok && this.info) this.another = nextRoom(open.value, this.info, roomMarks(this.userId)) ?? null;
     if (b.ok) {
       await ensureNameFont(b.value.LeaderboardItems.map((e) => e.PlayerName));
       if (!this.alive(v)) return;
       this.board = b.value;
       for (const r of this.list.rows as HofRow[]) r.destroy();
-      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.rowId, true, b.value.IsPending ? '-' : undefined)));
+      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.rowId, true, b.value.IsPending ? '-' : undefined, b.value.ClosedUnsuccessfully ? '' : placePrize(this.info, e.Place))));
     }
+    const next = this.another;
+    const others = () => this.scene.start('RoomsScene');
+    const provisional = !!this.board?.IsPending && (this.list.rows as HofRow[]).some((r) => r.footText() !== '');
     this.show('result', {
-      info: [this.score === null ? '' : t('rooms.score', { n: this.score })],
-      note: this.board ? this.boardText(this.board) : t('rooms.noTable'),
-      main: t('rooms.others'), onMain: () => this.scene.start('RoomsScene'),
+      info: [this.score === null ? '' : t('rooms.score', { n: this.score }), this.info ? entryText(this.info) : ''],
+      note: this.board ? [this.boardText(this.board), provisional ? t('rooms.provisional') : ''].filter(Boolean).join('\n') : t('rooms.noTable'),
+      // «Otra» abre la sala en su confirmación: aquí no se cobra nada
+      ...(next
+        ? { main: t('rooms.another', { fee: feeLabel(next) }), onMain: () => this.scene.start('RoomScene', { roomId: next.id }), alt: t('rooms.others'), onAlt: others }
+        : { main: t('rooms.others'), onMain: others }),
     });
   }
 
@@ -457,10 +467,19 @@ export class RoomScene extends Screen {
     const x = a.x + (a.w - w) / 2;
     if (table) {
       const lw = Math.round((w - 16) * 0.48);
-      // Muy bajo (568x320): solo LOBBY; a las salas se vuelve con la flecha de la barra
+      // Muy bajo (568x320): «Otra» y MENÚ en una línea (a las salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
       const few = a.h < 230;
-      this.main.setVisible(!few);
-      const top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
+      const pair = few && !!this.another;
+      this.main.setVisible(!few || pair);
+      this.alt.setVisible(!few && !!this.onAlt);
+      let top = a.y + a.h;
+      if (pair) {
+        const bw = (lw - 8) / 2;
+        const hh = Math.max(this.main.place(x, 0, bw, 44), this.exit.place(x, 0, bw, 44));
+        top -= hh;
+        this.main.place(x, top, bw, hh);
+        this.exit.place(x + bw + 8, top, bw, hh);
+      } else top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
       this.placeTexts({ x, y: a.y, w: lw, h: top - 8 - a.y }, true);
       this.placeTable(x + lw + 16, a.y, w - lw - 16, a.h, 44);
       return;

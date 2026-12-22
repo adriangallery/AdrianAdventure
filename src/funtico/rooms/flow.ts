@@ -231,6 +231,19 @@ export function splitTable(r: RoomInfo): { place: number; prize: string }[] {
 /** ¿El bote es menor que la suma de las entradas? (la comisión de Funtico; sin porcentaje: no está confirmado) */
 export const potBelowEntries = (r: RoomInfo): boolean => !r.isFree && r.prizePool > 0 && r.prizePool < r.entryFee * r.size;
 
+/** Premio del puesto en la tabla de la sala, o '' si ese puesto no cobra o no se sabe. */
+export function placePrize(r: RoomInfo | null, place: number): string {
+  const p = r?.prizes?.find((x) => x.place === place);
+  if (!r || !p) return '';
+  const prize = prizeText(p);
+  return prize && p.amount !== null && !p.prizes.length ? money(p.amount) : prize;
+}
+
+/** Otra sala abierta del mismo nivel en la que este jugador no tiene ni ha tenido plaza (la de «Otra»), o undefined. */
+export function nextRoom(open: RoomInfo[], played: RoomInfo, mine: RoomMark[]): RoomInfo | undefined {
+  return open.find((o) => o.tier === played.tier && o.id !== played.id && !o.prePaid && splitKnown(o) && !mine.some((m) => m.info.id === o.id));
+}
+
 const code = (e: FunticoError): string => (e.serverCode ? ` (${e.serverCode})` : '');
 
 /** Texto común a todos los pasos, o null si el error es propio del paso. */

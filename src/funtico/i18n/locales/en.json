@@ -267,6 +267,8 @@
   "rooms.err.joinGone": "THIS ROOM IS NO LONGER OPEN.\nYOU WERE NOT CHARGED.",
   "rooms.err.noSplit": "THE PRIZES OF THIS ROOM ARE NOT AVAILABLE, SO YOU CANNOT PAY YET.\nNOTHING WAS CHARGED.",
   "rooms.err.sendKept": "FUNTICO HAS NOT ACCEPTED YOUR RESULT YET{code}.\nIT IS SAVED: RETRY OR REOPEN THE GAME FROM FUNTICO.",
+  "rooms.another": "ANOTHER · {fee}",
+  "rooms.provisional": "PRIZES ARE PROVISIONAL UNTIL EVERYONE HAS PLAYED.",
   "mode.rooms.sub": "{n} PLAYERS",
   "mode.rooms.free": "FREE ONE TOO",
   "rooms.joinFee": "JOIN · {fee}",

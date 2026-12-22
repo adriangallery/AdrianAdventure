@@ -19,7 +19,7 @@ const STUBS = {
     export const C={},REG={bridge:'b'},MIN_TEXT=12,MIN_TOUCH=44;export const textBound=()=>({}),safeInsets=()=>({}),fitNameFont=()=>{};`,
   screen: `export const LOBBY='FunticoMenuScene';export class Screen{setupScreen(){this.heading={setText(){}};window.__funtico.screen={}}doLayout(){}}
     export class ScrollList{rows=[];setRows(r){this.rows=r}overflow(){return{}}step(){}}`,
-  hof: `export class HofRow{constructor(_s,_i,e,me,_c,rank=String(e.rank)){this.e=e;this.me=me;this.rank=rank}destroy(){}setVisible(){}}`,
+  hof: `export class HofRow{constructor(_s,_i,e,me,_c,rank=String(e.rank),foot=''){this.e=e;this.me=me;this.rank=rank;this.foot=foot}footText(){return this.foot}destroy(){}setVisible(){}}`,
   icons: `export const iconTexture=()=>'';`,
   i18n: `export const t=(k,v)=>k+(v?JSON.stringify(v):'');export const ensureNameFont=async()=>{};`,
 };
@@ -385,4 +385,25 @@ test('F12.12a: la lista pone las gratis primero, detrás de las salas con plaza;
   assert.equal(M.flow.paidPlaces([a, { ...b, prizes: b.prizes.slice(0, 2) }]), null);
   assert.ok(M.flow.howLines([a]).includes('rooms.how.paid{"n":3}') && M.flow.howLines([a]).includes('rooms.how.close{"n":5}'));
   assert.ok(M.flow.howLines([]).includes('rooms.how.paidAny'));
+});
+
+test('F12.12a: resultado con premio por puesto, la entrada y «Otra», que solo abre la confirmación', async () => {
+  const x = await setup();
+  const { flow, MOCK_ROOMS } = x.M;
+  const [a] = MOCK_ROOMS;
+  assert.deepEqual([1, 3, 4].map((n) => flow.placePrize(a, n)), ['500\u00a0TICO', '200\u00a0TICO', '']);
+  const other = { ...a, id: 'otra', entryFee: 300 };
+  assert.equal(flow.nextRoom([a, other], a, []), other);
+  assert.equal(flow.nextRoom([a, other], a, [{ info: other, at: 1, done: true }]), undefined);
+  assert.equal(flow.nextRoom([{ ...other, prePaid: true }, { ...other, tier: 1 }], a, []), undefined);
+  x.patch.listRooms = async () => ({ ok: true, value: [a, other] });
+  await x.enter(A);
+  x.go({ roomId: A, model: await x.playRun(A) }); await x.at('result');
+  assert.deepEqual(x.s.list.rows.map((r) => r.footText()), ['500\u00a0TICO']);
+  assert.ok(x.s.infoTxt.text.includes('rooms.entry') && x.s.noteTxt.text.includes('rooms.provisional'));
+  assert.equal(x.s.main.text, 'rooms.another{"fee":"300"}');
+  const paid = x.calls.joinRoom.length;
+  x.s.onMain();
+  assert.deepEqual([x.s.next.key, x.s.next.data], ['RoomScene', { roomId: 'otra' }]);
+  assert.equal(x.calls.joinRoom.length, paid, 'no cobra');
 });
