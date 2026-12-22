@@ -5,6 +5,7 @@
 //   - valores de src/i18n/adventure/ja.json (catálogo de la aventura);
 //   - valores de src/funtico/i18n/locales/ja.json (UI del build funtico);
 //   - valores de src/funtico/i18n/triage/ja.json (textos de la carrera de Triage, F5.1f);
+//   - `ja` de src/funtico/i18n/clean.json (textos sin marca cripto, F12.8b);
 //   - literales no ASCII de src/i18n/sentence.ts (plantillas de frase) y jaWrap.ts (kinsoku);
 //   - un conjunto fijo (FIXED): ASCII imprimible, Latin-1 (¿¡, vocales acentuadas), puntuación general, flechas y
 //     símbolos del juego, puntuación japonesa U+3000–303F, hiragana y katakana U+3040–30FF y ancho completo U+FF00–FFEF.
@@ -70,6 +71,7 @@ export function requiredBySource() {
     'adventure/ja.json': jsonValues(j(I18N, 'adventure/ja.json')).join(''),
     'locales/ja.json': jsonValues(j(FUNTICO_I18N, 'locales/ja.json')).join(''),
     'triage/ja.json': jsonValues(j(FUNTICO_I18N, 'triage/ja.json')).join(''),
+    'clean.json': Object.values(j(FUNTICO_I18N, 'clean.json').strings).map((s) => s.ja).join(''),
     'sentence.ts': tsNonAscii(path.join(I18N, 'sentence.ts')),
     'jaWrap.ts': tsNonAscii(path.join(I18N, 'jaWrap.ts')),
   };

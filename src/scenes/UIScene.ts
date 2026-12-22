@@ -17,7 +17,7 @@ import type { InventorySystem } from '@/systems/InventorySystem';
 import type { SceneData, HotspotData, ScriptOp } from '@/types/scene.types';
 import type { Verb, GameState } from '@/types/game.types';
 import type { GameScene } from './GameScene';
-import { WEB3_ENABLED, IS_STEAM_BUILD } from '@/config/platform';
+import { WEB3_ENABLED, IS_STEAM_BUILD, IS_FUNTICO } from '@/config/platform';
 import { ACHIEVEMENTS, getAchievementByText } from '@/config/achievements.config';
 import { achievementNames, endingSummary } from '@/systems/Ending';
 import { VOICE_TEXT_MAP, NARRATOR_SEQUENCES } from '@/config/voice.config';
@@ -634,7 +634,8 @@ export class UIScene extends Phaser.Scene {
           flag: c.flag,
           setFlag: c.setFlag,
           when: c.when,
-          hideIfLocked: c.hideIfLocked,
+          // F12.8b: en Funtico no hay cartera: una opción de holder no se enseña ni cerrada
+          hideIfLocked: (IS_FUNTICO && !!c.gate) || c.hideIfLocked,
           once: c.once,
           exit: c.exit,
         })),

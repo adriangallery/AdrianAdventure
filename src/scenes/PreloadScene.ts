@@ -17,7 +17,7 @@ import { DEXPAPEL_ANIMS } from '@/data/dexPapelFrames';
 import { paperFiles, paperJawKey, parsePaperMode } from '@/systems/PaperDex';
 import { parsePlMode, plFiles, plKey } from '@/systems/PlDex';
 import { parseV2Mode, v2Files, v2WalkKey } from '@/systems/DexV2';
-import { localize } from '@/platform/Localize';
+import { localize, overrideAsset } from '@/platform/Localize';
 
 /** A2.7: medida del último cambio de escena (`__qa.state().lastTransition`) */
 export interface LastTransition {
@@ -196,7 +196,7 @@ export class PreloadScene extends Phaser.Scene {
     for (const id of itemIds) {
       const key = `item_${id}`;
       if (!this.textures.exists(key)) {
-        this.load.image(key, `assets/sprites/items/${id}.png${v}`);
+        this.load.image(key, `${overrideAsset(`assets/sprites/items/${id}.png`)}${v}`);
       }
     }
 

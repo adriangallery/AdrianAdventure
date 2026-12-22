@@ -36,8 +36,45 @@ export function setLocalize(fn: Localizer | null | undefined): void {
   current = typeof fn === 'function' ? fn : identity;
 }
 
+/**
+ * F12.8b: contenido propio de un build. Por defecto no hay ninguno y nada cambia (null = el texto del juego; la misma
+ * ruta). Un build puede instalar el suyo ANTES de arrancar:
+ *   - `text`: lo que se pinta en lugar del original inglés, ya en el idioma activo (manda sobre el traductor). Una frase
+ *     sustituida no tiene voz (el clip dice la original): VoiceSystem la deja en subtítulo.
+ *   - `asset`: archivo que se carga en lugar de `path`.
+ */
+export interface ContentOverride {
+  text?: (original: string) => string | null;
+  asset?: (path: string) => string | null;
+}
+
+let content: ContentOverride | null = null;
+
+export function setContentOverride(o: ContentOverride | null): void {
+  content = o;
+}
+
+/** Texto que sustituye a `original`, o null si no hay (o falla): entonces manda el del juego. */
+export function overrideText(original: string): string | null {
+  if (!content?.text) return null;
+  try {
+    const s = content.text(original);
+    return typeof s === 'string' && s !== '' ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Archivo a cargar: el del build o, por defecto, `path` tal cual. */
+export function overrideAsset(path: string): string {
+  if (!content?.asset) return path;
+  try { return content.asset(path) || path; } catch { return path; }
+}
+
 /** Texto a pintar. Con el gancho por defecto devuelve `text` tal cual. */
 export function localize(text: string, kind: LocalizeKind): string {
+  const own = overrideText(text);
+  if (own !== null) return own;
   if (current === identity || typeof text !== 'string' || text === '') return text;
   try {
     const out = current(text, kind);
