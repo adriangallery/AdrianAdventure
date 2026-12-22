@@ -1,3 +1,4 @@
+/* global URLSearchParams */
 /**
  * F12.11 (plan FUNTICO_ADVENTURE): objetivo de comunidad de Funtico en Campaign. APAGADO por defecto
  * (`VITE_FUNTICO_COMMUNITY`): apagado no hay llamadas ni textos. Lógica pura (tests/funtico-community.test.mjs).
