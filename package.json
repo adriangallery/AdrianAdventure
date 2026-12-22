@@ -87,6 +87,7 @@
     },
     "files": [
       "dist-steam/**/*",
+      "!dist-steam/**/*.map",
       "electron/**/*.cjs",
       "electron/icon.png",
       "!node_modules/**/*",
