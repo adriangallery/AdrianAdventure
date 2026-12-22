@@ -3,6 +3,7 @@
 // CI (Node 22): node --experimental-strip-types --test tests/funtico-bridge.test.mjs (es `npm run test:funtico`)
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const B = await import(process.env.FUNTICO_BRIDGE_PATH ?? '../src/funtico/FunticoBridge.ts');
 
@@ -410,6 +411,93 @@ test('live: la respuesta tardía de reconnectSession no deja activa esa sesión 
   fake.instance.ReconnectToUnfinishedSession_Client = async () => { throw new Error('x'); };
   assert.equal((await bridge.reconnectSession('A')).ok, false);
   val(await bridge.createSession('{}', 'Rooms', 'b', 's')); // un fallo no atasca la fila
+});
+
+// F12.6b: la fila tiene tope. SDK falso que, como el de verdad, deja activa la sesión cuando la petición responde
+function sessionSdk() {
+  const fake = fakeSdk();
+  const open = {}; const asked = []; const saved = [];
+  const i = fake.instance;
+  const activate = (id) => { i.activeClientSessionDbId = id; i.activeClientSessionId = id; i.currentClientSessionId = id; i.currentClientSessionEvents = []; };
+  const request = (id) => new Promise((ok, ko) => { asked.push(id); open[id] = { ok: () => { activate(id); ok({ Id: id }); }, ko: () => ko(new Error('x')) }; });
+  i.CreateSession_Client = (_json, _gt, _ev, id) => request(id);
+  i.ReconnectToUnfinishedSession_Client = (id) => request(id).then(() => '{}');
+  i.UpdateSession_Client = async () => { saved.push(i.activeClientSessionDbId); return true; };
+  i.CloseCurrentSession_Client = () => { i.activeClientSessionDbId = i.activeClientSessionId = i.currentClientSessionId = null; i.currentClientSessionEvents = []; };
+  i.RecordEvent_Client = (e) => { i.currentClientSessionEvents.push(e); };
+  i.GetCurrentSessionEvents_Client = () => [...i.currentClientSessionEvents];
+  return { fake, open, asked, saved, instance: i };
+}
+const flush = () => new Promise((r) => setImmediate(r));
+async function queueBridge(t) {
+  const x = sessionSdk();
+  const bridge = B.createBridge({ search: `?token=${TOKEN}`, origin: '', storage: memStore(), sdkLoader: x.fake.loader });
+  val(await bridge.init());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const make = (id) => bridge.createSession('{}', 'Practice', 'triage', id);
+  const tick = async (ms) => { await flush(); t.mock.timers.tick(ms); await flush(); };
+  return { ...x, bridge, make, tick };
+}
+
+test('live: el SDK vendorizado sigue guardando la sesión activa en los campos que repone el puente', () => {
+  const sdk = readFileSync(new URL('../src/funtico/sdk/FunticoPhaserSDK.ts', import.meta.url), 'utf8');
+  for (const f of ['activeClientSessionDbId', 'activeClientSessionId', 'currentClientSessionId', 'currentClientSessionEvents']) assert.match(sdk, new RegExp(`this\\.${f} = `), f);
+});
+
+test('live: una petición de sesión colgada no bloquea la siguiente pasados 10 s, y ni se cancela ni se repite', async (t) => {
+  const x = await queueBridge(t);
+  let first = 'pendiente';
+  void x.make('A').then((r) => { first = r; });
+  const b = x.make('B');
+  await x.tick(9_999);
+  assert.deepEqual(x.asked, ['A']);
+  await x.tick(1);
+  assert.deepEqual(x.asked, ['A', 'B']);
+  x.open.B.ok();
+  assert.equal((await b).ok, true);
+  assert.equal(first, 'pendiente');
+  assert.deepEqual(x.asked, ['A', 'B']);
+});
+
+test('live: la respuesta que llega tarde no pisa la sesión nueva', async (t) => {
+  const x = await queueBridge(t);
+  for (const late of [(id) => x.make(id), (id) => x.bridge.reconnectSession(id)]) {
+    // la vieja responde después de la nueva
+    let a = late('A'); let b = x.make('B');
+    await x.tick(10_000);
+    x.open.B.ok(); val(await b);
+    x.bridge.recordEvent('uno');
+    x.open.A.ok();
+    assert.equal((await a).ok, false, 'quien la pidió no puede dar su sesión por activa');
+    val(await x.bridge.updateSession('{}'));
+    assert.equal(x.saved.at(-1), 'B');
+    assert.deepEqual(x.bridge.getRecordedEvents(), ['uno']);
+    // la vieja responde antes que la nueva
+    a = late('A'); b = x.make('B');
+    await x.tick(10_000);
+    x.open.A.ok();
+    assert.equal((await a).ok, false);
+    assert.equal(x.instance.activeClientSessionDbId, null);
+    x.open.B.ok(); val(await b);
+    assert.equal(x.instance.activeClientSessionDbId, 'B');
+    // cerrada la nueva, la vieja no resucita
+    a = late('A'); b = x.make('B');
+    await x.tick(10_000);
+    x.open.B.ok(); val(await b);
+    x.bridge.closeSession();
+    x.open.A.ok(); await a;
+    assert.equal(x.instance.activeClientSessionDbId, null);
+  }
+});
+
+test('live: una petición lenta sin otra detrás vale aunque pase de 10 s', async (t) => {
+  const x = await queueBridge(t);
+  const a = x.make('A');
+  await x.tick(60_000);
+  x.open.A.ok();
+  val(await a);
+  val(await x.bridge.updateSession('{}'));
+  assert.equal(x.saved.at(-1), 'A');
 });
 
 test('live: cada método del puente llama a su método del SDK', async () => {
