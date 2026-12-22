@@ -33,9 +33,11 @@ import { CampaignResultScene, type ResultData } from './campaign/CampaignResultS
 import { campaignKey, caseState, chapterSaveStore, isActive, loadProgress } from './campaign/progress';
 import { campaignUserId, guestCaseState, isGuestSearch, migrateGuest, storageKeys } from './campaign/progress';
 import { campaignHook, chapterParam, go, mapUrl, menuUrl } from './campaign/context';
-import { liveMetrics, prepareLevel, type LiveFail, type PrepareResult } from './campaign/live';
+import { LIVE_MESSAGE_KEY, liveMetrics, prepareLevel, type LiveFail, type PrepareResult } from './campaign/live';
 import { STATE_CHAPTERS } from './campaign/states';
 import { installHints } from './campaign/installHints';
+import { installGates } from './campaign/installGates';
+import { campaignErrorKind, serverMap, type ServerMap } from './campaign/levels';
 import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
@@ -72,6 +74,31 @@ async function start(): Promise<void> {
   if (!live && (guest ? guestCaseState(state, chapter) : state) !== 'open') {
     go(mapUrl());
     return;
+  }
+  // F12.9: el candado de los expedientes 3-5 (null = apagado) vale también al entrar por URL. En live, ANTES de abrir el
+  // intento y con el mapa del servidor: si no se puede leer no se entra (y lo bloqueado lo sigue diciendo prepareLevel)
+  const gates = installGates(bridge, { guest, userId, search: location.search });
+  let nextWas = caseState(progress, chapter + 1);
+  if (gates) {
+    let sm: ServerMap | null = null;
+    if (live) {
+      showNotice(t('camp.loading'), []);
+      const r = await bridge.getCampaignLevels(false);
+      sm = r.ok ? serverMap(r.value) : null;
+      if (!sm?.available) {
+        const kind = r.ok ? 'unavailable' : campaignErrorKind(r.error);
+        showLiveFail({ ok: false, kind, messageKey: LIVE_MESSAGE_KEY[kind], detail: 'GetCampaignLevels' });
+        return;
+      }
+      hideNotice();
+      nextWas = sm.cases[chapter]?.state ?? 'soon';
+    }
+    const here = sm?.cases[chapter - 1];
+    const open = !here || here.state === 'open';
+    if (open && !(await gates.enter(chapter, progress, !!here && (here.completed || here.bestStars > 0)))) {
+      go(mapUrl());
+      return;
+    }
   }
   // F3.3: abrir un expediente con un intento en curso (autoguardado + métricas) lo REANUDA; `?fresh=1` (a propósito,
   // desde el mapa) lo descarta y empieza en el canónico. Al cerrar el capítulo el intento se borra (onRecorded).
@@ -157,6 +184,7 @@ async function start(): Promise<void> {
     done = true;
     window.clearInterval(timer);
     metrics.pause();
+    gates?.noteFinished(chapter, nextWas);
     hook.state = 'result';
     for (const k of ['GameScene', 'UIScene']) if (game.scene.isActive(k)) game.scene.pause(k);
     const data: ResultData = {
@@ -173,6 +201,7 @@ async function start(): Promise<void> {
           bestBefore: prepared.level.BestStars,
         }
         : undefined,
+      gates,
       onRecorded: () => {
         saveStore.removeItem('adrian_adventure_save');
         localStorage.removeItem(metricsKey);

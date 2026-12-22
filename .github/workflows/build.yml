@@ -879,6 +879,23 @@ jobs:
           path: campaign-floppies-e2e/
           retention-days: 14
 
+      # F12.9: candado de los expedientes 3-5 (simulado con ?gates=1): tokens, ítems, nada, respuesta perdida, mochila
+      # caída, ya abierto antes y apagado; todas a la vez. Capturas es/ja en 390x844, 844x390 y 568x320
+      - name: Candado de los expedientes 3-5 (F12.9)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: npm run test:funtico:gates-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-gates-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-gates
+          path: campaign-gates-e2e/
+          retention-days: 14
+
       - name: Campaign en vertical y horizontal con giros (F3.2b)
         if: ${{ !cancelled() }}
         run: npm run test:funtico:layout-e2e

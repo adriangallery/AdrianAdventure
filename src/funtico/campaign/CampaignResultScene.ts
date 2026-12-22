@@ -33,6 +33,8 @@ import { StarRow } from './widgets';
 import { levelForChapter } from './levels';
 import { parseRewards, rewardStatus, type RewardTier } from './rewards';
 import { campaignHook, chapterUrl, go, mapUrl } from './context';
+import { gateAsk } from './gateDialog';
+import type { CaseGates } from './gates';
 
 export interface ResultData {
   chapter: number;
@@ -47,6 +49,8 @@ export interface ResultData {
     rewards?: unknown;
     bestBefore?: number;
   };
+  /** F12.9: el candado de los expedientes 3-5 (ausente o null = apagado). */
+  gates?: CaseGates | null;
   /** Se llama al guardar el resultado (borra la partida en curso del capítulo). */
   onRecorded?: () => void;
 }
@@ -117,19 +121,37 @@ export class CampaignResultScene extends Phaser.Scene {
     this.rules = txt(this, starRuleLines(chapter, t).map((l, i) => `${marks[i] ? '[x]' : '[ ]'} ${'*'.repeat(i + 1)} ${l}`).join('\n'), MIN_TEXT, C.white, 'left');
     const news: string[] = [];
     if (this.outcome.newBestStars && before.cases[String(chapter)]) news.push(t('cres.newBest'));
-    if (this.outcome.unlockedCase) news.push(t('cres.caseUnlocked', { n: this.outcome.unlockedCase }));
+    if (this.outcome.unlockedCase) news.push(this.unlockedText(this.outcome.unlockedCase));
     for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
     this.news = txt(this, news.join('\n'), MIN_TEXT, C.green, 'center').setOrigin(0.5, 0);
     this.rewards = txt(this, '', MIN_TEXT, C.lilac, 'left');
     const nextCase = chapter + 1;
     const nextState = caseState(this.outcome.progress, nextCase);
     const nextOpen = PLAYABLE_CASES.includes(nextCase) && (userId === GUEST_ID ? guestCaseState(nextState, nextCase) : nextState) === 'open';
-    this.next = new Button(this, 'next', t('cres.next'), () => go(chapterUrl(nextCase)), { fill: 0x2a2450 }).setEnabled(nextOpen);
+    this.next = new Button(this, 'next', t('cres.next'), () => this.openNext(nextCase), { fill: 0x2a2450 }).setEnabled(nextOpen);
     this.map = new Button(this, 'map', t('cres.map'), () => go(mapUrl()));
     this.retry = new Button(this, 'retry', t('cres.retry'), () => go(chapterUrl(chapter)));
     this.layout(this.scale.width, this.scale.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
+  }
+
+  // ─── F12.9: candado del expediente siguiente ───
+
+  private gated(n: number): boolean {
+    return !!this.outcome && !!this.data0.gates?.closed(n, this.outcome.progress);
+  }
+
+  /** «CASE n UNLOCKED», o lo que aún pide. */
+  private unlockedText(n: number): string {
+    const { gates } = this.data0;
+    return gates && this.gated(n) ? t('gate.news', { n, ask: gateAsk(gates) }) : t('cres.caseUnlocked', { n });
+  }
+
+  /** Al siguiente expediente; con candado, antes la ventana (cancelar se queda en el resultado). */
+  private openNext(n: number): void {
+    if (!this.gated(n)) go(chapterUrl(n));
+    else void this.data0.gates?.request(n).then((ok) => { if (ok) go(chapterUrl(n)); });
   }
 
   // ─── F3.4: live ───
@@ -241,12 +263,12 @@ export class CampaignResultScene extends Phaser.Scene {
     this.paintRules(this.starCount);
     const news: string[] = [];
     if (result.IsNewBest && !result.LevelCompletedFirstTime) news.push(t('cres.newBest'));
-    if (result.UnlockedLevelId && PLAYABLE_CASES.includes(chapter + 1)) news.push(t('cres.caseUnlocked', { n: chapter + 1 }));
+    if (result.UnlockedLevelId && PLAYABLE_CASES.includes(chapter + 1)) news.push(this.unlockedText(chapter + 1));
     for (const id of this.outcome.newUnlocks) news.push(t('cres.unlocked', { label: UNLOCKS.some((u) => u.id === id) ? t(`unlock.${id}`) : id }));
     this.news.setText(news.join('\n')).setColor(C.green);
     const nextCase = chapter + 1;
     this.next.setText(t('cres.next')).setEnabled(result.IsWin && PLAYABLE_CASES.includes(nextCase));
-    this.nextAction = () => go(chapterUrl(nextCase));
+    this.nextAction = () => this.openNext(nextCase);
     this.retry.setEnabled(true);
     this.retryAction = () => go(chapterUrl(chapter));
     const tiers = parseRewards(this.data0.live?.rewards);

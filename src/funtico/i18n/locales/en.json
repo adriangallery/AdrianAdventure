@@ -207,5 +207,22 @@
   "items.floppyOne": "Lab Floppy",
   "items.floppyMany": "Lab Floppies x{n}",
   "items.floppyLookOne": "A floppy from my Funtico backpack. It wants a computer. A real one.",
-  "items.floppyLookMany": "{n} floppies from my Funtico backpack. One is enough for any computer. The rest are moral support."
+  "items.floppyLookMany": "{n} floppies from my Funtico backpack. One is enough for any computer. The rest are moral support.",
+  "gate.title": "OPEN CASE {n}?",
+  "gate.items": "{n} ITEMS",
+  "gate.items1": "1 ITEM",
+  "gate.tokens": "{n} TOKENS",
+  "gate.tokens1": "1 TOKEN",
+  "gate.either": "{items} OR {tokens}",
+  "gate.opens": "OPENS WITH {ask}",
+  "gate.news": "CASE {n} OPENS WITH {ask}",
+  "gate.item": "ITEM: {name}",
+  "gate.have": "YOU HAVE {have} OF {need}",
+  "gate.keep": "ITEMS ARE ONLY CHECKED. YOU KEEP THEM.",
+  "gate.ready": "YOU HAVE THE ITEMS IT TAKES.",
+  "gate.open": "OPEN CASE",
+  "gate.pay": "PAY {tokens}",
+  "gate.confirm": "PAY {tokens} TO OPEN CASE {n} FOR GOOD?",
+  "gate.bag": "COULDN'T READ YOUR FUNTICO BACKPACK. NOTHING WAS OPENED OR CHARGED.",
+  "gate.nosave": "COULDN'T SAVE THE OPEN CASE. NOTHING WAS CHARGED."
 }

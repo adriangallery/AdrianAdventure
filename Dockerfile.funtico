@@ -25,6 +25,13 @@ ARG VITE_FUNTICO_HINTS_PRODUCT=
 ARG VITE_FUNTICO_HINTS_ADS=
 # F12.8: disquetes de la mochila de Funtico en Campaign. Vacío = apagado; =1 encendido (y FUNTICO_ITEMS_ENABLED en el relay)
 ARG VITE_FUNTICO_ITEMS=
+# F12.9: candado de los casos 3-5 (ítems de la mochila o tokens). Vacío = apagado; encendido (=1) necesita además PRICE,
+# PRODUCT, ITEM (GameItemId) e ITEM_COUNT (y FUNTICO_ITEMS_ENABLED en el relay, que es quien lee la mochila)
+ARG VITE_FUNTICO_GATES=
+ARG VITE_FUNTICO_GATES_PRICE=
+ARG VITE_FUNTICO_GATES_PRODUCT=
+ARG VITE_FUNTICO_GATES_ITEM=
+ARG VITE_FUNTICO_GATES_ITEM_COUNT=
 
 RUN npm run build:funtico
 
