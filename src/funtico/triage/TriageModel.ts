@@ -41,6 +41,8 @@ export class TriageModel {
   daily = false;
   /** F9.4: id del duelo (semilla del duelo): se envía por `duel/<id>/submit`, no por CompletePractice. */
   duel: string | null = null;
+  /** F12.6b: id de la sala: se entrega con `submitRoom` desde RoomScene, no por CompletePractice. */
+  room: string | null = null;
 
   private readonly clock: () => number;
 
