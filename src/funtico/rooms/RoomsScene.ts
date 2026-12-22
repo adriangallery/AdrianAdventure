@@ -85,7 +85,7 @@ export class RoomsScene extends Screen {
   create(): void {
     this.sub = txt(this, t('rooms.sub'), MIN_TEXT, C.lilacDim, 'center').setOrigin(0.5, 0);
     this.status = txt(this, '', MIN_TEXT, C.white, 'center').setOrigin(0.5, 0.5);
-    this.retry = new Button(this, 'rooms-retry', t('rooms.retry'), () => void this.load(), { fill: 0x2a2450 });
+    this.retry = new Button(this, 'rooms-retry', t('rooms.retry'), () => void this.loadRooms(), { fill: 0x2a2450 });
     this.list = new ScrollList(this, 132, 8);
     this.up = new IconButton(this, 'rooms-up', 'up', () => { this.list.step(-1); this.arrows(); });
     this.down = new IconButton(this, 'rooms-down', 'down', () => { this.list.step(1); this.arrows(); });
@@ -95,10 +95,10 @@ export class RoomsScene extends Screen {
       loaded: () => this.loaded, failed: () => this.failed,
       rooms: () => (this.list.rows as RoomRow[]).map((r) => ({ id: r.info.id, tier: r.info.tier, action: r.action })),
     });
-    void this.load();
+    void this.loadRooms();
   }
 
-  private async load(): Promise<void> {
+  private async loadRooms(): Promise<void> {
     this.loaded = false;
     this.failed = false;
     this.status.setText(t('rooms.loading')).setColor(C.yellow);
