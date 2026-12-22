@@ -97,6 +97,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private scrollMax = 0;
   /** Banda opaca detrás de BACK en vertical, mientras hay desplazamiento. */
   private footer!: Phaser.GameObjects.Rectangle;
+  /** F12.3: apaisado estrecho con premios: los desbloqueos van tras los expedientes y se desplazan con ellos. */
+  private narrow = false;
   private drag: { y: number; from: number } | null = null;
   /** El gesto en curso ha desplazado: al soltar no se abre ni se pulsa nada. */
   private dragged = false;
@@ -477,6 +479,7 @@ export class CampaignMapScene extends Phaser.Scene {
     let density: Density = 'full';
     this.scrollMax = 0;
     this.footer.setVisible(false);
+    this.narrow = !portrait && withRewards && aw < 760;
     if (portrait) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
@@ -525,6 +528,8 @@ export class CampaignMapScene extends Phaser.Scene {
         this.footer.input?.hitArea.setTo(0, 0, width, height - by + gap);
         this.scrollMax = Math.ceil(total - ah);
       }
+    } else if (this.narrow) {
+      this.layoutNarrow(ax, ay, aw, ah, base, gap);
     } else {
       // F12.3: con recompensas, el panel cede ancho a los expedientes
       const lw = Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
@@ -590,6 +595,26 @@ export class CampaignMapScene extends Phaser.Scene {
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (this.confirmFor === null) this.scrollTo(this.scrollY + dy); });
   }
 
+  /**
+   * F12.3: apaisado estrecho con premios (568x320, 667x375): a la izquierda solo cabecera, estrellas y BACK fijo; a la
+   * derecha, una columna con los expedientes (sin recortar premios) y los desbloqueos, que se desplaza.
+   */
+  private layoutNarrow(ax: number, ay: number, aw: number, ah: number, fs: number, gap: number): void {
+    const lw = Math.max(210, Math.round(aw * 0.34)); // «EXPEDIENTES» a 18 px y «ESTRELLAS 0/15» caben
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40)).setPosition(ax, ay);
+    this.total.setPosition(ax, ay + this.heading.height + gap);
+    this.back.place(ax, ay + ah - (MIN_TOUCH + 4), lw, MIN_TOUCH + 4, fs);
+    const x = ax + lw + 2 * gap + 8;
+    const w = ax + aw - x;
+    let y = ay;
+    for (const c of this.cards) y += this.placeCard(c, x, y, w, fs, 0, 'compact') + gap;
+    y += gap;
+    this.extrasTitle.setPosition(x, y);
+    y += this.extrasTitle.height + gap;
+    for (const { btn } of this.cosmetics) y += btn.place(x, y, w, 48, fs) + gap;
+    this.scrollMax = Math.max(0, Math.ceil(y - gap - ay - ah));
+  }
+
   /** Lleva el desplazamiento a `to` (entre 0 y el tope) moviendo lo ya colocado. */
   private scrollTo(to: number): void {
     const next = Math.round(Phaser.Math.Clamp(to, 0, this.scrollMax));
@@ -598,7 +623,8 @@ export class CampaignMapScene extends Phaser.Scene {
     if (!d) return;
     const moved: Array<{ y: number }> = this.cards.flatMap((c) => [c.bg, c.head, c.title, c.status, c.rewards, c.hintText, ...c.stars.stars, c.restart.bg, c.restart.label]);
     // en vertical se mueve todo menos BACK
-    if (this.footer.visible) moved.push(this.heading, this.total, this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
+    if (this.footer.visible) moved.push(this.heading, this.total);
+    if (this.footer.visible || this.narrow) moved.push(this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
     for (const o of moved) o.y += d;
   }
 
