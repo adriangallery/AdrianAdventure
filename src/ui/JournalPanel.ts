@@ -9,10 +9,10 @@ import { playStinger } from '@/systems/StingerPlayer';
 import type { GameState } from '@/types/game.types';
 import { CHAPTERS } from '@/systems/ChapterManager';
 import { JOURNAL_CHAPTERS, journalChapter, journalProgress, journalWorld } from '@/systems/JournalData';
-import { emitPlatform } from '@/platform/PlatformHooks';
+import { beforeHint, emitPlatform } from '@/platform/PlatformHooks';
 import { localize } from '@/platform/Localize';
 import {
-  HINT_LEVELS, callAnon, chapterData, findNote, goalsView, markSeen, openPuzzleLevel, syncNotes, unseenIds,
+  HINT_LEVELS, callAnon, chapterData, findNote, goalsView, isRepeat, markSeen, openPuzzleLevel, recordCall, syncNotes, unseenIds,
   type AnonCall, type JournalProgress, type JournalWorld,
 } from '@/systems/Journal';
 
@@ -264,16 +264,39 @@ export class JournalPanel {
           return;
         }
         const state = this.state();
-        const { call, progress } = callAnon(JOURNAL_CHAPTERS, journalChapter(state), journalWorld(state), journalProgress(state));
-        this.save(progress);
-        this.scene.registry.set('journalLastCall', call);
-        // F3.1: pista dada (desde el móvil)
-        emitPlatform('onHint', call.level, { level: call.level, puzzle: call.puzzle, chapter: call.chapter });
-        this.calling = false;
-        this.renderBody();
-        sfxOf(this.scene)?.play('phone_pickup', { volume: 0.4 });
-        this.hooks.playVoice(call.text);
-        resolve(call);
+        const before = journalProgress(state);
+        const { call, progress } = callAnon(JOURNAL_CHAPTERS, journalChapter(state), journalWorld(state), before);
+        const give = (next: JournalProgress) => {
+          this.save(next);
+          this.scene.registry.set('journalLastCall', call);
+          // F3.1: pista dada (desde el móvil)
+          emitPlatform('onHint', call.level, { level: call.level, puzzle: call.puzzle, chapter: call.chapter });
+          this.calling = false;
+          this.renderBody();
+          sfxOf(this.scene)?.play('phone_pickup', { volume: 0.4 });
+          this.hooks.playVoice(call.text);
+          resolve(call);
+        };
+        // F12.7: la plataforma puede no dar la pista (Funtico: pistas de pago). Por defecto, 'allow' sin esperar
+        const gate = beforeHint({ level: call.level, puzzle: call.puzzle, chapter: call.chapter, repeat: isRepeat(before, call) });
+        if (gate === 'allow') {
+          give(progress);
+          return;
+        }
+        const overlay = this.overlay;
+        void Promise.resolve(gate).then((decision) => {
+          if (this.overlay !== overlay || this.destroyed) { // diario cerrado mientras tanto
+            resolve(null);
+            return;
+          }
+          if (decision === 'allow') {
+            give(recordCall(journalProgress(this.state()), call));
+            return;
+          }
+          this.calling = false;
+          this.renderBody();
+          resolve(null);
+        });
       }, RING_MS);
     });
   }

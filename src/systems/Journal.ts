@@ -265,6 +265,18 @@ export function callAnon(
   };
 }
 
+/** F12.7: ¿esa pista ya se había dado? (el último nivel de la escalera, otra vez). */
+export function isRepeat(progress: JournalProgress, call: AnonCall): boolean {
+  return call.puzzle !== null && (progress.hints[call.puzzle] ?? 0) >= call.level;
+}
+
+/** F12.7: apunta una llamada ya decidida (tras esperar a la plataforma) sobre el progreso de AHORA. No lo muta. */
+export function recordCall(progress: JournalProgress, call: AnonCall): JournalProgress {
+  const hints = call.puzzle === null ? progress.hints
+    : { ...progress.hints, [call.puzzle]: Math.max(call.level, progress.hints[call.puzzle] ?? 0) };
+  return { ...progress, calls: progress.calls + 1, hints };
+}
+
 /** Nivel de pista ya dado del puzle abierto (para el panel: «hint 2/3»); null si no hay puzle abierto. */
 export function openPuzzleLevel(chapters: readonly JournalChapter[], chapter: number, world: JournalWorld, progress: JournalProgress): { puzzle: string; level: number } | null {
   const p = openPuzzle(chapterData(chapters, chapter), world);

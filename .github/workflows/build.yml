@@ -810,6 +810,23 @@ jobs:
           path: campaign-rewards-e2e/
           retention-days: 14
 
+      # F12.7: pistas de pago (simulado con ?hints=1): gratis, compra, doble toque, respuesta perdida y recarga, tope,
+      # sin saldo, invitado, y apagado como siempre. en/es/ja, vertical y horizontal
+      - name: Pistas de Campaign con tokens (F12.7)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: npm run test:funtico:hints-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: hints-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-hints
+          path: hints-e2e/
+          retention-days: 14
+
       # F3.3: reanudación con recarga (simulado): Triage a mitad de carrera y Campaign a mitad del capítulo 1
       - name: Reanudación con recarga, Triage y Campaign (F3.3)
         if: ${{ !cancelled() }}
