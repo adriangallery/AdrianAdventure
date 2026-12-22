@@ -9,7 +9,7 @@ import { ensureNameFont, t } from '../i18n';
 import Phaser from 'phaser';
 import type { FunticoBridge } from '../FunticoBridge';
 import type { HallOfFamePlayerEntry } from '../sdk/FunticoPhaserSDK';
-import { fitName } from '../fitName';
+import { fitLine, fitName } from '../fitName';
 import { C, fitNameFont, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { shortDate } from '../history';
 import { Screen, ScrollList, type Row } from './Screen';
@@ -49,6 +49,7 @@ export class HofRow implements Row {
     const full = this.e.displayName;
     let chars = full.length;
     this.name.setText(full);
+    if (this.centered) fitLine(this.name, avail); // tabla de una sala: antes de cortarlo, letra más pequeña
     while (chars > 3 && this.name.width > avail) this.name.setText(fitName(full, --chars));
     // F12.6b: la tabla de una sala no lleva fecha: nombre y puntos, centrados en la fila
     const ty = this.centered ? Math.round(y + (h - this.name.height) / 2) : y + 7;

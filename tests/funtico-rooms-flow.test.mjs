@@ -128,6 +128,45 @@ test('1: si la sesión guardada no se deja leer, no se empieza de cero sin avisa
   assert.equal(x.s.next.data.resume?.taps.length, 3);
 });
 
+test('1: si las sesiones fallan por la red, REINTENTAR nunca empieza sin los toques (a media carrera o ya acabada)', async () => {
+  for (const later of [0, 300000]) {
+    const x = await setup();
+    await x.enter(A);
+    await x.playRun(A);
+    x.patch.getUnfinishedSessions = async () => no(502, 'funtico_unavailable', 'network');
+    x.clock.t += later;
+    x.go({ roomId: A }); await x.at('seat');
+    for (let i = 0; i < 3; i++) {
+      x.s.onMain(); await x.at('error');
+      assert.equal(x.s.main.text, 'rooms.retry');
+      assert.equal(x.s.onAlt, null, 'no se ofrece perderlos');
+    }
+    x.patch.getUnfinishedSessions = null;
+    x.s.onMain(); await x.next();
+    assert.equal(x.s.next.data.resume?.taps.length, 3);
+  }
+});
+
+test('1: sesión ilegible sin ser la red: perder los toques es otro botón, avisa y solo sale con tiempo', async () => {
+  const x = await setup();
+  await x.enter(A); await x.playRun(A);
+  x.patch.reconnectSession = async () => no(undefined, undefined);
+  x.go({ roomId: A }); await x.at('seat');
+  for (let i = 0; i < 2; i++) { x.s.onMain(); await x.at('error'); }
+  assert.equal(x.s.main.text, 'rooms.retry');
+  assert.equal(x.s.infoTxt.text, 'rooms.err.unread');
+  assert.equal(x.s.alt.text, 'rooms.goBlind');
+  const alt = x.s.onAlt;
+  x.clock.t += 200000; // se acaba el tiempo con el aviso delante: ya no se puede, entregaría un 0
+  alt(); await x.at('error');
+  assert.equal(x.s.onAlt, null);
+  x.clock.t -= 200000;
+  alt(); await x.next();
+  assert.equal(x.s.next.key, 'TriageScene');
+  assert.equal(x.s.next.data.resume, undefined);
+  assert.ok(x.s.next.data.startedWallMs, 'con el reloj del intento');
+});
+
 test('2: cobro sin respuesta y sala fuera de la lista: la nota sigue y se puede comprobar con la entrada de la nota', async () => {
   const x = await setup();
   x.patch.joinRoom = async (...a) => { await x.real.joinRoom(...a); return no(504, undefined, 'network'); };
@@ -139,9 +178,33 @@ test('2: cobro sin respuesta y sala fuera de la lista: la nota sigue y se puede 
   x.go({ roomId: A }); await wait(() => x.s.phase !== 'loading', 'la sala');
   assert.deepEqual(x.marks(), { A: false });
   assert.equal(x.s.main.text, 'rooms.checkEntry');
+  x.s.onMain(); await wait(() => x.s.main.text === 'rooms.play', 'la plaza');
+  assert.equal(x.s.next, null, 'comprobar no empieza la partida');
+  assert.notEqual(x.calls.joinRoom.at(-1)[1].entryFee, 250, 'comprobar no lleva la entrada');
+  assert.deepEqual(x.marks(), { A: false });
   x.s.onMain(); await x.next();
   assert.equal(x.s.next.key, 'TriageScene');
-  assert.deepEqual(x.calls.joinRoom.at(-1), [A, { confirmed: true, entryFee: 250, currency: 1 }]);
+});
+
+test('2: comprobar una entrada sin pagar no cobra: lleva a la confirmación normal, con el precio de ahora', async () => {
+  for (const [i, fee, alert] of [[0, 250, 'rooms.notCharged'], [0, 100, 'rooms.changed{"fee":"100\u00a0TICO"}'], [3, 0, 'rooms.notCharged']]) {
+    const x = await setup();
+    const info = { ...x.M.MOCK_ROOMS[i], entryFee: fee };
+    await x.real.init(); x.M.flow.markRoom(7001, info, false);
+    x.patch.listRooms = async () => ({ ok: true, value: [] });
+    x.go({ roomId: info.id }); await x.at('seat');
+    x.patch.joinRoom = async () => no(undefined, undefined, 'network');
+    x.s.onMain(); await x.at('error');
+    x.patch.joinRoom = null; x.patch.listRooms = null;
+    x.s.onMain(); await x.at('confirm'); // REINTENTAR también solo comprueba
+    assert.equal(x.s.alertTxt.text, alert);
+    assert.match(x.s.noteTxt.text, /rooms\.oneTry/);
+    assert.equal((await x.state(info.id)).joined, false, 'ni cobrada ni con plaza');
+    assert.deepEqual(x.marks(), {});
+    const { entryFee, currency } = x.M.MOCK_ROOMS[i];
+    x.s.onMain(); await x.next();
+    assert.deepEqual(x.calls.joinRoom.at(-1), [info.id, { confirmed: true, entryFee, currency }]);
+  }
 });
 
 test('2: la lista de salas enseña esa fila', async () => {
@@ -228,6 +291,34 @@ test('5: el «no» tardío de la entrada de A no borra la nota de B', async () =
   assert.deepEqual(x.marks(), { B: false });
 });
 
+test('5: el «no» tardío de una entrada no borra la nota de la siguiente a la misma sala', async () => {
+  const x = await setup();
+  const g = gate(); let i = 0;
+  x.patch.joinRoom = async () => { if (i++) return no(504, undefined, 'network'); await g.p; return no(409, 'room_full'); };
+  x.go({ roomId: A }); await x.at('confirm'); x.s.onMain(); await wait(() => x.calls.joinRoom.length, 'la entrada');
+  x.s.leave();
+  x.go({ roomId: A }); await x.at('confirm'); x.s.onMain(); await x.at('error');
+  g.open(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(x.marks(), { A: false });
+});
+
+test('5: dos entregas a la vez de A con B en medio: ni la sesión ni la pantalla de B cambian', async () => {
+  const x = await setup();
+  await x.enter(A);
+  const model = await x.playRun(A);
+  const g = gate();
+  x.patch.submitRoom = async (...a) => { await g.p; return x.real.submitRoom(...a); };
+  x.go({ roomId: A, model }); await wait(() => x.calls.submitRoom.length === 1, 'el envío');
+  x.go({ roomId: A }); await wait(() => x.calls.submitRoom.length === 2, 'el segundo');
+  x.go({ roomId: B }); await x.at('confirm');
+  g.open(); await wait(() => x.marks().A, 'la nota de A');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(x.s.phase, 'confirm');
+  assert.equal(x.s.score, null);
+  assert.equal(x.calls.closeSession.length, 0);
+  assert.equal((await x.state(A)).score, model.result().score);
+});
+
 test('6: sin usuario no se puede pagar, y el fallo no se queda guardado', async () => {
   const x = await setup();
   x.patch.getUser = async () => no(502, undefined, 'network');
@@ -267,4 +358,8 @@ test('menores: las notas sin terminar no se tiran; fila propia y puesto provisio
   await x.enter(A);
   x.go({ roomId: A, model: await x.playRun(A) }); await x.at('result');
   assert.deepEqual(x.s.list.rows.map((r) => [r.me, r.rank]), [[true, '-']]);
+  // sin los datos de la sala no se sabe cuántos faltan
+  x.s.info = null;
+  await x.s.loadBoard();
+  assert.equal(x.s.noteTxt.text, 'rooms.pending');
 });

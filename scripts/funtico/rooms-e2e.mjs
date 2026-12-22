@@ -7,7 +7,7 @@
 //      lleva a los dos. Con cinco jugadas, resultado final.
 //  (d) Errores (llena, sin saldo, Funtico caído, resultado sin entregar): texto claro y salida al lobby.
 //  (f) Entrega con 429 o sin red, salir y volver: se entrega la misma partida. Entrada cobrada sin respuesta en una sala que
-//      ya no se lista: se puede comprobar y se juega.
+//      ya no se lista: se puede comprobar (solo comprueba) y luego se juega. Toques guardados ilegibles: aviso y dos botones.
 //  (e) Ningún botón ni texto fuera de la pantalla, ni botón < 44 px, en 390x844, 844x390, 568x320 y 1280x720 en en/es/ja,
 //      en cada pantalla y tras girar en caliente. Capturas en SHOTS.
 // Uso: npm run build:funtico && npm run test:funtico:rooms-e2e   (o BASE_URL=http://…)
@@ -176,8 +176,8 @@ async function main() {
   const list = await scr(page, 'rooms');
   check(list.length === 4 && list.every((r) => r.action === 'join'), `lista: ${list.length} salas, todas para entrar`);
   const real = await page.evaluate(() => window.__funtico.game.registry.get('funtico.bridge').listRooms());
-  const texts = (await bounds(page)).map((b) => b.text).filter(Boolean).join('|');
-  check(real.value.every((r) => (r.isFree ? texts.includes('ENTRY FREE') : texts.includes(`ENTRY ${r.entryFee} TICO`) && texts.includes(`POT ${r.prizePool} TICO`) && texts.includes(`#1:${r.prizes[0].amount} `))), 'lista: entrada, bote y reparto son los del puente');
+  const texts = (await bounds(page)).map((b) => b.text).filter(Boolean).join('|').replace(/\u00a0/g, ' ');
+  check(real.value.every((r) => (r.isFree ? texts.includes('ENTRY FREE') && texts.includes('NO POT') : texts.includes(`ENTRY ${r.entryFee} TICO`) && texts.includes(`POT ${r.prizePool} TICO`) && texts.includes(`#1:${r.prizes[0].amount} `))), 'lista: entrada, bote y reparto son los del puente');
   await tap(page, 'room-0-join');
   await waitFor(page, 'confirm');
   const conf = await bounds(page);
@@ -318,8 +318,11 @@ async function main() {
   await sizes(page, 'ja', 'comprobar-entrada');
   await patch(page, 'getRoomState', null);
   await tap(page, 'room-main');
+  await page.waitForFunction((s) => window.__funtico.screen?.phase?.() === 'seat' && window.__funtico.screen.uiBounds().find((b) => b.id === 'room-main')?.text === s, { timeout: 10000 }, jaT['rooms.play']);
+  check((await scr(page, 'note')) === jaT['rooms.seat'], 'comprobar la entrada solo comprueba: dice que la plaza está pagada');
+  await tap(page, 'room-main');
   await waitFor(page, 'race');
-  check(true, 'comprobar la entrada recupera la plaza y se juega');
+  check(true, 'la plaza recuperada se juega');
   await c3.close();
 
   console.log('(d) y (e) pantallas y errores en los tres idiomas y cuatro tamaños');
@@ -334,9 +337,20 @@ async function main() {
     await waitFor(page, 'confirm');
     await sizes(page, lang, 'confirmacion');
     const J = JSON.parse(await readFile(`src/funtico/i18n/locales/${lang}.json`, 'utf8'));
-    // Precio cambiado: el caso con más texto
+    // Comprobar una entrada que no se cobró: confirmación normal. Precio cambiado: el caso con más texto
     await patch(page, 'joinRoom', no({ code: 'rejected', message: 'fee', status: 409, serverCode: 'fee_changed' }));
     await tap(page, 'room-main');
+    await page.waitForFunction(() => window.__funtico.screen.phase() === 'confirm' && window.__funtico.screen.alert(), { timeout: 10000 });
+    check((await scr(page, 'alert')) === J['rooms.notCharged'], `[${lang}] sin cobrar y con el mismo precio: lo dice`);
+    await sizes(page, lang, 'sin-pagar');
+    await page.evaluate((id) => {
+      const b = window.__funtico.game.registry.get('funtico.bridge');
+      const real = b.listRooms;
+      b.listRooms = async () => { b.listRooms = real; const r = await real(); return { ok: true, value: r.value.map((x) => (x.id === id ? { ...x, entryFee: 300 } : x)) }; };
+    }, CONTENDER);
+    await tap(page, 'room-main');
+    await page.waitForFunction(() => /300/.test(window.__funtico.screen.note()), { timeout: 10000 });
+    check((await scr(page, 'alert')).includes('250'), `[${lang}] precio cambiado: dice el de antes`);
     await page.waitForFunction(() => window.__funtico.screen.phase() === 'confirm' && window.__funtico.screen.alert(), { timeout: 10000 });
     await sizes(page, lang, 'precio-cambiado');
     for (const [name, error, key] of [
@@ -366,6 +380,18 @@ async function main() {
     await page.reload({ waitUntil: 'load' });
     await waitFor(page, 'seat');
     await sizes(page, lang, 'plaza-guardada');
+    // Toques guardados que no se dejan leer, sin ser la red
+    await tap(page, 'room-main');
+    await waitFor(page, 'race');
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/session/i.test(k)) localStorage.removeItem(k); });
+    await page.reload({ waitUntil: 'load' });
+    await waitFor(page, 'seat');
+    await patch(page, 'getUnfinishedSessions', no({ code: 'rejected', message: 'Failed to check unfinished sessions' }));
+    await tap(page, 'room-main');
+    await waitFor(page, 'error');
+    check((await scr(page, 'info')) === J['rooms.err.unread'] && (await bounds(page)).some((b) => b.id === 'room-alt'), `[${lang}] toques ilegibles: avisa de que se pierden, en otro botón`);
+    await sizes(page, lang, 'toques-ilegibles');
+    await patch(page, 'getUnfinishedSessions', null);
     // Resultado sin entregar y luego entregado
     await patch(page, 'submitRoom', no({ code: 'network', message: 'down' }));
     await tap(page, 'room-main');

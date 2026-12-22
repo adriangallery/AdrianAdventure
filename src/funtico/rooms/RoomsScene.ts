@@ -8,13 +8,9 @@ import Phaser from 'phaser';
 import type { FunticoBridge, RoomInfo } from '../FunticoBridge';
 import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { Screen, ScrollList, type Row } from '../lobby/Screen';
+import { fitLine } from '../fitName';
 import { IconButton, loadUser } from '../lobby/widgets';
 import { entryText, loadErrorText, potText, roomMarks, roomRows, splitParts, type RoomAction } from './flow';
-
-/** Baja la fuente (hasta 10 px) hasta que el texto quepa en `w` en una línea. */
-function fitLine(o: Phaser.GameObjects.Text, w: number, px = MIN_TEXT): void {
-  for (let p = px; p >= 10; p--) { o.setFontSize(p); if (o.width <= w) return; }
-}
 
 class RoomRow implements Row {
   private bg: Phaser.GameObjects.Rectangle;
@@ -131,16 +127,17 @@ export class RoomsScene extends Screen {
     const lw = Math.min(a.w, 760);
     const lx = a.x + (a.w - lw) / 2;
     const cx = a.x + a.w / 2;
-    // En horizontal bajo no sobra alto: el subtítulo se queda para la pantalla de la sala
+    // En horizontal bajo no sobra alto: el subtítulo va en una línea y las filas son algo más bajas
     const roomy = portrait || a.h > 300;
-    this.sub.setVisible(roomy).setWordWrapWidth(lw, true).setPosition(cx, a.y);
-    const y = a.y + (roomy ? this.sub.height + 12 : 0);
+    this.sub.setWordWrapWidth(roomy ? lw : null, true).setPosition(cx, a.y);
+    fitLine(this.sub, a.w);
+    const y = a.y + this.sub.height + (roomy ? 12 : 6);
     const h = a.y + a.h - y;
     this.status.setWordWrapWidth(lw - 16, true).setPosition(cx, y + h / 2 - 34);
     const again = !this.list.rows.length && this.loaded;
     this.retry.setVisible(again);
     if (again) this.retry.place(cx - 110, this.status.y + this.status.height / 2 + 16, 220, 48);
-    this.list.rowH = portrait && lw < 600 ? 132 : 80;
+    this.list.rowH = portrait && lw < 600 ? 132 : roomy ? 80 : 72;
     const total = this.list.rows.length * (this.list.rowH + 8) - 8;
     const over = total > h;
     this.list.place(lx, y, over ? lw - 56 : lw, h);
@@ -151,7 +148,7 @@ export class RoomsScene extends Screen {
 
   protected bodyBounds(): UiBound[] {
     const out = this.list.bounds();
-    if (this.sub.visible) out.push(textBound('sub', this.sub));
+    out.push(textBound('sub', this.sub));
     if (this.status.text) out.push(textBound('status', this.status));
     for (const b of [this.up, this.down]) if (b.bg.visible) out.push(b.bound());
     if (this.retry.bg.visible) out.push(this.retry.bound());

@@ -163,7 +163,7 @@ export async function savedRun(bridge: FunticoBridge, roomId: string, runId: str
   for (const s of [...all.filter(mine), ...all.filter((x) => !mine(x))]) {
     if (!alive()) break;
     const r = await bridge.reconnectSession(s.Id);
-    if (!r.ok) { if (mine(s) || r.error.code === 'network') bad ??= r.error; continue; }
+    if (!r.ok) { if (r.error.code === 'network') bad = r.error; else if (mine(s)) bad ??= r.error; continue; }
     const save = parseTriage(r.value);
     if (save?.room === roomId && (runId === null || save.runId === runId)) return { ok: true, value: save };
   }
@@ -174,10 +174,10 @@ export async function savedRun(bridge: FunticoBridge, roomId: string, runId: str
 export const boardId = (mode: FunticoBridge['mode'], me: { id: number | null; platformId: number | null }): number | null => (mode === 'live' ? me.platformId : me.id);
 
 /** Entrada, bote y premios en la moneda de la sala. */
-export const money = (n: number): string => `${n} TICO`;
+export const money = (n: number): string => `${n}\u00a0TICO`; // espacio duro: la cifra no se separa de la moneda
 export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: r.isFree ? t('rooms.free') : money(r.entryFee) });
-/** Bote; vacío si no hay (las gratis no lo llevan). */
-export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : '');
+/** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
+export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
 
 /** Lo que se gana en un puesto: cantidad y, si lo hay, el nombre del premio. */
 function prizeText(p: RoomPrizePlace): string {

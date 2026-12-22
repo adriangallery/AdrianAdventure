@@ -9,6 +9,7 @@
  *
  * Nunca se cobra dos veces ni sin confirmar: solo cobra `joinRoom`, solo se llama desde el botón de confirmar (o su
  * RETRY, que repite la misma llamada, que no vuelve a cobrar), y si el precio cambió se vuelve a pedir confirmación.
+ * «Comprobar mi entrada» usa la misma llamada con `ASK`, que no puede cobrar.
  * Gancho de QA: `window.__funtico.screen` = { name: 'room', phase(), alert(), score(), table(), uiBounds }.
  */
 import { ensureNameFont, t } from '../i18n';
@@ -33,6 +34,11 @@ import {
 const CATALOG = catalog as unknown as TriageCatalog;
 /** Cada cuánto se vuelve a mirar la tabla mientras faltan jugadores. */
 const POLL_MS = 15000;
+/**
+ * Preguntar sin pagar: una entrada que ninguna sala tiene. El servidor da la plaza si ya estaba pagada (no mira el precio)
+ * y, si no, responde `fee_changed` sin cobrar ni apuntar a nadie, tampoco en una gratis (con 0 sí entraría).
+ */
+const ASK: RoomEntryConfirmation = { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 };
 
 type Phase = 'loading' | 'confirm' | 'seat' | 'error' | 'result';
 interface Area { x: number; y: number; w: number; h: number }
@@ -49,8 +55,11 @@ export class RoomScene extends Screen {
   private board: RoomLeaderboardViewModel | null = null;
   private error: FunticoError | null = null;
   private main!: Button;
+  private alt!: Button;
   private exit!: Button;
   private onMain: (() => void) | null = null;
+  /** Segundo botón, solo en el aviso de seguir sin los toques guardados. */
+  private onAlt: (() => void) | null = null;
   /** Bloques de texto de arriba abajo: datos, aviso en rojo y nota en amarillo. */
   private infoTxt!: Phaser.GameObjects.Text;
   private alertTxt!: Phaser.GameObjects.Text;
@@ -60,6 +69,8 @@ export class RoomScene extends Screen {
   private down!: IconButton;
   private busy = false;
   private visit = 0;
+  /** Nº de la última entrada pedida por sala: el «no» tardío de una anterior no borra la nota de la última. */
+  private tries = new Map<string, number>();
   /** La sesión activa del puente es la de esta carrera (se viene de jugarla). */
   private ownSession = false;
 
@@ -88,6 +99,7 @@ export class RoomScene extends Screen {
     this.noteTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
     this.main = new Button(this, 'room-main', '', () => this.onMain?.(), { fill: 0x2a2450 });
     this.main.bg.setStrokeStyle(3, C.yellowN);
+    this.alt = new Button(this, 'room-alt', '', () => this.onAlt?.());
     this.exit = new Button(this, 'room-exit', t('rooms.lobby'), () => this.leave());
     this.list = new ScrollList(this, 52, 8);
     this.up = new IconButton(this, 'room-up', 'up', () => this.list.step(-1));
@@ -111,7 +123,7 @@ export class RoomScene extends Screen {
 
   // ───────────────────────────── Fases ─────────────────────────────
 
-  private show(phase: Phase, o: { info?: string[]; alert?: string; note?: string; main?: string; onMain?: () => void; exit?: string; onExit?: () => void } = {}): void {
+  private show(phase: Phase, o: { info?: string[]; alert?: string; note?: string; main?: string; onMain?: () => void; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
     this.phase = phase;
     if (phase !== 'error') this.error = null;
     this.heading.setText(this.info ? t(`rooms.tier${this.info.tier}`) : t('rooms.title'));
@@ -120,6 +132,8 @@ export class RoomScene extends Screen {
     this.noteTxt.setText(o.note ?? '');
     this.main.setText(o.main ?? '').setVisible(!!o.main);
     this.onMain = o.onMain ?? null;
+    this.alt.setText(o.onAlt ? t('rooms.goBlind') : '').setVisible(!!o.onAlt);
+    this.onAlt = o.onAlt ?? null;
     this.exit.setText(o.exit ?? t('rooms.lobby')).setVisible(phase !== 'loading');
     this.leave = o.onExit ?? (() => this.scene.start(LOBBY));
     this.doLayout();
@@ -128,8 +142,8 @@ export class RoomScene extends Screen {
 
   private loading(key: string): void { this.show('loading', { note: t(key) }); }
 
-  private fail(e: FunticoError, text: string, retry: (() => void) | null): void {
-    this.show('error', { info: [text], main: t(retry ? 'rooms.retry' : 'rooms.others'), onMain: retry ?? (() => this.scene.start('RoomsScene')) });
+  private fail(e: FunticoError, text: string, retry: (() => void) | null, onAlt?: () => void): void {
+    this.show('error', { info: [text], main: t(retry ? 'rooms.retry' : 'rooms.others'), onMain: retry ?? (() => this.scene.start('RoomsScene')), onAlt });
     this.error = e;
   }
 
@@ -169,7 +183,7 @@ export class RoomScene extends Screen {
       case 'result': return this.result();
       case 'deliver': return void this.send(null);
       case 'resume': return this.show('seat', { info: this.facts(), note: t('rooms.running'), main: t('rooms.resume'), onMain: () => void this.play() });
-      case 'play': return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.play() });
+      case 'play': return this.seat();
       case 'listDown': return rooms.ok ? undefined : this.fail(rooms.error, loadErrorText(rooms.error), again);
       case 'check': return this.check(mark as RoomMark);
       case 'gone':
@@ -190,13 +204,17 @@ export class RoomScene extends Screen {
     this.fail(e, code === 'run_expired' ? t('rooms.err.expired') : t('rooms.err.rejected', { code: ` (${code})` }), null);
   }
 
-  /** Una entrada que pudo cobrarse, en una sala que ya no se puede enseñar entera: se pregunta con lo que se confirmó. */
+  /** Plaza segura y sin empezar. */
+  private seat(): void {
+    this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.play() });
+  }
+
+  /** Una entrada que pudo cobrarse, en una sala que ya no se puede enseñar entera: solo se pregunta, nunca cobra. */
   private check(m: RoomMark): void {
     const r = m.info;
     this.info = r;
     this.show('seat', {
-      info: [entryText(r)], note: r.isFree ? t('rooms.checkNoteFree') : t('rooms.checkNote', { fee: money(r.entryFee) }),
-      main: t('rooms.checkEntry'), onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
+      info: [entryText(r)], note: t('rooms.checkNote'), main: t('rooms.checkEntry'), onMain: () => void this.enter(ASK),
     });
   }
 
@@ -224,41 +242,47 @@ export class RoomScene extends Screen {
     });
   }
 
-  /** Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador. */
+  /** Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador (o `ASK`: preguntar sin cobrar). */
   private async enter(c: RoomEntryConfirmation): Promise<void> {
     const r = this.info;
     const { roomId, userId } = this;
     if (this.busy || !r || userId === null) return;
     const v = this.visit;
     this.busy = true;
+    const n = (this.tries.get(roomId) ?? 0) + 1;
+    this.tries.set(roomId, n);
     markRoom(userId, r, false);
-    this.loading('rooms.entering');
+    this.loading(c === ASK ? 'rooms.opening' : 'rooms.entering');
     const j = await this.bridge.joinRoom(roomId, c);
     // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró
-    if (!j.ok && joinRefused(j.error)) unmarkRoom(userId, roomId);
+    if (!j.ok && joinRefused(j.error) && this.tries.get(roomId) === n) unmarkRoom(userId, roomId);
     if (!this.alive(v)) return;
     this.busy = false;
-    if (j.ok) return this.play();
+    if (j.ok) return c === ASK ? this.seat() : this.play();
     const e = j.error;
     if (e.serverCode === 'fee_changed') return this.feeChanged();
     if (e.serverCode === 'room_already_played') return this.open();
     this.fail(e, joinErrorText(e), joinRefused(e) ? null : () => void this.enter(c));
   }
 
+  /** No se ha cobrado: confirmación normal, con el precio de ahora (y el de antes, si era otro). */
   private async feeChanged(): Promise<void> {
     const v = this.visit;
+    const was = this.info;
     const rooms = await this.bridge.listRooms();
     if (!this.alive(v)) return;
     if (!rooms.ok) return this.fail(rooms.error, loadErrorText(rooms.error), () => void this.feeChanged());
     const now = rooms.value.find((r) => r.id === this.roomId);
     if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.joinGone'), null);
     this.info = now;
-    this.confirm({ alert: t('rooms.changed', { fee: money(now.entryFee) }), changed: true });
+    const changed = !!was && was.entryFee !== now.entryFee;
+    this.confirm({ alert: changed ? t('rooms.changed', { fee: was.isFree ? t('rooms.free') : money(was.entryFee) }) : t('rooms.notCharged'), changed });
   }
 
   /**
    * Con la plaza ya segura: semilla y reloj del servidor. Repetirla reanuda el mismo intento, con los toques de su sesión
-   * guardada. `blind`: si esa sesión no se deja leer, seguir sin ellos (el reloj no se para: no se puede esperar siempre).
+   * guardada. `blind`: el jugador acepta perderlos si esa sesión no se deja leer. Con un fallo de red, o con la carrera ya
+   * acabada (se entregaría un 0), eso no se ofrece ni se hace: solo reintentar.
    */
   private async play(blind = false): Promise<void> {
     if (this.busy) return;
@@ -285,9 +309,14 @@ export class RoomScene extends Screen {
       this.scene.start('TriageScene', resumeSceneData(saved.value, generateRun(k.seed, CATALOG)));
       return;
     }
-    if (saved && !saved.ok && !blind) return this.fail(saved.error, loadErrorText(saved.error), () => void this.play(true));
+    const run = generateRun(k.seed, CATALOG);
     const startedWallMs = k.resumed && k.startedAt !== undefined ? Date.now() - Math.max(0, k.serverTime - k.startedAt) : null;
-    this.scene.start('TriageScene', { run: generateRun(k.seed, CATALOG), runId: k.runId, room: this.roomId, startedWallMs });
+    if (saved && !saved.ok) {
+      const canLose = saved.error.code !== 'network' && startedWallMs !== null && Date.now() - startedWallMs < run.durationMs;
+      if (!canLose) return this.fail(saved.error, loadErrorText(saved.error), () => void this.play());
+      if (!blind) return this.fail(saved.error, t('rooms.err.unread'), () => void this.play(), () => void this.play(true));
+    }
+    this.scene.start('TriageScene', { run, runId: k.runId, room: this.roomId, startedWallMs });
   }
 
   /** Entrega. `m` null: el servidor ya tiene la partida validada y solo falta que llegue a Funtico. */
@@ -359,6 +388,7 @@ export class RoomScene extends Screen {
     if (b.ClosedUnsuccessfully) return t('rooms.failed');
     const size = this.info?.size ?? 0;
     const n = b.LeaderboardItems.length;
+    if (b.IsPending && !size) return t('rooms.pending'); // sin los datos de la sala no se sabe si faltan jugadores
     if (b.IsPending) return size > n ? t('rooms.waiting', { n, size }) : t('rooms.settling');
     const place = parseInt(b.UserPlace, 10);
     return [place > 0 ? t('rooms.final', { place }) : t('rooms.finalNoPlace'), b.YourTicoEarnings > 0 ? t('rooms.won', { n: money(b.YourTicoEarnings) }) : ''].filter(Boolean).join('\n');
@@ -395,7 +425,7 @@ export class RoomScene extends Screen {
   protected layoutBody(a: Area, portrait: boolean): void {
     const table = this.phase === 'result' && this.list.rows.length > 0;
     for (const r of this.list.rows) if (!table) r.setVisible(false);
-    const buttons = this.phase === 'loading' ? [] : [...(this.onMain ? [this.main] : []), this.exit];
+    const buttons = this.phase === 'loading' ? [] : [...(this.onMain ? [this.main] : []), ...(this.onAlt ? [this.alt] : []), this.exit];
     if (portrait) {
       const w = Math.min(a.w, 560);
       const x = a.x + (a.w - w) / 2;
@@ -452,7 +482,7 @@ export class RoomScene extends Screen {
   protected bodyBounds(): UiBound[] {
     const out: UiBound[] = [];
     for (const [id, o] of [['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
-    for (const b of [this.main, this.exit, this.up, this.down]) if (b.bg.visible) out.push(b.bound());
+    for (const b of [this.main, this.alt, this.exit, this.up, this.down]) if (b.bg.visible) out.push(b.bound());
     if (this.phase === 'result') out.push(...this.list.bounds());
     return out;
   }

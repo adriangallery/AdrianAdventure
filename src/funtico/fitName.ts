@@ -8,6 +8,11 @@ export function firstChar(name: string): string {
   return chop(name.trim())[0] ?? '';
 }
 
+/** Baja la fuente de un texto de Phaser (hasta 10 px) hasta que quepa en `w`. */
+export function fitLine(o: { width: number; setFontSize(px: number): unknown }, w: number, px = 14): void {
+  for (let p = px; p >= 10; p--) { o.setFontSize(p); if (o.width <= w) return; }
+}
+
 /** Nombre en `chars` caracteres como mucho: si no cabe, se corta (sin espacios ni puntuación colgando) y lleva «..». */
 export function fitName(name: string, chars: number): string {
   const all = chop(name);
