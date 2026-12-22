@@ -2,7 +2,8 @@
 // (`?mock=1&qa=1&community=1|closed|fail`; sin el parámetro, el interruptor está apagado).
 //   off / closed / fail  el mapa es el de siempre
 //   1                    línea del progreso en el mapa; se juega el expediente 1 y sale «tu aportación» en el resultado
-//                        (390×844, 844×390 y 568×320 sin salirse ni pisar nada); el mapa la suma
+//                        (en, es y ja; 390×844 y 844×390 sin salirse ni pisar nada; a 568×320 no hay hueco y el
+//                        resultado no la pinta); el mapa la suma
 //   fail                 se juega igual: resultado completo, sin nada de comunidad
 // Uso: BASE_URL=http://127.0.0.1:4175 OUT=… node scripts/funtico/campaign-community-e2e.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -46,7 +47,14 @@ try {
       await sleep(700);
       const list = await page.evaluate((s) => window.__funtico.campaign[s].uiBounds(), scene);
       const c = list.find((b) => b.id === 'community');
-      want(!!c, `${tag} ${lang} ${w}x${h}: se ve`);
+      // en el resultado a 568×320 no hay hueco: no se pinta (el mapa la enseña); en el resto se ve
+      const hidden = scene === 'result' && h <= 320;
+      if (scene === 'result') {
+        const flag = await page.evaluate(() => window.__funtico.campaign.result.communityHidden);
+        want(flag === hidden, `${tag} ${lang} ${w}x${h}: communityHidden=${flag}`);
+        want(list.some((b) => b.id === 'rewards'), `${tag} ${lang} ${w}x${h}: con recompensas`);
+      }
+      want(!!c === !hidden, `${tag} ${lang} ${w}x${h}: ${hidden ? 'sin línea de comunidad (pantalla baja)' : 'se ve'}`);
       if (c) {
         // el mapa puede desplazarse (tarjetas bajo el borde); el resultado entero tiene que caber
         want(c.x >= -0.5 && c.y >= -0.5 && c.x + c.w <= w + 0.5 && c.y + c.h <= h + 0.5 && c.fontPx >= 14, `${tag} ${w}x${h}: dentro y legible (${JSON.stringify([c.x, c.y, c.w, c.h, c.fontPx].map(Math.round))})`);
@@ -113,6 +121,12 @@ try {
   await shoot('result', 'result', 'en');
   const after = await openMap('tras-jugar', '&community=1');
   want(after.text === `COMMUNITY GOAL ${1234 + (v?.added ?? 0)}/5000`, `mapa tras jugar: «${after.text}»`);
+
+  for (const lang of ['es', 'ja']) {
+    const r = await play(lang, `&community=1&lang=${lang}`);
+    want(!!r.community, `resultado ${lang}: llega la comunidad`);
+    await shoot('result', 'result', lang);
+  }
 
   const failed = await play('fail', '&community=fail');
   want(failed.stars >= 1 && failed.bridge?.ok === true && !failed.community && !failed.ids.includes('community') && failed.ids.includes('next'), 'con fallo: resultado completo y sin comunidad');
