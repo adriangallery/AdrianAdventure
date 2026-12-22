@@ -25,7 +25,7 @@ Donde no consta, pone «sin confirmar». Estado a fecha 15-dic-2026 (base: `main
 | viem | dependencia `viem` | wevm | MIT (sin confirmar en el repo) | Sí | Incluir aviso | Verificar con `npm ls`/`LICENSE` de `node_modules` |
 | WalletConnect ethereum-provider y `@reown/appkit*` (overrides) | `package.json` | Reown | Sin confirmar en el repo (según paquete) | Sin confirmar | Incluir aviso | Leer licencias de todo el árbol transitivo |
 | qrcode | dependencia `qrcode` | — | MIT (sin confirmar en el repo) | Sí | Incluir aviso | Verificar |
-| Capacitor (`@capacitor/*`) | dependencias; solo Android | Ionic | MIT (sin confirmar en el repo) | Sí | No va en el ejecutable de Steam | Verificar si se empaqueta |
+| Capacitor (`@capacitor/*`) | dependencias; envoltorio Android, con restos en el bundle | Ionic | MIT | Sí | Aviso MIT en `THIRD_PARTY_LICENSES.txt` | El bundle de Steam lleva sus chunks; quitarlos es opcional |
 | Electron | devDependency `electron` (empaquetado por `electron-builder`) | OpenJS / GitHub | MIT; el ejecutable incluye Chromium y sus licencias (`LICENSES.chromium.html`) | Sí | Conservar `LICENSE.electron.txt` y `LICENSES.chromium.html` en la carpeta final, junto a `THIRD_PARTY_LICENSES.txt` | El zip de Electron 41.2.0 trae los dos (`LICENSE`, que electron-builder renombra); un `linux-unpacked` anterior a este cambio los tiene; sin confirmar en `win-unpacked` |
 | Herramientas de desarrollo (typescript, vite, sharp, puppeteer, electron-builder) | devDependencies | — | No van en el ejecutable | No aplica | Ninguna | — |
 
