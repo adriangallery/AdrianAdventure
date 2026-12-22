@@ -32,6 +32,7 @@
     "test:funtico:campaign-flow": "node scripts/funtico/campaign-e2e.mjs",
     "test:funtico:resume": "node scripts/funtico/resume-e2e.mjs",
     "test:funtico:campaign-chapter": "node scripts/funtico/campaign-chapter-e2e.mjs",
+    "test:funtico:rooms-e2e": "node scripts/funtico/rooms-e2e.mjs",
     "test:funtico:guest-e2e": "node scripts/funtico/guest-e2e.mjs",
     "funtico:campaign-levels": "node scripts/funtico/build-campaign-levels.mjs",
     "funtico:campaign-states": "node scripts/funtico/build-campaign-states.mjs",
