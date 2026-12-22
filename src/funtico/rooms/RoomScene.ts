@@ -42,6 +42,10 @@ const ASK: RoomEntryConfirmation = { confirmed: true, entryFee: Number.MIN_VALUE
 
 type Phase = 'loading' | 'confirm' | 'seat' | 'error' | 'result';
 interface Area { x: number; y: number; w: number; h: number }
+/** Alto útil por debajo del cual la pantalla es «baja» (568x320 deja 188; 844x390, 258). */
+const LOW_H = 230;
+/** Interlineado apretado: se salta el mínimo del japonés (10 px, ver `txt`), que con 16 px de letra no cabe en pantallas bajas. */
+const tightLines = (o: Phaser.GameObjects.Text, px: number) => Phaser.GameObjects.Text.prototype.setLineSpacing.call(o, Math.max(3, Math.round(px * 0.3)));
 
 export class RoomScene extends Screen {
   private roomId = '';
@@ -69,6 +73,11 @@ export class RoomScene extends Screen {
   private feeTxt!: Phaser.GameObjects.Text;
   private alertTxt!: Phaser.GameObjects.Text;
   private noteTxt!: Phaser.GameObjects.Text;
+  /** Precio nuevo cuando ha cambiado: normalmente va en la nota; en `strip`, aparte y en la fila de los datos. */
+  private price = '';
+  private priceTxt!: Phaser.GameObjects.Text;
+  /** Textos que `strip` ha pasado a una línea, con el original para volver al girar. */
+  private joined = new Map<Phaser.GameObjects.Text, string>();
   private list!: ScrollList;
   private up!: IconButton;
   private down!: IconButton;
@@ -105,6 +114,9 @@ export class RoomScene extends Screen {
     this.feeTxt = txt(this, '', 16, C.lilac, 'center').setOrigin(0.5, 0);
     this.alertTxt = txt(this, '', 16, C.red, 'center').setOrigin(0.5, 0);
     this.noteTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
+    this.priceTxt = txt(this, '', 16, C.yellow, 'center').setOrigin(0.5, 0);
+    this.price = '';
+    this.joined.clear();
     this.main = new Button(this, 'room-main', '', () => this.onMain?.(), { fill: 0x2a2450 });
     this.main.bg.setStrokeStyle(3, C.yellowN);
     this.alt = new Button(this, 'room-alt', '', () => this.onAlt?.());
@@ -131,8 +143,10 @@ export class RoomScene extends Screen {
 
   // ───────────────────────────── Fases ─────────────────────────────
 
-  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; alert?: string; note?: string; main?: string; onMain?: () => void; alt?: string; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+  private show(phase: Phase, o: { info?: string[]; split?: RoomInfo; fee?: string; price?: string; alert?: string; note?: string; main?: string; onMain?: () => void; alt?: string; onAlt?: () => void; exit?: string; onExit?: () => void } = {}): void {
+    this.unjoin();
     this.phase = phase;
+    this.price = o.price ?? '';
     if (phase !== 'error') this.error = null;
     this.heading.setText(this.info ? t(`rooms.tier${this.info.tier}`) : t('rooms.title'));
     this.infoTxt.setText((o.info ?? []).filter(Boolean).join('\n'));
@@ -247,7 +261,7 @@ export class RoomScene extends Screen {
     this.show('confirm', {
       info: [changed ? '' : entryText(r), potText(r), split ? t('rooms.split') : ''], split,
       fee: potBelowEntries(r) ? t('rooms.fee') : '', alert,
-      note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
+      price: changed ? entryText(r) : '', note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
       main: r.isFree ? t('rooms.enterFree') : t('rooms.pay', { fee: money(r.entryFee) }),
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
@@ -259,6 +273,7 @@ export class RoomScene extends Screen {
   private async warnBalance(r: RoomInfo): Promise<void> {
     const v = this.visit;
     if (!(await lowBalance(this.bridge, r)) || !this.alive(v) || this.phase !== 'confirm' || this.info !== r) return;
+    this.unjoin();
     this.alertTxt.setText([this.alertTxt.text, t('rooms.lowBalance')].filter(Boolean).join('\n'));
     this.doLayout();
   }
@@ -442,7 +457,8 @@ export class RoomScene extends Screen {
    * Cada columna, con sus filas centradas en su hueco y la misma fuente en todas: la más grande con la que caben.
    * `px` es esa fuente (0 si ni con 10 caben) y `end`, la y donde acaba la primera columna.
    */
-  private placeTexts(columns: { area: Area; rows: Phaser.GameObjects.Text[][] }[], center: boolean): { px: number; end: number } {
+  private placeTexts(columns: { area: Area; rows: Phaser.GameObjects.Text[][] }[], center: boolean, tight = false): { px: number; end: number } {
+    this.unjoin();
     let gap = 16;
     const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
     const height = (rows: Phaser.GameObjects.Text[][]) => rows.reduce((s, row) => s + rowH(row), 0) + gap * Math.max(0, rows.length - 1);
@@ -450,7 +466,10 @@ export class RoomScene extends Screen {
     let fits = false;
     for (; ; px--) {
       gap = px > MIN_TEXT ? 16 : px > 10 ? 10 : 6;
-      for (const c of columns) for (const row of c.rows) for (const o of row) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(c.area.w / row.length - (row.length > 1 ? 4 : 0), true);
+      for (const c of columns) for (const row of c.rows) for (const o of row) {
+        o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(c.area.w / row.length - (row.length > 1 ? 4 : 0), true);
+        if (tight) tightLines(o, px);
+      }
       // un puesto del reparto son dos líneas (puesto y premio): más es que se ha partido una palabra
       fits = columns.every((c) => height(c.rows) <= c.area.h && c.rows.every((row) => row.length === 1 || row.every((o) => o.getWrappedText().length <= 2)));
       if (fits || px === 10) break;
@@ -469,17 +488,62 @@ export class RoomScene extends Screen {
 
   /**
    * Repartos posibles de la pantalla, por orden de preferencia: se queda el primero que entra sin bajar del texto
-   * normal y, si ninguno (pantallas bajas), el que deje la fuente más grande.
+   * normal y, si ninguno (pantallas bajas), el que deje la fuente más grande. `rescue`: si no entra ninguno ni con 10.
    */
-  private best(tries: (() => number)[]): void {
+  private best(tries: (() => number)[], rescue: () => void): void {
     let pick = 0;
-    let top = -1;
+    let top = 0;
     for (let i = 0; i < tries.length; i++) {
       const px = tries[i]();
       if (px >= MIN_TEXT) return;
       if (px > top) { top = px; pick = i; }
     }
-    tries[pick]();
+    if (top) tries[pick](); else rescue();
+  }
+
+  private join(o: Phaser.GameObjects.Text, s: string): void {
+    this.joined.set(o, o.text);
+    o.setText(s);
+  }
+
+  private unjoin(): void {
+    for (const [o, s] of this.joined) o.setText(s);
+    this.joined.clear();
+  }
+
+  /**
+   * Pantalla baja: renglones a todo el ancho y los botones en una fila debajo. Los datos (precio, bote, reparto) van uno
+   * al lado del otro en vez de apilados, y los avisos seguidos, sin cortes de línea. Está todo lo de las otras.
+   */
+  private strip(a: Area, buttons: Button[]): void {
+    this.unjoin();
+    this.join(this.infoTxt, this.infoTxt.text.replace(/\n/g, '   '));
+    for (const o of [...this.cols, this.alertTxt]) this.join(o, o.text.replace(/\n/g, ' '));
+    this.join(this.priceTxt, this.price);
+    this.join(this.noteTxt, (this.price ? this.noteTxt.text.slice(this.price.length + 1) : this.noteTxt.text).replace(/\n/g, ' '));
+    const top = this.row(buttons, a.x, a.y + a.h, a.w, 44, buttons.length === 2 ? 0.62 : undefined);
+    const h = top - 8 - a.y;
+    const rows = [[this.priceTxt, this.infoTxt], this.cols, [this.feeTxt], [this.alertTxt], [this.noteTxt]]
+      .map((row) => row.filter((o) => o.text)).filter((row) => row.length);
+    const wide = (row: Phaser.GameObjects.Text[]) => row.reduce((s, o) => s + o.width, 0);
+    const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
+    let used = 0;
+    for (let px = MIN_TEXT; px >= 10; px--) {
+      for (const row of rows) for (const o of row) tightLines(o.setFontSize(px).setWordWrapWidth(row.length > 1 ? null : a.w, true), px);
+      used = rows.reduce((s, row) => s + rowH(row), 0);
+      if (used + 4 * (rows.length - 1) <= h && rows.every((row) => wide(row) + 12 * (row.length - 1) <= a.w)) break;
+    }
+    const gap = Phaser.Math.Clamp((h - used) / Math.max(1, rows.length - 1), 4, 12);
+    let y = a.y + Math.max(0, (h - used - gap * (rows.length - 1)) / 2);
+    for (const row of rows) {
+      const sep = row.length > 1 ? Math.min(30, (a.w - wide(row)) / (row.length - 1)) : 0;
+      let x = a.x + (a.w - wide(row) - sep * (row.length - 1)) / 2;
+      for (const o of row) {
+        o.setPosition(Math.round(x + o.width / 2), Math.round(y));
+        x += o.width + sep;
+      }
+      y += rowH(row) + gap;
+    }
   }
 
   protected layoutBody(a: Area, portrait: boolean): void {
@@ -506,7 +570,7 @@ export class RoomScene extends Screen {
       const rw = w - lw - 16;
       // Con «Otra», los dos de salir van en una línea para no comer alto. Muy bajo (568x320): solo «Otra» y MENÚ (a las
       // salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
-      const few = a.h < 230;
+      const few = a.h < LOW_H;
       const other = !!this.another;
       this.main.setVisible(!few || other);
       this.alt.setVisible(!few && !!this.onAlt);
@@ -525,16 +589,19 @@ export class RoomScene extends Screen {
         return this.placeTexts([{ area: { x, y: a.y, w: lw, h: top - 8 - a.y }, rows }], true).px;
       };
       // Si los textos no entran sobre los botones, estos pasan bajo la tabla (que se desplaza) y aquellos usan todo el alto
-      const beside = () => {
+      const beside = (tight = false) => {
         const bs = few ? (other ? [this.main, this.exit] : [this.exit]) : buttons;
         const top = this.row(bs, rx, a.y + a.h, rw, 44);
         this.placeTable(rx, a.y, rw, top - 8 - a.y, 44);
-        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true).px;
+        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true, tight).px;
       };
-      this.best([under, beside]);
+      this.best([under, beside], () => beside(true));
       return;
     }
     if (!buttons.length) { this.placeTexts([{ area: { x, y: a.y, w, h: a.h }, rows }], true); return; }
+    const strip = () => this.strip({ x, y: a.y, w, h: a.h }, buttons);
+    // Al confirmar, siempre la misma: el aviso de saldo llega tarde y no puede mover el botón de pagar bajo el dedo
+    if (this.phase === 'confirm' && a.h < LOW_H) { strip(); return; }
     const side = () => {
       const lw = Math.round((w - 20) * 0.62);
       const bx = x + lw + 20;
@@ -559,14 +626,16 @@ export class RoomScene extends Screen {
       const top = this.row(buttons, x, a.y + a.h, w, 44);
       return two(top - 8 - a.y, top - 8 - a.y);
     };
-    this.best(facts.length && notices.length ? [side, stacked, bottom] : [side]);
+    this.best(facts.length && notices.length ? [side, stacked, bottom] : [side], strip);
   }
 
-  /** Botones en una línea que acaba en `bottom`; devuelve su y. */
-  private row(bs: Button[], x: number, bottom: number, w: number, h: number): number {
-    const bw = (w - 8 * (bs.length - 1)) / bs.length;
-    const hh = Math.max(...bs.map((b) => b.place(x, 0, bw, h)));
-    bs.forEach((b, i) => b.place(x + i * (bw + 8), bottom - hh, bw, hh));
+  /** Botones en una línea que acaba en `bottom`; devuelve su y. `first`: parte del ancho para el primero (o iguales). */
+  private row(bs: Button[], x: number, bottom: number, w: number, h: number, first = 1 / bs.length): number {
+    const free = w - 8 * (bs.length - 1);
+    const bw = (i: number) => (i === 0 ? free * first : (free * (1 - first)) / (bs.length - 1));
+    const hh = Math.max(...bs.map((b, i) => b.place(x, 0, bw(i), h)));
+    let bx = x;
+    bs.forEach((b, i) => { b.place(bx, bottom - hh, bw(i), hh); bx += bw(i) + 8; });
     return bottom - hh;
   }
 
@@ -594,7 +663,7 @@ export class RoomScene extends Screen {
 
   protected bodyBounds(): UiBound[] {
     const out: UiBound[] = [];
-    for (const [id, o] of [['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
+    for (const [id, o] of [['price', this.priceTxt], ['info', this.infoTxt], ['alert', this.alertTxt], ['note', this.noteTxt]] as const) if (o.text) out.push(textBound(id, o));
     this.cols.forEach((o, i) => out.push(textBound(`split-${i + 1}`, o)));
     if (this.feeTxt.text) out.push(textBound('fee', this.feeTxt));
     for (const b of [this.main, this.alt, this.exit, this.up, this.down]) if (b.bg.visible) out.push(b.bound());
