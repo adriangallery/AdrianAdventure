@@ -244,6 +244,13 @@ jobs:
         env:
           SHOTS: funtico-i18n
 
+      # F12.6b: salas simuladas (dos jugadores, recarga, confirmación, errores) y sus pantallas en en/es/ja × 4 tamaños
+      - name: Salas e2e (F12.6b)
+        if: ${{ !cancelled() }}
+        run: npm run test:funtico:rooms-e2e
+        env:
+          SHOTS: funtico-i18n/rooms
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

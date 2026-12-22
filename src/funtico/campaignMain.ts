@@ -89,8 +89,14 @@ async function start(): Promise<void> {
   }
   // F12.9: el candado de los expedientes 3-5 (null = apagado) vale también al entrar por URL. En live, ANTES de abrir el
   // intento y con el mapa del servidor: si no se puede leer no se entra (y lo bloqueado lo sigue diciendo prepareLevel)
-  const gates = installGates(bridge, { guest, userId, search: location.search });
+  const player = u.ok ? u.value.UserId : null;
+  const gates = installGates(bridge, { guest, userId, player, search: location.search });
+  if (gates === 'no-user') {
+    showLiveFail({ ok: false, kind: 'retry', messageKey: LIVE_MESSAGE_KEY.retry, detail: 'GetUserData' });
+    return;
+  }
   let nextWas = caseState(progress, chapter + 1);
+  let nextCompleted = false;
   if (gates) {
     let sm: ServerMap | null = null;
     if (live) {
@@ -103,11 +109,15 @@ async function start(): Promise<void> {
         return;
       }
       hideNotice();
-      nextWas = sm.cases[chapter]?.state ?? 'soon';
+      const next = sm.cases[chapter];
+      nextWas = next?.state ?? 'soon';
+      nextCompleted = !!next && (next.completed || next.bestStars > 0);
     }
     const here = sm?.cases[chapter - 1];
     const open = !here || here.state === 'open';
-    if (open && !(await gates.enter(chapter, progress, !!here && (here.completed || here.bestStars > 0)))) {
+    // En live, con el progreso local del dueño del libro (con `guest=1`, `progress` es el del invitado)
+    const own = live ? loadProgress(localStorage, player) : progress;
+    if (open && !(await gates.enter(chapter, own, !!here && (here.completed || here.bestStars > 0)))) {
       go(mapUrl());
       return;
     }
@@ -219,6 +229,7 @@ async function start(): Promise<void> {
         }
         : undefined,
       gates,
+      nextCompleted,
       onRecorded: () => {
         saveStore.removeItem('adrian_adventure_save');
         localStorage.removeItem(metricsKey);

@@ -391,6 +391,27 @@ test('live: carga perezosa del SDK y configuración (relay, relleno, token, ento
   assert.equal(prod.calls[0][1].apiBaseUrl, 'https://relay/x');
 });
 
+test('live: la respuesta tardía de reconnectSession no deja activa esa sesión en lugar de la creada después', async () => {
+  const fake = fakeSdk();
+  let active = null; let open;
+  const g = new Promise((r) => { open = r; });
+  fake.instance.ReconnectToUnfinishedSession_Client = async (id) => { if (id === 'A') await g; active = id; return '{}'; };
+  fake.instance.CreateSession_Client = async () => { active = 'B'; return { Id: 'B' }; };
+  const bridge = B.createBridge({ search: `?token=${TOKEN}`, origin: '', storage: memStore(), sdkLoader: fake.loader });
+  val(await bridge.init());
+  for (const next of [() => bridge.createSession('{}', 'Rooms', 'b', 's'), () => bridge.reconnectSession('B')]) {
+    const late = bridge.reconnectSession('A');
+    const b = next();
+    await new Promise((r) => setTimeout(r, 5));
+    open();
+    val(await late); val(await b);
+    assert.equal(active, 'B');
+  }
+  fake.instance.ReconnectToUnfinishedSession_Client = async () => { throw new Error('x'); };
+  assert.equal((await bridge.reconnectSession('A')).ok, false);
+  val(await bridge.createSession('{}', 'Rooms', 'b', 's')); // un fallo no atasca la fila
+});
+
 test('live: cada método del puente llama a su método del SDK', async () => {
   const fake = fakeSdk();
   const bridge = B.createBridge({ search: `?token=${TOKEN}`, origin: '', storage: memStore(), sdkLoader: fake.loader });

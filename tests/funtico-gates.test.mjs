@@ -204,3 +204,146 @@ test('URL directa: entra sin preguntar si no hay candado; con él, pregunta y ca
   assert.equal(await g.enter(3, done(1, 2)), false);
   assert.deepEqual(u.seen, ['offer']);
 });
+
+// ─── Revisión 1 ───
+
+const down = async () => { throw new Error('sin red'); };
+
+test('compra perdida y mochila caída: se repite la misma compra; un solo id y un solo cobro', async () => {
+  const s = shop(['lost']);
+  const reads = [bag(0), down];
+  const { g, u, store } = setup({ shop: s, read: () => (reads.shift() ?? down)(), ui: ui('buy', 'buy', 'buy') });
+  assert.equal(await g.enter(3, done(1, 2)), true);
+  assert.deepEqual(u.seen, ['offer', 'confirm', 'retry'], 'nunca «bag», que dice que no se ha cobrado nada');
+  assert.equal(u.views[2].have, null);
+  assert.equal(new Set(s.sent.map((p) => p.id)).size, 1);
+  assert.equal(s.sent.length, 2);
+  assert.equal(s.charged.size, 1);
+  assert.deepEqual(G.readGate(store, G.gateKey(UID, 3)), { v: 1, needs: true, open: true, pending: null });
+});
+
+test('caso abierto con partida guardada: entrar lo deja abierto para siempre, aunque la partida se borre', async () => {
+  const { store, g, u } = setup();
+  const save = P.campaignKey(UID, 'ch3_save');
+  store.setItem(save, JSON.stringify({ 0: { state: { currentScene: 'basement' } } }));
+  assert.equal(await g.enter(3, done(1, 2)), true);
+  store.removeItem(save); // START OVER, o el servidor no acepta el resultado
+  assert.equal(g.closed(3, done(1, 2)), false);
+  assert.deepEqual(u.seen, []);
+  // Sin marca que anular no se escribe nada
+  const clean = setup({ store: kv() });
+  assert.equal(await clean.g.enter(3, done(1, 2)), true);
+  assert.deepEqual(clean.store.d, {});
+});
+
+test('acabar el anterior marca el siguiente si no estaba abierto, también si aún no existía en el servidor', () => {
+  for (const was of ['locked', 'soon']) {
+    const { g } = setup({ store: kv() });
+    g.noteFinished(2, was);
+    assert.equal(g.closed(3, done(1, 2)), true, was);
+  }
+});
+
+/** Lo que toca Phaser o el DOM, empaquetado con un Phaser de mentira y el candado encendido en la compilación. */
+async function page() {
+  const { build } = await import('esbuild');
+  const root = new URL('..', import.meta.url).pathname;
+  const out = await build({
+    stdin: {
+      contents: `export { installGates } from './src/funtico/campaign/installGates';
+        export { GateDialog } from './src/funtico/campaign/gateDialog';
+        export { CampaignResultScene } from './src/funtico/campaign/CampaignResultScene';
+        export { CampaignMapScene } from './src/funtico/campaign/CampaignMapScene';`,
+      resolveDir: root, loader: 'ts',
+    },
+    bundle: true, write: false, format: 'esm', logLevel: 'error', alias: { '@': `${root}src` },
+    define: { 'import.meta.env': JSON.stringify(ENV) }, loader: { '.woff2': 'empty', '.png': 'empty' },
+    plugins: [{
+      name: 'phaser', setup(b) {
+        b.onResolve({ filter: /^phaser$/ }, () => ({ path: 'phaser', namespace: 'stub' }));
+        b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'const P = new Proxy(function () {}, { get: (_t, k) => (k === "prototype" ? {} : k === Symbol.toPrimitive ? () => 0 : P), apply: () => P }); module.exports = P;' }));
+      },
+    }],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+}
+const element = () => {
+  const e = { style: {}, dataset: {}, children: [], on: {}, setAttribute() {}, focus() {}, remove() {} };
+  e.addEventListener = (k, f) => { e.on[k] = f; };
+  e.appendChild = (c) => e.children.push(c);
+  e.replaceChildren = (...c) => { e.children = c; };
+  return e;
+};
+function browser(search, store = kv()) {
+  const body = element();
+  Object.assign(globalThis, { window: globalThis, location: new URL(`http://x/campaign.html${search}`), localStorage: store, document: { body, createElement: element }, addEventListener() {}, removeEventListener() {} });
+  return { store, body };
+}
+const liveBridge = (user) => ({
+  mode: 'live', init: async () => {}, getInventory: bag(0),
+  getUser: async () => (user === null ? { ok: false, error: { code: 'network', message: 'x' } } : { ok: true, value: { UserId: user } }),
+  getCampaignLevels: async () => ({ ok: true, value: { IsAvailable: true, Levels: [2, 2, 1, 0, 0].map((Status, i) => ({ Id: `l${i}`, Order: i, Status, BestStars: Status === 2 ? 1 : 0, LevelConfigJson: null, StarRules: null })) } }),
+});
+
+test('en vivo el libro es el del jugador del token, también con guest=1; sin usuario no hay candado que valga', async () => {
+  const { installGates, CampaignMapScene } = await page();
+  for (const search of ['?token=x&guest=1&chapter=3', '?token=x&chapter=3']) {
+    const { store } = browser(search);
+    store.setItem(G.gateKey(UID, 3), JSON.stringify({ v: 1, needs: true, open: false, pending: null }));
+    const guest = P.isGuestSearch(search);
+    const g = installGates(liveBridge(UID), { guest, userId: P.campaignUserId(guest, UID), player: UID, search });
+    assert.equal(g.closed(3, P.emptyProgress()), true, search);
+    assert.equal(installGates(liveBridge(null), { guest, userId: P.campaignUserId(guest, null), player: null, search }), 'no-user', search);
+
+    // El mapa, con las mismas reglas
+    const map = (user) => {
+      const m = Object.create(CampaignMapScene.prototype);
+      return Object.assign(m, {
+        guest, server: null, gates: null, ready: false, registry: { get: () => liveBridge(user) }, sys: { isActive: () => true }, scale: {}, rewardTiers: new Map(),
+        said: [], showNotice(x) { m.said.push(x); }, refresh() {}, layout() {},
+      });
+    };
+    const ok = map(UID);
+    await ok.loadUser();
+    assert.equal(ok.ready, true);
+    assert.equal(ok.stateOf(3), 'gated', search);
+    const no = map(null);
+    await no.loadUser();
+    assert.deepEqual([no.ready, no.gates, no.said.length], [false, null, 1], search);
+  }
+  // En simulado, el de siempre
+  browser('?mock=1');
+  assert.ok(installGates({ mode: 'mock' }, { guest: false, userId: null, player: null, search: '?mock=1' }).closed);
+});
+
+test('el resultado no pide el candado de un caso ya completado en el servidor', async () => {
+  const { CampaignResultScene } = await page();
+  const { g } = setup();
+  const scene = (nextCompleted) => Object.assign(Object.create(CampaignResultScene.prototype), { outcome: { progress: done(1, 2) }, data0: { gates: g, nextCompleted } });
+  assert.equal(scene(true).gated(3), false);
+  assert.equal(scene(false).gated(3), true);
+});
+
+test('doble toque en PAGAR: la confirmación recién pintada no se contesta sin leerla', async () => {
+  const { GateDialog } = await page();
+  const { body } = browser('?mock=1');
+  const d = new GateDialog();
+  const view = { chapter: 3, have: 0, need: 3, itemId: 'thing', price: 11, canPay: true, balance: 50 };
+  const tap = (ms) => body.children[0].children[0].children.at(-1).children[0].on.click({ timeStamp: performance.now() + ms });
+  let said = null;
+  void d.ask({ ...view, kind: 'offer' }).then((a) => { said = a; });
+  tap(0);
+  await null;
+  assert.equal(said, 'buy', 'las demás ventanas contestan al momento');
+  said = null;
+  void d.ask({ ...view, kind: 'confirm' }).then((a) => { said = a; });
+  tap(0); tap(300);
+  await null;
+  assert.equal(said, null);
+  tap(500);
+  await null;
+  assert.equal(said, 'buy');
+  // Mochila sin leer: no se dice cuántos tiene
+  void d.ask({ ...view, kind: 'retry', have: null });
+  assert.ok(!body.children[0].children[0].children.some((e) => e.dataset.id === 'gate-have'));
+});

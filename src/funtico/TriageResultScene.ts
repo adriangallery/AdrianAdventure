@@ -5,12 +5,13 @@
  * (`gameEventsFor`). La puntuación que se enseña es la de `scoreRun` local, la misma función que recalcula el servidor
  * (el SDK no devuelve el cuerpo de la respuesta). Si el envío falla: mensaje claro; RETRY SEND solo si no llegó (red).
  */
-import { t } from './i18n';
+import { ensureNameFont, t } from './i18n';
+import { gameFontCovers } from '@/i18n/nameFont';
 import Phaser from 'phaser';
 import type { FunticoBridge, FunticoError } from './FunticoBridge';
 import type { TriageModel } from './triage/TriageModel';
 import type { ScoreResult } from './triage/triage';
-import { Button, C, MIN_TEXT, REG, safeInsets, textBound, txt, type UiBound } from './ui';
+import { fitNameFont, Button, C, MIN_TEXT, REG, safeInsets, textBound, txt, type UiBound } from './ui';
 import { funticoHook } from './TriageScene';
 import { startTriage } from './FunticoMenuScene';
 import { addTriageRun } from './history';
@@ -19,7 +20,7 @@ import type { TriageCatalog } from './triage/triage';
 import catalog from './triage/catalog.json';
 import { gameEventsFor } from './triage/verifierEvents';
 import { dailyNameRows } from './dailyNames';
-import { fitName } from './fitName';
+import { firstChar, fitName } from './fitName';
 import { TriageAudio, VOICE_BAD, VOICE_GOOD, voiceUrl } from './triage/TriageAudio';
 import { isGoodResult, musicFor } from './triage/triageMusic.js';
 
@@ -173,6 +174,7 @@ export class TriageResultScene extends Phaser.Scene {
     this.retrySend = false;
     this.again.setText(t('result.playAgain'));
     this.hofTitle.setText(t('hof.title'));
+    fitNameFont(this.hof, '');
     this.hof.setText(t('result.sending'));
     await bridge.init();
     const live = bridge.mode === 'live';
@@ -283,9 +285,18 @@ export class TriageResultScene extends Phaser.Scene {
     const known = h.ok ? [...h.value.leaderboard, ...(h.value.currentPlayer ? [h.value.currentPlayer] : [])] : [];
     const rows = rk.ok ? [...rk.value.top, ...(rk.value.me && !rk.value.top.some((e) => e.userId === rk.value.me?.userId) ? [rk.value.me] : [])] : [];
     const named = dailyNameRows(rows, me, known, { you: t('daily.you'), fallback: (id) => t('daily.player', { id }) });
+    const names = named.slice(0, 6).map((e) => e.name);
+    await ensureNameFont(names);
+    if (!this.sys.isActive()) return;
     this.submitted = { ok: true, rank: sent.value.rank, inHof: true, hof: named };
+    fitNameFont(this.hof, names.join(''));
+    // Con DotGothic16 el latín mide media celda y kana/kanji una: se rellena por celdas para que los puntos sigan en columna
+    const wide = !gameFontCovers(names.join(''));
+    const cells = (s: string) => Array.from(s).reduce((n, c) => n + (wide && (c.codePointAt(0) as number) >= 0x2e80 ? 2 : 1), 0);
+    const cut = names.map((n) => fitName(n, 11));
+    const col = Math.max(11, ...cut.map(cells));
     // Como el Hall of Fame: avatar (inicial) + nombre cortado con fitName
-    this.hof.setText(named.slice(0, 6).map((e) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} [${e.avatar}] ${fitName(e.name, 11).padEnd(11)} ${e.points}`).join('\n'));
+    this.hof.setText(named.slice(0, 6).map((e, i) => `${e.me ? '>' : ' '}${String(e.rank).padStart(3)} [${firstChar(e.name).toUpperCase() || '?'}] ${cut[i]}${' '.repeat(col - cells(cut[i]))} ${e.points}`).join('\n'));
     this.layout(this.scale.width, this.scale.height);
   }
 
