@@ -59,6 +59,8 @@ async function tap(page, id) {
 }
 const store = (page) => page.evaluate((p) => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith(p))), PREFIX);
 const seed = (page) => page.evaluate((p) => {
+  // `?lang=` es solo de QA: no se guarda ni pasa de página. El idioma del jugador, como en Ajustes, sí
+  localStorage.setItem('adrian_adventure_funtico_lang', 'es');
   const id = window.__funtico.campaign.map.userId();
   localStorage.setItem(`${p}${id}_progress`, JSON.stringify({ v: 1, cases: { 1: { stars: 2, bestTimeS: 100, completions: 1 } }, active: {} }));
 }, PREFIX);
@@ -169,6 +171,8 @@ const SITUATIONS = {
     for (const lang of ['en', 'ja']) {
       await openMap(page, q(lang, 1), 'open');
       await shootMap(page, want, lang);
+      // Cada idioma, de cero: sin esto `ja` reanudaba la partida que dejó `en` (ya con el detector hallado)
+      await page.evaluate((p) => Object.keys(localStorage).filter((k) => k.startsWith(p) && k.includes('_secret_')).forEach((k) => localStorage.removeItem(k)), PREFIX);
       await goto(page, `campaign.html?secret=beep&${q(lang, 1)}`);
       await playing(page);
       await untilFound(page, want);
