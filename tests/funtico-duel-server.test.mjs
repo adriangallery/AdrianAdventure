@@ -185,8 +185,15 @@ test('un intento por jugador y duelo; tercer jugador rechazado; el creador no oc
   assert.equal((await start(relay2, duelId, CAI)).body.error, 'duel_full');
 }));
 
-// un toque fuera del recuadro pero dentro de la escena (sin salirse por el borde cuando el recuadro está pegado a él)
-const awayFrom = (bd, k, size) => (bd[k] >= 30 ? bd[k] - 30 : bd[k] + bd[size] + 30);
+// un toque fuera del recuadro pero dentro de la escena: basta con salirse por UN lado que tenga sitio (hay recuadros
+// pegados a dos bordes; moverse a la vez en x e y se salía de la escena con algunas semillas)
+const missAt = ({ bounds: b, scene }) => { // coordenadas en % de la escena
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const p = [[b.x - 10, cy], [b.x + b.w + 10, cy], [cx, b.y - 10], [cx, b.y + b.h + 10]]
+    .find(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100);
+  assert.ok(p, `sin sitio para fallar en ${scene}`);
+  return { x: p[0], y: p[1] };
+};
 
 test('resultado: mismas jugadas → empate; con un fallo pierde; toques falsos pierden', withDir(async (dir) => {
   const clock = { t: T0 };
@@ -203,7 +210,7 @@ test('resultado: mismas jugadas → empate; con un fallo pierde; toques falsos p
   const { body: { duelId: d2 } } = await create(relay, ANA);
   await play(relay, clock, d2, ANA);
   const miss = (run) => honestTaps(run).flatMap((e, i) => (i === 2 && run.stations[i].kind !== 'relapse'
-    ? [{ ...e, t: e.t - 600, x: awayFrom(run.stations[i].bounds, 'x', 'w'), y: awayFrom(run.stations[i].bounds, 'y', 'h') }, e] : [e]));
+    ? [{ ...e, t: e.t - 600, ...missAt(run.stations[i]) }, e] : [e]));
   const { r } = await play(relay, clock, d2, BOB, miss);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const g2 = await get(relay, d2, BOB);
