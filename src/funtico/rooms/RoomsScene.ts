@@ -9,9 +9,7 @@ import type { FunticoBridge, RoomInfo } from '../FunticoBridge';
 import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { Screen, ScrollList, type Row } from '../lobby/Screen';
 import { IconButton, loadUser } from '../lobby/widgets';
-import { entryText, loadErrorText, potText, roomMarks, splitParts } from './flow';
-
-type Action = 'join' | 'play' | 'resume' | 'view';
+import { entryText, loadErrorText, potText, roomMarks, roomRows, splitParts, type RoomAction } from './flow';
 
 /** Baja la fuente (hasta 10 px) hasta que el texto quepa en `w` en una línea. */
 function fitLine(o: Phaser.GameObjects.Text, w: number, px = MIN_TEXT): void {
@@ -23,7 +21,7 @@ class RoomRow implements Row {
   private lines: Phaser.GameObjects.Text[];
   private btn: Button;
   private shown = true;
-  constructor(scene: Phaser.Scene, readonly info: RoomInfo, readonly action: Action, open: () => void) {
+  constructor(scene: Phaser.Scene, readonly info: RoomInfo, readonly action: RoomAction, open: () => void) {
     this.bg = scene.add.rectangle(0, 0, 10, 10, action === 'join' ? C.panelN : 0x2a2450).setOrigin(0, 0).setStrokeStyle(2, action === 'join' ? C.borderN : C.yellowN);
     const mk = (s: string, color: string) => txt(scene, s, MIN_TEXT, color).setOrigin(0, 0.5);
     this.lines = [mk(t(`rooms.tier${info.tier}`), C.yellow), mk(t('rooms.seats', { n: info.size }), C.lilac), mk(entryText(info), C.white), mk(potText(info), C.white), mk('', C.lilac)];
@@ -110,16 +108,8 @@ export class RoomsScene extends Screen {
     const [open, states] = await Promise.all([bridge.listRooms(), Promise.all(marks.map((m) => bridge.getRoomState(m.info.id)))]);
     if (!this.sys.isActive()) return;
     for (const r of this.list.rows as RoomRow[]) r.destroy();
-    const rows: RoomRow[] = [];
-    const add = (info: RoomInfo, action: Action) => rows.push(new RoomRow(this, info, action, () => this.scene.start('RoomScene', { roomId: info.id })));
-    const mine = new Set<string>();
-    marks.forEach((m, i) => {
-      const s = states[i];
-      if (!s.ok || !s.value.joined) return; // sin plaza (o sin saberlo): si sigue abierta, sale con las demás
-      mine.add(m.info.id);
-      add(m.info, s.value.validated || s.value.submitted || s.value.rejected || m.done ? 'view' : s.value.started ? 'resume' : 'play');
-    });
-    if (open.ok) for (const r of open.value) if (!mine.has(r.id)) add(r, r.prePaid ? 'play' : 'join');
+    const rows = roomRows(marks, states, open.ok ? open.value : null)
+      .map(({ info, action }) => new RoomRow(this, info, action, () => this.scene.start('RoomScene', { roomId: info.id })));
     this.list.setRows(rows);
     this.failed = !open.ok;
     this.status.setText(rows.length ? '' : open.ok ? t('rooms.none') : loadErrorText(open.error)).setColor(C.white);

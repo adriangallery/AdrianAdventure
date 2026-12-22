@@ -108,16 +108,18 @@ function start(): void {
  * arranque (espera a las texturas), y en ese hueco no hay nada que parar y un `start` solo se apunta, AL LADO del
  * arranque automático de la primera escena: se abrirían las dos. En 'ready' el gestor va primero (se apuntó antes) y
  * esto detrás, en la misma pasada: el lobby no llega a pintarse.
+ *
+ * `onlyFrom` (F12.6b): solo si lo que está abierto son esas escenas. Mientras se preguntaba al servidor el jugador pudo
+ * entrar en otra pantalla, y ahí no se le corta.
  */
-function replaceBootScene(game: Phaser.Game, open: () => void): void {
+function replaceBootScene(game: Phaser.Game, open: () => void, onlyFrom?: readonly string[]): void {
   const go = () => {
     // Un `this.scene.start()` ya pedido (intro → lobby, How to play automático) espera en cola: se resuelve antes de parar
     game.scene.processQueue();
     // Por estado y no con `getScenes(true)`: una escena a medio `preload` también acabaría de crearse
-    for (const s of game.scene.getScenes(false)) {
-      const status = s.sys.settings.status;
-      if (status > Phaser.Scenes.INIT && status < Phaser.Scenes.SHUTDOWN) game.scene.stop(s.scene.key);
-    }
+    const live = game.scene.getScenes(false).filter(({ sys }) => sys.settings.status > Phaser.Scenes.INIT && sys.settings.status < Phaser.Scenes.SHUTDOWN);
+    if (onlyFrom && live.some((s) => !onlyFrom.includes(s.scene.key))) return;
+    for (const s of live) game.scene.stop(s.scene.key);
     open();
   };
   if (game.scene.isBooted) go();
@@ -137,7 +139,7 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
     replaceBootScene(game, () => {
       if (duel) game.scene.start('TriageStartScene', { duel });
       else game.scene.start('RoomScene', { roomId: room });
-    });
+    }, duel ? undefined : [LOBBY, 'StudioIntroScene']);
     return;
   }
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);

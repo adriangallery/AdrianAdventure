@@ -41,15 +41,18 @@ export class IconButton {
   }
 }
 
-/** Usuario del puente (nombre e inicial). Se pide una vez y se comparte entre pantallas. */
-let userCache: { name: string; id: number | null } | null = null;
-export async function loadUser(scene: Phaser.Scene): Promise<{ name: string; id: number | null }> {
+/** Usuario del puente (nombre e ids). Se pide una vez y se comparte entre pantallas; si falla, la próxima lo pide otra vez. */
+export interface Me { name: string; id: number | null; platformId: number | null }
+let userCache: Me | null = null;
+export async function loadUser(scene: Phaser.Scene): Promise<Me> {
   if (userCache) return userCache;
+  const none: Me = { name: '', id: null, platformId: null };
   const bridge = scene.registry.get(REG.bridge) as FunticoBridge | undefined;
-  if (!bridge) return { name: '', id: null };
+  if (!bridge) return none;
   await bridge.init();
   const u = await bridge.getUser();
-  userCache = u.ok ? { name: u.value.Name, id: u.value.UserId } : { name: '', id: null };
+  if (!u.ok) return none;
+  userCache = { name: u.value.Name, id: u.value.UserId, platformId: u.value.PlatformId };
   return userCache;
 }
 

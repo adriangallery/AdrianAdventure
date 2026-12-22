@@ -6,6 +6,8 @@
 //  (c) El jugador b (ja), con el mismo almacén, entra en la misma sala: mismos objetivos en el mismo orden, y la tabla
 //      lleva a los dos. Con cinco jugadas, resultado final.
 //  (d) Errores (llena, sin saldo, Funtico caído, resultado sin entregar): texto claro y salida al lobby.
+//  (f) Entrega con 429 o sin red, salir y volver: se entrega la misma partida. Entrada cobrada sin respuesta en una sala que
+//      ya no se lista: se puede comprobar y se juega.
 //  (e) Ningún botón ni texto fuera de la pantalla, ni botón < 44 px, en 390x844, 844x390, 568x320 y 1280x720 en en/es/ja,
 //      en cada pantalla y tras girar en caliente. Capturas en SHOTS.
 // Uso: npm run build:funtico && npm run test:funtico:rooms-e2e   (o BASE_URL=http://…)
@@ -263,8 +265,64 @@ async function main() {
   check(tabB.length === 2 && tabB.filter((r) => r.me).length === 1 && ['Room Pilot A', 'Room Pilot B'].every((n) => tabB.some((r) => r.name === n)), `tabla con los dos: ${tabB.map((r) => `${r.place} ${r.name} ${r.score}`).join(' · ')}`);
   await page.close();
 
-  console.log('(d) y (e) pantallas y errores en los tres idiomas y cuatro tamaños');
+  console.log('(f) entrega y entrada dudosas (en japonés, el texto que menos cabe)');
   const no = (error) => ({ ok: false, error });
+  const c3 = await browser.createBrowserContext();
+  page = await open(c3, { lang: 'ja', wait: 'entry' });
+  const jaT = JSON.parse(await readFile('src/funtico/i18n/locales/ja.json', 'utf8'));
+  const mainText = async () => (await bounds(page)).find((b) => b.id === 'room-main')?.text;
+  await tap(page, 'rooms');
+  await waitFor(page, 'list');
+  await tap(page, 'room-0-join');
+  await waitFor(page, 'confirm');
+  await tap(page, 'room-main');
+  await waitFor(page, 'race');
+  await patch(page, 'submitRoom', no({ code: 'rejected', message: 'room 429', status: 429 }));
+  await finishRace(page);
+  await waitFor(page, 'error');
+  const played = await scr(page, 'score');
+  check(played > 0 && (await mainText()) === jaT['rooms.retry'], `429 al entregar: la partida (${played}) sigue y se puede reintentar`);
+  await patch(page, 'submitRoom', no({ code: 'network', message: 'down' }));
+  await tap(page, 'room-main');
+  await page.waitForFunction(() => window.__funtico.screen.phase() === 'error' && window.__funtico.screen.error()?.code === 'network', { timeout: 10000 });
+  await tap(page, 'room-exit');
+  await waitFor(page, 'entry');
+  await patch(page, 'submitRoom', null);
+  await tap(page, 'rooms');
+  await waitFor(page, 'list');
+  await tap(page, 'room-0-resume');
+  await waitFor(page, 'result');
+  check((await scr(page, 'score')) === played && (await scr(page, 'table'))[0]?.score === played, `sin entregar → menú → volver a la sala: se entrega la misma partida (${await scr(page, 'score')})`);
+  // Cobrada, sin respuesta, y la sala deja de listarse
+  await tap(page, 'room-main');
+  await waitFor(page, 'list');
+  await tap(page, 'room-1-join');
+  await waitFor(page, 'confirm');
+  await page.evaluate(() => {
+    const b = window.__funtico.game.registry.get('funtico.bridge');
+    const real = b.joinRoom;
+    b.joinRoom = async (id, c) => { await real(id, c); b.joinRoom = real; return { ok: false, error: { code: 'network', message: 'lost', status: 504 } }; };
+  });
+  await tap(page, 'room-main');
+  await waitFor(page, 'error');
+  await patch(page, 'listRooms', { ok: true, value: [] });
+  await patch(page, 'getRoomState', { ok: true, value: { joined: false } });
+  await tap(page, 'room-exit');
+  await waitFor(page, 'entry');
+  await tap(page, 'rooms');
+  await waitFor(page, 'list');
+  check((await scr(page, 'rooms')).some((r) => r.tier === 1 && r.action === 'check'), 'entrada sin confirmar en una sala que ya no se lista: la fila sigue');
+  await tap(page, 'room-1-check');
+  await waitFor(page, 'seat');
+  check((await mainText()) === jaT['rooms.checkEntry'], 'la sala ofrece comprobar la entrada');
+  await sizes(page, 'ja', 'comprobar-entrada');
+  await patch(page, 'getRoomState', null);
+  await tap(page, 'room-main');
+  await waitFor(page, 'race');
+  check(true, 'comprobar la entrada recupera la plaza y se juega');
+  await c3.close();
+
+  console.log('(d) y (e) pantallas y errores en los tres idiomas y cuatro tamaños');
   for (const lang of ['en', 'es', 'ja']) {
     const c2 = await browser.createBrowserContext();
     page = await open(c2, { lang, wait: 'entry' });

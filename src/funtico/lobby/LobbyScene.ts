@@ -238,8 +238,10 @@ export class LobbyScene extends Phaser.Scene {
       c.img.setAlpha(sel ? 1 : 0.55);
       c.band.setPosition(c.x + 4, c.y + c.h - labelH).setSize(c.w - 8, labelH - 4).setFillStyle(sel ? 0x2a2450 : C.panel2N);
       const tp = Math.min(20, Math.max(16, Math.floor((c.w - 24) / 9)));
-      c.t1.setFontSize(tp).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * 0.33));
-      c.t2.setColor(sel ? C.lilac : C.lilacDim).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * 0.72));
+      // F12.6b: con la fila de salas las tarjetas son más bajas: título y subtítulo, más separados (la Ñ los juntaba)
+      const [r1, r2] = this.roomsOn ? [0.28, 0.77] : [0.33, 0.72];
+      c.t1.setFontSize(tp).setColor(sel ? C.yellow : C.white).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r1));
+      c.t2.setColor(sel ? C.lilac : C.lilacDim).setPosition(Math.round(c.x + c.w / 2), Math.round(c.y + c.h - labelH + (labelH - 4) * r2));
     });
     this.dots.forEach((d, i) => d.setFillStyle(i === this.selected ? C.yellowN : 0x5c587a));
   }

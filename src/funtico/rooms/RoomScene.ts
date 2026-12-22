@@ -3,13 +3,17 @@
  * TriageScene con la semilla de la sala → entregar → tabla (esperando a los demás o final). También es la pantalla a la
  * que se vuelve al recargar: lo que se enseña sale SIEMPRE del estado de la plaza en el servidor (`getRoomState`).
  *
+ * Una partida acabada y sin entregar se guarda por sala en memoria (flow.ts) hasta que el servidor la tiene, y una a
+ * medias se busca en las sesiones guardadas: volver a la sala nunca empieza de cero un intento ya jugado. Tras cada
+ * espera, lo que se apunta es de la sala que preguntó; la pantalla (y la sesión activa) solo se toca si sigue siendo ella.
+ *
  * Nunca se cobra dos veces ni sin confirmar: solo cobra `joinRoom`, solo se llama desde el botón de confirmar (o su
  * RETRY, que repite la misma llamada, que no vuelve a cobrar), y si el precio cambió se vuelve a pedir confirmación.
  * Gancho de QA: `window.__funtico.screen` = { name: 'room', phase(), alert(), score(), table(), uiBounds }.
  */
 import { ensureNameFont, t } from '../i18n';
 import Phaser from 'phaser';
-import type { FunticoBridge, FunticoError, RoomEntryConfirmation, RoomInfo, RoomState } from '../FunticoBridge';
+import type { FunticoBridge, FunticoError, RoomEntryConfirmation, RoomInfo } from '../FunticoBridge';
 import type { HallOfFamePlayerEntry, RoomLeaderboardViewModel } from '../sdk/FunticoPhaserSDK';
 import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { LOBBY, Screen, ScrollList } from '../lobby/Screen';
@@ -20,7 +24,11 @@ import type { TriageCatalog } from '../triage/triage';
 import type { TriageModel } from '../triage/TriageModel';
 import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
-import { entryText, joinErrorText, loadErrorText, markRoom, money, potText, roomMarks, sendErrorText, splitParts, unmarkRoom } from './flow';
+import { resumeSceneData } from '../triage/resume';
+import {
+  boardId, dropRun, entryText, joinErrorText, joinRefused, keepRun, loadErrorText, markRoom, money, openStep, potText, roomMarks, savedRun,
+  sendErrorText, sendStep, splitKnown, splitParts, unmarkRoom, unsentRun, type RoomMark,
+} from './flow';
 
 const CATALOG = catalog as unknown as TriageCatalog;
 /** Cada cuánto se vuelve a mirar la tabla mientras faltan jugadores. */
@@ -35,6 +43,8 @@ export class RoomScene extends Screen {
   private phase: Phase = 'loading';
   private info: RoomInfo | null = null;
   private userId: number | null = null;
+  /** Id de este jugador en la tabla (en live no es el UserId). */
+  private rowId: number | null = null;
   private score: number | null = null;
   private board: RoomLeaderboardViewModel | null = null;
   private error: FunticoError | null = null;
@@ -50,17 +60,22 @@ export class RoomScene extends Screen {
   private down!: IconButton;
   private busy = false;
   private visit = 0;
+  /** La sesión activa del puente es la de esta carrera (se viene de jugarla). */
+  private ownSession = false;
 
   constructor() { super('RoomScene'); }
 
-  /** Sin datos (vuelta desde Ajustes) sigue con la misma sala, y con la partida si aún no se había entregado. */
+  /** Sin datos (vuelta desde Ajustes) sigue con la misma sala. La partida sin entregar, si la hay, se recupera siempre. */
   init(data?: { from?: string; roomId?: string; model?: TriageModel }): void {
     this.from = 'RoomsScene';
-    if (!data?.roomId) return;
-    this.roomId = data.roomId;
-    this.model = data.model ?? null;
-    this.score = null;
-    this.info = null;
+    this.ownSession = !!data?.model;
+    if (data?.roomId) {
+      this.roomId = data.roomId;
+      this.score = null;
+      this.info = null;
+      if (data.model) keepRun(data.roomId, data.model);
+    }
+    this.model = unsentRun(this.roomId);
   }
 
   create(): void {
@@ -83,7 +98,7 @@ export class RoomScene extends Screen {
       phase: () => this.phase, busy: () => this.busy, alert: () => this.alertTxt.text, info: () => this.infoTxt.text, note: () => this.noteTxt.text,
       rows: () => (this.list.rows as HofRow[]).map((r) => r.shownName()),
       score: () => this.score, error: () => this.error, roomId: () => this.roomId, pending: () => this.board?.IsPending ?? null,
-      table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.userId })),
+      table: () => (this.board?.LeaderboardItems ?? []).map((r) => ({ place: r.Place, name: r.PlayerName, score: r.Score, me: r.UserId === this.rowId })),
     });
     this.time.addEvent({ delay: POLL_MS, loop: true, callback: () => { if (this.phase === 'result' && (!this.board || this.board.IsPending)) void this.loadBoard(); } });
     void this.open();
@@ -125,8 +140,15 @@ export class RoomScene extends Screen {
     const ready = await this.bridge.init();
     if (!this.alive(v)) return;
     if (!ready.ok) return this.fail(ready.error, loadErrorText(ready.error), () => void this.open());
-    this.userId = (await loadUser(this)).id;
+    const me = await loadUser(this);
     if (!this.alive(v)) return;
+    this.userId = me.id;
+    this.rowId = boardId(this.bridge.mode, me);
+    // Sin saber quién es no se puede apuntar la entrada, así que no se ofrece pagar. Entregar sí: no depende de la nota
+    if (me.id === null && !this.model) {
+      const e: FunticoError = { code: 'network', message: 'no user' };
+      return this.fail(e, loadErrorText(e), () => void this.open());
+    }
     const mark = roomMarks(this.userId).find((m) => m.info.id === this.roomId);
     this.info ??= mark?.info ?? null;
     if (this.model) return this.send(this.model);
@@ -134,28 +156,52 @@ export class RoomScene extends Screen {
     if (!this.alive(v)) return;
     const listed = rooms.ok ? rooms.value.find((r) => r.id === this.roomId) : undefined;
     if (!st.ok && st.error.status !== 404) return this.fail(st.error, loadErrorText(st.error), () => void this.open());
-    const s: RoomState | null = st.ok ? st.value : null;
+    const s = st.ok ? st.value : null;
     this.info = listed ?? this.info;
     if (s?.joined) {
       if (this.info && !mark) markRoom(this.userId, this.info, false);
       this.score = s.score;
-      if (s.rejected) { this.finished(); return this.fail({ code: 'rejected', message: s.rejected, serverCode: s.rejected }, t('rooms.err.rejected', { code: ` (${s.rejected})` }), null); }
-      if (s.submitted) return this.result();
-      if (s.validated) return this.send(null);
-      if (s.started && s.expiresAt !== null && s.serverTime > s.expiresAt) { this.finished(); return this.fail({ code: 'rejected', message: 'run_expired', serverCode: 'run_expired' }, t('rooms.err.expired'), null); }
-      return this.show('seat', { info: this.facts(), note: t(s.started ? 'rooms.running' : 'rooms.seat'), main: t(s.started ? 'rooms.resume' : 'rooms.play'), onMain: () => void this.play() });
     }
-    if (!rooms.ok) return this.fail(rooms.error, loadErrorText(rooms.error), () => void this.open());
-    if (!listed) {
-      if (mark) unmarkRoom(this.userId, this.roomId);
-      return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null);
+    const again = () => void this.open();
+    switch (openStep(s, rooms.ok, listed, mark)) {
+      case 'rejected': return this.closed(s?.rejected ?? '');
+      case 'expired': return this.closed('run_expired');
+      case 'result': return this.result();
+      case 'deliver': return void this.send(null);
+      case 'resume': return this.show('seat', { info: this.facts(), note: t('rooms.running'), main: t('rooms.resume'), onMain: () => void this.play() });
+      case 'play': return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.play() });
+      case 'listDown': return rooms.ok ? undefined : this.fail(rooms.error, loadErrorText(rooms.error), again);
+      case 'check': return this.check(mark as RoomMark);
+      case 'gone':
+        unmarkRoom(this.userId, this.roomId); // solo llega aquí una nota ya terminada, o ninguna
+        return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null);
+      // Pagada según Funtico y aún sin sesión aquí. Se confirma lo que se ha enseñado, que es «no pagarás»: con 0, el
+      // servidor recupera la plaza si está pagada y, si no lo estuviera, responde `fee_changed` sin cobrar.
+      case 'prePaid': return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.enter({ confirmed: true, entryFee: 0, currency: 0 }) });
+      case 'noSplit': return this.noSplit();
+      case 'confirm': return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure') } : {});
     }
-    // Pagada según Funtico y aún sin sesión aquí. Se confirma lo que se ha enseñado, que es «no pagarás»: con 0, el
-    // servidor recupera la plaza si está pagada y, si no lo estuviera, responde `fee_changed` sin cobrar.
-    if (listed.prePaid) {
-      return this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.enter({ confirmed: true, entryFee: 0, currency: 0 }) });
-    }
-    this.confirm(mark && !mark.done ? t('rooms.unsure') : '');
+  }
+
+  /** El servidor ya no admite esta partida: se dice por qué y la sala queda como terminada. */
+  private closed(code: string): void {
+    this.finished();
+    const e: FunticoError = { code: 'rejected', message: code, serverCode: code };
+    this.fail(e, code === 'run_expired' ? t('rooms.err.expired') : t('rooms.err.rejected', { code: ` (${code})` }), null);
+  }
+
+  /** Una entrada que pudo cobrarse, en una sala que ya no se puede enseñar entera: se pregunta con lo que se confirmó. */
+  private check(m: RoomMark): void {
+    const r = m.info;
+    this.info = r;
+    this.show('seat', {
+      info: [entryText(r)], note: r.isFree ? t('rooms.checkNoteFree') : t('rooms.checkNote', { fee: money(r.entryFee) }),
+      main: t('rooms.checkEntry'), onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
+    });
+  }
+
+  private noSplit(): void {
+    this.fail({ code: 'rejected', message: 'no prize split' }, t('rooms.err.noSplit'), () => void this.open());
   }
 
   private facts(): string[] {
@@ -163,11 +209,15 @@ export class RoomScene extends Screen {
     return r ? [t('rooms.seats', { n: r.size }), entryText(r), potText(r), splitParts(r).join('  ')] : [];
   }
 
-  private confirm(alert = ''): void {
+  /** `changed`: el precio es otro que el que se confirmó; sale en amarillo, junto al aviso, y no entre los datos. */
+  private confirm({ alert = '', changed = false }: { alert?: string; changed?: boolean } = {}): void {
     const r = this.info;
     if (!r) return;
+    if (!splitKnown(r)) return this.noSplit();
+    const info = this.facts();
     this.show('confirm', {
-      info: this.facts(), alert, note: t('rooms.oneTry'),
+      info: changed ? info.filter((x) => x !== entryText(r)) : info, alert,
+      note: `${changed ? `${entryText(r)}\n` : ''}${t('rooms.oneTry')}`,
       main: r.isFree ? t('rooms.enterFree') : t('rooms.pay', { fee: money(r.entryFee) }),
       onMain: () => void this.enter({ confirmed: true, entryFee: r.entryFee, currency: r.currency }),
       exit: t('rooms.cancel'), onExit: () => this.scene.start('RoomsScene'),
@@ -177,21 +227,22 @@ export class RoomScene extends Screen {
   /** Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador. */
   private async enter(c: RoomEntryConfirmation): Promise<void> {
     const r = this.info;
-    if (this.busy || !r) return;
+    const { roomId, userId } = this;
+    if (this.busy || !r || userId === null) return;
     const v = this.visit;
     this.busy = true;
-    markRoom(this.userId, r, false);
+    markRoom(userId, r, false);
     this.loading('rooms.entering');
-    const j = await this.bridge.joinRoom(this.roomId, c);
-    if (this.visit === v) this.busy = false;
-    if (j.ok) { if (this.alive(v)) await this.play(); return; }
-    const e = j.error;
-    // Sin respuesta clara la nota se queda: al volver se pregunta por la plaza. Con un no rotundo, no hay plaza.
-    if (e.code !== 'network' && e.status !== 401 && e.serverCode !== 'room_already_played') unmarkRoom(this.userId, this.roomId);
+    const j = await this.bridge.joinRoom(roomId, c);
+    // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró
+    if (!j.ok && joinRefused(j.error)) unmarkRoom(userId, roomId);
     if (!this.alive(v)) return;
+    this.busy = false;
+    if (j.ok) return this.play();
+    const e = j.error;
     if (e.serverCode === 'fee_changed') return this.feeChanged();
     if (e.serverCode === 'room_already_played') return this.open();
-    this.fail(e, joinErrorText(e), e.code === 'network' ? () => void this.enter(c) : null);
+    this.fail(e, joinErrorText(e), joinRefused(e) ? null : () => void this.enter(c));
   }
 
   private async feeChanged(): Promise<void> {
@@ -200,18 +251,23 @@ export class RoomScene extends Screen {
     if (!this.alive(v)) return;
     if (!rooms.ok) return this.fail(rooms.error, loadErrorText(rooms.error), () => void this.feeChanged());
     const now = rooms.value.find((r) => r.id === this.roomId);
-    if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null);
+    if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.joinGone'), null);
     this.info = now;
-    this.confirm(t('rooms.changed'));
+    this.confirm({ alert: t('rooms.changed', { fee: money(now.entryFee) }), changed: true });
   }
 
-  /** Con la plaza ya segura: semilla y reloj del servidor. Repetirla reanuda el mismo intento. */
-  private async play(): Promise<void> {
+  /**
+   * Con la plaza ya segura: semilla y reloj del servidor. Repetirla reanuda el mismo intento, con los toques de su sesión
+   * guardada. `blind`: si esa sesión no se deja leer, seguir sin ellos (el reloj no se para: no se puede esperar siempre).
+   */
+  private async play(blind = false): Promise<void> {
     if (this.busy) return;
     const v = this.visit;
     this.busy = true;
     this.loading('rooms.entering');
     const r = await this.bridge.startRoom(this.roomId);
+    if (!this.alive(v)) return;
+    const saved = r.ok && r.value.resumed ? await savedRun(this.bridge, this.roomId, r.value.runId, () => this.alive(v)) : null;
     if (!this.alive(v)) return;
     this.busy = false;
     if (!r.ok) {
@@ -225,6 +281,11 @@ export class RoomScene extends Screen {
       const e: FunticoError = { code: 'rejected', message: `catalog ${k.catalog}`, serverCode: 'catalog_mismatch' };
       return this.fail(e, loadErrorText(e), null);
     }
+    if (saved?.ok && saved.value) {
+      this.scene.start('TriageScene', resumeSceneData(saved.value, generateRun(k.seed, CATALOG)));
+      return;
+    }
+    if (saved && !saved.ok && !blind) return this.fail(saved.error, loadErrorText(saved.error), () => void this.play(true));
     const startedWallMs = k.resumed && k.startedAt !== undefined ? Date.now() - Math.max(0, k.serverTime - k.startedAt) : null;
     this.scene.start('TriageScene', { run: generateRun(k.seed, CATALOG), runId: k.runId, room: this.roomId, startedWallMs });
   }
@@ -233,21 +294,33 @@ export class RoomScene extends Screen {
   private async send(m: TriageModel | null): Promise<void> {
     if (this.busy) return;
     const v = this.visit;
+    const { roomId, userId, info, ownSession } = this;
     this.busy = true;
     this.score = m ? m.result().score : this.score;
     this.loading('rooms.sending');
-    const r = await this.bridge.submitRoom(this.roomId, this.score ?? 0, m ? gameEventsFor(catalogId(CATALOG), m.taps) : []);
-    if (r.ok || (r.error.code !== 'network' && r.error.status !== 401 && r.error.code !== 'not_initialized')) {
-      // entregada, o rechazada sin vuelta atrás: la partida guardada ya no hace falta
-      this.finished();
-      this.model = null;
-      this.bridge.closeSession();
+    const r = await this.bridge.submitRoom(roomId, this.score ?? 0, m ? gameEventsFor(catalogId(CATALOG), m.taps) : []);
+    // Un fallo que no es de red no dice si el servidor la tiene: se le pregunta antes de dar nada por cerrado
+    const st = r.ok || r.error.code === 'network' ? null : await this.bridge.getRoomState(roomId);
+    const step = r.ok ? 'sent' : sendStep(r.error, st?.ok ? st.value : null);
+    if (step !== 'keep') {
+      dropRun(roomId);
+      if (info && step !== 'restart') markRoom(userId, info, true);
     }
     if (!this.alive(v)) return;
+    if (step !== 'keep') {
+      this.model = null;
+      // La sesión activa puede ser ya de otra carrera: si no se viene de jugar esta, se busca la suya
+      const mine = ownSession ? null : await savedRun(this.bridge, roomId, null, () => this.alive(v));
+      if (!this.alive(v)) return;
+      if (ownSession || (mine?.ok && mine.value)) this.bridge.closeSession();
+      this.ownSession = false;
+    }
     this.busy = false;
-    if (!r.ok) return this.fail(r.error, sendErrorText(r.error), r.error.code === 'network' ? () => void this.send(m) : null);
-    this.score = r.value.score;
-    this.result();
+    if (r.ok) { this.score = r.value.score; return this.result(); }
+    if (step === 'keep') return this.fail(r.error, sendErrorText(r.error), () => void this.send(m));
+    if (step === 'restart') return this.fail(r.error, loadErrorText(r.error), null);
+    if (step === 'sent') { this.score = (st?.ok ? st.value.score : null) ?? this.score; return this.result(); }
+    this.closed(step === 'expired' ? 'run_expired' : (st?.ok && st.value.rejected) || '');
   }
 
   private finished(): void { if (this.info) markRoom(this.userId, this.info, true); }
@@ -269,7 +342,7 @@ export class RoomScene extends Screen {
       if (!this.alive(v)) return;
       this.board = b.value;
       for (const r of this.list.rows as HofRow[]) r.destroy();
-      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.userId, true)));
+      this.list.setRows(b.value.LeaderboardItems.map((e, i) => new HofRow(this, `place-${i + 1}`, this.entry(e), e.UserId === this.rowId, true, b.value.IsPending ? '-' : undefined)));
     }
     this.show('result', {
       info: [this.score === null ? '' : t('rooms.score', { n: this.score })],

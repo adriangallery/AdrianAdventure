@@ -28,9 +28,9 @@ export class HofRow implements Row {
   private name: Phaser.GameObjects.Text;
   private pts: Phaser.GameObjects.Text;
   private date: Phaser.GameObjects.Text;
-  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean, private centered = false) {
+  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean, private centered = false, rank = String(e.rank)) {
     this.bg = scene.add.rectangle(0, 0, 10, 10, me ? 0x2a2450 : C.panelN).setOrigin(0, 0).setStrokeStyle(2, me ? C.yellowN : C.borderN);
-    this.rank = txt(scene, String(e.rank), MIN_TEXT, C.yellow).setOrigin(0, 0.5);
+    this.rank = txt(scene, rank, MIN_TEXT, C.yellow).setOrigin(0, 0.5);
     this.av = new Avatar(scene, e.displayName, me);
     this.name = txt(scene, e.displayName, MIN_TEXT, C.white).setOrigin(0, 0);
     fitNameFont(this.name, e.displayName);
