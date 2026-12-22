@@ -1,3 +1,4 @@
+/* global URLSearchParams */
 // F12.8: lo que comparten el puente y la Campaign sobre los disquetes de la mochila. En .js (como rules.js) para que
 // tsc, vite y los tests de Node lo importen igual. Tipos en floppyItem.d.ts; reglas en floppies.ts.
 
