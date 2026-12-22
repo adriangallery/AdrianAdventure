@@ -112,7 +112,12 @@ async function shoot(page, want, tag, from = null) {
         if (b.id.startsWith('case-3-') && !inside(b, card.w, card.h, card.x, card.y)) bad.push(`${b.id} fuera de su tarjeta`);
       }
       const [title, status] = ['title', 'status'].map((k) => all.find((b) => b.id === `case-3-${k}`));
-      if (title.x < status.x + status.w && status.x < title.x + title.w && title.y < status.y + status.h && status.y < title.y + title.h) bad.push('el título y lo que pide se pisan');
+      const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      if (hit(title, status)) bad.push('el título y lo que pide se pisan');
+      for (const n of [1, 2, 3, 4, 5]) {
+        const [head, name, state] = ['head', 'title', 'status'].map((k) => all.find((b) => b.id === `case-${n}-${k}`));
+        if (hit(head, state) || hit(head, name)) bad.push(`case-${n}: textos pisados`);
+      }
     } else {
       const d = await dialog(page);
       if (!d) bad.push('sin ventana');
@@ -140,7 +145,8 @@ const SITUATIONS = {
     await page.evaluate(() => { window.__game.registry.get('gameState').flags.chapter_2_complete = true; });
     await page.waitForFunction(() => !!window.__funtico.campaign.result, wait);
     const news = await page.evaluate(() => window.__funtico.campaign.result.uiBounds().map((b) => b.text ?? '').join('\n'));
-    want(!/DESBLOQUEADO/.test(news), 'el resultado no dice que el 3 ya esté abierto');
+    // (el disfraz también sale como «DESBLOQUEADO: …», y con razón: se mira lo que dice del caso 3)
+    want(/EL CASO 3 SE ABRE CON/.test(news) && !/CASO 3 DESBLOQUEADO/.test(news), 'el resultado no dice que el 3 ya esté abierto');
     await page.screenshot({ path: `${OUT}/result-es-390x844.png` });
     await tap(page, 'result', 'next');
     const d = await asked(page, 'offer');
@@ -183,6 +189,8 @@ const SITUATIONS = {
     await press(page, 'gate-cancel');
     await gone(page);
     want(await case3(page) === 'gated' && (await purse(page)).charges === 0, 'sin saldo: ni abre ni cobra');
+    await openMap(page, `lang=en&${ON}&gateBalance=2&floppies=1`);
+    await shoot(page, want, 'map-en', 'map');
     await page.goto(`${BASE}/campaign.html?chapter=3&mock=1&qa=1&lang=es&${ON}&gateBalance=2&floppies=1`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
     await asked(page, 'offer');
     want(await page.evaluate(() => !window.__game), 'URL directa: pregunta antes de arrancar el juego');

@@ -444,8 +444,9 @@ export class CampaignMapScene extends Phaser.Scene {
     const right = x + w - pad - (showStars ? starsW + 10 : 0);
     const room = right - left - c.head.width - 10;
     if (this.lineWidth(c.status, c.statusLine) > room) c.status.setText(c.statusShort);
-    // F12.9: lo que pide el candado, si no cabe junto al caso, en su propia línea (abajo)
-    const below = c.state === 'gated' && c.status.width > room;
+    // F12.9: con candado, el estado que no cabe junto al caso (lo que pide, o «TRAS CASO n» en dos columnas estrechas)
+    // va en su propia línea (abajo)
+    const below = this.gates !== null && c.status.width > room;
     const statusW = below ? 0 : c.status.width;
     c.title.setWordWrapWidth(null);
     const inline = c.title.width + fs <= room - statusW;
@@ -500,7 +501,9 @@ export class CampaignMapScene extends Phaser.Scene {
     let density: Density = 'full';
     this.scrollMax = 0;
     this.footer.setVisible(false);
-    if (portrait) {
+    // F12.9: con candado, si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320), una columna como en vertical
+    const stacked = portrait || (this.cards.some((c) => c.state === 'gated') && !this.sideFits(aw, ah, base, gap, withRewards));
+    if (stacked) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(w / 12), 18, 36));
@@ -550,7 +553,7 @@ export class CampaignMapScene extends Phaser.Scene {
       }
     } else {
       // F12.3: con recompensas, el panel cede ancho a los expedientes
-      const lw = Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
+      const lw = this.sideWidth(aw, withRewards);
       const lx = ax;
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
       let y = ay;
@@ -595,6 +598,20 @@ export class CampaignMapScene extends Phaser.Scene {
     this.scrollY = 0;
     this.scrollTo(keep);
     this.layoutConfirm(width, height, base);
+  }
+
+  /** Ancho del panel izquierdo en apaisado. */
+  private sideWidth(aw: number, withRewards: boolean): number {
+    return Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
+  }
+
+  /** F12.9: ¿cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
+  private sideFits(aw: number, ah: number, fs: number, gap: number, withRewards: boolean): boolean {
+    const lw = this.sideWidth(aw, withRewards);
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
+    let h = this.heading.height + this.total.height + this.extrasTitle.height + gap * 5;
+    for (const { btn } of this.cosmetics) h += btn.place(0, 0, lw, 48, fs) + gap;
+    return h + gap + MIN_TOUCH + 4 <= ah;
   }
 
   /** F12.3: arrastrar o rueda desplazan el mapa cuando no cabe (`scrollMax` > 0); si cabe, no hacen nada. */
