@@ -168,6 +168,16 @@ try {
     if (s2.metricsChapter !== 2) problems.push(`el recolector mide el capítulo ${s2.metricsChapter}`);
     await page.screenshot({ path: `${OUT}/chapter2-start.png` });
   }
+  // 6. Móvil apaisado pequeño (568x320), todo apagado: BACK dentro de la pantalla en es/en/ja
+  await page.setViewport({ width: 568, height: 320 });
+  for (const lang of ['es', 'en', 'ja']) {
+    await page.goto(`${BASE}/index.html?view=campaign&mock=1&qa=1&howto=0&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, { timeout: 60_000, polling: 200 });
+    await sleep(600);
+    const back = (await page.evaluate(mapBounds)).find((b) => b.id === 'back');
+    if (!back || back.x < -0.5 || back.y < -0.5 || back.x + back.w > 568.5 || back.y + back.h > 320.5 || back.w < 44 || back.h < 44) problems.push(`map ${lang} 568x320: BACK fuera o pequeño (${JSON.stringify(back)})`);
+    await page.screenshot({ path: `${OUT}/map-${lang}-568x320.png` });
+  }
   problems.push(...lateProblems);
   report.ok = problems.length === 0;
   exitCode = report.ok ? 0 : 1;

@@ -512,14 +512,16 @@ export class CampaignMapScene extends Phaser.Scene {
     let gap = Math.max(6, Math.round(base * 0.5));
     // F12.3: sin recompensas, el mapa de siempre; con ellas, la primera densidad que cabe
     const withRewards = this.cards.some((c) => c.rewards.visible);
+    // Si en apaisado BACK no cabe bajo el panel izquierdo (es a 568x320, con o sin candado), una columna como en
+    // vertical: se desplaza y BACK queda fijo
+    const sideOverflows = !portrait && !this.sideFits(aw, ah, base, gap, withRewards);
     // F12.9: con un candado a la vista, igual (su línea es más larga)
-    const fits = withRewards || this.cards.some((c) => c.state === 'gated');
+    const fits = withRewards || sideOverflows || this.cards.some((c) => c.state === 'gated');
     const densities: Density[] = fits ? ['full', 'compact', 'tight'] : ['full'];
     let density: Density = 'full';
     this.scrollMax = 0;
     this.footer.setVisible(false);
-    // F12.9: con candado, si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320), una columna como en vertical
-    const stacked = portrait || (this.cards.some((c) => c.state === 'gated') && !this.sideFits(aw, ah, base, gap, withRewards));
+    const stacked = portrait || sideOverflows;
     if (stacked) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
@@ -630,11 +632,12 @@ export class CampaignMapScene extends Phaser.Scene {
     return Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
   }
 
-  /** F12.9: ¿cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
+  /** ¿Cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
   private sideFits(aw: number, ah: number, fs: number, gap: number, withRewards: boolean): boolean {
     const lw = this.sideWidth(aw, withRewards);
     this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
     let h = this.heading.height + this.total.height + this.extrasTitle.height + gap * 5;
+    if (this.community) h += this.community.setWordWrapWidth(lw, true).height + gap;
     for (const { btn } of this.cosmetics) h += btn.place(0, 0, lw, 48, fs) + gap;
     return h + gap + MIN_TOUCH + 4 <= ah;
   }

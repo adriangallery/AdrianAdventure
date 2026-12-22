@@ -25,8 +25,9 @@ const browser = await launchBrowser({
   puppeteerOpts: { headless: true, protocolTimeout: 600_000, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
 });
 let exitCode = 1;
+let page = null;
 try {
-  const page = await browser.newPage();
+  page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
   page.on('pageerror', (err) => problems.push(`error de página: ${err.message.split('\n')[0]}`));
   page.on('console', (msg) => {
@@ -93,7 +94,10 @@ try {
   async function play(name, query) {
     console.log(`expediente 1 ${name}  (${Math.round((Date.now() - t0) / 1000)} s)`);
     await page.goto(`${BASE}/campaign.html?chapter=1&mock=1&qa=1&fresh=1${query}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-    await playChapter1(page, chapter1Route(), problems, [], () => {});
+    // lista propia: playChapter1 corta al primer paso si la lista ya trae un fallo, y esperaríamos un resultado imposible
+    const route = [];
+    await playChapter1(page, chapter1Route(), route, [], () => {});
+    if (route.length) { problems.push(...route); throw new Error(`expediente 1 ${name}: la ruta no termina`); }
     await page.waitForFunction(() => window.__funtico?.campaign?.state === 'result' && !!window.__funtico.campaign.result, { timeout: 60_000, polling: 250 });
     await sleep(1500);
     return (report.results[name] = await page.evaluate(() => {
@@ -118,6 +122,14 @@ try {
   exitCode = report.ok ? 0 : 1;
 } catch (err) {
   problems.push(String(err?.stack ?? err).split('\n').slice(0, 3).join(' | '));
+  // dónde se quedó: captura y estado de QA junto al informe
+  if (page) {
+    await page.screenshot({ path: `${OUT}/error.png` }).catch(() => {});
+    report.errorState = await page.evaluate(() => ({
+      url: location.href, campaign: window.__funtico?.campaign?.state ?? null, qa: window.__qa?.state() ?? null,
+    })).catch((e) => ({ error: String(e?.message ?? e) }));
+    console.log(`estado al fallar: ${JSON.stringify(report.errorState).slice(0, 1500)}`);
+  }
 } finally {
   report.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 2));
