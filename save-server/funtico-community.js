@@ -19,11 +19,12 @@ const DEAD_ATTEMPT = new Set(['AttemptNotFound', 'AttemptExpired', 'CompletionTo
  * F12.13a: un intento apuntado que Funtico rechaza con un motivo que no conocemos se descarta al tercer rechazo (si no,
  * ese jugador recibiría 502 para siempre). Solo cuentan rechazos y no el tiempo, para no contar dos veces: si una
  * respuesta perdida SÍ contó, repetir el intento devuelve su primer resultado y nunca un rechazo; tirarlo por viejo,
- * sin respuesta, podría duplicarlo.
+ * sin respuesta, podría duplicarlo. Descartarlo no libera nada mientras siga vivo en Funtico: `attempt/start` devuelve
+ * el mismo intento hasta su `ExpiresAt`, y entonces se abre otro.
  */
 export const MAX_REJECTIONS = 3;
-/** 4xx que no hablan del intento: sesión, espera y límite de peticiones. */
-const NOT_A_REJECTION = new Set([401, 408, 425, 429]);
+/** 4xx que no hablan del intento: sesión, permiso (o un cortafuegos), espera y límite de peticiones. */
+const NOT_A_REJECTION = new Set([401, 403, 408, 425, 429]);
 const CLOSED = Object.freeze({ status: 200, body: { open: false } });
 const reply = (status, error) => ({ status, body: { error } });
 const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
@@ -101,9 +102,15 @@ export function createCommunity({ chain, env, privateKey, dir, log = console }) 
       return 'sent';
     }
     // Rechazo = 4xx con el `Error` de Funtico. Red caída, 5xx o una página de un proxy no lo son: el intento se conserva
-    if (r.status < 400 || r.status >= 500 || NOT_A_REJECTION.has(r.status) || typeof body?.Error !== 'string') return 'pending';
-    const rejected = (count(e.rejected) ?? 0) + 1;
+    if (r.status < 400 || r.status >= 500) return 'pending';
+    if (typeof body?.Error !== 'string') {
+      // solo el código: el cuerpo es de fuera y no se sabe qué trae
+      log.warn(`[funtico] cierre del objetivo de comunidad: ${r.status} sin Error de Funtico; el intento se conserva`);
+      return 'pending';
+    }
     const dead = DEAD_ATTEMPT.has(body.Error);
+    if (!dead && NOT_A_REJECTION.has(r.status)) return 'pending';
+    const rejected = (count(e.rejected) ?? 0) + 1;
     const drop = dead || rejected >= MAX_REJECTIONS;
     if (drop) {
       log.warn(`[funtico] intento del objetivo de comunidad descartado: ${body.Error.slice(0, 64)}`);

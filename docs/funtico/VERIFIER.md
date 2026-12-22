@@ -163,8 +163,11 @@ Off: `/community/*` answers 404 and the client makes no call.
 - One contribution per player and chapter for the whole chain, kept on our server; a repeat answers the first result. An
   interrupted send is repeated with the same attempt and the same figure, so it cannot count twice.
 - An attempt Funtico rejects for a reason we do not know (4xx with an `Error`) is dropped after 3 rejections, so it cannot
-  block the player for good. Network failures, 5xx, 401, 408, 425 and 429 are not rejections: the attempt is kept, whatever
-  its age, because it may already have counted.
+  block the player for good. Network failures, 5xx, 401, 403, 408, 425, 429 and answers without an `Error` are not
+  rejections: the attempt is kept, whatever its age, because it may already have counted.
+- Dropping an attempt does not free the player while it is still live at Funtico: `attempt/start` hands back the same
+  attempt until its `ExpiresAt`. Until then the player keeps getting 502 (for every chapter) and nothing is counted; after
+  that, the next send starts a new attempt and counts once.
 - A goal is open (otherwise nothing is started), and the chain is `Sum` with `MinAttemptSeconds` 0.
 
 **What it cannot check**

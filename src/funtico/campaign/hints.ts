@@ -289,8 +289,8 @@ export class HintGate {
   private memory: HintLedger | null = null;
   /** Lo que había en el almacén al fallar la escritura (undefined = ni leerlo se pudo). */
   private memoryBase: string | null | undefined;
-  /** Pista cobrada (con esa compra) que aún no consta en el almacén: nunca se vuelve a cobrar. */
-  private owed: { key: string; id: string | undefined } | null = null;
+  /** Pistas cobradas (cada una con su compra) que aún no constan en el almacén: nunca se vuelven a cobrar. */
+  private owed: { key: string; id: string | undefined }[] = [];
   /** Compra en marcha; sigue aunque se cierre la ventana. */
   private buying: Promise<unknown> | null = null;
 
@@ -307,12 +307,10 @@ export class HintGate {
       this.memory = null; // otra pestaña ha escrito desde el fallo: manda el almacén
     }
     const led = readLedger(this.d.store, this.d.key);
-    if (!this.owed) return led;
-    const { key, id } = this.owed;
-    const open = led.pending !== null && led.pending.id === id; // esa compra ya está gastada en `key`
+    const open = led.pending !== null && this.owed.some((o) => o.id === led.pending?.id); // esa compra ya está gastada
     return {
       ...led,
-      given: led.given.includes(key) ? led.given : [...led.given, key],
+      given: [...new Set([...led.given, ...this.owed.map((o) => o.key)])],
       paid: led.paid + (open ? 1 : 0),
       pending: open ? null : led.pending,
     };
@@ -325,7 +323,7 @@ export class HintGate {
   /** Partida terminada: la siguiente vuelve a tener su pista gratis. */
   reset(): void {
     const led = newRun(this.ledger());
-    this.owed = null;
+    this.owed = [];
     this.save(led);
   }
 
@@ -357,7 +355,7 @@ export class HintGate {
   /** El almacén ya lo tiene todo (lo que se escribe sale siempre de `ledger()`). */
   private written(): void {
     this.memory = null;
-    this.owed = null;
+    this.owed = [];
   }
 
   /** Espera a `work` con la ventana en `stage`; CLOSED si el jugador la cierra antes (`work` sigue). */
@@ -377,7 +375,7 @@ export class HintGate {
       paid: led.paid + (paid && !again ? 1 : 0),
       pending: paid ? null : led.pending,
     });
-    if (paid && this.memory) this.owed = { key, id: led.pending?.id };
+    if (paid && this.memory) this.owed.push({ key, id: led.pending?.id });
     return 'allow';
   }
 

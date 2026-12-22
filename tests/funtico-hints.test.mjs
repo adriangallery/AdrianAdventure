@@ -437,6 +437,25 @@ test('pagada sin poder apuntarla y otra pestaña escribe: la pagada sigue dada, 
   }
 });
 
+test('dos pagadas sin poder apuntarlas, con otra pestaña escribiendo entre medias: ninguna se vuelve a cobrar', async () => {
+  const store = flaky();
+  let failing = true;
+  const shop = countingShop(async () => { store.full = failing; return 'confirmed'; });
+  const { gate } = setup({ store, shop, answers: ['buy', 'buy'], config: { maxPaid: 9 } });
+  const other = (patch) => { store.full = false; store.setItem(KEY, JSON.stringify({ ...saved(store), ...patch })); store.full = true; };
+  gate.beforeHint(hint(1));
+  assert.equal(await gate.beforeHint(hint(1, 'x')), 'allow');
+  other({ given: ['p:1', 'z:1'], pending: { id: 'b1', productId: 'hint', price: 10 } });
+  assert.equal(await gate.beforeHint(hint(1, 'y')), 'allow'); // repite b1
+  other({ given: ['p:1', 'z:1', 'w:1'], pending: null });
+  assert.equal(shop.ids.size, 2);
+  store.full = failing = false;
+  assert.equal(await gate.beforeHint(hint(1, 'x')), 'allow');
+  assert.equal(await gate.beforeHint(hint(1, 'y')), 'allow');
+  assert.equal(shop.ids.size, 2);
+  assert.deepEqual(gate.ledger().given, ['p:1', 'z:1', 'w:1', 'x:1', 'y:1']);
+});
+
 /** Ventana que deja cerrar durante la espera `stage`. */
 function closingUi(stage, ...answers) {
   const ui = fakeUi(...answers);
