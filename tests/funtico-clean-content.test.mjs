@@ -140,3 +140,14 @@ test('enganche: las dos páginas lo instalan, la voz de lo sustituido calla y la
   assert.match(text('src/scenes/UIScene.ts'), /hideIfLocked: \(IS_FUNTICO && !!c\.gate\) \|\| c\.hideIfLocked/);
   assert.match(text('src/ui/BadgePanel.ts'), /OPENSEA_BASE = IS_STEAM_BUILD \|\| IS_FUNTICO \? ''/);
 });
+
+test('los ítems con «$ZERO» o «$Z» en el arte tienen sustituto en la tabla, del mismo tamaño', () => {
+  const src = text('src/funtico/cleanContent.ts');
+  const size = (f) => { const b = readFileSync(new URL(`../${f}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const n of ['floppy_disk', 'golden_token', 'marked_map', 'printout']) {
+    const v = src.match(new RegExp(`'assets/sprites/items/${n}\\.png': (\\w+),`))?.[1];
+    assert.ok(v, `sin sustituto: ${n}`);
+    assert.ok(src.includes(`import ${v} from './art/${n}.png';`), `import: ${n}`);
+    assert.deepEqual(size(`src/funtico/art/${n}.png`), size(`assets/sprites/items/${n}.png`), n);
+  }
+});

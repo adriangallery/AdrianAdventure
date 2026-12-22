@@ -8,12 +8,18 @@ import { setContentOverride } from '@/platform/Localize';
 import { getLang, type Lang } from '@/i18n/core';
 import clean from './i18n/clean.json';
 import floppyDisk from './art/floppy_disk.png';
+import goldenToken from './art/golden_token.png';
+import markedMap from './art/marked_map.png';
+import printout from './art/printout.png';
 
 const STRINGS: Readonly<Record<string, Readonly<Record<'en' | 'es' | 'ja', string>>>> = clean.strings;
 
 /** Archivo del juego → el de Funtico (Vite lo empaqueta solo en este build). */
 const CLEAN_ART: Readonly<Record<string, string>> = {
   'assets/sprites/items/floppy_disk.png': floppyDisk,
+  'assets/sprites/items/golden_token.png': goldenToken,
+  'assets/sprites/items/marked_map.png': markedMap,
+  'assets/sprites/items/printout.png': printout,
 };
 
 const own = <T>(o: Readonly<Record<string, T>>, k: string): T | null => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
