@@ -45,7 +45,8 @@ if (!BASE) {
 }
 
 const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-3d-apis', '--disable-webgl', '--autoplay-policy=no-user-gesture-required'] });
-const vp = (s) => { const [width, height] = s.split('x').map(Number); return { width, height, deviceScaleFactor: 1, isMobile: width < 1000, hasTouch: true }; };
+// isMobile fijo: si cambia entre tamaños, puppeteer recarga la página y el «giro en caliente» acaba midiendo el lobby
+const vp = (s) => { const [width, height] = s.split('x').map(Number); return { width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }; };
 
 async function open(ctx, { user = 'a', lang = 'en', size = '390x844', rooms = true, wait = 'menu' } = {}) {
   const page = await ctx.newPage();
@@ -141,6 +142,7 @@ const SHOT_OF = { en: '390x844', es: '844x390', ja: '844x390' };
 const SIZES = ['390x844', '844x390', '568x320', '1280x720'];
 /** La pantalla actual en los cuatro tamaños (giro en caliente: no se recarga) y su captura. */
 async function sizes(page, lang, name, back = '390x844') {
+  await page.evaluate(() => { window.__sinRecarga = true; });
   for (const s of SIZES) {
     await page.setViewport(vp(s));
     await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(s).width);
@@ -148,7 +150,9 @@ async function sizes(page, lang, name, back = '390x844') {
     if (SHOTS && SHOT_OF[lang] === s) await page.screenshot({ path: path.join(SHOTS, `${name}-${s}-${lang}.png`) });
   }
   await page.setViewport(vp(back));
+  await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(back).width);
   await sleep(200);
+  check(await page.evaluate(() => window.__sinRecarga === true), `[${lang}] ${name}: los cuatro tamaños sin recargar la página`);
 }
 
 async function main() {
