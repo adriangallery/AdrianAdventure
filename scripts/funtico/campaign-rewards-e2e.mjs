@@ -140,15 +140,17 @@ async function checkScroll(page, tag, w, h) {
   want(page.url() === url, `${tag} ${w}x${h}: arrastrar no pulsa botones`);
   const end = await page.evaluate(resultBounds);
   want(end.some((b) => b.id === 'more-up') && !end.some((b) => b.id === 'more-down'), `${tag} ${w}x${h}: al final, ▲ sin ▼`);
-  const last = end.find((b) => b.id === 'rewards');
+  const prizes = first.find((b) => b.id === 'rewards');
+  want(!!prizes && prizes.h >= 5 * 14, `${tag} ${w}x${h}: los tres premios se ven sin desplazar (${Math.round(prizes?.h ?? 0)} px)`);
+  const last = end.find((b) => b.id === 'rules');
   const button = Math.min(...end.filter((b) => b.kind === 'button').map((b) => b.y));
-  want(!!last && last.y + last.h <= button, `${tag} ${w}x${h}: el último texto (premios) se ve al final`);
+  want(!!last && last.y + last.h <= button, `${tag} ${w}x${h}: el último texto (reglas) se ve al final`);
   await page.screenshot({ path: `${OUT}/${tag}-${w}x${h}-abajo.png` });
   return true;
 }
 
-/** Mapa sin premios y CON progreso (récords y «EMPEZAR DE CERO»): case-5 en pantalla o alcanzable desplazando. */
-async function mapWithProgress(page, q, userId) {
+/** Siembra récords (1–4) y partidas a medias (1 y 5 → «EMPEZAR DE CERO») y abre el mapa. */
+async function seedProgress(page, q, userId) {
   await page.setViewport({ width: 1280, height: 720 });
   await page.evaluate(async ({ uid, states }) => {
     const prefix = `adrian_adventure_funtico_campaign_${String(uid ?? 'anon').replace(/[^A-Za-z0-9-]/g, '_')}_`;
@@ -164,21 +166,59 @@ async function mapWithProgress(page, q, userId) {
   // el mapa es index.html?view=campaign (campaign.html sin `chapter` abre el expediente 1)
   await page.goto(`${BASE}/index.html?view=campaign&${q}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, { timeout: 30_000, polling: 200 });
-  await page.setViewport({ width: 844, height: 390 });
-  await sleep(700);
-  const inside = (list) => list.some((b) => b.id === 'case-5' && b.y >= -0.5 && b.y + b.h <= 390.5);
-  let list = await page.evaluate(mapBounds);
-  await page.screenshot({ path: `${OUT}/es-map-progress-844x390.png` });
-  if (!inside(list)) {
-    await page.mouse.move(422, 200);
-    await page.mouse.wheel({ deltaY: 2000 });
-    await sleep(500);
-    list = await page.evaluate(mapBounds);
-    await page.screenshot({ path: `${OUT}/es-map-progress-844x390-abajo.png` });
-  }
-  want(inside(list), 'es mapa con progreso 844x390: case-5 dentro o alcanzable');
-  checkBounds('es-map-progress 844x390', list, 844, 390);
 }
+
+/**
+ * Mapa en w×h: recorre el desplazamiento con la rueda. En cada posición nada se pisa ni se sale de su tarjeta; y cada
+ * pieza se ve entera (encima de BACK en vertical) en alguna posición.
+ */
+async function checkMap(page, tag, w, h) {
+  await page.setViewport({ width: w, height: h });
+  await sleep(600);
+  await page.mouse.move(w * 0.7, h / 2);
+  await page.mouse.wheel({ deltaY: -5000 });
+  await sleep(300);
+  const bad = new Set();
+  const seen = new Set();
+  let all = [];
+  let prev = '';
+  for (let i = 0; i < 20; i++) {
+    const list = await page.evaluate(mapBounds);
+    const now = JSON.stringify(list);
+    if (now === prev) break;
+    prev = now;
+    all = list;
+    await page.screenshot({ path: `${OUT}/${tag}-${w}x${h}${i ? `-${i}` : ''}.png` });
+    const back = list.find((b) => b.id === 'back');
+    const scrolls = h >= w && list.some((b) => b.y + b.h > h + 0.5);
+    const limit = (b) => (h >= w && b.id !== 'back' && back ? Math.min(h, scrolls || i ? back.y : h) : h);
+    for (const b of list) if (b.x >= -0.5 && b.x + b.w <= w + 0.5 && b.y >= -0.5 && b.y + b.h <= limit(b) + 0.5) seen.add(b.id);
+    const card = (b) => /^case-\d+$/.test(b.id);
+    const leaves = list.filter((b) => !card(b));
+    for (const b of leaves) {
+      const n = /^(?:case|restart)-(\d+)/.exec(b.id)?.[1];
+      const c = n && list.find((x) => x.id === `case-${n}`);
+      if (c && (b.x < c.x - 0.5 || b.y < c.y - 0.5 || b.x + b.w > c.x + c.w + 0.5 || b.y + b.h > c.y + c.h + 0.5)) bad.add(`${b.id} se sale de su tarjeta`);
+      if (b.kind === 'button' && (b.h < 44 || b.w < 44)) bad.add(`${b.id} botón de ${Math.round(b.w)}×${Math.round(b.h)}`);
+      if (typeof b.fontPx === 'number' && b.fontPx < 14) bad.add(`${b.id} texto de ${b.fontPx}px`);
+    }
+    for (let j = 0; j < leaves.length; j++) {
+      for (let k = j + 1; k < leaves.length; k++) {
+        const [a, b] = [leaves[j], leaves[k]];
+        if ((scrolls || i) && h >= w && (a.id === 'back' || b.id === 'back')) continue; // pasa por debajo de su banda
+        if (a.x + a.w > b.x + 1 && b.x + b.w > a.x + 1 && a.y + a.h > b.y + 1 && b.y + b.h > a.y + 1) bad.add(`${a.id} pisa ${b.id}`);
+      }
+    }
+    await page.mouse.wheel({ deltaY: 120 });
+    await sleep(300);
+  }
+  if (!all.length) bad.add('sin uiBounds');
+  for (const b of all) if (!seen.has(b.id)) bad.add(`${b.id} no se ve entero en ninguna posición`);
+  report.bounds[`${tag} ${w}x${h}`] = { count: all.length, bad: [...bad] };
+  want(!bad.size, `${tag} ${w}x${h}: nada recortado ni solapado${bad.size ? ` (${[...bad].join('; ')})` : ''}`);
+}
+
+const MAP_VIEWPORTS = [[390, 844], [844, 390], [568, 320], [667, 375]];
 
 /** C: mapa sin recompensas y resultado con ellas, en un idioma de textos largos. */
 async function otherLanguage(page, lang) {
@@ -200,8 +240,14 @@ async function otherLanguage(page, lang) {
   for (const [w, h] of RESULT_VIEWPORTS) await checkAt(page, `${lang}-result`, resultBounds, w, h);
   const scrolled = await checkScroll(page, `${lang}-result`, 568, 320);
   if (lang === 'es') {
-    want(scrolled, 'es 568x320: hay desplazamiento y se ve ▼');
-    await mapWithProgress(page, q, uid);
+    want(scrolled, 'es 568x320: hay desplazamiento y se ve «MÁS ▼»');
+  }
+  await page.setViewport({ width: 1280, height: 720 });
+  await toMap(page, `${q}&rewards=1`);
+  for (const [w, h] of MAP_VIEWPORTS) await checkMap(page, `${lang}-map-rewards`, w, h);
+  if (lang === 'es') {
+    await seedProgress(page, `${q}&rewards=1`, uid);
+    for (const [w, h] of [[844, 390], [390, 844]]) await checkMap(page, 'es-map-full', w, h);
   }
   await page.setViewport({ width: 1280, height: 720 });
   console.log(`  ${problems.length === before ? 'ok' : 'FALLO'} ${lang}: mapa y resultado en pantalla`);

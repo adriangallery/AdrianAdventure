@@ -325,7 +325,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const best = rec.bestTimeS !== null ? formatTime(rec.bestTimeS) : null;
       const set = (line: string, short: string, color: string): void => { c.statusLine = line; c.statusShort = short; c.status.setColor(color); };
       if (c.state === 'soon') set(t('map.soon'), t('map.soon'), C.grey);
-      else if (c.state === 'locked') set(t('map.locked', { n: c.chapter - 1 }), t('map.lockedShort', { n: c.chapter - 1 }), C.grey);
+      else if (c.state === 'locked') set(t('map.locked', { n: c.chapter - 1 }), t('map.lockedShort', { n: c.chapter - 1 }), C.lilacDim);
       else if (this.inProgress(c.chapter)) set(best !== null ? t('map.bestResume', { time: best }) : t('map.resume'), t('map.resume'), C.yellow);
       else if (best !== null) set(t('map.bestPlay', { time: best }), best, C.green);
       else set(t('map.play'), t('map.play'), C.green);
@@ -333,7 +333,7 @@ export class CampaignMapScene extends Phaser.Scene {
       const rules = this.server?.cases[c.chapter - 1]?.rules;
       c.hint = c.state === 'open' && rules ? t('camp.hint3', { rule: ruleLines(rules, t)[2] }) : '';
       c.rewards.setVisible(this.tiersOf(c).length > 0);
-      c.rewards.setAlpha(c.state === 'open' ? 1 : 0.75);
+      c.rewards.setAlpha(1);
       c.bg.setFillStyle(c.state === 'open' ? C.panel2N : C.panelN);
       c.head.setAlpha(c.state === 'open' ? 1 : 0.6);
       c.title.setColor(c.state === 'soon' ? C.grey : C.white);

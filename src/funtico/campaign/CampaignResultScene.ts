@@ -52,8 +52,9 @@ export interface ResultData {
   onRecorded?: () => void;
 }
 
-/** Alto de la franja de cada flecha. */
+/** Alto de la franja de la flecha de arriba y de la franja «MÁS ▼» de abajo. */
 const STRIP = 12;
+const MORE = 20;
 
 export class CampaignResultScene extends Phaser.Scene {
   private data0!: ResultData;
@@ -78,6 +79,7 @@ export class CampaignResultScene extends Phaser.Scene {
   /** Tapas de las líneas que quedarían a medias (arriba y abajo, por columna) y las flechas ▲ ▼. */
   private covers: Phaser.GameObjects.Rectangle[] = [];
   private arrows!: Phaser.GameObjects.Graphics;
+  private more!: Phaser.GameObjects.Text;
   /** Zona de texto con desplazamiento; `split` es la x donde empieza la columna derecha (0: una sola). */
   private view = { top: 0, bottom: 0, split: 0 };
   private cuts: Array<{ top: number; bottom: number }> = [];
@@ -329,6 +331,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const starSize = Math.round(base * 2.6);
     this.footer.setVisible(false);
     this.arrows.clear();
+    this.more.setVisible(false);
     for (const c of this.covers) c.setVisible(false);
     // se recoloca desde cero; `fitLayout` recupera el desplazamiento
     const keep = this.scrollY;
@@ -480,13 +483,18 @@ export class CampaignResultScene extends Phaser.Scene {
       this.news.setPosition(lcx, y);
       y += this.news.height + gap;
     }
-    let ry = columns ? top : y;
-    for (const o of [this.rulesTitle, this.rules, this.rewards]) {
-      if (!o.text) continue;
-      o.setPosition(rx + gap, ry);
-      ry += o.height + gap;
-    }
-    const bottom = Math.max(y, ry) - gap;
+    const stack = (order: Phaser.GameObjects.Text[]): number => {
+      let ry = columns ? top : y;
+      for (const o of order) {
+        if (!o.text) continue;
+        o.setPosition(rx + gap, ry);
+        ry += o.height + gap;
+      }
+      return Math.max(y, ry) - gap;
+    };
+    let bottom = stack([this.rulesTitle, this.rules, this.rewards]);
+    // si hay que desplazar, los premios van antes que las reglas: los tres se ven sin tocar nada
+    if (bottom > height - ins.bottom - 8 - bh - gap) bottom = stack([this.rewards, this.rulesTitle, this.rules]);
     // 12 px bajo los botones si sobra sitio; si no, 8
     const pad = bottom <= height - ins.bottom - 12 - bh - gap ? 12 : 8;
     const by = Math.round(height - ins.bottom - pad - bh);
@@ -496,7 +504,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const scrolls = bottom > fy;
     // con desplazamiento, una franja lisa arriba y otra abajo para las flechas
     const strip = scrolls ? STRIP : 0;
-    this.view = { top: top + strip, bottom: fy - strip, split: columns ? Math.round(rx) : 0 };
+    this.view = { top: top + strip, bottom: fy - (scrolls ? MORE : 0), split: columns ? Math.round(rx) : 0 };
     for (const o of this.scrolled()) o.y += strip;
     this.scrollMax = scrolls ? Math.ceil(bottom + strip - this.view.bottom) : 0;
     this.footer.setPosition(x - 4, this.view.bottom).setSize(w + 8, height - this.view.bottom).setVisible(scrolls);
@@ -524,6 +532,7 @@ export class CampaignResultScene extends Phaser.Scene {
   /** Tapa las líneas que cruzan el borde de la zona de texto y pinta las flechas. No crea objetos. */
   private clip(): void {
     this.arrows.clear();
+    this.more.setVisible(false);
     for (const c of this.covers) c.setVisible(false);
     this.cuts = [];
     if (this.scrollMax <= 0) return;
@@ -533,14 +542,14 @@ export class CampaignResultScene extends Phaser.Scene {
     const lines = this.lineBoxes();
     for (let col = 0; col < (split ? 2 : 1); col++) {
       const mine = lines.filter((l) => l.col === col);
-      let t = top;
+      let c0 = top;
       let b = bottom;
-      for (let hit = mine.find((l) => l.y0 < t - 0.5 && l.y1 > t); hit; hit = mine.find((l) => l.y0 < t - 0.5 && l.y1 > t)) t = hit.y1;
+      for (let hit = mine.find((l) => l.y0 < c0 - 0.5 && l.y1 > c0); hit; hit = mine.find((l) => l.y0 < c0 - 0.5 && l.y1 > c0)) c0 = hit.y1;
       for (let hit = mine.find((l) => l.y0 < b && l.y1 > b + 0.5); hit; hit = mine.find((l) => l.y0 < b && l.y1 > b + 0.5)) b = hit.y0;
-      this.cuts.push({ top: t, bottom: b });
+      this.cuts.push({ top: c0, bottom: b });
       const x0 = col === 0 ? left : split;
       const x1 = col === 0 && split ? split : right;
-      this.covers[col * 2].setPosition(x0, 0).setSize(x1 - x0, t).setVisible(true);
+      this.covers[col * 2].setPosition(x0, 0).setSize(x1 - x0, c0).setVisible(true);
       this.covers[col * 2 + 1].setPosition(x0, b).setSize(x1 - x0, Math.max(0, bottom - b)).setVisible(true);
     }
     const cx = Math.round(this.panel.x + this.panel.width / 2);
@@ -548,9 +557,15 @@ export class CampaignResultScene extends Phaser.Scene {
     // flechas de píxel: cuatro filas de 2 px
     for (let i = 0; i < 4; i++) {
       const half = 7 - i * 2;
-      if (this.scrollY < this.scrollMax) this.arrows.fillRect(cx - half, bottom + 2 + i * 2, half * 2, 2);
       if (this.scrollY > 0) this.arrows.fillRect(cx - half, top - 4 - i * 2, half * 2, 2);
     }
+    if (this.scrollY >= this.scrollMax) return;
+    // franja amarilla «MÁS ▼» a todo el ancho: se quita al llegar al final
+    this.arrows.fillRect(left, bottom + 1, right - left, MORE - 2);
+    this.more.setText(t('cres.more')).setPosition(cx - 8, bottom + MORE / 2).setVisible(true);
+    this.arrows.fillStyle(C.bgN, 1);
+    const ax = Math.round(this.more.x + this.more.width / 2) + 14;
+    for (let i = 0; i < 4; i++) this.arrows.fillRect(ax - 7 + i * 2, bottom + 7 + i * 2, 14 - i * 4, 2);
   }
 
   private scrolled(): Array<{ y: number }> {
@@ -564,6 +579,7 @@ export class CampaignResultScene extends Phaser.Scene {
     for (const b of [this.next, this.map, this.retry]) for (const o of [b.bg, b.label]) o.setDepth(2);
     this.covers = [0, 1, 2, 3].map(() => this.add.rectangle(0, 0, 10, 10, C.panelN, 1).setOrigin(0, 0).setDepth(1).setVisible(false));
     this.arrows = this.add.graphics().setDepth(3);
+    this.more = txt(this, '', MIN_TEXT, '#06060c', 'center').setOrigin(0.5, 0.5).setDepth(4).setVisible(false);
     const down = (p: Phaser.Input.Pointer): void => { this.dragged = false; this.drag = this.scrollMax > 0 ? { y: p.y, from: this.scrollY } : null; };
     const move = (p: Phaser.Input.Pointer): void => {
       if (!this.drag || !p.isDown) return;
@@ -604,7 +620,7 @@ export class CampaignResultScene extends Phaser.Scene {
     }
     if (this.scrollMax > 0) {
       const x = Math.round(this.panel.x + this.panel.width / 2) - 7;
-      if (this.scrollY < this.scrollMax) out.push({ id: 'more-down', kind: 'area', x, y: this.view.bottom + 2, w: 14, h: 8 });
+      if (this.scrollY < this.scrollMax) out.push({ ...textBound('more-down', this.more), kind: 'area' });
       if (this.scrollY > 0) out.push({ id: 'more-up', kind: 'area', x, y: this.view.top - 10, w: 14, h: 8 });
     }
     return out;
