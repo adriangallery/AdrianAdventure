@@ -288,5 +288,22 @@
   "items.floppyOne": "ラボのフロッピー",
   "items.floppyMany": "ラボのフロッピー x{n}",
   "items.floppyLookOne": "Funticoのバックパックに入っていたフロッピー。本物のコンピューターで使いたい。",
-  "items.floppyLookMany": "Funticoのバックパックに入っていたフロッピーが{n}枚。使うのは1枚で十分。残りは心の支え。"
+  "items.floppyLookMany": "Funticoのバックパックに入っていたフロッピーが{n}枚。使うのは1枚で十分。残りは心の支え。",
+  "gate.title": "事件 {n} を開く？",
+  "gate.items": "アイテム{n}個",
+  "gate.items1": "アイテム1個",
+  "gate.tokens": "{n}トークン",
+  "gate.tokens1": "1トークン",
+  "gate.either": "{items}か{tokens}",
+  "gate.opens": "{ask}で開く",
+  "gate.news": "事件 {n} は{ask}で開く",
+  "gate.item": "アイテム: {name}",
+  "gate.have": "所持数: {have}/{need}",
+  "gate.keep": "アイテムは確認するだけです。なくなりません。",
+  "gate.ready": "必要なアイテムがそろっています。",
+  "gate.open": "事件を開く",
+  "gate.pay": "{tokens}を支払う",
+  "gate.confirm": "{tokens}を支払って、事件 {n} をずっと開いたままにしますか？",
+  "gate.bag": "Funticoのバックパックを確認できませんでした。事件は開かず、支払いも発生していません。",
+  "gate.nosave": "開いた事件を保存できませんでした。支払いは発生していません。"
 }

@@ -31,26 +31,35 @@ export function itemsEnabled(flag: unknown): boolean {
   return typeof flag === 'string' && ON.test(flag.trim());
 }
 
-/** Cuántos disquetes hay en la mochila (suma si el ítem viniera partido). Lo que no sea un entero positivo no cuenta. */
-export function countFloppies(items: readonly OwnedItem[]): number {
+/** Cuántos hay de un ítem en la mochila (suma si viniera partido). Lo que no sea un entero positivo no cuenta. */
+export function countItem(items: readonly OwnedItem[], id: string): number {
   let n = 0;
-  for (const it of items) if (it?.gameItemId === FLOPPY_GAME_ITEM_ID && Number.isSafeInteger(it.count) && it.count > 0) n += it.count;
+  for (const it of items) if (it?.gameItemId === id && Number.isSafeInteger(it.count) && it.count > 0) n += it.count;
   return n;
 }
 
-/** Lee la mochila. Nunca lanza ni pasa de `timeoutMs`: si falla o tarda, 0 disquetes y el error registrado. */
-export async function readFloppies(read: ReadInventory, log: (m: string) => void, timeoutMs = FLOPPY_TIMEOUT_MS): Promise<number> {
+export const countFloppies = (items: readonly OwnedItem[]): number => countItem(items, FLOPPY_GAME_ITEM_ID);
+
+/** Lee la mochila y cuenta un ítem. Lanza si falla, si no se entiende o si pasa de `timeoutMs`: «no se sabe» no es 0. */
+export async function readItemCount(read: ReadInventory, id: string, timeoutMs = FLOPPY_TIMEOUT_MS): Promise<number> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timeout (${timeoutMs} ms)`)), timeoutMs); });
     const r = await Promise.race([read(), timeout]);
     if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
-    return countFloppies(r.value);
+    return countItem(r.value, id);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Los disquetes de la mochila. Nunca lanza: si falla o tarda, 0 disquetes y el error registrado. */
+export async function readFloppies(read: ReadInventory, log: (m: string) => void, timeoutMs = FLOPPY_TIMEOUT_MS): Promise<number> {
+  try {
+    return await readItemCount(read, FLOPPY_GAME_ITEM_ID, timeoutMs);
   } catch (e) {
     log(`[funtico] mochila no leída, se juega sin disquetes: ${e instanceof Error ? e.message : String(e)}`);
     return 0;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
