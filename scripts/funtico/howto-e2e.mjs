@@ -54,7 +54,8 @@ const parse = (s) => { const [w, h] = s.split('x').map(Number); return { width: 
 const vp = (s, mobile) => ({ ...parse(s), deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
 const screenB = () => window.__funtico?.screen?.uiBounds() ?? [];
 const menuB = () => window.__funtico?.menu?.uiBounds() ?? [];
-const onScreen = (p, name) => p.page.waitForFunction((n) => window.__funtico?.screen?.name === n && window.__funtico.screen.scene.sys.isActive(), { timeout: 20000, polling: 100 }, name);
+// Phaser no atiende un botón hasta el fotograma siguiente a crearlo (_pendingInsertion): un clic justo tras recargar se perdía
+const onScreen = (p, name) => p.page.waitForFunction((n) => window.__funtico?.screen?.name === n && window.__funtico.screen.scene.sys.isActive() && !window.__funtico.screen.scene.input._pendingInsertion.length, { timeout: 20000, polling: 100 }, name);
 const onLobby = (p) => p.page.waitForFunction(() => window.__funtico?.menu?.scene?.sys.isActive() && !window.__funtico?.screen, { timeout: 15000, polling: 100 });
 
 async function check(p, where) {
