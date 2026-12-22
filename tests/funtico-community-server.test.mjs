@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
 import { decrypt, hmacSha256, attemptKey, signKey } from '../save-server/funtico-crypto.js';
-import { CLUE_CAP } from '../save-server/funtico-community.js';
+import { CLUE_CAP, MAX_REJECTIONS } from '../save-server/funtico-community.js';
 
 const PUBLIC = 'pub-0123456789';
 const PRIVATE = 'priv-ABCDEFGH-0123456789-zyxwvuts';
@@ -17,7 +17,7 @@ const quiet = { warn() {}, error() {} };
 const baseEnv = () => ({ FUNTICO_ENABLED: '1', FUNTICO_PUBLIC_KEY: PUBLIC, FUNTICO_PRIVATE_KEY: PRIVATE, FUNTICO_COMMUNITY_ENABLED: '1', FUNTICO_COMMUNITY_CHAIN: 'case-files' });
 
 function fakeFuntico(o = {}) {
-  const f = { calls: [], status: 'Open', scoring: 'Sum', minSeconds: 0, value: 100, mine: 0, completed: [1, 2], done: new Map(), attempts: 0, live: null, failComplete: null, ...o };
+  const f = { calls: [], status: 'Open', scoring: 'Sum', minSeconds: 0, value: 100, mine: 0, completed: [1, 2], done: new Map(), attempts: 0, live: null, failComplete: null, reject: new Set(), ...o };
   const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   f.fetch = async (url, init = {}) => {
     const u = new URL(url);
@@ -39,6 +39,7 @@ function fakeFuntico(o = {}) {
       assert.equal(b.Hash, hmacSha256(b.EncryptedData, signKey(PRIVATE)), 'firma con la clave real');
       const p = JSON.parse(decrypt(b.EncryptedData, attemptKey(b.AttemptId, PRIVATE)));
       assert.equal(p.AttemptId, b.AttemptId);
+      if (f.reject.has(b.AttemptId)) return res(400, { Error: 'SomethingNew' });
       if (f.failComplete === 'lost') { f.failComplete = null; apply(p); throw new TypeError('fetch failed'); }
       if (f.failComplete) return res(f.failComplete[0], { Error: f.failComplete[1] });
       return res(200, apply(p));
@@ -153,6 +154,38 @@ test('intento caducado: se descarta y el siguiente envío abre otro', async () =
   assert.equal((await s.give(1, 3)).status, 502);
   s.f.failComplete = null; s.f.live = null;
   assert.equal((await s.give(1, 3)).body.added, 4);
+});
+
+test('intento que Funtico rechaza siempre: al llegar al tope se descarta y el jugador puede seguir, sin contar dos veces', async () => {
+  const s = mk();
+  s.f.reject.add('aaaaaaaa-0000-0000-0000-000000000001');
+  for (let i = 1; i < MAX_REJECTIONS; i++) assert.equal((await s.give(1, 3)).status, 502);
+  // reiniciar el servidor no pone la cuenta a cero
+  const r = mk({ f: s.f, dataDir: s.dataDir });
+  assert.equal((await r.give(1, 3)).status, 502);
+  assert.equal(s.f.attempts, 1, 'hasta el tope, siempre el mismo intento');
+  s.f.live = null;
+  assert.equal((await r.give(2, 0)).body.added, 1);
+  assert.equal(s.f.attempts, 2);
+  assert.equal((await r.give(1, 3)).body.added, 4);
+  assert.equal((await r.give(1, 3)).body.repeated, true);
+  assert.equal(s.f.value, 105);
+});
+
+test('red caída, 5xx, sesión caducada, límite de peticiones o respuesta sin Error no son rechazos: el intento se conserva', async () => {
+  const s = mk();
+  for (const fail of [[503, 'Unknown'], [500, 'Unknown'], [401, 'Unauthorized'], [429, 'TooManyRequests'], [408, 'Timeout'], [403, undefined]]) {
+    for (let i = 0; i <= MAX_REJECTIONS; i++) {
+      s.f.failComplete = fail;
+      assert.equal((await s.give(1, 3)).status, fail[0] === 401 ? 401 : 502);
+    }
+  }
+  // se cuenta en Funtico y se pierde la respuesta: repetirlo da el primer resultado
+  s.f.failComplete = 'lost';
+  assert.equal((await s.give(1, 3)).status, 502);
+  assert.equal((await s.give(1, 3)).body.added, 4);
+  assert.equal(s.f.attempts, 1);
+  assert.equal(s.f.value, 104);
 });
 
 test('cuerpo: solo {chapter, clues}; la cifra del navegador no existe', async () => {

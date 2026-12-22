@@ -199,6 +199,7 @@
   "hint.close": "CERRAR",
   "hint.ad": "VER UN ANUNCIO",
   "hint.busy": "UN MOMENTO...",
+  "hint.buying": "COMPRANDO... PUEDES CERRAR. SI EL PAGO SALE BIEN, VUELVE A PEDIR LA PISTA: YA SERÁ TUYA.",
   "hint.poor": "NO TE LLEGAN LOS TOKENS. NO SE HA COBRADO NADA.",
   "hint.cap": "NO HAY MÁS PISTAS EN ESTA PARTIDA: EL LÍMITE ES {max} DE PAGO.",
   "hint.retry": "PAGO SIN CONFIRMAR. REINTENTA: NO SE COBRA DOS VECES.",

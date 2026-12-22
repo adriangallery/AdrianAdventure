@@ -199,6 +199,7 @@
   "hint.close": "CLOSE",
   "hint.ad": "WATCH AN AD",
   "hint.busy": "ONE MOMENT...",
+  "hint.buying": "BUYING... YOU CAN CLOSE THIS. IF THE PAYMENT GOES THROUGH, ASK AGAIN: THE HINT WILL BE YOURS.",
   "hint.poor": "NOT ENOUGH TOKENS. NOTHING WAS CHARGED.",
   "hint.cap": "NO MORE HINTS THIS RUN: THE LIMIT IS {max} PAID HINTS.",
   "hint.retry": "PAYMENT NOT CONFIRMED. TRY AGAIN: YOU WON'T BE CHARGED TWICE.",

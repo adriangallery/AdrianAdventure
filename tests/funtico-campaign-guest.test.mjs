@@ -120,3 +120,34 @@ test('migrateGuest: si no se puede guardar al jugador, el invitado se conserva',
   assert.equal(G.migrateGuest(ro, 5, s.keys()).migrated, false);
   assert.ok(s.getItem(P.campaignKey('guest', 'progress')));
 });
+
+test('migrateGuest: caso M5, la copia de un capítulo falla: no se borra nada suyo y se reintenta en la carga siguiente', () => {
+  const pending = { id: 'compra-1', productId: 'hint', price: 10 };
+  const own = JSON.stringify({ v: 1, freeUsed: true, paid: 1, given: ['p:1', 'p:2'], pending });
+  const guestLedger = { v: 1, freeUsed: true, paid: 0, given: ['g:1'], pending: null };
+  for (const bad of ['save', 'metrics', 'hints']) {
+    const s = memStore();
+    P.saveProgressTo(s, 'guest', prog({ 1: { stars: 2, bestTimeS: 500, completions: 1 } }));
+    s.setItem(P.campaignKey(77, 'ch1_hints'), own);
+    const group = { ch1_save: 'G', ch1_metrics: 'GM', ch1_hints: JSON.stringify(guestLedger) };
+    for (const [k, v] of Object.entries(group)) s.setItem(P.campaignKey('guest', k), v);
+    s.setItem(P.campaignKey('guest', 'ch2_save'), 'G2');
+    const full = { ...s, setItem: (k, v) => { if (k === P.campaignKey(77, `ch1_${bad}`) && v !== own) throw new Error('quota'); s.setItem(k, v); } };
+    const r = G.migrateGuest(full, 77, s.keys());
+    assert.deepEqual([r.copiedSaves, r.failedSaves], [[2], [1]], bad);
+    for (const [k, v] of Object.entries(group)) assert.equal(s.getItem(P.campaignKey('guest', k)), v, `${bad}: ${k} del invitado sigue`);
+    // Ni a medias en el jugador (con `ch1_save` puesta, la carga siguiente la tomaría por suya)
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_save')), null, bad);
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_metrics')), null, bad);
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_hints')), own, bad);
+    // El capítulo copiado se limpia como siempre
+    assert.equal(s.getItem(P.campaignKey(77, 'ch2_save')), 'G2');
+    assert.equal(s.getItem(P.campaignKey('guest', 'ch2_save')), null);
+    const again = G.migrateGuest(s, 77, s.keys());
+    assert.deepEqual([again.copiedSaves, again.failedSaves], [[1], []], bad);
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_save')), 'G');
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_metrics')), 'GM');
+    assert.deepEqual(JSON.parse(s.getItem(P.campaignKey(77, 'ch1_hints'))), { ...guestLedger, pending });
+    assert.deepEqual(s.keys().filter((k) => k.includes('_guest_')), [], bad);
+  }
+});

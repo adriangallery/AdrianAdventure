@@ -203,7 +203,8 @@ export function chapterSaveStore(store: KV, userId: string | number | null | und
  * - Al abrir Campaign con un jugador (token, o el usuario simulado), `migrateGuest` pasa el progreso del invitado al
  *   jugador SIN pisar nada mejor: por expediente gana la mayor cantidad de estrellas, el mejor tiempo y más
  *   terminaciones (así el capítulo más avanzado se conserva); la partida en curso del invitado de un capítulo solo se
- *   copia si el jugador no tiene una propia de ese capítulo. Después se borran TODAS las claves del invitado.
+ *   copia si el jugador no tiene una propia de ese capítulo. Después se borran las claves del invitado, menos las de
+ *   un capítulo que no se pudo copiar (almacén lleno): se reintenta en la carga siguiente.
  *   No sabemos todavía si Funtico avisa del registro (evento o token nuevo, pregunta en para-funtico.md): por eso el
  *   paso se hace al cargar con un jugador, sin depender de ningún evento.
  */
@@ -258,6 +259,8 @@ export interface GuestMigration {
   progress: CampaignProgress;
   /** Capítulos cuya partida en curso del invitado se ha copiado al jugador. */
   copiedSaves: number[];
+  /** Capítulos que no se pudieron copiar: sus claves del invitado siguen ahí para la carga siguiente. */
+  failedSaves: number[];
   /** Claves del invitado borradas. */
   removed: string[];
 }
@@ -278,11 +281,11 @@ function keepPendingHint(guestRaw: string, ownRaw: string | null): string {
 }
 
 /**
- * Pasa el progreso del invitado al jugador `userId` y borra las claves del invitado. `keys` = las claves que hay en el
+ * Pasa el progreso del invitado al jugador `userId` y borra las claves del invitado (menos las de `failedSaves`). `keys` = las claves que hay en el
  * almacén (`Object.keys(localStorage)`). Sin jugador, o sin nada del invitado, no hace nada. Nunca lanza.
  */
 export function migrateGuest(store: KV, userId: number | string | null, keys: readonly string[]): GuestMigration {
-  const none = (p: CampaignProgress): GuestMigration => ({ migrated: false, progress: p, copiedSaves: [], removed: [] });
+  const none = (p: CampaignProgress): GuestMigration => ({ migrated: false, progress: p, copiedSaves: [], failedSaves: [], removed: [] });
   if (userId === null || userId === GUEST_ID) return none(emptyProgress());
   const prefix = campaignKey(GUEST_ID, '');
   const guestKeys = keys.filter((k) => k.startsWith(prefix));
@@ -293,27 +296,38 @@ export function migrateGuest(store: KV, userId: number | string | null, keys: re
   if (!saveProgressTo(store, userId, progress)) return none(mine); // sin poder guardar no se borra nada del invitado
   // Partidas en curso por capítulo (`ch<N>_<x>`): se copian en bloque solo si el jugador no tiene `ch<N>_save`
   const copiedSaves: number[] = [];
+  const failedSaves: number[] = [];
+  const keep = new Set<string>();
   for (let ch = 1; ch <= CASE_COUNT; ch++) {
     const chPrefix = `${prefix}ch${ch}_`;
     const group = guestKeys.filter((k) => k.startsWith(chPrefix));
     if (!group.some((k) => k === `${chPrefix}save`)) continue;
-    let hasOwn = true;
-    try { hasOwn = store.getItem(campaignKey(userId, `ch${ch}_save`)) !== null; } catch { /* sin almacén: no copiar */ }
-    if (hasOwn) continue;
+    const before: [string, string | null][] = []; // lo que tenía el jugador, por si hay que deshacer
     try {
+      if (store.getItem(campaignKey(userId, `ch${ch}_save`)) !== null) continue;
       for (const k of group) {
         const v = store.getItem(k);
+        if (v === null) continue;
         const own = campaignKey(userId, k.slice(prefix.length));
-        if (v !== null) store.setItem(own, k === `${chPrefix}hints` ? keepPendingHint(v, store.getItem(own)) : v);
+        const had = store.getItem(own);
+        before.push([own, had]);
+        store.setItem(own, k === `${chPrefix}hints` ? keepPendingHint(v, had) : v);
       }
       copiedSaves.push(ch);
-    } catch { /* se queda sin copiar */ }
+    } catch {
+      // Todo o nada: una partida copiada a medias pasaría por propia en la carga siguiente. Primero se libera sitio
+      for (const [k] of before) { try { store.removeItem(k); } catch { /* sigue */ } }
+      for (const [k, v] of before) { try { if (v !== null) store.setItem(k, v); } catch { /* sigue */ } }
+      failedSaves.push(ch);
+      for (const k of group) keep.add(k);
+    }
   }
   const removed: string[] = [];
   for (const k of guestKeys) {
+    if (keep.has(k)) continue;
     try { store.removeItem(k); removed.push(k); } catch { /* sigue */ }
   }
-  return { migrated: true, progress, copiedSaves, removed };
+  return { migrated: true, progress, copiedSaves, failedSaves, removed };
 }
 
 /** Claves de `localStorage` (vacío si no hay o falla). */

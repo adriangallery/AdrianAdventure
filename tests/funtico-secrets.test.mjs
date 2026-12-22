@@ -152,3 +152,34 @@ test('diario: bien formado, y Anon tiene pista hasta el final', () => {
   }
   assert.equal(J.openPuzzle(ch, { flags, items: [] }), null);
 });
+
+// ─── F12.13a: la carga del archivo ───
+
+test('carga del archivo: si falla o no llega, aviso (una vez) y sin arrancar; nunca lanza', async () => {
+  const { openSecret, withTimeout } = await import('../src/funtico/secret/openSecret.ts');
+  const run = async (load, start = async () => {}) => {
+    const log = [];
+    await openSecret({ load, start: async (m) => { log.push(`start:${m}`); await start(); }, fail: (e) => log.push(`fail:${e.message}`), timeoutMs: 20 });
+    return log;
+  };
+  assert.deepEqual(await run(async () => 'mod'), ['start:mod']);
+  assert.deepEqual(await run(() => Promise.reject(new Error('chunk'))), ['fail:chunk']);
+  assert.deepEqual(await run(() => { throw new Error('sync'); }), ['fail:sync']);
+  assert.deepEqual(await run(async () => 'mod', async () => { throw new Error('escena'); }), ['start:mod', 'fail:escena']);
+  // Llega tarde: ya se avisó, no arranca por detrás del aviso
+  let arrive;
+  const late = await run(() => new Promise((r) => { arrive = r; }));
+  arrive('mod');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(late.length, 1);
+  assert.match(late[0], /^fail:.*20 ms/);
+  await assert.rejects(withTimeout(new Promise(() => {}), 5));
+  assert.equal(await withTimeout(Promise.resolve(3), 5), 3);
+});
+
+test('la página usa esa carga: el import() y la escena van con tope, y el aviso lleva al mapa', () => {
+  const src = (p) => readFileSync(new URL(`../src/funtico/${p}`, import.meta.url), 'utf8');
+  assert.match(src('campaignMain.ts'), /openSecret\(\{\s*load: \(\) => import\('\.\/secret\/secretMain'\)/);
+  assert.match(src('campaignMain.ts'), /secretFail[\s\S]{0,400}camp\.backMap[\s\S]{0,60}go\(mapUrl\(\)\)/);
+  assert.match(src('secret/secretMain.ts'), /withTimeout\(fetchScene/);
+});

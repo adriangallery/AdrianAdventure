@@ -15,6 +15,9 @@
  *
  * Varias pestañas del mismo expediente comparten libro: tras «comprar» se relee, se cobra y se apunta dentro de un
  * cerrojo entre pestañas (`webLock`), así que no se cobra dos veces la misma pista ni se pasa del tope.
+ *
+ * F12.13a: la ventana se puede cerrar mientras espera. Un cobro ya enviado sigue su curso: si se confirma, la pista queda
+ * apuntada y sale gratis al pedirla; otra petición mientras tanto espera a ese cobro en vez de abrir otro.
  */
 import type { HintDecision, HintRequest } from '../../platform/PlatformHooks';
 
@@ -255,9 +258,12 @@ export type HintAnswer = 'buy' | 'cancel' | 'ad';
 
 export interface HintUi {
   ask(view: HintView): Promise<HintAnswer>;
-  busy(): void;
+  /** Espera: leyendo el saldo, o con la compra en marcha. `cancel` = el jugador cierra la ventana. */
+  busy(stage: 'balance' | 'buying', cancel: () => void): void;
   close(): void;
 }
+
+const CLOSED = Symbol('closed');
 
 export interface HintGateDeps {
   config: HintsConfig;
@@ -279,8 +285,14 @@ export class HintGate {
   private readonly d: HintGateDeps;
   private readonly timeoutMs: number;
   private readonly lock: HintLock;
-  /** El libro cuando el almacén no se deja escribir: vale durante la sesión. null = manda el almacén. */
+  /** El libro cuando el almacén no se deja escribir: vale mientras nadie más escriba. null = manda el almacén. */
   private memory: HintLedger | null = null;
+  /** Lo que había en el almacén al fallar la escritura (undefined = ni leerlo se pudo). */
+  private memoryBase: string | null | undefined;
+  /** Pista cobrada (con esa compra) que aún no consta en el almacén: nunca se vuelve a cobrar. */
+  private owed: { key: string; id: string | undefined } | null = null;
+  /** Compra en marcha; sigue aunque se cierre la ventana. */
+  private buying: Promise<unknown> | null = null;
 
   constructor(deps: HintGateDeps) {
     this.d = deps;
@@ -289,12 +301,32 @@ export class HintGate {
   }
 
   ledger(): HintLedger {
-    return this.memory ?? readLedger(this.d.store, this.d.key);
+    if (this.memory) {
+      const now = this.raw();
+      if (now === undefined || now === this.memoryBase) return this.memory;
+      this.memory = null; // otra pestaña ha escrito desde el fallo: manda el almacén
+    }
+    const led = readLedger(this.d.store, this.d.key);
+    if (!this.owed) return led;
+    const { key, id } = this.owed;
+    const open = led.pending !== null && led.pending.id === id; // esa compra ya está gastada en `key`
+    return {
+      ...led,
+      given: led.given.includes(key) ? led.given : [...led.given, key],
+      paid: led.paid + (open ? 1 : 0),
+      pending: open ? null : led.pending,
+    };
+  }
+
+  private raw(): string | null | undefined {
+    try { return this.d.store.getItem(this.d.key); } catch { return undefined; }
   }
 
   /** Partida terminada: la siguiente vuelve a tener su pista gratis. */
   reset(): void {
-    this.save(newRun(this.ledger()));
+    const led = newRun(this.ledger());
+    this.owed = null;
+    this.save(led);
   }
 
   /** El gancho `beforeHint`. Responde al momento si la pista no se cobra. */
@@ -315,7 +347,25 @@ export class HintGate {
   }
 
   private save(led: HintLedger): void {
-    this.memory = writeLedger(this.d.store, this.d.key, led) ? null : led;
+    if (writeLedger(this.d.store, this.d.key, led)) this.written();
+    else {
+      this.memory = led;
+      this.memoryBase = this.raw();
+    }
+  }
+
+  /** El almacén ya lo tiene todo (lo que se escribe sale siempre de `ledger()`). */
+  private written(): void {
+    this.memory = null;
+    this.owed = null;
+  }
+
+  /** Espera a `work` con la ventana en `stage`; CLOSED si el jugador la cierra antes (`work` sigue). */
+  private wait<T>(stage: 'balance' | 'buying', work: () => Promise<T>, onClose?: () => void): Promise<T | typeof CLOSED> {
+    return new Promise((resolve, reject) => {
+      this.d.ui.busy(stage, () => { onClose?.(); resolve(CLOSED); });
+      work().then(resolve, reject);
+    });
   }
 
   private give(key: string, paid: boolean): HintDecision {
@@ -327,6 +377,7 @@ export class HintGate {
       paid: led.paid + (paid && !again ? 1 : 0),
       pending: paid ? null : led.pending,
     });
+    if (paid && this.memory) this.owed = { key, id: led.pending?.id };
     return 'allow';
   }
 
@@ -334,6 +385,9 @@ export class HintGate {
     const { config, shop, ui } = this.d;
     let after: HintViewKind | null = null;
     for (;;) {
+      // Un cobro de antes, con la ventana ya cerrada: primero se sabe en qué queda
+      const running = this.buying;
+      if (running && (await this.wait('buying', () => running)) === CLOSED) return 'deny';
       const { paid, pending, given } = this.ledger();
       if (given.includes(key)) return 'allow'; // la dio otra pestaña mientras tanto
       const price = pending?.price ?? config.price;
@@ -346,8 +400,8 @@ export class HintGate {
         await ui.ask(view(stop));
         return 'deny';
       }
-      ui.busy();
-      const balance = await this.balance();
+      const balance = await this.wait('balance', () => this.balance());
+      if (balance === CLOSED) return 'deny';
       let kind: HintViewKind;
       if (pending) kind = 'retry'; // aunque el saldo ya no llegue: puede que se cobrara
       else if (balance === null) kind = 'error';
@@ -355,18 +409,26 @@ export class HintGate {
       else kind = after ?? 'offer';
       after = null;
       const answer = await ui.ask(view(kind, balance));
-      if (answer === 'ad' && this.d.watchAd && config.ads) {
-        ui.busy();
-        if (await this.d.watchAd()) return this.give(key, false);
+      const { watchAd } = this.d;
+      if (answer === 'ad' && watchAd && config.ads) {
+        const seen = await this.wait('balance', watchAd);
+        if (seen === CLOSED) return 'deny';
+        if (seen) return this.give(key, false);
         continue;
       }
       if (answer !== 'buy' || kind === 'poor') return 'deny';
       if (kind === 'error' || kind === 'notsent') continue;
-      ui.busy();
-      const status = await this.lock(this.d.key, () => this.buy(key, price, pending)).catch((e): 'not-sent' => {
-        this.d.log?.('[funtico] sin turno para comprar: otra pestaña lo tiene', e);
-        return 'not-sent';
-      });
+      let closed = false;
+      const status = await this.wait('buying', () => {
+        // Cerrada mientras se esperaba el turno: la compra no llega a salir
+        const p = this.lock(this.d.key, async () => (closed ? 'not-sent' : this.buy(key, price, pending))).catch((e): 'not-sent' => {
+          this.d.log?.('[funtico] sin turno para comprar: otra pestaña lo tiene', e);
+          return 'not-sent';
+        }).finally(() => { this.buying = null; });
+        this.buying = p;
+        return p;
+      }, () => { closed = true; });
+      if (status === CLOSED) return 'deny';
       if (status === 'given') return 'allow';
       if (status === 'insufficient') after = 'poor';
       else if (status === 'rejected') after = 'failed';
@@ -404,7 +466,7 @@ export class HintGate {
       persist: (p) => {
         // El libro en memoria no basta: se perdería al recargar
         if (!writeLedger(store, key, { ...this.ledger(), pending: p })) return false;
-        this.memory = null; // el almacén vuelve a escribir y ya lo tiene todo
+        this.written(); // el almacén vuelve a escribir
         return true;
       },
       clear: () => this.save({ ...this.ledger(), pending: null }),
