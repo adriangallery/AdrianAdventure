@@ -4,14 +4,16 @@
  */
 
 /** Parámetros que se conservan al navegar (token y modo del puente, QA del e2e; F12.2: `guest`, invitado a propósito; F12.3: `rewards` de prueba en simulado;
- * F12.9: `gates` y sus cifras de prueba, solo si vienen con `gates`). */
+ * F12.9: `gates` y sus cifras de prueba, solo si vienen con `gates`; F12.10: `secrets`, igual). */
 const KEEP = ['token', 'mock', 'qa', 'guest', 'rewards'];
 const KEEP_GATES = ['gates', 'gatePrice', 'gateItems', 'gateBalance', 'floppies'];
+const KEEP_SECRETS = ['secrets', 'secretItems', 'floppies'];
 
 function carried(extra: Record<string, string>): string {
   const now = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
   const out = new URLSearchParams();
-  for (const k of now.get('gates') === null ? KEEP : [...KEEP, ...KEEP_GATES]) {
+  const on = (k: string, keep: string[]): string[] => (now.get(k) === null ? [] : keep);
+  for (const k of [...KEEP, ...on('gates', KEEP_GATES), ...on('secrets', KEEP_SECRETS)]) {
     const v = now.get(k);
     if (v !== null) out.set(k, v);
   }
@@ -32,6 +34,11 @@ export function menuUrl(): string {
 /** La página del capítulo N. */
 export function chapterUrl(chapter: number): string {
   return `./campaign.html?${carried({ chapter: String(chapter) })}`;
+}
+
+/** F12.10: la página de un archivo secreto. */
+export function secretUrl(id: string): string {
+  return `./campaign.html?${carried({ secret: id })}`;
 }
 
 export function go(url: string): void {
