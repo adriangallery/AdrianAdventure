@@ -12,13 +12,14 @@
 //   npx vite build --mode funtico && cp -r assets dist-funtico/
 //   npx vite preview --mode funtico --outDir dist-funtico --host 127.0.0.1 --port 4175 --strictPort &
 //   BASE_URL=http://127.0.0.1:4175 OUT=/var/tmp/funtico/f12-3 node scripts/funtico/campaign-rewards-e2e.mjs
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launchBrowser } from '../lib/browser.mjs';
 import { FUNTICO_HOST, IGNORE, chapter1Route, playChapter1 } from './lib/campaign-route.mjs';
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:4175').replace(/\/+$/, '');
 const OUT = process.env.OUT || 'campaign-rewards-e2e';
 const VIEWPORTS = [[390, 844], [844, 390]];
+const STATES = JSON.parse(readFileSync(new URL('../../src/funtico/campaign/states.json', import.meta.url), 'utf8')).chapters;
 mkdirSync(OUT, { recursive: true });
 
 const problems = [];
@@ -149,14 +150,19 @@ async function checkScroll(page, tag, w, h) {
 /** Mapa sin premios y CON progreso (récords y «EMPEZAR DE CERO»): case-5 en pantalla o alcanzable desplazando. */
 async function mapWithProgress(page, q, userId) {
   await page.setViewport({ width: 1280, height: 720 });
-  await page.evaluate(async (uid) => {
+  await page.evaluate(async ({ uid, states }) => {
     const prefix = `adrian_adventure_funtico_campaign_${String(uid ?? 'anon').replace(/[^A-Za-z0-9-]/g, '_')}_`;
     const cases = Object.fromEntries([1, 2, 3, 4].map((n) => [n, { stars: 2, bestTimeS: 700, completions: 1 }]));
     localStorage.setItem(`${prefix}progress`, JSON.stringify({ v: 1, cases, active: {} }));
     // partida a medias en 1 y 5: la tarjeta enseña «EMPEZAR DE CERO»
-    for (const n of [1, 5]) localStorage.setItem(`${prefix}ch${n}_save`, JSON.stringify({ 0: { state: { currentScene: 'x' } } }));
-  }, userId);
-  await page.goto(`${BASE}/campaign.html?${q}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    // formato real del autoguardado: el 1, estado inicial de «New Game»; el 5, el canónico de states.json
+    const { scene } = states['1'];
+    const { spawn, ...five } = states['5'];
+    const saves = { 1: { currentScene: scene, flags: {}, inventory: [], visited: [scene], firedTriggers: [], dialogueProgress: {}, achievements: [] }, 5: five };
+    for (const [n, state] of Object.entries(saves)) localStorage.setItem(`${prefix}ch${n}_save`, JSON.stringify({ 0: { state, sceneName: state.currentScene, timestamp: Date.now() } }));
+  }, { uid: userId, states: STATES });
+  // el mapa es index.html?view=campaign (campaign.html sin `chapter` abre el expediente 1)
+  await page.goto(`${BASE}/index.html?view=campaign&${q}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, { timeout: 30_000, polling: 200 });
   await page.setViewport({ width: 844, height: 390 });
   await sleep(700);
