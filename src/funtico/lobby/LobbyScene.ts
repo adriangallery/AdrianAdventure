@@ -18,6 +18,7 @@ import { startTriage } from '../FunticoMenuScene';
 import { HOWTO_SEEN_KEY } from './HowToPlayScene';
 import { LOBBY } from './Screen';
 import { hoverable } from '../hover';
+import { roomsEnabled } from '../rooms/flow';
 import { ART, TopBar, coverImage, preloadArt, type ArtId } from './widgets';
 
 interface Card { id: string; art: ArtId; title: string; sub: string; frame: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; band: Phaser.GameObjects.Rectangle; t1: Phaser.GameObjects.Text; t2: Phaser.GameObjects.Text; x: number; y: number; w: number; h: number }
@@ -38,6 +39,9 @@ export class LobbyScene extends Phaser.Scene {
   /** F9.2: entrada a la semilla diaria; oculta salvo que el servidor la tenga encendida. */
   private daily!: Button;
   private dailyOn = false;
+  /** F12.6b: entrada a las salas; oculta salvo que estén encendidas. */
+  private rooms!: Button;
+  private roomsOn = false;
   private play!: Button;
   private cards: Card[] = [];
   private dots: Phaser.GameObjects.Rectangle[] = [];
@@ -65,6 +69,9 @@ export class LobbyScene extends Phaser.Scene {
     this.dailyOn = false;
     this.daily = new Button(this, 'daily', t('lobby.daily'), () => this.scene.start('TriageStartScene', { daily: true }), { fill: 0x2a2450 });
     this.daily.setVisible(false);
+    this.roomsOn = false;
+    this.rooms = new Button(this, 'rooms', t('rooms.title'), () => this.scene.start('RoomsScene', { from: LOBBY }), { fill: 0x2a2450 });
+    this.rooms.setVisible(false);
     this.cards = MODES.map((m) => ({
       ...m,
       title: t(m.title),
@@ -87,9 +94,11 @@ export class LobbyScene extends Phaser.Scene {
       delete funticoHook().menu;
     });
     void this.checkDaily();
+    void this.checkRooms();
     funticoHook().menu = {
       scene: this,
       daily: () => this.dailyOn,
+      rooms: () => this.roomsOn,
       uiBounds: () => this.uiBounds(),
       selected: () => MODES[this.selected].id,
       select: (i: number) => this.select(i),
@@ -115,6 +124,14 @@ export class LobbyScene extends Phaser.Scene {
     if (!this.sys.isActive() || !st.ok || !st.value) return;
     this.dailyOn = true;
     this.daily.setVisible(true);
+    this.layout();
+  }
+
+  /** F12.6b: solo si las salas están encendidas; si no, el lobby queda como siempre. */
+  private async checkRooms(): Promise<void> {
+    if (!(await roomsEnabled(this.registry.get(REG.bridge) as FunticoBridge | undefined)) || !this.sys.isActive()) return;
+    this.roomsOn = true;
+    this.rooms.setVisible(true);
     this.layout();
   }
 
@@ -177,6 +194,7 @@ export class LobbyScene extends Phaser.Scene {
       const hh = this.howto.place(ax, y, hw, 48);
       if (this.dailyOn) this.daily.place(ax + hw + 8, y, Math.min(200, aw - hw - 8), 48);
       y += hh + 16;
+      if (this.roomsOn) y += this.rooms.place(ax, y - 8, aw, 48) + 8;
       const playH = 68;
       const playY = bottom - playH;
       this.play.place(ax, playY, aw, playH, 24);
@@ -190,9 +208,12 @@ export class LobbyScene extends Phaser.Scene {
     } else {
       const rowW = Math.min(aw, 2 * 300 + this.gap);
       const rx = ax + (aw - rowW) / 2;
-      const hw = Math.min(260, rowW);
-      const hh = this.howto.place(rx, y, hw, 44);
-      if (this.dailyOn) this.daily.place(rx + hw + 10, y, Math.min(200, rowW - hw - 10), 44);
+      const both = this.dailyOn && this.roomsOn;
+      const hw = both ? Math.round((rowW - 20) * 0.42) : Math.min(260, rowW);
+      const ew = both ? Math.round((rowW - 20) * 0.29) : Math.min(200, rowW - hw - 10);
+      let hh = this.howto.place(rx, y, hw, 44);
+      if (this.dailyOn) this.daily.place(rx + hw + 10, y, ew, 44);
+      if (this.roomsOn) hh = Math.max(hh, this.rooms.place(rx + hw + 10 + (both ? ew + 10 : 0), y, ew, 44));
       y += hh + 10;
       const playH = 52;
       const playY = bottom - playH;
@@ -225,7 +246,7 @@ export class LobbyScene extends Phaser.Scene {
 
   uiBounds(): UiBound[] {
     const w = this.scale.width;
-    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound(), ...(this.dailyOn ? [this.daily.bound()] : [])];
+    const out: UiBound[] = [...this.bar.bounds(), this.howto.bound(), this.play.bound(), ...(this.dailyOn ? [this.daily.bound()] : []), ...(this.roomsOn ? [this.rooms.bound()] : [])];
     this.cards.forEach((c) => {
       // Recortada al viewport (en el carrusel la otra tarjeta asoma por el borde)
       const x0 = Math.max(0, c.x);

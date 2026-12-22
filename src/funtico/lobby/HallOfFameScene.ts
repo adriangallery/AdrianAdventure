@@ -21,14 +21,14 @@ const BASE_PERIODS: Period[] = ['global', 'monthly'];
 const PERIOD_LABEL: Record<Period, string> = { global: 'hof.global', monthly: 'hof.monthly', weekly: 'hof.weekly' };
 
 /** Fila del Hall of Fame: posición, avatar, nombre, puntos y fecha. */
-class HofRow implements Row {
+export class HofRow implements Row {
   private bg: Phaser.GameObjects.Rectangle;
   private rank: Phaser.GameObjects.Text;
   private av: Avatar;
   private name: Phaser.GameObjects.Text;
   private pts: Phaser.GameObjects.Text;
   private date: Phaser.GameObjects.Text;
-  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean) {
+  constructor(scene: Phaser.Scene, readonly id: string, private e: HallOfFamePlayerEntry, me: boolean, private centered = false) {
     this.bg = scene.add.rectangle(0, 0, 10, 10, me ? 0x2a2450 : C.panelN).setOrigin(0, 0).setStrokeStyle(2, me ? C.yellowN : C.borderN);
     this.rank = txt(scene, String(e.rank), MIN_TEXT, C.yellow).setOrigin(0, 0.5);
     this.av = new Avatar(scene, e.displayName, me);
@@ -49,8 +49,10 @@ class HofRow implements Row {
     let chars = full.length;
     this.name.setText(full);
     while (chars > 3 && this.name.width > avail) this.name.setText(fitName(full, --chars));
-    this.name.setPosition(nx, y + 7);
-    this.pts.setPosition(x + w - 10, y + 7);
+    // F12.6b: la tabla de una sala no lleva fecha: nombre y puntos, centrados en la fila
+    const ty = this.centered ? Math.round(y + (h - this.name.height) / 2) : y + 7;
+    this.name.setPosition(nx, ty);
+    this.pts.setPosition(x + w - 10, ty);
     this.date.setPosition(x + w - 10, y + h - 6);
   }
   setVisible(v: boolean): void {

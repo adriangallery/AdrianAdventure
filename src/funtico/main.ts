@@ -17,6 +17,9 @@ import { HallOfFameScene } from './lobby/HallOfFameScene';
 import { MyResultsScene } from './lobby/MyResultsScene';
 import { HowToPlayScene } from './lobby/HowToPlayScene';
 import { SettingsScene } from './lobby/SettingsScene';
+import { RoomsScene } from './rooms/RoomsScene';
+import { RoomScene } from './rooms/RoomScene';
+import { pendingRoom, roomsEnabled } from './rooms/flow';
 import { LanguageScene } from './lobby/LanguageScene';
 import { getSettings, onSettingsChange } from './settings';
 import { bindAudioSettings } from './audioSettings';
@@ -37,7 +40,7 @@ import { LOBBY } from './lobby/Screen';
 import { TRIAGE_MUTED_KEY } from './audioUnlock';
 
 /** F1.5: pantallas del lobby (Hall of Fame, Mis resultados, How to play, Ajustes). */
-const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene, LanguageScene];
+const LOBBY_SCREENS = [HallOfFameScene, MyResultsScene, HowToPlayScene, SettingsScene, LanguageScene, RoomsScene, RoomScene];
 
 /** Intro del estudio antes del lobby (no al volver de un expediente ni al abrir un duelo). */
 function studioIntro(): Phaser.Scene[] {
@@ -103,13 +106,16 @@ async function resumeTriage(game: Phaser.Game, bridge: FunticoBridge): Promise<v
   if (!saved) {
     // F9.4: `?duel=<id>` en live abre la carrera de ese duelo (sin carrera a medias que reanudar)
     const duel = bridge.mode === 'live' ? duelFromQuery(location.search) : null;
-    if (!duel) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
-    const goDuel = () => {
+    // F12.6b: entró (o estaba entrando) en una sala y no la ha terminado: se abre esa sala, con lo que pasa con su plaza
+    const room = duel ? null : await pendingRoom(bridge);
+    if (!duel && !(room && await roomsEnabled(bridge))) return; // sin sesión, o no es una carrera nuestra: el lobby sigue
+    const goTo = () => {
       for (const s of game.scene.getScenes(true)) game.scene.stop(s.scene.key);
-      game.scene.start('TriageStartScene', { duel });
+      if (duel) game.scene.start('TriageStartScene', { duel });
+      else game.scene.start('RoomScene', { roomId: room });
     };
-    if (game.isBooted) goDuel();
-    else game.events.once('ready', goDuel);
+    if (game.isBooted) goTo();
+    else game.events.once('ready', goTo);
     return;
   }
   const run = generateRun(saved.seed, catalog as unknown as TriageCatalog);

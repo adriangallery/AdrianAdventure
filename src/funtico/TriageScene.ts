@@ -49,6 +49,10 @@ export interface TriageSceneData {
   daily?: boolean;
   /** F9.4: carrera de un duelo (id del duelo). */
   duel?: string | null;
+  /** F12.6b: carrera de una sala (id de la sala). */
+  room?: string | null;
+  /** F12.6b: hora de pared del inicio del intento si ya había empezado (sala reanudada sin sesión guardada). */
+  startedWallMs?: number | null;
   /** F3.3: carrera en curso recuperada de la sesión guardada (recarga a mitad de carrera). */
   resume?: TriageSave | null;
 }
@@ -152,6 +156,8 @@ export class TriageScene extends Phaser.Scene {
     this.model.runId = data.runId ?? null;
     this.model.daily = !!data.daily || data.resume?.daily === true;
     this.model.duel = data.duel ?? null;
+    this.model.room = data.room ?? null;
+    this.startedAt0 = data.startedWallMs ?? null;
     this.resumeData = data.resume ?? null;
     this.sessionReady = null;
     this.saver = null;
@@ -213,6 +219,7 @@ export class TriageScene extends Phaser.Scene {
     const runId = this.model.runId;
     const daily = this.model.daily;
     const duel = this.model.duel;
+    const room = this.model.room;
     const clock = () => performance.now() + this.clockSkew;
     const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
     const resume = this.resumeData;
@@ -225,18 +232,22 @@ export class TriageScene extends Phaser.Scene {
       this.eventLog = [...resume.events];
       this.sessionReady = Promise.resolve(true); // main.ts ya reconectó la sesión (getSession)
     } else {
-      this.model = new TriageModel(this.model.run, clock);
+      this.startedWallMs = this.startedAt0 ?? Date.now();
+      // F12.6b: el intento de una sala no reinicia su reloj aunque se haya perdido la sesión guardada
+      const late = this.startedAt0 === null ? null : TriageModel.resume(this.model.run, [], elapsedSince(this.startedAt0, Date.now()), clock);
+      this.model = late ?? new TriageModel(this.model.run, clock);
       this.model.runId = runId;
-      this.startedWallMs = Date.now();
+      this.model.room = room;
       this.sessionId = newSessionId(this.startedWallMs);
       this.eventLog = [];
       this.sessionReady = bridge
-        ? bridge.createSession(this.stateJson(), 'Practice', TRIAGE_SESSION_EVENT, this.sessionId).then((r) => r.ok)
+        ? bridge.createSession(this.stateJson(), room ? 'Rooms' : 'Practice', room ?? TRIAGE_SESSION_EVENT, this.sessionId).then((r) => r.ok)
         : Promise.resolve(false);
     }
     this.model.runId = runId;
     this.model.daily = daily;
     this.model.duel = duel;
+    this.model.room = room;
     // F2.4: eventos para el Verifier por RecordEvent_Client (simulado: a memoria), en cola fuera del toque. F3.3: cada
     // entrega se apunta en el registro y se guarda el estado (UpdateSession_Client)
     this.events4v = new EventQueue((line) => {
@@ -315,6 +326,7 @@ export class TriageScene extends Phaser.Scene {
       taps: this.model.taps,
       events: this.eventLog,
       daily: this.model.daily,
+      room: this.model.room,
     });
   }
 
@@ -332,6 +344,7 @@ export class TriageScene extends Phaser.Scene {
 
   /** F3.3: carrera cerrada → la sesión guardada se cierra (recargar ya no la reanuda: no se repite). */
   private closed = false;
+  private startedAt0: number | null = null;
   private closeSaved(): void {
     if (this.closed) return;
     this.closed = true;
@@ -660,8 +673,13 @@ export class TriageScene extends Phaser.Scene {
     const r = this.model.result();
     this.events4v?.push(endEvent({ t: this.model.finishedAt ?? this.model.now(), score: r.score, hits: r.hits, misses: r.misses, completed: r.completed }));
     this.events4v?.flush();
-    this.closeSaved();
-    this.time.delayedCall(250, () => this.scene.start('TriageResultScene', { model: this.model }));
+    // F12.6b: en una sala la sesión guardada no se cierra hasta que el resultado está entregado (RoomScene): si se
+    // recarga antes, la partida vuelve con sus toques y se entrega otra vez
+    const room = this.model.room;
+    if (!room) this.closeSaved();
+    this.time.delayedCall(250, () => (room
+      ? this.scene.start('RoomScene', { roomId: room, model: this.model })
+      : this.scene.start('TriageResultScene', { model: this.model })));
   }
 
   // ───────────────────────────── Feedback ─────────────────────────────
