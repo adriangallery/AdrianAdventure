@@ -438,37 +438,63 @@ export class RoomScene extends Screen {
     return [[this.infoTxt], this.cols, [this.feeTxt], [this.alertTxt], [this.noteTxt]].filter((row) => row.length && row.some((o) => o.text));
   }
 
-  /** Textos centrados en el hueco, con la fuente más grande con la que caben. Devuelve la y del final. */
-  private placeTexts(a: Area, center: boolean): number {
-    const rows = this.blocks();
+  /**
+   * Cada columna, con sus filas centradas en su hueco y la misma fuente en todas: la más grande con la que caben.
+   * `px` es esa fuente (0 si ni con 10 caben) y `end`, la y donde acaba la primera columna.
+   */
+  private placeTexts(columns: { area: Area; rows: Phaser.GameObjects.Text[][] }[], center: boolean): { px: number; end: number } {
     let gap = 16;
     const rowH = (row: Phaser.GameObjects.Text[]) => Math.max(...row.map((o) => o.height));
-    const height = () => rows.reduce((s, row) => s + rowH(row), 0) + gap * Math.max(0, rows.length - 1);
-    for (let px = 18; px >= 10; px--) {
+    const height = (rows: Phaser.GameObjects.Text[][]) => rows.reduce((s, row) => s + rowH(row), 0) + gap * Math.max(0, rows.length - 1);
+    let px = 18;
+    let fits = false;
+    for (; ; px--) {
       gap = px > MIN_TEXT ? 16 : px > 10 ? 10 : 6;
-      for (const row of rows) for (const o of row) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(a.w / row.length - (row.length > 1 ? 4 : 0), true);
-      if (height() <= a.h) break;
+      for (const c of columns) for (const row of c.rows) for (const o of row) o.setFontSize(px).setLineSpacing(Math.round(px * 0.45)).setWordWrapWidth(c.area.w / row.length - (row.length > 1 ? 4 : 0), true);
+      // un puesto del reparto son dos líneas (puesto y premio): más es que se ha partido una palabra
+      fits = columns.every((c) => height(c.rows) <= c.area.h && c.rows.every((row) => row.length === 1 || row.every((o) => o.getWrappedText().length <= 2)));
+      if (fits || px === 10) break;
     }
-    let y = a.y + (center ? Math.max(0, (a.h - height()) / 2) : 0);
-    for (const row of rows) {
-      row.forEach((o, i) => o.setPosition(Math.round(a.x + (a.w * (i + 0.5)) / row.length), Math.round(y)));
-      y += rowH(row) + gap;
+    let end = 0;
+    columns.forEach(({ area: a, rows }, n) => {
+      let y = a.y + (center ? Math.max(0, (a.h - height(rows)) / 2) : 0);
+      for (const row of rows) {
+        row.forEach((o, i) => o.setPosition(Math.round(a.x + (a.w * (i + 0.5)) / row.length), Math.round(y)));
+        y += rowH(row) + gap;
+      }
+      if (n === 0) end = y - gap;
+    });
+    return { px: fits ? px : 0, end };
+  }
+
+  /**
+   * Repartos posibles de la pantalla, por orden de preferencia: se queda el primero que entra sin bajar del texto
+   * normal y, si ninguno (pantallas bajas), el que deje la fuente más grande.
+   */
+  private best(tries: (() => number)[]): void {
+    let pick = 0;
+    let top = -1;
+    for (let i = 0; i < tries.length; i++) {
+      const px = tries[i]();
+      if (px >= MIN_TEXT) return;
+      if (px > top) { top = px; pick = i; }
     }
-    return y - gap;
+    tries[pick]();
   }
 
   protected layoutBody(a: Area, portrait: boolean): void {
     const table = this.phase === 'result' && this.list.rows.length > 0;
     for (const r of this.list.rows) if (!table) r.setVisible(false);
     const buttons = this.phase === 'loading' ? [] : [...(this.onMain ? [this.main] : []), ...(this.onAlt ? [this.alt] : []), this.exit];
+    const rows = this.blocks();
     if (portrait) {
       const w = Math.min(a.w, 560);
       const x = a.x + (a.w - w) / 2;
       const top = this.stack(buttons, x, a.y + a.h, w, 56);
       const area = { x, y: a.y + 6, w, h: top - 16 - a.y - 6 };
-      if (!table) { this.placeTexts(area, true); return; }
+      if (!table) { this.placeTexts([{ area, rows }], true); return; }
       const need = this.list.rows.length * 60 - 8;
-      const y = this.placeTexts({ ...area, h: Math.max(90, area.h - need - 20) }, false) + 20;
+      const y = this.placeTexts([{ area: { ...area, h: Math.max(90, area.h - need - 20) }, rows }], false).end + 20;
       this.placeTable(x, y, w, top - 16 - y, 52);
       return;
     }
@@ -476,32 +502,72 @@ export class RoomScene extends Screen {
     const x = a.x + (a.w - w) / 2;
     if (table) {
       const lw = Math.round((w - 16) * 0.48);
+      const rx = x + lw + 16;
+      const rw = w - lw - 16;
       // Con «Otra», los dos de salir van en una línea para no comer alto. Muy bajo (568x320): solo «Otra» y MENÚ (a las
       // salas se vuelve con la flecha de la barra); sin «Otra», solo MENÚ
       const few = a.h < 230;
       const other = !!this.another;
       this.main.setVisible(!few || other);
       this.alt.setVisible(!few && !!this.onAlt);
-      let top = a.y + a.h;
-      if (other) {
-        const [l, r] = [few ? this.main : this.alt, this.exit];
-        const bw = (lw - 8) / 2;
-        const hh = Math.max(l.place(x, 0, bw, 44), r.place(x, 0, bw, 44));
-        top -= hh;
-        l.place(x, top, bw, hh);
-        r.place(x + bw + 8, top, bw, hh);
-        if (!few) top = this.stack([this.main], x, top - 8, lw, 44);
-      } else top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
-      this.placeTexts({ x, y: a.y, w: lw, h: top - 8 - a.y }, true);
-      this.placeTable(x + lw + 16, a.y, w - lw - 16, a.h, 44);
+      const under = () => {
+        let top = a.y + a.h;
+        if (other) {
+          const [l, r] = [few ? this.main : this.alt, this.exit];
+          const bw = (lw - 8) / 2;
+          const hh = Math.max(l.place(x, 0, bw, 44), r.place(x, 0, bw, 44));
+          top -= hh;
+          l.place(x, top, bw, hh);
+          r.place(x + bw + 8, top, bw, hh);
+          if (!few) top = this.stack([this.main], x, top - 8, lw, 44);
+        } else top = this.stack(few ? [this.exit] : buttons, x, a.y + a.h, lw, 44);
+        this.placeTable(rx, a.y, rw, a.h, 44);
+        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: top - 8 - a.y }, rows }], true).px;
+      };
+      // Si los textos no entran sobre los botones, estos pasan bajo la tabla (que se desplaza) y aquellos usan todo el alto
+      const beside = () => {
+        const bs = few ? (other ? [this.main, this.exit] : [this.exit]) : buttons;
+        const top = this.row(bs, rx, a.y + a.h, rw, 44);
+        this.placeTable(rx, a.y, rw, top - 8 - a.y, 44);
+        return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true).px;
+      };
+      this.best([under, beside]);
       return;
     }
-    if (!buttons.length) { this.placeTexts({ x, y: a.y, w, h: a.h }, true); return; }
-    const lw = Math.round((w - 20) * 0.62);
-    const bx = x + lw + 20;
-    this.placeTexts({ x, y: a.y, w: lw, h: a.h }, true);
-    const top = this.stack(buttons, bx, a.y + a.h, w - lw - 20, 52);
-    this.stack(buttons, bx, a.y + a.h - (top - a.y) / 2, w - lw - 20, 52);
+    if (!buttons.length) { this.placeTexts([{ area: { x, y: a.y, w, h: a.h }, rows }], true); return; }
+    const side = () => {
+      const lw = Math.round((w - 20) * 0.62);
+      const bx = x + lw + 20;
+      const top = this.stack(buttons, bx, a.y + a.h, w - lw - 20, 52);
+      this.stack(buttons, bx, a.y + a.h - (top - a.y) / 2, w - lw - 20, 52);
+      return this.placeTexts([{ area: { x, y: a.y, w: lw, h: a.h }, rows }], true).px;
+    };
+    // Pantalla baja: a la izquierda lo que cuesta y lo que se gana; a la derecha los avisos
+    const isNotice = (row: Phaser.GameObjects.Text[]) => row[0] === this.alertTxt || row[0] === this.noteTxt;
+    const facts = rows.filter((row) => !isNotice(row));
+    const notices = rows.filter(isNotice);
+    const half = (w - 16) / 2;
+    const two = (leftH: number, rightH: number) => this.placeTexts([
+      { area: { x, y: a.y, w: half, h: leftH }, rows: facts },
+      { area: { x: x + half + 16, y: a.y, w: half, h: rightH }, rows: notices },
+    ], true).px;
+    const stacked = () => {
+      const top = this.stack(buttons, x + half + 16, a.y + a.h, half, 44);
+      return two(a.h, top - 10 - a.y);
+    };
+    const bottom = () => {
+      const top = this.row(buttons, x, a.y + a.h, w, 44);
+      return two(top - 8 - a.y, top - 8 - a.y);
+    };
+    this.best(facts.length && notices.length ? [side, stacked, bottom] : [side]);
+  }
+
+  /** Botones en una línea que acaba en `bottom`; devuelve su y. */
+  private row(bs: Button[], x: number, bottom: number, w: number, h: number): number {
+    const bw = (w - 8 * (bs.length - 1)) / bs.length;
+    const hh = Math.max(...bs.map((b) => b.place(x, 0, bw, h)));
+    bs.forEach((b, i) => b.place(x + i * (bw + 8), bottom - hh, bw, hh));
+    return bottom - hh;
   }
 
   /** Botones apilados con el último acabando en `bottom`; devuelve la y del primero. */

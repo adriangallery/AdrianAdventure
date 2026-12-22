@@ -74,6 +74,7 @@ export class RoomsScene extends Screen {
   private howTxt!: Phaser.GameObjects.Text;
   private howBack!: Button;
   private howOpen = false;
+  private how: string[] = [];
 
   constructor() { super('RoomsScene'); }
 
@@ -116,7 +117,7 @@ export class RoomsScene extends Screen {
     this.list.setRows(rows);
     const listed = open.ok ? open.value : [];
     this.sub.setText(listed.length ? t('rooms.sub', { n: listed[0].size }) : '');
-    this.howTxt.setText(howLines(listed).join('\n\n'));
+    this.how = howLines(listed);
     this.link.setVisible(listed.length > 0);
     this.failed = !open.ok;
     this.status.setText(rows.length ? '' : open.ok ? t('rooms.none') : loadErrorText(open.error)).setColor(C.white);
@@ -144,6 +145,26 @@ export class RoomsScene extends Screen {
     this.up.icon.setAlpha(o.up ? 1 : 0.3); this.down.icon.setAlpha(o.down ? 1 : 0.3);
   }
 
+  /** «Cómo funcionan»: si no entra con aire sobre VOLVER, sin líneas en blanco; si tampoco, con VOLVER al lado. */
+  private placeHow(a: { x: number; y: number; w: number; h: number }, lx: number, lw: number): void {
+    const bh = 48;
+    const tries = [{ sep: '\n\n', side: false, min: MIN_TEXT }, { sep: '\n', side: false, min: MIN_TEXT }, { sep: '\n', side: true, min: 10 }];
+    for (const { sep, side, min } of tries) {
+      const tw = side ? lw - 140 : lw - 8;
+      const th = side ? a.h : a.h - bh - 10;
+      this.howTxt.setText(this.how.join(sep));
+      let px = 18;
+      for (; ; px--) {
+        this.howTxt.setFontSize(px).setLineSpacing(Math.round(px * 0.3)).setWordWrapWidth(tw, true);
+        if (this.howTxt.height <= th || px === min) break;
+      }
+      this.howTxt.setPosition(side ? lx + tw / 2 : lx + lw / 2, Math.round(a.y + th / 2));
+      if (side) this.howBack.place(lx + lw - 128, a.y + a.h - bh, 128, bh);
+      else this.howBack.place(lx + lw / 2 - 110, a.y + a.h - bh, 220, bh);
+      if (this.howTxt.height <= th) return;
+    }
+  }
+
   protected layoutBody(a: { x: number; y: number; w: number; h: number }, portrait: boolean): void {
     const lw = Math.min(a.w, 760);
     const lx = a.x + (a.w - lw) / 2;
@@ -156,14 +177,7 @@ export class RoomsScene extends Screen {
     this.sub.setVisible(!this.howOpen);
     this.link.setVisible(linked && !this.howOpen);
     if (this.howOpen) {
-      const bh = 48;
-      const th = a.h - bh - 10;
-      for (let px = 18; px >= 10; px--) {
-        this.howTxt.setFontSize(px).setLineSpacing(Math.round(px * 0.3)).setWordWrapWidth(lw - 8, true);
-        if (this.howTxt.height <= th) break;
-      }
-      this.howTxt.setPosition(cx, Math.round(a.y + th / 2));
-      this.howBack.place(cx - 110, a.y + a.h - bh, 220, bh);
+      this.placeHow(a, lx, lw);
       this.list.place(lx, a.y, lw, 0);
       this.status.setVisible(false);
       this.retry.setVisible(false);
@@ -171,20 +185,23 @@ export class RoomsScene extends Screen {
       return;
     }
     this.status.setVisible(true);
-    this.sub.setWordWrapWidth(roomy ? lw : null, true).setPosition(cx, a.y);
-    fitLine(this.sub, a.w);
+    this.sub.setFontSize(MIN_TEXT).setWordWrapWidth(roomy ? lw : null, true).setPosition(cx, a.y);
     let y: number;
+    if (!linked || roomy) fitLine(this.sub, a.w);
     if (!linked) y = a.y + this.sub.height + (roomy ? 12 : 6);
     else if (roomy) {
       const hh = this.link.place(cx - Math.min(lw, 420) / 2, a.y + this.sub.height + 8, Math.min(lw, 420), 44);
       y = a.y + this.sub.height + 8 + hh + 10;
     } else {
-      // bajo: subtítulo y enlace en la misma línea
-      const bw = 230;
-      fitLine(this.sub, lw - bw - 10);
+      // bajo: el subtítulo, en las líneas que necesite, al lado del enlace
+      const bw = 200;
+      const sw = lw - bw - 10;
+      this.sub.setWordWrapWidth(sw, true);
       const hh = this.link.place(lx + lw - bw, a.y, bw, 44);
-      this.sub.setPosition(lx + (lw - bw - 10) / 2, a.y + (hh - this.sub.height) / 2);
-      y = a.y + hh + 6;
+      const rowH = Math.max(hh, this.sub.height);
+      this.link.place(lx + lw - bw, a.y + (rowH - hh) / 2, bw, 44);
+      this.sub.setPosition(lx + sw / 2, Math.round(a.y + (rowH - this.sub.height) / 2));
+      y = a.y + rowH + 6;
     }
     const h = a.y + a.h - y;
     this.status.setWordWrapWidth(lw - 16, true).setPosition(cx, y + h / 2 - 34);

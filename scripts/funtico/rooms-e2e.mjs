@@ -151,7 +151,8 @@ async function fits(page, tag) {
   check(!bad.length, `${tag}: todo dentro y sin pisarse${bad.length ? ` → ${bad.slice(0, 5).join(' · ')}` : ` (${btn.length} botones)`}`);
 }
 const SHOT_OF = { en: '390x844', es: '844x390', ja: '844x390' };
-const SIZES = ['390x844', '844x390', '568x320', '1280x720'];
+// SIZES=568x320,844x390 acota la maquetación mientras se itera; sin ella, los cuatro
+const SIZES = process.env.SIZES?.split(',') ?? ['390x844', '844x390', '568x320', '1280x720'];
 /** La pantalla actual en los cuatro tamaños (giro en caliente: no se recarga) y su captura. */
 async function sizes(page, lang, name, back = '390x844') {
   await page.evaluate(() => { window.__sinRecarga = true; });
@@ -159,7 +160,7 @@ async function sizes(page, lang, name, back = '390x844') {
     await page.setViewport(vp(s));
     await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(s).width);
     await fits(page, `[${lang} ${s}] ${name}`);
-    if (SHOTS && SHOT_OF[lang] === s) await page.screenshot({ path: path.join(SHOTS, `${name}-${s}-${lang}.png`) });
+    if (SHOTS && [SHOT_OF[lang], '568x320', '844x390'].includes(s)) await page.screenshot({ path: path.join(SHOTS, `${name}-${s}-${lang}.png`) });
   }
   await page.setViewport(vp(back));
   await page.waitForFunction((w) => window.__funtico.game.scale.width === w, { timeout: 5000 }, vp(back).width);
