@@ -8,10 +8,13 @@
 import es from './triage/es.json';
 import ja from './triage/ja.json';
 import { getLang, type Lang } from '@/i18n/core';
+import { cleanText } from '../cleanContent';
 
 const TABLES: Partial<Record<Lang, Readonly<Record<string, string>>>> = { es: es.strings, ja: ja.strings };
 
 export function triageText(en: string, l: Lang = getLang()): string {
+  const own = cleanText(en, l); // F12.8b: sin marca cripto
+  if (own !== null) return own;
   const hit = TABLES[l]?.[en];
   return typeof hit === 'string' && hit !== '' ? hit : en;
 }

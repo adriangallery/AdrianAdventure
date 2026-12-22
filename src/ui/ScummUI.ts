@@ -13,6 +13,7 @@ import { sfxOf } from '@/systems/Sfx';
 import { getLayoutProfile, isStackedPortrait, stackedPanelHeight } from '@/platform/LayoutProfile';
 import { tapItem, isPending, sentenceText, sentenceParts, selectVerb as sentenceSelectVerb } from '@/systems/Sentence';
 import { localize, formatSentence } from '@/platform/Localize';
+import { itemText } from '@/platform/ItemText'; // F12.8: vacío por defecto
 
 export const SCUMM_PANEL_MIN_HEIGHT: number = LAYOUT.PANEL_MIN_HEIGHT;
 // A5.2: 44 px (zona táctil del asa en un iPhone; antes 36)
@@ -788,7 +789,7 @@ export class ScummUI {
     // LOOK: describe the item
     if (verb === Verb.LOOK) {
       // A2.5: sin descripción propia, la bolsa itemVerbDefaults.LOOK (sin plantillas: todo con voz)
-      const desc = ScummUI.ITEM_DESCS[item.id] ?? failResponses.itemVerb(Verb.LOOK, item.id).text;
+      const desc = itemText(item.id, 'LOOK') ?? ScummUI.ITEM_DESCS[item.id] ?? failResponses.itemVerb(Verb.LOOK, item.id).text;
       this.scene.events.emit('say', desc);
       return;
     }
@@ -824,7 +825,8 @@ export class ScummUI {
 
     // Other one-object verbs (OPEN, CLOSE, PUSH, PULL, TALK, PICK): show per-item response
     // A2.5: lo propio del objeto o la bolsa del verbo (assets/config/fail-responses.json itemVerbDefaults)
-    const response = ScummUI.ITEM_VERB_RESPONSES[item.id]?.[verb]
+    const response = itemText(item.id, verb)
+      ?? ScummUI.ITEM_VERB_RESPONSES[item.id]?.[verb]
       ?? failResponses.itemVerb(verb, item.id).text;
     this.scene.events.emit('say', response);
   }

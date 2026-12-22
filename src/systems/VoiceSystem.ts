@@ -4,6 +4,7 @@ import { voiceAsset, installVoiceLang, voiceListPending, waitVoiceList, englishA
 import { shouldFetchAudio } from '@/systems/AudioPolicy';
 import { getMix } from '@/systems/Settings';
 import { voiceClipVolume } from '@/systems/AudioMix';
+import { overrideText } from '@/platform/Localize';
 
 /**
  * A4.5: la música (y el ambiente, A4.4) bajan con cualquier clip de voz, por corto que sea (antes solo con frases de 60
@@ -85,7 +86,7 @@ export class VoiceSystem {
   }
 
   private startLine(text: string, explicitKey?: string): void {
-
+    if (overrideText(text) !== null) return; // F12.8b: frase sustituida por el build: el clip dice la original
     const norm = this.normalise(text);
     const voiceKey = explicitKey ?? this.textMap.get(norm);
     if (!voiceKey) {

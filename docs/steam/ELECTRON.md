@@ -87,3 +87,24 @@ Steam, el cliente ya sabe el appid; el fichero solo hace falta fuera de Steam). 
 Binarios nativos: `node_modules/steamworks.js/dist/{linux64,win64,osx}` van en `files` y en `asarUnpack`
 (`resources/app.asar.unpacked/node_modules/steamworks.js/dist/…`) en los dos builds. `steamworks.js` es dependencia de
 producción. Prueba sin Steam: `docs/steam/capturas/arranque-sin-steam.log`.
+
+## Mando (S9): Steam Deck
+
+`src/steam/gamepad.ts` (lógica pura en `gamepadCore.ts`) mueve un cursor virtual y convierte los botones en ratón y teclas
+sintéticos. Solo lo carga el build de Steam y no sondea nada hasta `gamepadconnected`. El cursor sale al usar el mando y se
+oculta al mover el ratón o tocar la pantalla.
+
+| Mando | Qué hace |
+|---|---|
+| Stick izquierdo / cruceta | mueve el cursor / lo mueve despacio |
+| A (mantener) | clic izquierdo (mantener pulsado); arrastra los deslizadores de sonido |
+| B | Escape: salta texto y cinemáticas, suelta el verbo y el objeto, cierra paneles |
+| X | clic derecho: verbo por defecto del hotspot |
+| Y | inventario: tecla I; con el panel fijo (1280x800) lleva el cursor al inventario y lo devuelve |
+| LB / RB | verbo anterior / siguiente (las teclas de `VERB_KEYS`) |
+| LT o RT (mantener) | resalta los hotspots (Tab) |
+| View / Menu (Start) | diario (J) / panel de guardar y ajustes |
+| Stick derecho | scroll donde lo haya |
+
+El mapa es el «standard» del navegador: en Steamworks, la plantilla de Steam Input tiene que ser la de **mando (Gamepad)**,
+no la de ratón y teclado. Prueba en navegador: `VITE_STEAM_QA=1 npm run build:steam && npm run test:steam:gamepad`.

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { achievementDecision, POLL_MS as ACH_POLL_MS, type ScreenBusy, type Rect } from '@/ui/achievementLayout';
+import { steamAchievement } from '@/platform/steamDesktop';
 import { ScummUI } from '@/ui/ScummUI';
 import { DialogueBox, type SpeechState } from '@/ui/DialogueBox';
 import { ChoicePanel } from '@/ui/ChoicePanel';
@@ -17,7 +18,7 @@ import type { InventorySystem } from '@/systems/InventorySystem';
 import type { SceneData, HotspotData, ScriptOp } from '@/types/scene.types';
 import type { Verb, GameState } from '@/types/game.types';
 import type { GameScene } from './GameScene';
-import { WEB3_ENABLED, IS_STEAM_BUILD } from '@/config/platform';
+import { WEB3_ENABLED, IS_STEAM_BUILD, IS_FUNTICO } from '@/config/platform';
 import { ACHIEVEMENTS, getAchievementByText } from '@/config/achievements.config';
 import { achievementNames, endingSummary } from '@/systems/Ending';
 import { VOICE_TEXT_MAP, NARRATOR_SEQUENCES } from '@/config/voice.config';
@@ -351,6 +352,7 @@ export class UIScene extends Phaser.Scene {
       // Track achievement in gameState
       const achDef = getAchievementByText(text);
       if (achDef) {
+        steamAchievement(achDef.id); // solo build Steam; idempotente
         const state = this.registry.get('gameState') as GameState | undefined;
         if (state) {
           if (!state.achievements) state.achievements = [];
@@ -634,7 +636,8 @@ export class UIScene extends Phaser.Scene {
           flag: c.flag,
           setFlag: c.setFlag,
           when: c.when,
-          hideIfLocked: c.hideIfLocked,
+          // F12.8b: en Funtico no hay cartera: una opción de holder no se enseña ni cerrada
+          hideIfLocked: (IS_FUNTICO && !!c.gate) || c.hideIfLocked,
           once: c.once,
           exit: c.exit,
         })),
