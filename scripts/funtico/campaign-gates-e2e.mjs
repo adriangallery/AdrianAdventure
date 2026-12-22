@@ -26,6 +26,10 @@ const t0 = Date.now();
 const secs = () => Math.round((Date.now() - t0) / 1000);
 const wait = { timeout: 60_000, polling: 100 };
 
+/** waitForFunction que, si se agota, dice qué se esperaba. */
+const until = (page, what, fn, ...args) => page.waitForFunction(fn, wait, ...args)
+  .catch((e) => { throw new Error(`esperando ${what}: ${e.message}`); });
+
 /** Una situación: su página, su almacén y sus comprobaciones. */
 async function run(browser, name, fn) {
   const ctx = await browser.createBrowserContext();
@@ -45,7 +49,7 @@ async function run(browser, name, fn) {
   await ctx.close().catch(() => {});
 }
 
-const mapReady = (page) => page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, wait);
+const mapReady = (page) => until(page, 'que el mapa esté listo', () => window.__funtico?.campaign?.map?.ready() === true);
 async function openMap(page, query) {
   await page.goto(`${BASE}/index.html?view=campaign&mock=1&qa=1&howto=0&${query}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
   await mapReady(page);
@@ -76,7 +80,7 @@ const dialog = (page) => page.evaluate(() => {
   };
 });
 async function asked(page, kind) {
-  await page.waitForFunction((k) => document.getElementById('funtico-gate')?.dataset.state === k, wait, kind);
+  await until(page, `la ventana del candado en «${kind}»`, (k) => document.getElementById('funtico-gate')?.dataset.state === k, kind);
   return dialog(page);
 }
 const textOf = (d, id) => d.items.find((x) => x.id === id)?.text ?? '';
@@ -85,23 +89,28 @@ async function press(page, id, count = 1) {
   if (!b) throw new Error(`no encuentro «${id}» en la ventana`);
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2, { count });
 }
-const gone = (page) => page.waitForFunction(() => !document.getElementById('funtico-gate'), wait);
+const gone = (page) => until(page, 'que se cierre la ventana del candado', () => !document.getElementById('funtico-gate'));
 /** Toca de verdad una pieza pintada por Phaser (tarjeta del mapa, botón del resultado). */
 async function tap(page, from, id) {
   const b = await page.evaluate((from, id) => window.__funtico.campaign[from].uiBounds().find((x) => x.id === id), from, id);
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
 }
-const inCase3 = (page) => page.waitForFunction(() => /campaign\.html/.test(location.pathname) && new URLSearchParams(location.search).get('chapter') === '3' && window.__funtico?.campaign?.state === 'playing', wait);
+const inCase3 = (page) => until(page, 'estar jugando el caso 3', () => /campaign\.html/.test(location.pathname) && new URLSearchParams(location.search).get('chapter') === '3' && window.__funtico?.campaign?.state === 'playing');
+
+/** Cambia el tamaño y espera a que el juego se haya recolocado: hasta entonces `uiBounds` da la disposición anterior. */
+async function resize(page, w, h) {
+  await page.setViewport({ width: w, height: h });
+  await until(page, `que el lienzo mida ${w}x${h}`, (w, h) => {
+    const c = document.querySelector('canvas');
+    return innerWidth === w && (!c || (Math.abs(c.clientWidth - w) < 2 && Math.abs(c.clientHeight - h) < 2));
+  }, w, h);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
 
 /** Los tres tamaños: todo dentro, nada desborda, botones ≥ 44 y texto ≥ 14. */
 async function shoot(page, want, tag, from = null) {
   for (const [w, h] of VIEWPORTS) {
-    await page.setViewport({ width: w, height: h });
-    await page.waitForFunction((w, h) => {
-      const c = document.querySelector('canvas');
-      return innerWidth === w && (!c || (Math.abs(c.clientWidth - w) < 2 && Math.abs(c.clientHeight - h) < 2));
-    }, wait, w, h);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await resize(page, w, h);
     const bad = [];
     const inside = (b, W, H, x = 0, y = 0) => b.x >= x - 1 && b.y >= y - 1 && b.x + b.w <= x + W + 1 && b.y + b.h <= y + H + 1;
     if (from) {
@@ -132,18 +141,19 @@ async function shoot(page, want, tag, from = null) {
     want(!bad.length, `${tag} ${w}x${h}: cabe${bad.length ? ` (${bad.join('; ')})` : ''}`);
     if (SHOTS) await page.screenshot({ path: `${OUT}/${tag}-${w}x${h}.png` });
   }
-  await page.setViewport({ width: 390, height: 844 });
+  // la vuelta también se espera: quien llama toca justo después
+  await resize(page, 390, 844);
 }
 
 const SITUATIONS = {
   async tokens(page, want) {
     await seed(page, [1], false);
     await page.goto(`${BASE}/campaign.html?chapter=2&mock=1&qa=1&fresh=1&lang=es&${ON}&gateBalance=20&floppies=0`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-    await page.waitForFunction(() => !!window.__qa && !!window.__funtico?.metrics, wait);
+    await until(page, 'el QA y las métricas del capítulo 2', () => !!window.__qa && !!window.__funtico?.metrics);
     await callQa(page, { do: 'newGame' });
     // El cierre del capítulo tal como lo ve el juego (la ruta entera ya la prueba campaign-chapter-e2e.mjs)
     await page.evaluate(() => { window.__game.registry.get('gameState').flags.chapter_2_complete = true; });
-    await page.waitForFunction(() => !!window.__funtico.campaign.result, wait);
+    await until(page, 'la pantalla de resultado', () => !!window.__funtico.campaign.result);
     const news = await page.evaluate(() => window.__funtico.campaign.result.uiBounds().map((b) => b.text ?? '').join('\n'));
     // (el disfraz también sale como «DESBLOQUEADO: …», y con razón: se mira lo que dice del caso 3)
     want(/EL CASO 3 SE ABRE CON/.test(news) && !/CASO 3 DESBLOQUEADO/.test(news), 'el resultado no dice que el 3 ya esté abierto');
@@ -195,7 +205,7 @@ const SITUATIONS = {
     await asked(page, 'offer');
     want(await page.evaluate(() => !window.__game), 'URL directa: pregunta antes de arrancar el juego');
     await press(page, 'gate-cancel');
-    await page.waitForFunction(() => /index\.html/.test(location.pathname), wait);
+    await until(page, 'volver a index.html al cancelar', () => /index\.html/.test(location.pathname));
     await mapReady(page);
     want(await case3(page) === 'gated', 'cancelar vuelve al mapa, con el 3 cerrado');
   },
