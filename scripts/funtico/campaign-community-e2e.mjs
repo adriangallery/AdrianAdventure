@@ -132,6 +132,7 @@ try {
     await sleep(4000); // el capítulo termina de arrancar
     await page.evaluate((userId) => window.__game.scene.start('CampaignResultScene', {
       chapter: 1, userId, metrics: { completed: true, time_s: 700, hints: 0, hint_max_level: 0, fails: 1, duel_losses: 0, optional: 2, actions: 50 },
+      community: { clues: 2 }, // sin esto la escena no pregunta por el objetivo (campaignMain lo pasa al jugar)
     }), uid);
     await page.waitForFunction(() => !!window.__funtico?.campaign?.result?.community, { timeout: 20_000, polling: 200 });
     await sleep(400);
