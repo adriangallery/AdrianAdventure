@@ -203,7 +203,7 @@ export function chapterSaveStore(store: KV, userId: string | number | null | und
  * - Al abrir Campaign con un jugador (token, o el usuario simulado), `migrateGuest` pasa el progreso del invitado al
  *   jugador SIN pisar nada mejor: por expediente gana la mayor cantidad de estrellas, el mejor tiempo y más
  *   terminaciones (así el capítulo más avanzado se conserva); la partida en curso del invitado de un capítulo solo
- *   pasa si el jugador no tiene una propia de ese capítulo ni lo ha terminado más veces que el invitado. Se mueve, no se
+ *   pasa si el jugador no tiene una propia de ese capítulo (aunque ya lo haya terminado). Se mueve, no se
  *   copia (almacén casi lleno); si ni así cabe, el invitado queda intacto y se reintenta en la carga siguiente.
  *   No sabemos todavía si Funtico avisa del registro (evento o token nuevo, pregunta en para-funtico.md): por eso el
  *   paso se hace al cargar con un jugador, sin depender de ningún evento.
@@ -333,8 +333,6 @@ export function migrateGuest(store: KV, userId: number | string | null, keys: re
   for (let ch = 1; ch <= CASE_COUNT; ch++) {
     const group = guestKeys.filter((k) => k.startsWith(`${prefix}ch${ch}_`));
     if (!group.includes(`${prefix}ch${ch}_save`)) continue;
-    // El jugador lo ha terminado por su cuenta (quizá tras un paso fallido): la del invitado ya no es para reanudar
-    if (caseRecord(mine, ch).completions > caseRecord(guest, ch).completions) continue;
     try {
       if (store.getItem(campaignKey(userId, `ch${ch}_save`)) !== null) continue;
       moves.push({ ch, group });
@@ -365,7 +363,7 @@ export function migrateGuest(store: KV, userId: number | string | null, keys: re
     } catch { /* ilegible: se queda en el invitado */ }
     (moved ? copiedSaves : failedSaves).push(ch);
   }
-  // Con un capítulo pendiente el invitado conserva también su progreso (dice si el jugador lo termina entretanto)
+  // Con un capítulo pendiente el invitado conserva también su progreso, hasta que pase todo
   if (failedSaves.length && guestProgress !== null) {
     try {
       store.setItem(guestProgressKey, guestProgress);

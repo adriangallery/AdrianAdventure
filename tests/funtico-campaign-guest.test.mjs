@@ -214,7 +214,7 @@ test('migrateGuest: si ni moviendo cabe (clave del jugador más larga), invitado
   }
 });
 
-test('migrateGuest: tras un paso fallido, si el jugador termina el capítulo no entra la partida vieja del invitado', () => {
+test('migrateGuest: tras un paso fallido, la partida del invitado pasa igual aunque el jugador termine el capítulo', () => {
   for (const finishes of [true, false]) {
     const s = memStore();
     P.saveProgressTo(s, 'guest', prog({ 1: { stars: 2, bestTimeS: 500, completions: 1 } }));
@@ -223,10 +223,19 @@ test('migrateGuest: tras un paso fallido, si el jugador termina el capítulo no 
     assert.deepEqual(G.migrateGuest(full, 77, s.keys()).failedSaves, [1]);
     if (finishes) P.saveProgressTo(s, 77, P.recordResult(P.loadProgress(s, 77), 1, 3, 400).progress);
     const r = G.migrateGuest(s, 77, s.keys());
-    // Sin terminarlo él, la partida del invitado (que ya lo había terminado una vez) sí pasa
-    assert.deepEqual(r.copiedSaves, finishes ? [] : [1]);
-    assert.equal(s.getItem(P.campaignKey(77, 'ch1_save')), finishes ? null : 'G');
+    // Nunca se borra sin copiarla: si no la quiere, empieza de nuevo
+    assert.deepEqual(r.copiedSaves, [1]);
+    assert.equal(s.getItem(P.campaignKey(77, 'ch1_save')), 'G');
     assert.deepEqual(P.loadProgress(s, 77).cases['1'], finishes ? { stars: 3, bestTimeS: 400, completions: 2 } : { stars: 2, bestTimeS: 500, completions: 1 });
     assert.deepEqual(s.keys().filter((k) => k.includes('_guest_')), []);
   }
+});
+
+test('migrateGuest: quien ya terminó el capítulo con su cuenta y lo rejuega como invitado no pierde esa partida', () => {
+  const s = memStore();
+  P.saveProgressTo(s, 77, prog({ 1: { stars: 3, bestTimeS: 400, completions: 1 } }));
+  s.setItem(P.campaignKey('guest', 'ch1_save'), 'G');
+  assert.deepEqual(G.migrateGuest(s, 77, s.keys()).copiedSaves, [1]);
+  assert.equal(s.getItem(P.campaignKey(77, 'ch1_save')), 'G');
+  assert.deepEqual(P.loadProgress(s, 77).cases['1'], { stars: 3, bestTimeS: 400, completions: 1 });
 });
