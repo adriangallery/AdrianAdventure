@@ -77,6 +77,7 @@ export class CampaignResultScene extends Phaser.Scene {
   private map!: Button;
   private retry!: Button;
   private starCount = 0;
+  private statsText = '';
   private outcome: RecordOutcome | null = null;
 
   constructor() {
@@ -116,7 +117,7 @@ export class CampaignResultScene extends Phaser.Scene {
     this.sub = txt(this, title, MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
     this.stars = new StarRow(this);
     const par = parFor(chapter);
-    this.stats = txt(this, [
+    this.stats = txt(this, this.statsText = [
       t('cres.time', { time: formatTime(metrics.time_s) }) + (par !== null ? t('cres.par', { par: formatTime(par) }) : ''),
       t('cres.hints', { n: metrics.hints, max: metrics.hint_max_level }),
       t('cres.fails', { n: metrics.fails }),
@@ -182,7 +183,7 @@ export class CampaignResultScene extends Phaser.Scene {
     this.sub = txt(this, title, MIN_TEXT, C.lilac, 'center').setOrigin(0.5, 0);
     this.stars = new StarRow(this);
     const par = parFromRules(live.rules);
-    this.stats = txt(this, [
+    this.stats = txt(this, this.statsText = [
       t('cres.time', { time: formatTime(metrics.time_s) }) + (par !== null ? t('cres.par', { par: formatTime(par) }) : ''),
       t('cres.hints', { n: metrics.hints, max: metrics.hint_max_level }),
       t('cres.fails', { n: metrics.fails }),
@@ -350,6 +351,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const portrait = height >= width;
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     const gap = Math.max(6, Math.round(base * 0.6));
+    this.stats.setText(this.statsText);
     for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
     this.community?.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
     const starSize = Math.round(base * 2.6);
@@ -410,8 +412,7 @@ export class CampaignResultScene extends Phaser.Scene {
       this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((lw - 2 * gap) / 16), 18, 36));
       this.sub.setWordWrapWidth(lw - 2 * gap, true);
       this.news.setWordWrapWidth(lw - 2 * gap, true);
-      this.rules.setWordWrapWidth(rw - gap, true);
-      this.rewards.setWordWrapWidth(rw - gap, true);
+      for (const t of [this.stats, this.rulesTitle, this.rules, this.rewards]) t.setWordWrapWidth(rw - gap, true);
       const place = (top: number): number => {
         let y = top + gap;
         this.heading.setPosition(lcx, y);
@@ -445,10 +446,55 @@ export class CampaignResultScene extends Phaser.Scene {
         return by - top;
       };
       const total = place(ay);
+      if (ay + total - gap > height - ins.bottom - 4) return this.fitLayout(height, x, w);
       const top = ay + Math.max(0, Math.round((ah - total) / 2));
       place(top);
       this.panel.setPosition(x - 4, top - 4).setSize(w + 8, Math.min(total + 8, height - top + 4));
     }
+  }
+
+  /**
+   * F12.11: apaisado bajo (568x320) y no cabe como siempre: botones anclados abajo a 44 px y, encima, las dos columnas
+   * apretadas a 14 px; en las métricas se quitan los espacios de alineado para que PAR y el nivel no partan línea.
+   */
+  private fitLayout(height: number, x: number, w: number): void {
+    const ins = safeInsets();
+    const fs = MIN_TEXT;
+    const gap = 6;
+    const top = ins.top + 8;
+    for (const o of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) o.setFontSize(fs).setLineSpacing(3);
+    this.community?.setFontSize(fs).setLineSpacing(3);
+    const lw = Math.round(w * 0.42);
+    const lcx = x + lw / 2;
+    const rx = x + lw + gap;
+    this.heading.setFontSize(Phaser.Math.Clamp(Math.floor((lw - 2 * gap) / 16), 18, 28));
+    for (const o of [this.sub, this.news, this.community]) o?.setWordWrapWidth(lw - 2 * gap, true);
+    for (const o of [this.stats, this.rulesTitle, this.rules, this.rewards]) o.setWordWrapWidth(w - lw - 2 * gap, true);
+    this.stats.setText(this.statsText.replace(/ {2,}/g, ' '));
+    const starSize = Math.round(fs * 1.8);
+    let y = top;
+    this.heading.setPosition(lcx, y);
+    y += this.heading.height + gap;
+    this.sub.setPosition(lcx, y);
+    y += this.sub.height + gap;
+    const sw = this.stars.place(0, 0, starSize, this.starCount);
+    this.stars.place(lcx - sw / 2, y, starSize, this.starCount);
+    y += starSize + gap;
+    for (const o of [this.news, this.community]) {
+      if (!o?.text) continue;
+      o.setPosition(lcx, y);
+      y += o.height + gap;
+    }
+    let ry = top;
+    for (const o of [this.stats, this.rulesTitle, this.rules, this.rewards]) {
+      if (!o.text) continue;
+      o.setPosition(rx + gap, ry);
+      ry += o.height + gap;
+    }
+    const by = height - ins.bottom - 8 - 44;
+    const bw = (w - 4 * gap) / 3;
+    [this.next, this.map, this.retry].forEach((b, i) => b.place(x + gap + i * (bw + gap), by, bw, 44, fs));
+    this.panel.setPosition(x - 4, top - 4).setSize(w + 8, height - top + 4);
   }
 
   uiBounds(): UiBound[] {
