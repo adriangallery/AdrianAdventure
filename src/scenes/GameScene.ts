@@ -12,7 +12,7 @@ import { hasProgress, isValidRunId, newRunId } from '@/systems/SaveProgress';
 import { addPlayTime } from '@/systems/Ending';
 import { noteChapters, trackScene } from '@/systems/PlayStats';
 import { sendChapterSamples } from '@/systems/ChapterTelemetry';
-import { emitPlatform } from '@/platform/PlatformHooks';
+import { beforeHint, emitPlatform } from '@/platform/PlatformHooks';
 import { steamAchievement, steamPresence, steamSyncAchievements } from '@/platform/steamDesktop';
 import type { MusicManager } from '@/systems/MusicManager';
 import { CinematicOverlay } from '@/ui/CinematicOverlay';
@@ -43,7 +43,7 @@ import { parseTransition, worldToScreen, type TransitionSpec } from '@/systems/C
 import { overlayTransform, type PctRect } from '@/systems/OverlayPlacement';
 import { fitScale, worldSize } from '@/systems/SceneTextures';
 import { FADE_FIRST_MS, FADE_SHORT_MS } from '@/systems/ScenePrefetch';
-import { addNote, callAnon } from '@/systems/Journal';
+import { addNote, callAnon, isRepeat, recordCall } from '@/systems/Journal';
 import { JOURNAL_CHAPTERS, journalChapter, journalProgress, journalWorld } from '@/systems/JournalData';
 import { spriteScale, worldToArt, isIntegerScale } from '@/systems/PixelScale';
 import { pickLevel, wantsGesture } from '@/systems/PlayerAnim';
@@ -2090,7 +2090,15 @@ export class GameScene extends Phaser.Scene {
         return added || journalProgress(this.gameState).notes.includes(id);
       },
       callAnon: async () => {
-        const { call, progress } = callAnon(JOURNAL_CHAPTERS, journalChapter(this.gameState), journalWorld(this.gameState), journalProgress(this.gameState));
+        const before = journalProgress(this.gameState);
+        const { call, progress: next } = callAnon(JOURNAL_CHAPTERS, journalChapter(this.gameState), journalWorld(this.gameState), before);
+        let progress = next;
+        // F12.7: la plataforma puede no dar la pista (Funtico: pistas de pago). Por defecto, 'allow' sin esperar
+        const gate = beforeHint({ level: call.level, puzzle: call.puzzle, chapter: call.chapter, repeat: isRepeat(before, call) });
+        if (gate !== 'allow') {
+          if (await gate !== 'allow' || run !== this.sceneRun) return;
+          progress = recordCall(journalProgress(this.gameState), call);
+        }
         this.gameState = { ...this.gameState, journal: progress };
         this.registry.set('gameState', this.gameState);
         this.registry.set('journalLastCall', call);

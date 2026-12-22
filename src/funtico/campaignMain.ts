@@ -19,7 +19,7 @@ import { PreloadScene } from '@/scenes/PreloadScene';
 import { GameScene } from '@/scenes/GameScene';
 import { UIScene } from '@/scenes/UIScene';
 import { setSaveStorage } from '@/platform/SaveStorage';
-import { setPlatformHooks, type PlatformHooks } from '@/platform/PlatformHooks';
+import { setPlatformHooks, type PlatformGates, type PlatformHooks } from '@/platform/PlatformHooks';
 import { setLayoutProfile, STACKED_PORTRAIT_LAYOUT } from '@/platform/LayoutProfile';
 import { createBridge } from './FunticoBridge';
 import { installCampaignMetrics } from './installCampaignMetrics';
@@ -35,6 +35,7 @@ import { campaignUserId, guestCaseState, isGuestSearch, migrateGuest, storageKey
 import { campaignHook, chapterParam, go, mapUrl, menuUrl } from './campaign/context';
 import { liveMetrics, prepareLevel, type LiveFail, type PrepareResult } from './campaign/live';
 import { STATE_CHAPTERS } from './campaign/states';
+import { installHints } from './campaign/installHints';
 import { hideNotice, showNotice } from './campaign/notice';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
@@ -79,6 +80,9 @@ async function start(): Promise<void> {
     saveStore.removeItem('adrian_adventure_save');
     localStorage.removeItem(metricsKey);
   }
+  // F12.7: pistas de pago (null = apagadas, lo normal). Antes de quitar `fresh`: una partida de cero estrena pista gratis
+  const hints = installHints({ live, guest, fresh, key: campaignKey(userId, `ch${chapter}_hints`), search: location.search });
+  if (hints) campaignHook().hints = hints;
   if (fresh) dropFreshParam();
   setSaveStorage(saveStore);
   setLayoutProfile(STACKED_PORTRAIT_LAYOUT); // F3.2b: vertical apilado y giro en caliente (antes de crear el juego)
@@ -164,6 +168,7 @@ async function start(): Promise<void> {
       onRecorded: () => {
         saveStore.removeItem('adrian_adventure_save');
         localStorage.removeItem(metricsKey);
+        hints?.reset();
       },
     };
     game.scene.start('CampaignResultScene', data);
@@ -173,6 +178,7 @@ async function start(): Promise<void> {
     setPlatformHooks({ ...withChapterEnd(metrics, 0, () => {}), onChapterComplete: (n: number) => { metrics.onChapterComplete(n); (hook.chapterEnds as number[]).push(n); } });
     return;
   }
+  const hintHooks: PlatformGates = hints ? { beforeHint: (h) => hints.gate.beforeHint(h) } : {};
   if (chapter === FINAL_CASE) {
     // F3.5: el expediente 5 incluye el epílogo. `chapter_5_complete` llega al salir de la sala (paso al epílogo) y no
     // cierra nada; el expediente se da por terminado con `game_complete` (firmar el NOW HIRING): ahí se cierran sus
@@ -193,6 +199,7 @@ async function start(): Promise<void> {
     };
     setPlatformHooks({
       ...withChapterEnd(metrics, chapter, () => { /* el 5 no se cierra en chapter_5_complete */ }, true),
+      ...hintHooks,
       onPlayTime: (ms) => {
         metrics.onPlayTime(ms);
         if (!closed && gameComplete()) closeCase();
@@ -200,7 +207,7 @@ async function start(): Promise<void> {
     });
     return;
   }
-  setPlatformHooks(withChapterEnd(metrics, chapter, showResult));
+  setPlatformHooks({ ...withChapterEnd(metrics, chapter, showResult), ...hintHooks });
 }
 
 /** F3.4: el nivel del servidor no se puede jugar: aviso y salida (el juego no arranca). */
