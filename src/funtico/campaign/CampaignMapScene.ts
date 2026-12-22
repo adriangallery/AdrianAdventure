@@ -30,12 +30,15 @@ import { StarRow } from './widgets';
 import { gateAsk } from './gateDialog';
 import type { CaseGates } from './gates';
 import { installGates } from './installGates';
-import { campaignHook, chapterUrl, go } from './context';
+import { SecretCard } from '../secret/SecretCard';
+import { installSecrets } from '../secret/installSecrets';
+import { campaignHook, chapterUrl, go, secretUrl } from './context';
 import { savedState } from './resume';
 import { campaignErrorKind, serverMap, type ServerMap } from './levels';
 import { ruleLines } from './rules.js';
 import { levelForChapter } from './levels';
 import { packRewards, parseRewards, type RewardTier } from './rewards';
+import { communityOn } from './community.js';
 
 /**
  * F12.3: cómo se pinta una tarjeta. `full` = la de siempre (más las recompensas si las hay). `compact` = estado en la fila
@@ -76,6 +79,8 @@ interface Confirm {
 export class CampaignMapScene extends Phaser.Scene {
   private heading!: Phaser.GameObjects.Text;
   private total!: Phaser.GameObjects.Text;
+  /** F12.11: progreso del objetivo de comunidad; solo existe si hay algo que enseñar. */
+  private community: Phaser.GameObjects.Text | null = null;
   private extrasTitle!: Phaser.GameObjects.Text;
   private cards: Card[] = [];
   private cosmetics: Array<{ id: CosmeticId; btn: Button }> = [];
@@ -96,6 +101,8 @@ export class CampaignMapScene extends Phaser.Scene {
   private rewardTiers = new Map<number, RewardTier[]>();
   /** F12.9: el candado de los expedientes 3-5 (null = apagado). */
   private gates: CaseGates | null = null;
+  /** F12.10: la tarjeta de los archivos secretos (null = apagados). */
+  private secret: SecretCard | null = null;
 
   /** F12.3: desplazamiento (solo con recompensas y si no cabe de ninguna forma legible): px subidos y tope. */
   private scrollY = 0;
@@ -116,7 +123,9 @@ export class CampaignMapScene extends Phaser.Scene {
     this.cards = [];
     this.cosmetics = [];
     this.ready = false;
+    this.community = null;
     this.server = null;
+    this.secret = null;
     this.notice = false;
     this.rewardTiers = new Map();
     this.scrollY = 0;
@@ -192,9 +201,21 @@ export class CampaignMapScene extends Phaser.Scene {
       notice: () => (this.notice ? this.confirm.text.text : null),
       toggle: (id: CosmeticId) => this.toggle(id),
       /** F12.3: el texto de recompensas de cada expediente ('' si su nivel no trae). */
+      community: () => this.community?.text ?? null,
       rewards: () => this.cards.map((c) => ({ chapter: c.chapter, tiers: this.rewardTiers.get(c.chapter) ?? [], text: c.rewards.visible ? c.rewards.text : '' })),
     };
-    void this.loadUser();
+    void this.loadUser().then(() => this.loadCommunity());
+  }
+
+  /** F12.11: después de todo lo demás y sin bloquear; apagado, cerrado o con fallo, el mapa no cambia. */
+  private async loadCommunity(): Promise<void> {
+    const bridge = this.registry.get(REG.bridge) as FunticoBridge | undefined;
+    if (!bridge || !this.ready || !this.sys.isActive()
+      || !communityOn({ flag: import.meta.env.VITE_FUNTICO_COMMUNITY, mode: bridge.mode, guest: this.guest, search: location.search })) return;
+    const r = await bridge.getCommunityGoal();
+    if (!r.ok || !r.value || !this.sys.isActive()) return;
+    this.community = txt(this, t('community.goal', { current: r.value.current, target: r.value.target }), MIN_TEXT, C.green, 'left');
+    this.layout(this.scale.width, this.scale.height);
   }
 
   private async loadUser(): Promise<void> {
@@ -239,6 +260,14 @@ export class CampaignMapScene extends Phaser.Scene {
         cases[String(c.chapter)] = { ...rec, stars: c.bestStars };
       }
       this.progress = { ...this.progress, cases };
+    }
+    const files = bridge && installSecrets(bridge, { guest: this.guest, userId: this.userId, search: location.search });
+    if (files) {
+      this.secret = new SecretCard(this, files, {
+        open: (id) => go(secretUrl(id)),
+        changed: () => this.layout(this.scale.width, this.scale.height),
+        tapped: () => !this.dragged,
+      });
     }
     this.ready = true;
     this.refresh();
@@ -451,9 +480,9 @@ export class CampaignMapScene extends Phaser.Scene {
     const right = x + w - pad - (showStars ? starsW + 10 : 0);
     const room = right - left - c.head.width - 10;
     if (this.lineWidth(c.status, c.statusLine) > room) c.status.setText(c.statusShort);
-    // F12.9: con candado, el estado que no cabe junto al caso (lo que pide, o «TRAS CASO n» en dos columnas estrechas)
-    // va en su propia línea (abajo)
-    const below = this.gates !== null && c.status.width > room;
+    // F12.9/F12.10: el estado que no cabe junto al caso (lo que pide el candado, «TRAS CASO n» o «PLAY» con las
+    // tarjetas estrechadas por la del archivo secreto) va en su propia línea (abajo)
+    const below = (this.gates !== null || this.secret !== null) && c.status.width > room;
     const statusW = below ? 0 : c.status.width;
     c.title.setWordWrapWidth(null);
     const inline = c.title.width + fs <= room - statusW;
@@ -498,6 +527,7 @@ export class CampaignMapScene extends Phaser.Scene {
     const portrait = height >= width;
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     this.total.setFontSize(base);
+    this.community?.setFontSize(base);
     this.extrasTitle.setFontSize(base);
     let gap = Math.max(6, Math.round(base * 0.5));
     // F12.3: la primera densidad que cabe (si cabe la de siempre, el mapa de siempre)
@@ -508,9 +538,9 @@ export class CampaignMapScene extends Phaser.Scene {
     this.scrollMax = 0;
     this.footer.setVisible(false);
     this.narrow = !portrait && withRewards && aw < 760;
-    // F12.9: con candado, si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320), una columna como en vertical
-    // (en `narrow` los desbloqueos ya van en la columna que se desplaza)
-    const stacked = portrait || (!this.narrow && this.cards.some((c) => c.state === 'gated') && !this.sideFits(aw, ah, base, gap, withRewards));
+    // Si en apaisado BACK no cabe bajo los desbloqueos (es a 568x320, con o sin candado u objetivo de comunidad), una
+    // columna como en vertical (en `narrow` los desbloqueos ya van en la columna que se desplaza)
+    const stacked = portrait || (!this.narrow && !this.sideFits(aw, ah, base, gap, withRewards));
     if (stacked) {
       const w = Math.min(aw, 560);
       const x = ax + (aw - w) / 2;
@@ -524,11 +554,16 @@ export class CampaignMapScene extends Phaser.Scene {
         y += this.heading.height + gap;
         this.total.setPosition(x, y);
         y += this.total.height + gap * 2;
+        if (this.community) {
+          this.community.setWordWrapWidth(w, true).setPosition(x, y - gap);
+          y += this.community.height + gap;
+        }
         this.cards.forEach((c, i) => {
           const h = this.placeCard(c, x, y, w, base, grow > 0 ? Math.round((natural[i] ?? 0) * (1 + grow)) : 0, density);
           if (!grow) natural[i] = h;
           y += h + gap;
         });
+        if (this.secret) y += this.secret.place(x, y, w, base) + gap;
         y += gap;
         this.extrasTitle.setPosition(x, y);
         y += this.extrasTitle.height + gap;
@@ -571,6 +606,10 @@ export class CampaignMapScene extends Phaser.Scene {
       y += this.heading.height + gap;
       this.total.setPosition(lx, y);
       y += this.total.height + gap * 3;
+      if (this.community) {
+        this.community.setWordWrapWidth(lw, true).setPosition(lx, y - gap * 2);
+        y += this.community.height + gap;
+      }
       this.extrasTitle.setPosition(lx, y);
       y += this.extrasTitle.height + gap;
       for (const { btn } of this.cosmetics) y += btn.place(lx, y, lw, 48, base) + gap;
@@ -584,12 +623,14 @@ export class CampaignMapScene extends Phaser.Scene {
       // proporción (hasta +40 %) si sobra alto. F3.3: por filas, para que el «START OVER» de una tarjeta no estire las
       // filas de las demás (en 844x390 no cabría).
       // F12.3: en compacto, el último expediente (impar) ocupa la fila entera: menos líneas.
-      const widthOf = (i: number): number => (density !== 'full' && i === this.cards.length - 1 && i % 2 === 0 ? rw : cw);
+      const widthOf = (i: number): number => (density !== 'full' && !this.secret && i === this.cards.length - 1 && i % 2 === 0 ? rw : cw);
       let need: number[] = [];
       for (density of densities) {
         if (density === 'tight') gap = 4;
         need = new Array<number>(rows).fill(0);
         this.cards.forEach((c, i) => { const r = Math.floor(i / 2); need[r] = Math.max(need[r], this.placeCard(c, rx + (i % 2) * (cw + colGap), ay, widthOf(i), base, 0, density)); });
+        // F12.10: los archivos secretos, en el hueco que deja el quinto expediente
+        if (this.secret) need[rows - 1] = Math.max(need[rows - 1], this.secret.place(rx + cw + colGap, ay, cw, base));
         if (need.reduce((x, y) => x + y, 0) + (rows - 1) * gap <= ah) break;
       }
       const sum = need.reduce((x, y) => x + y, 0);
@@ -599,6 +640,7 @@ export class CampaignMapScene extends Phaser.Scene {
       let top = ay + Math.max(0, Math.round((ah - blockH) / 2));
       hs.forEach((h, r) => {
         for (const i of [2 * r, 2 * r + 1]) if (this.cards[i]) this.placeCard(this.cards[i], rx + (i % 2) * (cw + colGap), top, widthOf(i), base, h, density);
+        if (this.secret && r === rows - 1) this.secret.place(rx + cw + colGap, top, cw, base, h);
         top += h + gap;
       });
       // ni apretado cabe: se desplazan los expedientes; el panel de la izquierda (con BACK) se queda quieto
@@ -615,11 +657,12 @@ export class CampaignMapScene extends Phaser.Scene {
     return Math.min(Math.round(aw * (withRewards ? 0.3 : 0.34)), 420);
   }
 
-  /** F12.9: ¿cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
+  /** ¿Cabe el panel izquierdo entero, con BACK, en el alto `ah`? (coloca para medir; `layout` recoloca). */
   private sideFits(aw: number, ah: number, fs: number, gap: number, withRewards: boolean): boolean {
     const lw = this.sideWidth(aw, withRewards);
     this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40));
     let h = this.heading.height + this.total.height + this.extrasTitle.height + gap * 5;
+    if (this.community) h += this.community.setWordWrapWidth(lw, true).height + gap;
     for (const { btn } of this.cosmetics) h += btn.place(0, 0, lw, 48, fs) + gap;
     return h + gap + MIN_TOUCH + 4 <= ah;
   }
@@ -648,11 +691,13 @@ export class CampaignMapScene extends Phaser.Scene {
     const lw = Math.max(210, Math.round(aw * 0.34)); // «EXPEDIENTES» a 18 px y «ESTRELLAS 0/15» caben
     this.heading.setFontSize(Phaser.Math.Clamp(Math.floor(lw / 11), 18, 40)).setPosition(ax, ay);
     this.total.setPosition(ax, ay + this.heading.height + gap);
+    this.community?.setWordWrapWidth(lw, true).setPosition(ax, this.total.y + this.total.height + gap);
     this.back.place(ax, ay + ah - (MIN_TOUCH + 4), lw, MIN_TOUCH + 4, fs);
     const x = ax + lw + 2 * gap + 8;
     const w = ax + aw - x;
     let y = ay;
     for (const c of this.cards) y += this.placeCard(c, x, y, w, fs, 0, 'compact') + gap;
+    if (this.secret) y += this.secret.place(x, y, w, fs) + gap;
     y += gap;
     this.extrasTitle.setPosition(x, y);
     y += this.extrasTitle.height + gap;
@@ -667,8 +712,9 @@ export class CampaignMapScene extends Phaser.Scene {
     this.scrollY = next;
     if (!d) return;
     const moved: Array<{ y: number }> = this.cards.flatMap((c) => [c.bg, c.head, c.title, c.status, c.rewards, c.hintText, ...c.stars.stars, c.restart.bg, c.restart.label]);
+    if (this.secret) moved.push(...this.secret.objects);
     // en vertical se mueve todo menos BACK
-    if (this.footer.visible) moved.push(this.heading, this.total);
+    if (this.footer.visible) moved.push(this.heading, this.total, ...(this.community ? [this.community] : []));
     if (this.footer.visible || this.narrow) moved.push(this.extrasTitle, ...this.cosmetics.flatMap(({ btn }) => [btn.bg, btn.label]));
     for (const o of moved) o.y += d;
   }
@@ -715,11 +761,13 @@ export class CampaignMapScene extends Phaser.Scene {
       if (c.hintText.visible) out.push(textBound(`case-${c.chapter}-hint`, c.hintText));
       if (c.restart.bg.visible) out.push(c.restart.bound());
     }
+    if (this.secret) out.push(...this.secret.bounds());
     if (this.confirmFor !== null) {
       out.push({ id: 'confirm', kind: 'area', x: this.confirm.panel.x, y: this.confirm.panel.y, w: this.confirm.panel.width, h: this.confirm.panel.height });
       out.push(textBound('confirm-text', this.confirm.text), this.confirm.no.bound());
       if (!this.notice) out.push(this.confirm.yes.bound());
     }
+    if (this.community) out.push(textBound('community', this.community));
     for (const { btn } of this.cosmetics) out.push(btn.bound());
     out.push(this.back.bound());
     for (const [id, t] of [['heading', this.heading], ['total', this.total], ['unlocks', this.extrasTitle]] as const) out.push(textBound(id, t));

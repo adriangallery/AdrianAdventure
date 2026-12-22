@@ -38,7 +38,14 @@ import { STATE_CHAPTERS } from './campaign/states';
 import { installHints } from './campaign/installHints';
 import { installGates } from './campaign/installGates';
 import { campaignErrorKind, serverMap, type ServerMap } from './campaign/levels';
+import { cluesFound, communityOn } from './campaign/community.js';
+import { JOURNAL_CHAPTERS, journalChapter, journalProgress, journalWorld } from '@/systems/JournalData';
+import { syncNotes } from '@/systems/Journal';
+import type { GameState } from '@/types/game.types';
 import { hideNotice, showNotice } from './campaign/notice';
+import { waitIdle } from './campaign/waitIdle';
+import { installSecrets } from './secret/installSecrets';
+import { secretParam } from './secret/secrets';
 import { t } from './i18n';
 import { installAudioUnlock } from './audioUnlock';
 import { applyPhoneTheme } from './campaign/phoneTheme';
@@ -49,9 +56,6 @@ import { installAdventureLocalize } from '@/i18n/adventure';
 
 /** Cada cuánto se copia el recolector a su clave (F3.3 lo leerá al reanudar). */
 const METRICS_SAVE_MS = 5000;
-/** El resultado sale cuando el juego lleva este tiempo quieto tras cerrar el capítulo (acaba la cinemática). */
-const IDLE_BEFORE_RESULT_MS = 1200;
-const MAX_WAIT_RESULT_MS = 30_000;
 
 async function start(): Promise<void> {
   installCleanContent(); // F12.8b: $ZERO y NFT solo en los créditos
@@ -67,6 +71,14 @@ async function start(): Promise<void> {
   const userId = campaignUserId(guest, u.ok ? u.value.UserId : null);
   const guestMigration = guest ? null : migrateGuest(localStorage, userId, storageKeys(localStorage));
   Object.assign(campaignHook(), { guest, guestMigration });
+  // F12.10: un archivo secreto va por su lado: nada de lo de abajo (nivel del servidor, métricas, estrellas) le toca
+  const secret = secretParam(location.search);
+  if (secret !== null) {
+    const files = secret ? installSecrets(bridge, { guest, userId, search: location.search }) : null;
+    if (files) await (await import('./secret/secretMain')).startSecret(files, secret);
+    else go(mapUrl());
+    return;
+  }
   const progress = loadProgress(localStorage, userId);
   // F3.4: en live manda el servidor (bloqueos, datos del nivel); el progreso local solo decide en simulado
   const live = bridge.mode === 'live';
@@ -197,7 +209,12 @@ async function start(): Promise<void> {
     gates?.noteFinished(chapter, nextWas);
     hook.state = 'result';
     for (const k of ['GameScene', 'UIScene']) if (game.scene.isActive(k)) game.scene.pause(k);
+    // F12.11: null/ausente = apagado (lo normal)
+    const community = communityOn({ flag: import.meta.env.VITE_FUNTICO_COMMUNITY, mode: bridge.mode, guest, search: location.search })
+      ? { clues: caseClues(game.registry.get('gameState') as GameState | undefined, chapter) }
+      : undefined;
     const data: ResultData = {
+      community,
       chapter,
       metrics: metrics.metrics(chapter),
       userId,
@@ -258,6 +275,13 @@ async function start(): Promise<void> {
   setPlatformHooks({ ...withChapterEnd(metrics, chapter, showResult), ...hintHooks });
 }
 
+/** F12.11: notas del diario de este capítulo ya apuntadas (o que se apuntarían al abrirlo ahora). */
+function caseClues(state: GameState | undefined, chapter: number): number {
+  const noted = syncNotes(JOURNAL_CHAPTERS, journalChapter(state), journalWorld(state), journalProgress(state)).notes;
+  const ids = JOURNAL_CHAPTERS.find((c) => c.chapter === chapter)?.notes.map((n) => n.id) ?? [];
+  return cluesFound(ids, noted);
+}
+
 /** F3.4: el nivel del servidor no se puede jugar: aviso y salida (el juego no arranca). */
 function showLiveFail(f: LiveFail): void {
   const buttons = [];
@@ -287,31 +311,6 @@ function withChapterEnd(metrics: CampaignMetrics, chapter: number, onEnd: () => 
       if (n === chapter) onEnd();
     },
   };
-}
-
-/** Espera a que la escena esté quieta (sin script, cinemática, diálogo, fundido ni cambio de escena) un rato. */
-function waitIdle(game: Phaser.Game): Promise<void> {
-  return new Promise((resolve) => {
-    const t0 = Date.now();
-    let calmSince = 0;
-    const tick = () => {
-      const gs = game.scene.getScene('GameScene') as unknown as {
-        qaIsInputBlocked?: () => boolean;
-        qaBusy?: () => { script: boolean; walking: boolean; fading: boolean };
-        qaCinematic?: () => { animating?: boolean } | null;
-      } | null;
-      const reg = game.registry;
-      const busy = !game.scene.isActive('GameScene') || game.scene.isActive('PreloadScene') || !!reg.get('sceneTransition')
-        || !gs || gs.qaIsInputBlocked?.() === true || Object.values(gs.qaBusy?.() ?? {}).some(Boolean)
-        || !!gs.qaCinematic?.()?.animating;
-      const now = Date.now();
-      if (busy) calmSince = 0;
-      else if (!calmSince) calmSince = now;
-      if ((calmSince && now - calmSince >= IDLE_BEFORE_RESULT_MS) || now - t0 > MAX_WAIT_RESULT_MS) resolve();
-      else window.setTimeout(tick, 150);
-    };
-    tick();
-  });
 }
 
 /** Quita `fresh=1` de la URL (si no, recargar después volvería a descartar el intento). */

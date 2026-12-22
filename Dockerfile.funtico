@@ -32,6 +32,13 @@ ARG VITE_FUNTICO_GATES_PRICE=
 ARG VITE_FUNTICO_GATES_PRODUCT=
 ARG VITE_FUNTICO_GATES_ITEM=
 ARG VITE_FUNTICO_GATES_ITEM_COUNT=
+# F12.11: objetivo de comunidad en Campaign. Vacío = apagado; =1 encendido (y FUNTICO_COMMUNITY_ENABLED + _CHAIN en el relay)
+ARG VITE_FUNTICO_COMMUNITY=
+# F12.10: archivos secretos (casos extra). Vacío = apagado; encendido (=1) necesita ITEM (GameItemId) e ITEM_COUNT (y
+# FUNTICO_ITEMS_ENABLED en el relay)
+ARG VITE_FUNTICO_SECRETS=
+ARG VITE_FUNTICO_SECRETS_ITEM=
+ARG VITE_FUNTICO_SECRETS_ITEM_COUNT=
 
 RUN npm run build:funtico
 

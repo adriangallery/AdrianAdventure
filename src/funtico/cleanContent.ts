@@ -22,14 +22,15 @@ const CLEAN_ART: Readonly<Record<string, string>> = {
   'assets/sprites/items/printout.png': printout,
 };
 
-const own = <T>(o: Readonly<Record<string, T>>, k: string): T | null => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
+const lookup = <T>(o: Readonly<Record<string, T>>, k: string): T | null => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 
 /** Texto de Funtico para `en`, o null si el del juego vale. */
 export function cleanText(en: string, l: Lang = getLang()): string | null {
-  const hit = own(STRINGS, en);
+  const hit = lookup(STRINGS, en);
   return hit ? hit[l] ?? hit.en : null;
 }
 
-export function installCleanContent(): void {
-  setContentOverride({ text: (en) => cleanText(en), asset: (path) => own(CLEAN_ART, path) });
+/** `own` (F12.10): textos propios de la página, por si no están en la tabla. */
+export function installCleanContent(own?: (en: string) => string | null): void {
+  setContentOverride({ text: (en) => cleanText(en) ?? own?.(en) ?? null, asset: (path) => lookup(CLEAN_ART, path) });
 }
