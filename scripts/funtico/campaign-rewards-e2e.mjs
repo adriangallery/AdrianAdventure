@@ -117,6 +117,63 @@ async function checkAt(page, tag, getBounds, w, h) {
   report.shots.push(file);
 }
 
+/** Con desplazamiento: ▼ arriba del todo; arrastrando se llega al final (▲, último texto entero) sin pulsar botones. */
+async function checkScroll(page, tag, w, h) {
+  await page.setViewport({ width: w, height: h });
+  await sleep(600);
+  const first = await page.evaluate(resultBounds);
+  if (!first.some((b) => b.id === 'more-down')) return false;
+  want(!first.some((b) => b.id === 'more-up'), `${tag} ${w}x${h}: ▼ arriba del todo, sin ▲`);
+  await page.screenshot({ path: `${OUT}/${tag}-${w}x${h}-arriba.png` });
+  const url = page.url();
+  // el arrastre empieza sobre un botón: no debe pulsarlo
+  const btn = first.find((b) => b.id === 'map');
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.move(btn.x + btn.w / 2, btn.y + btn.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(btn.x + btn.w / 2, 4, { steps: 12 });
+    await page.mouse.up();
+    await sleep(200);
+  }
+  await sleep(600);
+  want(page.url() === url, `${tag} ${w}x${h}: arrastrar no pulsa botones`);
+  const end = await page.evaluate(resultBounds);
+  want(end.some((b) => b.id === 'more-up') && !end.some((b) => b.id === 'more-down'), `${tag} ${w}x${h}: al final, ▲ sin ▼`);
+  const last = end.find((b) => b.id === 'rewards');
+  const button = Math.min(...end.filter((b) => b.kind === 'button').map((b) => b.y));
+  want(!!last && last.y + last.h <= button, `${tag} ${w}x${h}: el último texto (premios) se ve al final`);
+  await page.screenshot({ path: `${OUT}/${tag}-${w}x${h}-abajo.png` });
+  return true;
+}
+
+/** Mapa sin premios y CON progreso (récords y «EMPEZAR DE CERO»): case-5 en pantalla o alcanzable desplazando. */
+async function mapWithProgress(page, q, userId) {
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.evaluate(async (uid) => {
+    const prefix = `adrian_adventure_funtico_campaign_${String(uid ?? 'anon').replace(/[^A-Za-z0-9-]/g, '_')}_`;
+    const cases = Object.fromEntries([1, 2, 3, 4].map((n) => [n, { stars: 2, bestTimeS: 700, completions: 1 }]));
+    localStorage.setItem(`${prefix}progress`, JSON.stringify({ v: 1, cases, active: {} }));
+    // partida a medias en 1 y 5: la tarjeta enseña «EMPEZAR DE CERO»
+    for (const n of [1, 5]) localStorage.setItem(`${prefix}ch${n}_save`, JSON.stringify({ 0: { state: { currentScene: 'x' } } }));
+  }, userId);
+  await page.goto(`${BASE}/campaign.html?${q}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+  await page.waitForFunction(() => window.__funtico?.campaign?.map?.ready() === true, { timeout: 30_000, polling: 200 });
+  await page.setViewport({ width: 844, height: 390 });
+  await sleep(700);
+  const inside = (list) => list.some((b) => b.id === 'case-5' && b.y >= -0.5 && b.y + b.h <= 390.5);
+  let list = await page.evaluate(mapBounds);
+  await page.screenshot({ path: `${OUT}/es-map-progress-844x390.png` });
+  if (!inside(list)) {
+    await page.mouse.move(422, 200);
+    await page.mouse.wheel({ deltaY: 2000 });
+    await sleep(500);
+    list = await page.evaluate(mapBounds);
+    await page.screenshot({ path: `${OUT}/es-map-progress-844x390-abajo.png` });
+  }
+  want(inside(list), 'es mapa con progreso 844x390: case-5 dentro o alcanzable');
+  checkBounds('es-map-progress 844x390', list, 844, 390);
+}
+
 /** C: mapa sin recompensas y resultado con ellas, en un idioma de textos largos. */
 async function otherLanguage(page, lang) {
   const before = problems.length;
@@ -135,6 +192,11 @@ async function otherLanguage(page, lang) {
   await page.waitForFunction(() => !!window.__funtico?.campaign?.result?.rewards, { timeout: 20_000, polling: 200 });
   await sleep(400);
   for (const [w, h] of RESULT_VIEWPORTS) await checkAt(page, `${lang}-result`, resultBounds, w, h);
+  const scrolled = await checkScroll(page, `${lang}-result`, 568, 320);
+  if (lang === 'es') {
+    want(scrolled, 'es 568x320: hay desplazamiento y se ve ▼');
+    await mapWithProgress(page, q, uid);
+  }
   await page.setViewport({ width: 1280, height: 720 });
   console.log(`  ${problems.length === before ? 'ok' : 'FALLO'} ${lang}: mapa y resultado en pantalla`);
 }
