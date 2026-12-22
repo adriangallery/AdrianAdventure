@@ -584,15 +584,17 @@ test('B2: start cortado sin cobrar: se sigue con la MISMA reserva, también desd
   }
 }));
 
-/** Como el puente: join → (sesión | start) → si room_quote_rejected, otra vuelta. → { sid } | { status, error } */
+/** Como el puente: join → (sesión | start) → si room_quote_rejected, se pregunta otra vez y no se empieza otra reserva. → { sid } | { status, error } */
 async function bridgeEnter(relay, room, auth, over) {
-  for (let again = false; ; again = true) {
+  for (let rejected = null; ;) {
     const j = await joinLeg(relay, room, auth, over);
     if (j.status !== 200) return { status: j.status, error: j.body.error };
     if (j.body.game_session_id_or_match_id) return { sid: j.body.game_session_id_or_match_id };
+    if (rejected) return rejected;
     const s = await startLeg(relay, room, auth, j.body.lobby_quote.id);
     if (s.status === 200) return { sid: s.body.id };
-    if (again || s.body.error !== 'room_quote_rejected') return { status: s.status, error: s.body.error };
+    if (s.body.error !== 'room_quote_rejected') return { status: s.status, error: s.body.error };
+    rejected = { status: s.status, error: s.body.error };
   }
 }
 
@@ -838,4 +840,69 @@ test('envío muy posterior al último toque: vale, pero queda marcado en el vere
   clock.t = b.ticket.startedAt + 355_000;
   assert.equal((await end(relay, R1, BOB, b.sid, { ev: b.ev })).status, 200);
   assert.equal(result(202).sendGapMs, 355_000 - b.taps.at(-1).t); assert.ok(result(202).flags.includes('late_send'));
+}));
+
+test('F12.13b-1: pagada según pre-paid y sin sesión: ni join ni start llevan a cobrar otra vez', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  // con «no pagarás» (0) y con el precio de la sala
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }];
+  for (const over of [{ EntryFee: 0, Currency: 0 }, {}]) assert.deepEqual(await bridgeEnter(relay, R1, ANA, over), { status: 409, error: 'room_paid_no_session' }, JSON.stringify(over));
+  assert.deepEqual(fx.starts, []);
+  // si luego resulta que no lo estaba, la reserva de antes no estorba
+  fx.ctl.prePaid = [];
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+  // start cortado y Funtico dice que está pagada, sin dar la sesión
+  fail[START] = 'net'; await bridgeEnter(relay, R2, ANA); delete fail[START];
+  fx.ctl.prePaid = [{ id: R2, attempts_left: 1 }];
+  assert.deepEqual(await bridgeEnter(relay, R2, ANA), { status: 409, error: 'room_paid_no_session' });
+  assert.equal(fx.charges.length, 1);
+}));
+
+test('F12.13b-2: catálogo cambiado entre la reserva y el PRIMER start: tampoco se cobra', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const b = boot(dir, { clock }); const { fx } = b;
+  await enter(b.relay, R1, BOB); await begin(b.relay, R1, BOB);
+  const quote = (await joinLeg(b.relay, R1, ANA)).body.lobby_quote.id;
+  const { relay } = boot(dir, { clock, fx, cat: { ...catalog, hash: 'f'.repeat(String(catalog.hash).length) } });
+  const s = await startLeg(relay, R1, ANA, quote);
+  assert.equal(s.status, 409); assert.equal(s.body.error, 'room_catalog_changed');
+  assert.equal(fx.charges.length, 1, 'solo Bob');
+}));
+
+test('F12.13b-4: start cortado y al repetirlo un 4xx: room_quote_rejected y ningún cobro con otra reserva', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  fail[START] = 'net'; assert.equal((await bridgeEnter(relay, R1, ANA)).status, 502);
+  fail[START] = 409; assert.deepEqual(await bridgeEnter(relay, R1, ANA), { status: 409, error: 'room_quote_rejected' });
+  delete fail[START];
+  assert.deepEqual(fx.starts, []);
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid, 'con otra confirmación, entra');
+  assert.equal(fx.charges.length, 1);
+}));
+
+test('F12.13b-4: reserva retirada cuyo cobro aparece tarde: se recupera aunque haya cambiado el precio', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  const quote = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'net'; await startLeg(relay, R1, ANA, quote);
+  fail[START] = 409; assert.equal((await startLeg(relay, R1, ANA, quote)).body.error, 'room_quote_rejected');
+  delete fail[START];
+  const sid = randomUUID();
+  fx.sessions.set(sid, { userId: 101, eventId: R1, scoredAt: null, score: null });
+  fx.rooms[R1].ticket.currency_amount = 400;
+  assert.deepEqual(await bridgeEnter(relay, R1, ANA), { sid });
+  assert.deepEqual(fx.charges, []);
+}));
+
+test('F12.13b-6: si pre-paid falla no se dice «no está pagada»: error reintentable y ningún start', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  for (const f of ['net', 500, 404]) {
+    fail['GET /Rooms/pre-paid'] = f;
+    for (const over of [{ EntryFee: 0, Currency: 0 }, {}]) assert.equal((await bridgeEnter(relay, R1, ANA, over)).status, 502, `${f} ${JSON.stringify(over)}`);
+  }
+  assert.deepEqual(fx.starts, []);
+  delete fail['GET /Rooms/pre-paid'];
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+  // en una gratis no hay nada que cobrar: pre-paid no la para
+  fx.rooms[R2].ticket = { type: 0, currency_amount: 0 };
+  fail['GET /Rooms/pre-paid'] = 500;
+  assert.ok((await bridgeEnter(relay, R2, ANA, { EntryFee: 0, Currency: 0 })).sid);
 }));

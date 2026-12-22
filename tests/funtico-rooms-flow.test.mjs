@@ -152,7 +152,10 @@ test('1: sesión ilegible sin ser la red: perder los toques es otro botón, avis
   await x.enter(A); await x.playRun(A);
   x.patch.reconnectSession = async () => no(undefined, undefined);
   x.go({ roomId: A }); await x.at('seat');
-  for (let i = 0; i < 2; i++) { x.s.onMain(); await x.at('error'); }
+  x.s.onMain(); await x.at('error');
+  assert.equal(x.s.onAlt, null, 'F12.13b-5: el SDK no dice si fue la red; al primer fallo solo se reintenta');
+  assert.equal(x.s.infoTxt.text, 'rooms.err.down');
+  x.s.onMain(); await x.at('error');
   assert.equal(x.s.main.text, 'rooms.retry');
   assert.equal(x.s.infoTxt.text, 'rooms.err.unread');
   assert.equal(x.s.alt.text, 'rooms.goBlind');
@@ -420,5 +423,50 @@ test('F12.12a: saldo insuficiente: solo se avisa con un «no» claro y no bloque
     assert.equal(x.s.alertTxt.text, warns ? 'rooms.lowBalance' : '', JSON.stringify(r));
     assert.ok(x.s.onMain);
     assert.equal(await x.M.flow.lowBalance({ canAffordRoom: async () => r }, x.M.MOCK_ROOMS[3]), false, 'gratis');
+  }
+});
+
+test('F12.13b-3: presupuesto rechazado: no se cobra, se enseña el precio otra vez y solo paga otro toque', async () => {
+  const x = await setup();
+  x.patch.joinRoom = async () => no(409, 'room_quote_rejected');
+  x.go({ roomId: A }); await x.at('confirm'); x.s.onMain();
+  await wait(() => x.s.phase !== 'confirm' && x.s.phase !== 'loading' || x.s.alertTxt.text, 'la respuesta');
+  assert.equal(x.s.phase, 'confirm');
+  assert.equal(x.s.main.text, 'rooms.pay{"fee":"250\u00a0TICO"}');
+  assert.equal(x.s.alertTxt.text, 'rooms.notCharged');
+  assert.equal(x.calls.joinRoom.length, 1, 'nada se repite solo');
+  assert.equal((await x.state(A)).joined, false);
+});
+
+test('F12.13b-4: la misma respuesta al repetir la entrada acaba en «comprobar», que nunca cobra', async () => {
+  for (const r of [no(502, 'funtico_unavailable', 'network'), no(400)]) {
+    const x = await setup();
+    x.patch.joinRoom = async () => r;
+    x.go({ roomId: A }); await x.at('confirm'); x.s.onMain(); await x.at('error');
+    assert.equal(x.s.main.text, 'rooms.retry');
+    for (let i = 0; i < 3; i++) {
+      x.s.onMain(); await x.at('error');
+      assert.equal(x.s.infoTxt.text, 'rooms.err.unclear');
+      assert.equal(x.s.main.text, 'rooms.checkEntry');
+    }
+    assert.deepEqual(x.calls.joinRoom.map((c) => c[1].entryFee), [250, 250, Number.MIN_VALUE, Number.MIN_VALUE]);
+    assert.deepEqual(x.marks(), { A: false }, 'la nota sigue');
+    x.patch.joinRoom = null;
+    await x.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 }); // sí se había cobrado
+    x.s.onMain(); await wait(() => x.s.main.text === 'rooms.play', 'la plaza');
+  }
+});
+
+test('F12.13b-1 y 6: pagada sin plaza, o la lista dice que está pagada: nunca se enseña PAGAR', async () => {
+  for (const r of [no(409, 'room_paid_no_session'), no(409, 'fee_changed')]) {
+    const x = await setup();
+    x.patch.listRooms = async () => ({ ok: true, value: [{ ...x.M.MOCK_ROOMS[0], prePaid: true }] });
+    x.patch.joinRoom = async () => r;
+    x.go({ roomId: A }); await x.at('seat'); x.s.onMain();
+    await wait(() => x.s.phase !== 'loading', 'la respuesta');
+    assert.equal(x.s.phase, 'error');
+    assert.equal(x.s.infoTxt.text, 'rooms.err.paidNoSeat');
+    assert.equal(x.s.main.text, 'rooms.checkEntry');
+    assert.deepEqual(x.marks(), { A: false }, 'la nota sigue');
   }
 });

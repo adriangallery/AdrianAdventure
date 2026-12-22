@@ -191,7 +191,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
 
     /**
      * Antes de reenviar join-room. → { ok, sessionId } (ya está dentro) | { ok, uncertain, quoteId, fee, blocked } (hay un
-     * start de resultado incierto: preguntar a Funtico si cobró y, si no, seguir con ESA reserva) | { ok, blocked, known } | { ok:false, … }. `blocked` = motivo para no pagar,
+     * start de resultado incierto: preguntar a Funtico si cobró y, si no, seguir con ESA reserva; con `rejected`, Funtico ya
+     * no la quiere: preguntar igual y, si no cobró, pedir otra) | { ok, blocked, known } | { ok:false, … }. `blocked` = motivo para no pagar,
      * que no vale para quien ya pagó; `known` = este relay ya dio por buena la sala.
      */
     beforeJoin({ userId, eventId }) {
@@ -200,7 +201,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
       const q = readJson(s.f('quote'));
       const { room, blocked } = roomBlock(eventId);
-      if (q?.uncertain && !q.rejected) return { ok: true, uncertain: true, quoteId: q.quoteId, fee: q.fee, blocked };
+      if (q?.uncertain) return { ok: true, uncertain: true, rejected: q.rejected === true, quoteId: q.quoteId, fee: q.fee, blocked, known: true };
       return { ok: true, blocked, known: !!(q || room) };
     },
 
@@ -214,8 +215,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     },
 
     /**
-     * Antes de reenviar start-room-sp: solo con la reserva que este relay vio de este jugador en esta sala, y dejándola
-     * marcada como incierta hasta saber el resultado. → { ok, sessionId } (ya está dentro) | { ok, retry, blocked } | { ok:false, … }.
+     * Antes de reenviar start-room-sp: solo con la reserva que este relay vio de este jugador en esta sala.
+     * → { ok, sessionId } (ya está dentro) | { ok, retry, blocked, fee } | { ok:false, … }.
      * `retry` = ya se envió antes sin saber qué pasó: hay que preguntar a Funtico si cobró ANTES de repetirlo.
      */
     beforeStart({ userId, eventId, id, isLobby }) {
@@ -224,8 +225,14 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
       const q = readJson(s.f('quote'));
       if (!isLobby || !q?.quoteId || q.quoteId !== id || q.rejected) return fail(409, 'room_join_first');
-      try { replaceJson(s.f('quote'), { ...q, uncertain: true }); } catch { return storage(); }
-      return { ok: true, retry: q.uncertain === true, blocked: roomBlock(eventId).blocked };
+      return { ok: true, retry: q.uncertain === true, blocked: roomBlock(eventId).blocked, fee: q.fee };
+    },
+
+    /** Justo antes de enviar el start: la reserva queda como incierta hasta saber el resultado. */
+    starting({ userId, eventId }) {
+      const { f } = seat(eventId, userId);
+      try { replaceJson(f('quote'), { ...readJson(f('quote')), uncertain: true }); } catch { return storage(); }
+      return null;
     },
 
     /** Funtico dijo que no (4xx claro). En un reintento la reserva pudo gastarse antes: se retira y se vuelve a preguntar. */
