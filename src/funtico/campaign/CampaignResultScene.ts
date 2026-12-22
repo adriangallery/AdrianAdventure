@@ -377,7 +377,8 @@ export class CampaignResultScene extends Phaser.Scene {
     const base = Phaser.Math.Clamp(Math.round(Math.min(width, height) / 46), MIN_TEXT, 20);
     const gap = Math.max(6, Math.round(base * 0.6));
     for (const t of [this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.rewards]) t.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
-    this.community?.setFontSize(base).setLineSpacing(Math.round(base * 0.45));
+    this.community?.setFontSize(base).setLineSpacing(Math.round(base * 0.45)).setVisible(true);
+    this.noteCommunity(false);
     const starSize = Math.round(base * 2.6);
     this.footer.setVisible(false);
     this.arrows.clear();
@@ -543,7 +544,7 @@ export class CampaignResultScene extends Phaser.Scene {
       this.news.setPosition(lcx, y);
       y += this.news.height + gap;
     }
-    if (this.community) {
+    if (this.community?.visible) {
       this.community.setPosition(lcx, y);
       y += this.community.height + gap;
     }
@@ -570,9 +571,22 @@ export class CampaignResultScene extends Phaser.Scene {
     const strip = scrolls ? STRIP : 0;
     this.view = { top: top + strip, bottom: fy - (scrolls ? MORE : 0), split: columns ? Math.round(rx) : 0 };
     for (const o of this.scrolled()) o.y += strip;
+    // F12.11: en pantalla baja, si la comunidad no se ve entera sin desplazar, aquí no se pinta (el mapa la enseña)
+    const c = this.community;
+    if (c?.visible && c.y + c.height > this.view.bottom + 0.5) {
+      c.setVisible(false);
+      this.noteCommunity(true);
+      return this.fitLayout(width, height, x, w, columns, keep);
+    }
     this.scrollMax = scrolls ? Math.ceil(bottom + strip - this.view.bottom) : 0;
     this.footer.setPosition(x - 4, this.view.bottom).setSize(w + 8, height - this.view.bottom).setVisible(scrolls);
     this.scrollTo(keep);
+  }
+
+  /** Para las pruebas: si la línea de comunidad se ha quedado sin hueco. */
+  private noteCommunity(hidden: boolean): void {
+    const hook = campaignHook().result as Record<string, unknown> | undefined;
+    if (hook) hook.communityHidden = hidden;
   }
 
   /** Cajas de cada línea de texto (y de las estrellas) con su columna. */
@@ -580,7 +594,7 @@ export class CampaignResultScene extends Phaser.Scene {
     const out: Array<{ col: number; y0: number; y1: number }> = [];
     const col = (bx: number): number => (this.view.split && bx >= this.view.split ? 1 : 0);
     for (const o of [this.heading, this.sub, this.stats, this.rulesTitle, this.rules, this.news, this.community, this.rewards]) {
-      if (!o?.text) continue;
+      if (!o?.text || !o.visible) continue;
       const b = o.getBounds();
       const n = Math.max(1, o.getWrappedText(o.text).length);
       const pitch = (b.height + o.lineSpacing) / n;
@@ -687,7 +701,7 @@ export class CampaignResultScene extends Phaser.Scene {
       if (this.scrollY < this.scrollMax) out.push({ ...textBound('more-down', this.more), kind: 'area' });
       if (this.scrollY > 0) out.push({ id: 'more-up', kind: 'area', x, y: this.view.top - 10, w: 14, h: 8 });
     }
-    if (this.community) out.push(textBound('community', this.community));
+    if (this.community?.visible) out.push(textBound('community', this.community));
     return out;
   }
 }
