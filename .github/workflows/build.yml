@@ -962,6 +962,22 @@ jobs:
           path: campaign-secrets-e2e/
           retention-days: 14
 
+      # F12.14: candado, secretos, recompensas y comunidad encendidos a la vez, en 390x844 y 844x390
+      - name: Todos los interruptores juntos (F12.14)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: npm run test:funtico:all-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-all-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: funtico-all-switches
+          path: campaign-all-e2e/
+          retention-days: 14
+
       - name: Campaign en vertical y horizontal con giros (F3.2b)
         if: ${{ !cancelled() }}
         run: npm run test:funtico:layout-e2e
