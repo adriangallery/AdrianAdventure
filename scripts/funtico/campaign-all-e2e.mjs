@@ -136,7 +136,17 @@ async function tap(page, id, from = 'map') {
 
 // ─── Ventana del candado ───
 
-const gateState = (page, state) => until(page, `la ventana del candado en «${state}»`, (s) => document.getElementById('funtico-gate')?.dataset.state === s, state);
+/** La confirmación no se puede contestar los primeros 400 ms (gateDialog.ts): un toque antes se pierde. */
+const CONFIRM_MS = 450;
+/** La ventana responde al momento: si no llega en 20 s no va a llegar, y el fallo dice en qué estaba. */
+const gateState = (page, state) => page.waitForFunction((s) => document.getElementById('funtico-gate')?.dataset.state === s, { timeout: 20_000, polling: 100 }, state)
+  .catch(async (e) => {
+    const now = await page.evaluate(() => {
+      const w = document.getElementById('funtico-gate');
+      return w ? `en «${w.dataset.state}» (${[...w.querySelectorAll('[data-id]')].map((x) => x.dataset.id).join(', ')})` : 'cerrada';
+    }).catch(() => 'sin poder leerse');
+    throw new Error(`esperando la ventana del candado en «${state}»: está ${now}; ${e.message}`);
+  });
 const gateTap = (page, id) => page.click(`#funtico-gate [data-id="${id}"]`);
 const charges = (page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('adrian_adventure_funtico_mock_tokens') ?? 'null')?.done ?? {}).length);
 
@@ -178,6 +188,7 @@ async function map(page, want) {
   await gateState(page, 'offer');
   await gateTap(page, 'gate-buy');
   await gateState(page, 'confirm');
+  await sleep(CONFIRM_MS);
   await gateTap(page, 'gate-cancel'); // en la confirmación, cancelar vuelve a la oferta
   await gateState(page, 'offer');
   await gateTap(page, 'gate-cancel');
