@@ -178,6 +178,8 @@ async function map(page, want) {
   await gateState(page, 'offer');
   await gateTap(page, 'gate-buy');
   await gateState(page, 'confirm');
+  await gateTap(page, 'gate-cancel'); // en la confirmación, cancelar vuelve a la oferta
+  await gateState(page, 'offer');
   await gateTap(page, 'gate-cancel');
   await until(page, 'que se cierre la ventana', () => !document.getElementById('funtico-gate'));
   want(await caseState(page, 3) === 'gated' && await charges(page) === 0, 'candado: ofrece la compra; cancelar vuelve al mapa sin cobrar');

@@ -4,8 +4,8 @@
  */
 
 /** Parámetros que se conservan al navegar (token y modo del puente, QA del e2e; F12.2: `guest`, invitado a propósito; F12.3: `rewards` de prueba en simulado;
- * F12.9: `gates` y sus cifras de prueba, solo si vienen con `gates`; F12.10: `secrets`, igual). */
-const KEEP = ['token', 'mock', 'qa', 'guest', 'rewards'];
+ * F12.9: `gates` y sus cifras de prueba, solo si vienen con `gates`; F12.10: `secrets`, igual; F12.14: `community`, solo cuenta en simulado). */
+const KEEP = ['token', 'mock', 'qa', 'guest', 'rewards', 'community'];
 const KEEP_GATES = ['gates', 'gatePrice', 'gateItems', 'gateBalance', 'floppies'];
 const KEEP_SECRETS = ['secrets', 'secretItems', 'floppies'];
 
