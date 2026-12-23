@@ -411,7 +411,21 @@ async function main() {
     await patch(page, 'getRoomState', null);
     const held = await scr(page, 'alert');
     check(/1\D?000/.test(held) && /1\D?500/.test(held), `[${lang}] entrada reservada: el aviso lleva el precio de ahora y el que se cobra → ${JSON.stringify(held)}`);
+    check((await bounds(page)).find((b) => b.id === 'room-alt')?.text === J['rooms.release'], `[${lang}] entrada reservada: se puede renunciar`);
     await sizes(page, lang, 'entrada-reservada');
+    // La misma entrada y la sala pasa a gratis: con ella no se entra; comprobar o renunciar, que vuelve a la lista
+    await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: 0, currency: 0, isFree: true, prizePool: 0, prizes: [] } : r)) });
+    await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved: { entryFee: 1500, currency: listed.value.find((r) => r.id === CONTENDER).currency } } });
+    await tap(page, 'room-main');
+    await waitFor(page, 'error');
+    await patch(page, 'listRooms', null);
+    await patch(page, 'getRoomState', null);
+    check(/1\D?500/.test(await scr(page, 'info')) && (await mainText()) === J['rooms.checkEntry'], `[${lang}] reserva y sala gratis: pantalla con salida, sin pagar`);
+    await sizes(page, lang, 'reserva-sin-salida');
+    await tap(page, 'room-alt');
+    await waitFor(page, 'list');
+    await tap(page, 'room-0-join');
+    await waitFor(page, 'confirm');
     for (const [name, error, key] of [
       ['error-llena', { code: 'rejected', message: 'Rooms/join-room 409', status: 409, serverCode: 'room_full' }, 'rooms.err.full'],
       ['error-saldo', { code: 'rejected', message: 'Rooms/join-room 400', status: 400, serverCode: 'insufficient_balance' }, 'rooms.err.balance'],

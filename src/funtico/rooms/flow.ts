@@ -85,11 +85,23 @@ export function openStep(state: RoomState | null, listOk: boolean, listed: RoomI
     return state.started ? 'resume' : 'play';
   }
   if (!listOk) return 'listDown';
-  const unsure = !!mark && !mark.done;
-  if (!listed) return unsure ? 'check' : 'gone';
+  // la reserva consta en el servidor aunque este navegador no tenga la nota (otro dispositivo) o se renunciara a ella
+  const unsure = (!!mark && !mark.done) || !!state?.reserved;
+  if (!listed) return mark && unsure ? 'check' : 'gone';
   if (listed.prePaid) return 'prePaid';
   if (!splitKnown(listed)) return unsure ? 'check' : 'noSplit';
   return 'confirm';
+}
+/**
+ * Entrada anterior enviada y sin aclarar (`reserved`): el servidor solo sigue con SU precio, así que `info` es la sala con
+ * ese precio. `same`: es el de ahora. `pay`: es otro; se puede confirmar o renunciar. `stuck`: con ella no se puede entrar
+ * (la sala es gratis o no se sabe el reparto): ni se ofrece pagar ni volver a intentarlo, solo comprobar o renunciar.
+ */
+export type HeldStep = 'same' | 'pay' | 'stuck';
+export function heldStep(now: RoomInfo, held: NonNullable<RoomState['reserved']>): { step: HeldStep; info: RoomInfo } {
+  if (held.entryFee === now.entryFee && held.currency === now.currency) return { step: 'same', info: now };
+  const info = { ...now, entryFee: held.entryFee, currency: held.currency, isFree: held.entryFee === 0 };
+  return { step: now.isFree || !splitKnown(info) ? 'stuck' : 'pay', info };
 }
 const expired = (s: RoomState): boolean => s.started && s.expiresAt !== null && s.serverTime > s.expiresAt;
 
@@ -126,6 +138,11 @@ export function joinRefused(e: FunticoError): boolean {
   if (e.code !== 'rejected' || e.status === 401 || e.status === 408 || e.status === 429) return false;
   return NOT_CHARGED.has(e.serverCode ?? '') || NO_BALANCE.test(why(e)) || FULL.test(why(e));
 }
+/**
+ * ¿Fallo que deja la entrada sin aclarar? El segundo, sea el que sea, ya no ofrece repetirla sino comprobarla: contando
+ * solo los iguales, dos que se alternan no llegarían nunca. La sesión caducada tiene su propio texto y no llega a cobrar.
+ */
+export const joinUnclear = (e: FunticoError): boolean => !joinRefused(e) && e.status !== 401 && e.code !== 'not_initialized';
 
 /**
  * Qué hacer con la partida cuando la entrega falla sin ser la red. Manda el servidor (`state`; null = no contestó): solo
