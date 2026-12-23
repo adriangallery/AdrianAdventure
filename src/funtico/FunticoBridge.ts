@@ -174,6 +174,8 @@ export interface RoomState {
   score: number | null;
   /** Código del rechazo del replay (carrera no válida), o null. */
   rejected: string | null;
+  /** Entrada enviada y sin confirmar: el precio con el que se reservó, el único con el que se puede seguir. */
+  reserved?: { entryFee: number; currency: RoomCurrency } | null;
 }
 /** F12.6a: `score` = la que calculó el servidor. */
 export interface RoomSubmitResult { score: number; alreadySent: boolean }
@@ -1207,6 +1209,8 @@ export class LivePlatform implements FunticoPlatform {
   private readonly options: LivePlatformOptions;
   private mod: FunticoSdkModule | null = null;
   private sdk: SdkInstance | null = null;
+  /** Salas cuya reserva rechazó Funtico y aún no se ha podido preguntar si aquella cobró. */
+  private readonly rejectedQuotes = new Map<string, BridgeFailure>();
 
   constructor(options: LivePlatformOptions) {
     this.options = options;
@@ -1387,24 +1391,31 @@ export class LivePlatform implements FunticoPlatform {
   async joinRoom(roomId: string, confirmation: RoomEntryConfirmation): Promise<RoomSession> {
     // Los dos pasos de `JoinRoom` del SDK, hechos aquí: el SDK no deja mandar lo que confirmó el jugador y se come el motivo
     // del fallo del segundo. Las comprobaciones (precio, vale, sala, entrada repetida) son del relay, justo antes de cobrar.
-    for (let rejected: BridgeFailure | null = null; ;) {
+    // `rejected` sobrevive a que falle la segunda pregunta: al reintentar, otra reserva sigue necesitando otro sí.
+    for (;;) {
+      const rejected = this.rejectedQuotes.get(roomId);
       const joined = await this.relay('POST', `/Rooms/join-room?idempotencyKey=${uuid()}&getLobbyQuote=true`, JSON.stringify({
         tournamentId: roomId, communityId: null, password: '', UseVoucher: confirmation.useVoucher === true,
         EntryFee: confirmation.entryFee, Currency: confirmation.currency,
-      })) as { game_session_id_or_match_id?: string | null; lobby_quote?: { id?: string } | null } | null;
+      })).catch((e: unknown) => {
+        // no se cobró y el jugador va a confirmar otra vez: ese es el sí que faltaba
+        if (e instanceof BridgeFailure && e.serverCode === 'fee_changed') this.rejectedQuotes.delete(roomId);
+        throw e;
+      }) as { game_session_id_or_match_id?: string | null; lobby_quote?: { id?: string } | null } | null;
       const existing = joined?.game_session_id_or_match_id?.trim();
+      const quote = joined?.lobby_quote?.id;
+      if (!existing && !quote) throw new BridgeFailure('rejected', 'join-room: malformed response', 200);
+      this.rejectedQuotes.delete(roomId);
       if (existing) return { roomId, sessionId: existing };
       if (rejected) throw rejected; // no consta el cobro: pagar con otra reserva necesita otro sí del jugador
-      const quote = joined?.lobby_quote?.id;
-      if (!quote) throw new BridgeFailure('rejected', 'join-room: malformed response', 200);
       try {
-        const started = await this.relay('POST', `/Rooms/start-room-sp?eventId=${roomId}&sessionOrMatchId=${encodeURIComponent(quote)}&isLobby=true`, '') as { id?: string } | null;
+        const started = await this.relay('POST', `/Rooms/start-room-sp?eventId=${roomId}&sessionOrMatchId=${encodeURIComponent(quote as string)}&isLobby=true`, '') as { id?: string } | null;
         if (!started?.id) throw new BridgeFailure('network', 'start-room-sp: malformed response', 200);
         return { roomId, sessionId: started.id };
       } catch (e) {
         // la reserva de un intento anterior ya no vale: se pregunta otra vez, sin cobrar (si aquel cobró, da su sesión)
         if (!(e instanceof BridgeFailure) || e.serverCode !== 'room_quote_rejected') throw e;
-        rejected = e;
+        this.rejectedQuotes.set(roomId, e);
       }
     }
   }

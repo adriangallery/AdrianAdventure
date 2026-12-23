@@ -130,7 +130,7 @@ async function fits(page, tag) {
       for (const o of s.children.list) if (o.type === 'Text' && o.visible && String(o.text).trim()) { const b = o.getBounds(); labels.push({ text: o.text, x: b.x, y: b.y, w: b.width, h: b.height }); }
     }
     const under = !!window.__funtico.screen && !!window.__funtico.menu?.scene?.sys.isActive();
-    return { list, labels, under, w: innerWidth, h: innerHeight };
+    return { list, labels, under, alert: window.__funtico.screen?.alert?.(), w: innerWidth, h: innerHeight };
   });
   const bad = r.under ? ['el lobby sigue vivo debajo de la pantalla'] : [];
   const out = (b) => b.x < -1 || b.y < -1 || b.x + b.w > r.w + 1 || b.y + b.h > r.h + 1;
@@ -155,6 +155,16 @@ async function fits(page, tag) {
     const [p, q] = [solid[i], solid[j]];
     if (p.id.startsWith('card-') || q.id.startsWith('card-')) continue;
     if (Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 2 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 2) bad.push(`«${p.id}» pisa «${q.id}»`);
+  }
+  // el aviso de la entrada reservada es el texto más largo de la confirmación: tampoco puede pisar textos ni botones
+  if (tag.endsWith('entrada-reservada')) {
+    const hit = (p, q) => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 2 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 2;
+    const alert = r.labels.find((x) => x.text === r.alert);
+    if (!alert || out(alert)) bad.push('el aviso no se ve entero');
+    else {
+      for (const b of r.labels) if (b !== alert && hit(alert, b)) bad.push(`el aviso pisa el texto «${b.text.slice(0, 20)}»`);
+      for (const b of btn) if (hit(alert, b)) bad.push(`el aviso pisa «${b.id}»`);
+    }
   }
   check(!bad.length, `${tag}: todo dentro y sin pisarse${bad.length ? ` → ${bad.slice(0, 5).join(' · ')}` : ` (${btn.length} botones)`}`);
 }
@@ -391,6 +401,17 @@ async function main() {
     check((await scr(page, 'alert')).includes('250'), `[${lang}] precio cambiado: dice el de antes`);
     await page.waitForFunction(() => window.__funtico.screen.phase() === 'confirm' && window.__funtico.screen.alert(), { timeout: 10000 });
     await sizes(page, lang, 'precio-cambiado');
+    // Entrada anterior sin aclarar: se sigue con su precio y el aviso lleva los dos (importes largos)
+    const listed = await page.evaluate(() => window.__funtico.game.registry.get('funtico.bridge').listRooms());
+    await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: 1000 } : r)) });
+    await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved: { entryFee: 1500, currency: listed.value.find((r) => r.id === CONTENDER).currency } } });
+    await tap(page, 'room-main');
+    await page.waitForFunction(() => window.__funtico.screen.phase() === 'confirm' && /1\D?500/.test(window.__funtico.screen.note()), { timeout: 10000 });
+    await patch(page, 'listRooms', null);
+    await patch(page, 'getRoomState', null);
+    const held = await scr(page, 'alert');
+    check(/1\D?000/.test(held) && /1\D?500/.test(held), `[${lang}] entrada reservada: el aviso lleva el precio de ahora y el que se cobra → ${JSON.stringify(held)}`);
+    await sizes(page, lang, 'entrada-reservada');
     for (const [name, error, key] of [
       ['error-llena', { code: 'rejected', message: 'Rooms/join-room 409', status: 409, serverCode: 'room_full' }, 'rooms.err.full'],
       ['error-saldo', { code: 'rejected', message: 'Rooms/join-room 400', status: 400, serverCode: 'insufficient_balance' }, 'rooms.err.balance'],

@@ -98,6 +98,7 @@ async function liveSetup(dir, { rooms = '1' } = {}) {
       return res(200, r);
     }
     if (key === 'GET /Rooms/pre-paid') return res(200, { data: up.prePaid ? [{ id: ROOM, attempts_left: 1 }] : [] });
+    if (key === 'POST /Rooms/join-room' && up.joinFails?.()) return res(503, {});
     if (key === 'POST /Rooms/join-room') { up.joins.push(JSON.parse(init.body)); return res(200, { id: ROOM, game_session_id_or_match_id: up.session, lobby_quote: up.session ? null : { id: 'quote-1', exp: 'x' } }); }
     if (key === 'POST /Rooms/start-room-sp' && up.startMode === 'used') return res(409, { message: 'quote used' });
     if (key === 'POST /Rooms/start-room-sp' && up.startMode === 'lost') { up.session = randomUUID(); return res(504, {}); }
@@ -285,4 +286,19 @@ test('F12.13b-1 live: pagada según Funtico y sin sesión → room_paid_no_sessi
   up.prePaid = true;
   for (const c of [yes(0), yes(FEE)]) err(await b.joinRoom(ROOM, c), 'room_paid_no_session', 'rejected');
   assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
+}));
+
+test('F12.13c-3 live: reserva rechazada y la segunda pregunta cae → REINTENTAR no cobra con otra reserva sin otro sí', live(async ({ b, up }) => {
+  const starts = () => up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length;
+  up.startMode = 'lost';
+  assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
+  up.session = null; up.startMode = 'used';
+  up.joinFails = () => starts() === 2; // cae justo después del rechazo
+  assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
+  assert.equal(starts(), 2);
+  up.joinFails = null; up.startMode = undefined;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_quote_rejected', 'rejected');
+  assert.equal(starts(), 2, 'el reintento solo pregunta');
+  val(await b.joinRoom(ROOM, yes(FEE)));
+  assert.equal(starts(), 3, 'con otro sí, entra');
 }));

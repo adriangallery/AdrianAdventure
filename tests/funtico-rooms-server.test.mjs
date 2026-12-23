@@ -726,7 +726,10 @@ test('B2: el proceso muere con el cerrojo echado: se recupera solo, con la misma
   await tick(); fx.ctl.hold = {};
   const next = boot(dir, { clock, fx }).relay;
   assert.equal((await joinLeg(next, R1, ANA)).body.error, 'room_join_in_progress');
-  clock.t += 61_000;
+  // F12.13c-6: siete llamadas de 10 s caben con el cerrojo echado: a los 75 s su dueño puede seguir vivo
+  clock.t += 75_000;
+  assert.equal((await joinLeg(next, R1, ANA)).body.error, 'room_join_in_progress');
+  clock.t += 16_000;
   assert.equal((await joinLeg(next, R1, ANA)).body.lobby_quote.id, quote);
   assert.equal((await startLeg(next, R1, ANA, quote)).status, 200);
   assert.equal(fx.sessions.size, 1);
@@ -814,7 +817,7 @@ test('entrada ya pagada: ni el catálogo, ni el precio, ni get-room caído impid
   assert.equal(await enter(relay, R1, ANA), sid);
 }));
 
-test('un envío que murió a medias se recupera pasado el minuto, y sin dejar restos', withDir(async (dir) => {
+test('un envío que murió a medias se recupera pasado el minuto y medio, y sin dejar restos', withDir(async (dir) => {
   const clock = { t: T0 };
   const { relay, fx, ends } = boot(dir, { clock });
   const p = await ready(relay, clock, R1, ANA);
@@ -822,7 +825,7 @@ test('un envío que murió a medias se recupera pasado el minuto, y sin dejar re
   end(relay, R1, ANA, p.sid, { ev: p.ev });
   await tick(); fx.ctl.hold = {};
   assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).body.error, 'room_submit_in_progress');
-  clock.t += 61_000;
+  clock.t += 91_000;
   const two = await Promise.all([end(relay, R1, ANA, p.sid, { ev: [] }), end(relay, R1, ANA, p.sid, { ev: [] })]);
   assert.deepEqual(two.map((r) => r.status).sort(), [200, 409]);
   assert.equal(ends.length, 1);
@@ -905,4 +908,39 @@ test('F12.13b-6: si pre-paid falla no se dice «no está pagada»: error reinten
   fx.rooms[R2].ticket = { type: 0, currency_amount: 0 };
   fail['GET /Rooms/pre-paid'] = 500;
   assert.ok((await bridgeEnter(relay, R2, ANA, { EntryFee: 0, Currency: 0 })).sid);
+}));
+
+test('F12.13c-1: reserva incierta y precio nuevo: la sala dice por cuánto está reservada y confirmándolo se sale, con un solo cobro', withDir(async (dir) => {
+  for (const [room, gone] of [[R1, false], [R2, true]]) {
+    const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+    const reserved = async () => (await state(relay, room, ANA)).body.reserved;
+    assert.equal(await reserved(), null);
+    fail[START] = 'net'; await bridgeEnter(relay, room, ANA); delete fail[START];
+    fx.rooms[room].ticket.currency_amount = 400;
+    assert.deepEqual(await bridgeEnter(relay, room, ANA, { EntryFee: 400 }), { status: 409, error: 'fee_changed' });
+    assert.deepEqual(await reserved(), { entryFee: 250, currency: 1 });
+    if (gone) { // Funtico ya no quiere aquella reserva: se retira y vale el precio nuevo
+      fail[START] = 409; assert.equal((await bridgeEnter(relay, room, ANA)).error, 'fee_changed'); delete fail[START];
+      assert.equal(await reserved(), null);
+    }
+    assert.ok((await bridgeEnter(relay, room, ANA, { EntryFee: gone ? 400 : 250 })).sid);
+    assert.equal(await reserved(), null);
+    assert.equal(fx.charges.length, 1);
+  }
+}));
+
+test('F12.13c-5: una sala gratis que sale en pre-paid no se queda en room_paid_no_session', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  const free = { EntryFee: 0, Currency: 0 };
+  fx.rooms[R1].ticket = { type: 0, currency_amount: 0 };
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }, { id: R2, attempts_left: 1 }];
+  const ask = { EntryFee: Number.MIN_VALUE, Currency: 0 };
+  assert.deepEqual(await bridgeEnter(relay, R1, ANA, ask), { status: 409, error: 'fee_changed' });
+  assert.deepEqual(fx.starts, []);
+  assert.ok((await bridgeEnter(relay, R1, ANA, free)).sid);
+  // la de pago sigue igual, también si no se puede saber si es gratis
+  assert.equal((await bridgeEnter(relay, R2, ANA, ask)).error, 'room_paid_no_session');
+  await joinLeg(relay, R2, BOB); fail['GET /Rooms/get-room'] = 'net';
+  assert.notEqual((await bridgeEnter(relay, R2, ANA, free)).error, 'fee_changed');
+  assert.equal(fx.charges.length, 1, 'solo la gratis');
 }));
