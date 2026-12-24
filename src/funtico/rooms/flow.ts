@@ -62,6 +62,11 @@ export function unmarkRoom(userId: number | null, roomId: string): void {
   write(userId, roomMarks(userId).filter((m) => m.info.id !== roomId));
 }
 
+/** Salas vistas en la lista desde que se abrió el juego: para apuntar una plaza hecha en otro dispositivo cuando ya no se lista. */
+const seen = new Map<string, RoomInfo>();
+export const seeRooms = (rooms: RoomInfo[]): void => { for (const r of rooms) seen.set(r.id, r); };
+export const seenRoom = (roomId: string): RoomInfo | null => seen.get(roomId) ?? null;
+
 /** Sala sin terminar de este jugador (para abrirla al recargar), o null. Sin nota no toca la red. */
 export async function pendingRoom(bridge: FunticoBridge): Promise<string | null> {
   if (!Object.keys(readAll()).length) return null;
@@ -86,7 +91,7 @@ export function openStep(state: RoomState | null, listOk: boolean, listed: RoomI
   }
   if (!listOk) return 'listDown';
   // la reserva consta en el servidor aunque este navegador no tenga la nota (otro dispositivo) o se renunciara a ella
-  const unsure = (!!mark && !mark.done) || !!state?.reserved;
+  const unsure = (!!mark && !mark.done) || !!state?.reserved || !!state?.doubt;
   if (!listed) return unsure ? 'check' : 'gone';
   if (listed.prePaid) return 'prePaid';
   if (!splitKnown(listed)) return unsure ? 'check' : 'noSplit';

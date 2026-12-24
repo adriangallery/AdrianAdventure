@@ -13,6 +13,8 @@ import { roomSeedFor } from '../save-server/funtico-triage-rooms.js';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, signKey } from '../save-server/funtico-crypto.js';
 import { generateRun, scoreRun, catalogId, RUN_VERSION } from '../save-server/funtico-triage/triage.js';
 
+/** Lo que el servidor espera antes de creer que una entrada enviada no se cobró. */
+const DOUBT_MS = 2 * 60 * 1000;
 const realKey = ['Real', 'Test', 'Key-'].join('') + 'xyz-' + randomBytes(8).toString('hex');
 const publicKey = ['pub', 'lic'].join('') + '-test-' + 'g'.repeat(10);
 const padKey = DEFAULT_CLIENT_PAD_KEY;
@@ -873,11 +875,13 @@ test('F12.13b-2: catálogo cambiado entre la reserva y el PRIMER start: tampoco 
 }));
 
 test('F12.13b-4: start cortado y al repetirlo un 4xx: room_quote_rejected y ningún cobro con otra reserva', withDir(async (dir) => {
-  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
   fail[START] = 'net'; assert.equal((await bridgeEnter(relay, R1, ANA)).status, 502);
   fail[START] = 409; assert.deepEqual(await bridgeEnter(relay, R1, ANA), { status: 409, error: 'room_quote_rejected' });
   delete fail[START];
   assert.deepEqual(fx.starts, []);
+  clock.t += DOUBT_MS;
   assert.ok((await bridgeEnter(relay, R1, ANA)).sid, 'con otra confirmación, entra');
   assert.equal(fx.charges.length, 1);
 }));
@@ -910,9 +914,46 @@ test('F12.13b-6: si pre-paid falla no se dice «no está pagada»: error reinten
   assert.ok((await bridgeEnter(relay, R2, ANA, { EntryFee: 0, Currency: 0 })).sid);
 }));
 
+test('F12.15: una reserva enviada que Funtico rechaza al repetirla deja constancia (`doubt`) y no deja pagar otra encima hasta pasado un rato', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail } = boot(dir, { clock });
+  const get = async () => { const { reserved, doubt } = (await state(relay, R1, ANA)).body; return { reserved, doubt }; };
+  const was = { entryFee: 250, currency: 1 };
+  assert.deepEqual(await get(), { reserved: null, doubt: null });
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA);
+  assert.deepEqual(await get(), { reserved: was, doubt: was });
+  fail[START] = 409; await bridgeEnter(relay, R1, ANA);
+  assert.deepEqual(await get(), { reserved: null, doubt: was }, 'retirada: pudo gastarse la primera vez');
+  delete fail[START];
+  assert.deepEqual(await bridgeEnter(relay, R1, ANA), { status: 409, error: 'room_entry_unsettled' });
+  assert.deepEqual(await get(), { reserved: null, doubt: was }, 'pedir otra no lo borra');
+  clock.t += DOUBT_MS;
+  assert.deepEqual(await get(), { reserved: null, doubt: null });
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+  assert.deepEqual(await get(), { reserved: null, doubt: null });
+  // un «no» a la primera sí es seguro
+  fail[START] = 409; await bridgeEnter(relay, R2, ANA);
+  assert.equal((await state(relay, R2, ANA)).body.doubt, null);
+}));
+
+test('F12.15: cobro que Funtico tarda en enseñar y reserva rechazada al repetirla: un solo cobro y se recupera la plaza', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  fail[START] = 'lost'; await bridgeEnter(relay, R1, ANA); delete fail[START];
+  const [[sid, session]] = [...fx.sessions]; fx.sessions.delete(sid); // cobrado, pero join-room y pre-paid aún no lo dicen
+  fx.ctl.spent = '4xx';
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_quote_rejected');
+  for (let i = 0; i < 3; i++) { clock.t += 20000; await bridgeEnter(relay, R1, ANA); }
+  assert.equal(fx.charges.length, 1);
+  fx.sessions.set(sid, session);
+  assert.deepEqual(await bridgeEnter(relay, R1, ANA), { sid });
+  assert.equal(fx.charges.length, 1);
+}));
+
 test('F12.13c-1: reserva incierta y precio nuevo: la sala dice por cuánto está reservada y confirmándolo se sale, con un solo cobro', withDir(async (dir) => {
   for (const [room, gone] of [[R1, false], [R2, true]]) {
-    const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+    const clock = { t: T0 };
+    const { relay, fx, fail } = boot(dir, { clock });
     const reserved = async () => (await state(relay, room, ANA)).body.reserved;
     assert.equal(await reserved(), null);
     fail[START] = 'net'; await bridgeEnter(relay, room, ANA); delete fail[START];
@@ -922,6 +963,7 @@ test('F12.13c-1: reserva incierta y precio nuevo: la sala dice por cuánto está
     if (gone) { // Funtico ya no quiere aquella reserva: se retira y vale el precio nuevo
       fail[START] = 409; assert.equal((await bridgeEnter(relay, room, ANA)).error, 'fee_changed'); delete fail[START];
       assert.equal(await reserved(), null);
+      clock.t += DOUBT_MS; // y ya se puede creer que aquella no se cobró
     }
     assert.ok((await bridgeEnter(relay, room, ANA, { EntryFee: gone ? 400 : 250 })).sid);
     assert.equal(await reserved(), null);

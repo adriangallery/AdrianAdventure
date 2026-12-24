@@ -176,6 +176,8 @@ export interface RoomState {
   rejected: string | null;
   /** Entrada enviada y sin confirmar: el precio con el que se reservó, el único con el que se puede seguir. */
   reserved?: { entryFee: number; currency: RoomCurrency } | null;
+  /** Hubo una entrada de ese precio que pudo cobrarse y Funtico aún no lo aclara (con `reserved` o ya retirada). */
+  doubt?: { entryFee: number; currency: RoomCurrency } | null;
 }
 /** F12.6a: `score` = la que calculó el servidor. */
 export interface RoomSubmitResult { score: number; alreadySent: boolean }
