@@ -736,6 +736,7 @@ test('B2: el proceso muere con el cerrojo echado: se recupera solo, con la misma
   assert.equal((await joinLeg(next, R1, ANA)).body.error, 'room_join_in_progress');
   clock.t += 16_000;
   assert.equal((await joinLeg(next, R1, ANA)).body.lobby_quote.id, quote);
+  clock.t += DOUBT_MS - 91_000; // F12.15: aquel start pudo cobrar; se repite a los 2 min de enviarlo
   assert.equal((await startLeg(next, R1, ANA, quote)).status, 200);
   assert.equal(fx.sessions.size, 1);
 }));
