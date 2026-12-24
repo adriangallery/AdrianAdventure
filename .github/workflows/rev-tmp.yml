@@ -1,0 +1,27 @@
+# Temporal (F12.15): reproduce los casos de la revisión. La rama se borra al terminar.
+name: rev-salas
+on:
+  push:
+    branches: [funtico/tmp-rev]
+jobs:
+  rev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [7012f46ecbb1bc3cd29e50598c0bbd0e4d378577, f154e5b8402b92f98b0d7603abbb092351c46e16]
+        parte: [flow, server]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: cp -r rev-tmp /tmp/rev && git checkout -q ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts && npm rebuild esbuild
+      - shell: bash
+        run: |
+          set -o pipefail
+          F=tests/funtico-rooms-${{ matrix.parte }}.test.mjs
+          cat /tmp/rev/${{ matrix.parte }}-extra.js >> $F
+          node --experimental-transform-types --no-warnings --test --test-reporter=tap --test-name-pattern=REV $F 2>&1 | grep -E 'REV|estado|rror|^# (pass|fail)' | cut -c1-500
