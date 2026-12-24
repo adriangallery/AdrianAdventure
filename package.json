@@ -44,6 +44,7 @@
     "test:funtico:floppies-e2e": "node scripts/funtico/campaign-floppies-e2e.mjs",
     "test:funtico:gates-e2e": "node scripts/funtico/campaign-gates-e2e.mjs",
     "test:funtico:secrets-e2e": "node scripts/funtico/campaign-secrets-e2e.mjs",
+    "test:funtico:all-e2e": "node scripts/funtico/campaign-all-e2e.mjs",
     "test:funtico:campaign-gif": "bash scripts/funtico/campaign-gif.sh",
     "build:campaign-states": "node scripts/funtico/build-campaign-states.mjs",
     "test:lint": "node --test tests/lint-scenes.test.mjs tests/no-emoji-ui.test.mjs tests/no-old-domain.test.mjs tests/achievement-mint-off.test.mjs tests/check-no-funtico.test.mjs tests/steam-licencias.test.mjs",

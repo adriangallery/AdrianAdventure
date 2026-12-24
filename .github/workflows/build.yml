@@ -796,7 +796,14 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 35
+    # En serie eran ~45 min: tres partes en paralelo (~15 min cada una), cada una con su build y su preview.
+    # Al añadir un paso, ponle su `matrix.part`.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [partida, extras, pantalla]
+    name: funtico-campaign (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
 
@@ -820,26 +827,27 @@ jobs:
           cat preview.log; exit 1
 
       - name: Capítulo 1 con métricas (F3.1)
+        if: ${{ matrix.part == 'partida' }}
         run: npm run test:funtico:campaign-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
 
       - name: Campaign de punta a punta, estados canónicos y capturas (F3.2a)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'partida' }}
         run: npm run test:funtico:campaign-flow
         env:
           BASE_URL: http://127.0.0.1:4175
 
       # F12.3: recompensas por estrellas del nivel (de prueba solo con ?qa=1&rewards=1) en mapa y resultado; sin ellas, nada
       - name: Recompensas de Funtico en mapa y resultado (F12.3)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'partida' }}
         run: npm run test:funtico:rewards-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
           OUT: campaign-rewards-e2e
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'partida' }}
         with:
           name: funtico-campaign-rewards
           path: campaign-rewards-e2e/
@@ -848,7 +856,7 @@ jobs:
       # F12.7: pistas de pago (simulado con ?hints=1): gratis, compra, doble toque, respuesta perdida y recarga, tope,
       # sin saldo, invitado, y apagado como siempre. en/es/ja, vertical y horizontal
       - name: Pistas de Campaign con tokens (F12.7)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         timeout-minutes: 10
         run: npm run test:funtico:hints-e2e
         env:
@@ -856,7 +864,7 @@ jobs:
           OUT: hints-e2e
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         with:
           name: funtico-hints
           path: hints-e2e/
@@ -864,7 +872,7 @@ jobs:
 
       # F3.3: reanudación con recarga (simulado): Triage a mitad de carrera y Campaign a mitad del capítulo 1
       - name: Reanudación con recarga, Triage y Campaign (F3.3)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'partida' }}
         run: npm run test:funtico:resume
         env:
           BASE_URL: http://127.0.0.1:4175
@@ -872,26 +880,26 @@ jobs:
       # F12.2: Campaign como invitado (sin token) → entra con token (simulado): estrellas y partida pasan al jugador;
       # y un progreso mejor del jugador no se pisa
       - name: Campaign de invitado y paso al jugador (F12.2)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         run: npm run test:funtico:guest-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'extras' }}
         with:
           name: funtico-guest
           if-no-files-found: ignore
           path: guest-e2e/
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'partida' }}
         with:
           name: funtico-campaign-metrics
           path: campaign-metrics-e2e/
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'partida' }}
         with:
           name: funtico-campaign-screens
           if-no-files-found: ignore
@@ -900,7 +908,7 @@ jobs:
       # F12.8: disquetes de la mochila (simulada con ?floppies=N): apagado, 0, 1 y N, lectura que falla o no contesta,
       # guardar/reanudar sin duplicar ni perder, y la historia intacta
       - name: Disquetes de la mochila en Campaign (F12.8)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         timeout-minutes: 8
         run: npm run test:funtico:floppies-e2e
         env:
@@ -908,7 +916,7 @@ jobs:
           OUT: campaign-floppies-e2e
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         with:
           name: funtico-floppies
           path: campaign-floppies-e2e/
@@ -917,7 +925,7 @@ jobs:
       # F12.9: candado de los expedientes 3-5 (simulado con ?gates=1): tokens, ítems, nada, respuesta perdida, mochila
       # caída, ya abierto antes y apagado; todas a la vez. Capturas es/ja en 390x844, 844x390 y 568x320
       - name: Candado de los expedientes 3-5 (F12.9)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         timeout-minutes: 6
         run: npm run test:funtico:gates-e2e
         env:
@@ -925,7 +933,7 @@ jobs:
           OUT: campaign-gates-e2e
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         with:
           name: funtico-gates
           path: campaign-gates-e2e/
@@ -933,14 +941,14 @@ jobs:
 
       # F12.11: objetivo de comunidad (simulado con ?community=): apagado, cerrado, fallo y abierto, jugando el expediente 1
       - name: Objetivo de comunidad en Campaign (F12.11)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         timeout-minutes: 12
         run: npm run test:funtico:community-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
           OUT: campaign-community-e2e
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         with:
           name: funtico-community
           path: campaign-community-e2e/
@@ -948,7 +956,7 @@ jobs:
       # F12.10: archivos secretos (simulado con ?secrets=1): con ítems (jugado entero, con recarga a mitad), sin ellos,
       # mochila caída y apagado; todas a la vez. Capturas en 390x844, 844x390 y 568x320
       - name: Archivos secretos (F12.10)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         timeout-minutes: 6
         run: npm run test:funtico:secrets-e2e
         env:
@@ -956,20 +964,36 @@ jobs:
           OUT: campaign-secrets-e2e
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
         with:
           name: funtico-secrets
           path: campaign-secrets-e2e/
           retention-days: 14
 
+      # F12.14: candado, secretos, recompensas y comunidad encendidos a la vez, en 390x844 y 844x390
+      - name: Todos los interruptores juntos (F12.14)
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
+        timeout-minutes: 8
+        run: npm run test:funtico:all-e2e
+        env:
+          BASE_URL: http://127.0.0.1:4175
+          OUT: campaign-all-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.part == 'extras' }}
+        with:
+          name: funtico-all-switches
+          path: campaign-all-e2e/
+          retention-days: 14
+
       - name: Campaign en vertical y horizontal con giros (F3.2b)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'pantalla' }}
         run: npm run test:funtico:layout-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'pantalla' }}
         with:
           name: funtico-campaign-layout
           path: campaign-layout-e2e/
@@ -977,13 +1001,13 @@ jobs:
       # P1: el sonido de Campaign en móvil (primer toque desbloquea; el silencio guardado se respeta). Sin
       # --autoplay-policy: la política de serie de Chrome
       - name: Sonido de Campaign con un toque en 390x844 (P1)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'pantalla' }}
         run: npm run test:funtico:audio-e2e
         env:
           BASE_URL: http://127.0.0.1:4175
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'pantalla' }}
         with:
           name: funtico-campaign-audio
           if-no-files-found: ignore
@@ -992,7 +1016,7 @@ jobs:
       # F3.2c: GIF de la Campaign (mapa → expediente → andar, bocadillo, coger, inventario; en vertical, un giro y
       # vuelta). Para Adrián, como el de Triage. No es puerta: si falla, avisa.
       - name: GIF de la Campaign (vertical y horizontal)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'pantalla' }}
         continue-on-error: true
         # F12.2: en el run 50833548758 `apt-get update` se colgó 25 min (sin salida) y tumbó el job por tiempo: tope
         # del paso y de apt (con reintentos y timeout de red); el GIF nunca puede tirar el job
@@ -1008,14 +1032,13 @@ jobs:
           OUT: campaign-gif-work
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && matrix.part == 'pantalla' }}
         with:
           name: funtico-campaign-gif
           path: funtico-campaign-gif/
           if-no-files-found: ignore
 
-  # F3.5: capítulos 2–5 (+ epílogo en el 5) de Campaign, un job por expediente en paralelo (el funtico-campaign ya
-  # tarda ~24 min). `states`: los estados canónicos 2–5 al día (ruta crítica de un tirón, --check). 2..5: desde el
+  # F3.5: capítulos 2–5 (+ epílogo en el 5) de Campaign, un job por expediente en paralelo (aparte del funtico-campaign). `states`: los estados canónicos 2–5 al día (ruta crítica de un tirón, --check). 2..5: desde el
   # mapa, el expediente con la ruta crítica hasta el resultado (métricas, estrellas, abre el siguiente, el estado al
   # cerrar = canónico del siguiente). Orientaciones: 2 en 1280x720, 3 y 5 en 390x844, 4 en 844x390.
   funtico-campaign-chapters:
