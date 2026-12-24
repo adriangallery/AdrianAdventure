@@ -1,0 +1,47 @@
+# Temporal (F12.14): historias al azar de salas. La rama se borra al terminar.
+name: azar-salas
+on:
+  push:
+    branches: [funtico/tmp-azar]
+jobs:
+  azar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        orden:
+          - 'fuzz.mjs 1 100'
+          - 'fuzz.mjs 101 200'
+          - 'fuzz.mjs 201 300'
+          - 'fuzz.mjs 301 400'
+          - 'fuzz.mjs 1 60 q pplag'
+          - 'fuzz.mjs 1 200 q no 45'
+          - 'fuzz.mjs 201 400 q no 45'
+          - 'fuzz.mjs 1 60 q pplag 45'
+          - 'rojo'
+          - 'tests'
+          - 'server'
+          - 'tsc'
+          - 'npm-server'
+          - 'npm-funtico'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      - shell: bash
+        run: |
+          set -o pipefail
+          if [ "${{ matrix.orden }}" = rojo ]; then
+            git checkout 7012f46e -- save-server src
+            for f in flow server bridge; do echo "== $f"; { node --experimental-transform-types --no-warnings --test --test-reporter=tap tests/funtico-rooms-$f.test.mjs || true; } | grep -E '^(not ok|# (tests|pass|fail))'; done; exit
+          fi
+          if [ "${{ matrix.orden }}" = tests ]; then node --test tests/funtico-rooms-flow.test.mjs; exit; fi
+          if [ "${{ matrix.orden }}" = server ]; then node --experimental-transform-types --no-warnings --test tests/funtico-rooms-server.test.mjs tests/funtico-rooms-bridge.test.mjs tests/funtico-bridge.test.mjs tests/funtico-relay.test.mjs tests/funtico-i18n.test.mjs; exit; fi
+          case "${{ matrix.orden }}" in npm-server) npm run test:funtico-server; exit;; npm-funtico) npm run test:funtico; exit;; esac
+          if [ "${{ matrix.orden }}" = tsc ]; then npx tsc --noEmit; exit; fi
+          node --experimental-transform-types --no-warnings azar-tmp/${{ matrix.orden }} 2>&1 | tee s.log | tail -80 | cut -c1-600
+          case "${{ matrix.orden }}" in fuzz*) tail -1 s.log | grep -q '"bad":0[,}]' ;; esac
