@@ -531,6 +531,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (!s.retry) await neverTwice(eventId, auth, s.fee);
       // también sin reintento: un despliegue pudo cambiar el catálogo entre la reserva y este start, que es lo que cobra
       if (s.blocked) throw new Reject(409, s.blocked);
+      // Funtico no enseña el cobro de aquel start, pero puede tardar: repetirlo ya podría ser el segundo
+      if (s.wait) throw new Reject(409, 'room_entry_unsettled');
       orReject(rooms.starting({ userId, eventId }));
       // a partir de aquí la reserva es «incierta»: si esto se corta, lo siguiente es preguntar a Funtico si cobró
       const r = await upstream('POST', '/Rooms/start-room-sp', qs, auth);

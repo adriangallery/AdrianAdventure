@@ -135,10 +135,12 @@ export function roomRows(marks: RoomMark[], states: FunticoResult<RoomState>[], 
  * entrando, 404/408/429 de un proxy, un 4xx de Funtico sin motivo conocido…) no aclaran nada.
  */
 const NOT_CHARGED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_unsupported', 'room_unknown', 'room_unavailable', 'room_catalog_changed']);
+/** ¿Dice el save-server que no conoce la sala? Un 404 sin su código es de un proxy y no aclara nada. */
+export const roomUnknown = (e: FunticoError): boolean => e.status === 404 && e.serverCode === 'room_unknown';
 const NO_BALANCE = /balance|insufficient|not_enough|not enough/i;
 const FULL = /full\b/i;
 const why = (e: FunticoError): string => `${e.serverCode ?? ''} ${e.message}`;
-/** ¿Rechazo definitivo de la entrada (no se ha cobrado y repetir no sirve)? Solo entonces se borra la nota. */
+/** ¿Rechazo definitivo de la entrada (no se ha cobrado y repetir no sirve)? Solo entonces se borra la nota, y si el estado no tiene otra entrada sin aclarar. */
 export function joinRefused(e: FunticoError): boolean {
   if (e.code !== 'rejected' || e.status === 401 || e.status === 408 || e.status === 429) return false;
   return NOT_CHARGED.has(e.serverCode ?? '') || NO_BALANCE.test(why(e)) || FULL.test(why(e));
