@@ -260,21 +260,23 @@ test('F12.6b live: comprobar la entrada (una cifra que ninguna sala tiene) nunca
   assert.equal(starts(), 1, 'un solo cobro');
 }));
 
-test('F12.6b live: entrada dudosa que no se cobró → comprobar no la repite', live(async ({ b, up }) => {
+test('F12.6b live: entrada dudosa que no se cobró → comprobar no la repite', live(async ({ b, up, clock }) => {
   up.prePaid = false; up.startMode = 'lost';
   assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
   up.session = null; // aquel start no llegó a cobrar
   err(await b.joinRoom(ROOM, { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 }), 'fee_changed');
   assert.equal(up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length, 1);
   up.startMode = undefined;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_entry_unsettled', 'rejected');
+  clock.t += 120000; // F12.15: antes pudo cobrarse y no verse aún
   val(await b.joinRoom(ROOM, yes(FEE)));
 }));
 
-test('F12.13b-3 live: presupuesto rechazado (room_quote_rejected) → se pregunta otra vez y no se cobra con otra reserva', live(async ({ b, up }) => {
+test('F12.13b-3 live: presupuesto rechazado (room_quote_rejected) → se pregunta otra vez y no se cobra con otra reserva', live(async ({ b, up, clock }) => {
   const starts = () => up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length;
   up.startMode = 'lost';
   assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
-  up.session = null; up.startMode = 'used';
+  up.session = null; up.startMode = 'used'; clock.t += 120000;
   const joins = up.joins.length;
   err(await b.joinRoom(ROOM, yes(FEE)), 'room_quote_rejected', 'rejected');
   assert.equal(starts(), 2, 'el cortado y su repetición: ninguno con otra reserva');
@@ -288,17 +290,20 @@ test('F12.13b-1 live: pagada según Funtico y sin sesión → room_paid_no_sessi
   assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
 }));
 
-test('F12.13c-3 live: reserva rechazada y la segunda pregunta cae → REINTENTAR no cobra con otra reserva sin otro sí', live(async ({ b, up }) => {
+test('F12.13c-3 live: reserva rechazada y la segunda pregunta cae → REINTENTAR no cobra con otra reserva sin otro sí', live(async ({ b, up, clock }) => {
   const starts = () => up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length;
   up.startMode = 'lost';
   assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
-  up.session = null; up.startMode = 'used';
+  up.session = null; up.startMode = 'used'; clock.t += 120000;
   up.joinFails = () => starts() === 2; // cae justo después del rechazo
   assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
   assert.equal(starts(), 2);
   up.joinFails = null; up.startMode = undefined;
   err(await b.joinRoom(ROOM, yes(FEE)), 'room_quote_rejected', 'rejected');
   assert.equal(starts(), 2, 'el reintento solo pregunta');
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_entry_unsettled', 'rejected');
+  assert.equal(starts(), 2, 'aquella pudo cobrarse: aún no se envía otra');
+  clock.t += 120000;
   val(await b.joinRoom(ROOM, yes(FEE)));
   assert.equal(starts(), 3, 'con otro sí, entra');
 }));

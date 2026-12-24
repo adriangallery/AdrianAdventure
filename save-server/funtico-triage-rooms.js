@@ -29,7 +29,8 @@
 //                                       reserva (no hubo cobro) → se tira, y    4xx → `rejected` y 409 room_quote_rejected
 //                                       si precio, moneda y vale confirmados
 //                                       son los de la vieja, devuelve la vieja;
-//                                       si no, 409 fee_changed
+//                                       si no, 409 fee_changed                  (de pago y antes de DOUBT_MS desde el
+//                                                                               último envío: 409 room_entry_unsettled)
 //   con entrada  entry                  la sesión, sin salir a Funtico          la sesión, sin salir a Funtico
 //   jugada       result, sent o         409 room_already_played                 409 room_already_played
 //                attempt caducado
@@ -61,6 +62,12 @@ const ROOM_KEY_LABEL = 'funtico-triage/room-seed/v1';
  * va lento pisaría la reserva «incierta» de otro, que es lo que impide el segundo cobro.
  */
 const LOCK_STALE_MS = 90 * 1000;
+/**
+ * Lo que se espera, desde el último envío de una entrada que pudo cobrarse, antes de creer a Funtico cuando dice que no la
+ * tiene: puede tardar en enseñar el cobro. Mientras, no se envía ninguna reserva de pago, ni esa ni otra, que podría ser un
+ * segundo cobro. Pasado ese rato se deja pagar, nada más: que no se cobró sigue sin constar.
+ */
+const DOUBT_MS = 2 * 60 * 1000;
 
 /** Semilla de una sala = HMAC(HMAC(sal, etiqueta propia), 'room:' + eventId). Nunca coincide con otro modo. */
 export function roomSeedFor(salt, eventId) {
@@ -146,6 +153,14 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
   const staleFile = (f) => { try { return Date.now() - statSync(f).mtimeMs > LOCK_STALE_MS; } catch { return false; } };
   const freeLock = (f, owner) => { if (readJson(f)?.owner === owner) drop(f); };
   const tokenFile = (eventId, token) => join(dir, eventId.toLowerCase(), 'tokens', `${token}.json`);
+  /**
+   * Entrada de pago ya enviada que Funtico rechazó al repetirla: pudo gastarse (cobrada) la primera vez, y que Funtico aún no
+   * enseñe el cobro no lo desmiente. Pasa a la reserva siguiente y solo se va cuando consta la entrada: el tiempo no aclara
+   * nada. → { entryFee, currency, at }, o null.
+   */
+  const doubtOf = (q) => (q?.uncertain && q.fee && q.fee.entryFee !== 0 ? { entryFee: q.fee.entryFee, currency: q.fee.currency, at: q.sentAt ?? q.at } : q?.doubt ?? null);
+  /** ¿Es aún pronto para enviar esta reserva de pago? Lo único que caduca a los DOUBT_MS. */
+  const tooSoon = (q) => { const d = q.fee?.entryFee !== 0 && doubtOf(q); return !!d && now() - d.at < DOUBT_MS; };
   const played = (s) => s.result || s.sent || (s.attempt && now() > s.attempt.expiresAt);
   const sameCatalog = (a) => a.catalog === catId && a.v === version;
   /** Catálogo con el que se empezó a jugar la sala y, si ya no es el de ahora, el motivo para no dejar pagar. */
@@ -211,15 +226,18 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     joined({ userId, eventId, quoteId, sessionId, fee }) {
       const { f } = seat(eventId, userId);
       try {
-        if (sessionId) { replaceJson(f('entry'), { sessionId, at: now() }); drop(f('quote')); } else replaceJson(f('quote'), { quoteId, fee, at: now() });
+        if (sessionId) { replaceJson(f('entry'), { sessionId, at: now() }); drop(f('quote')); return null; }
+        const doubt = doubtOf(readJson(f('quote')));
+        replaceJson(f('quote'), { quoteId, fee, at: now(), ...(doubt ? { doubt } : {}) });
       } catch { return storage(); }
       return null;
     },
 
     /**
      * Antes de reenviar start-room-sp: solo con la reserva que este relay vio de este jugador en esta sala.
-     * → { ok, sessionId } (ya está dentro) | { ok, retry, blocked, fee } | { ok:false, … }.
-     * `retry` = ya se envió antes sin saber qué pasó: hay que preguntar a Funtico si cobró ANTES de repetirlo.
+     * → { ok, sessionId } (ya está dentro) | { ok, retry, wait, blocked, fee } | { ok:false, … }.
+     * `retry` = ya se envió antes sin saber qué pasó: hay que preguntar a Funtico si cobró ANTES de repetirlo. `wait` = y
+     * aunque diga que no, aún es pronto para creerlo y no se repite.
      */
     beforeStart({ userId, eventId, id, isLobby }) {
       const s = seat(eventId, userId);
@@ -227,13 +245,15 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
       const q = readJson(s.f('quote'));
       if (!isLobby || !q?.quoteId || q.quoteId !== id || q.rejected) return fail(409, 'room_join_first');
-      return { ok: true, retry: q.uncertain === true, blocked: roomBlock(eventId).blocked, fee: q.fee };
+      // el join de justo antes ya ha preguntado y Funtico no enseña el cobro: aún es pronto para creerlo
+      if (!q.uncertain && tooSoon(q)) return fail(409, 'room_entry_unsettled');
+      return { ok: true, retry: q.uncertain === true, wait: tooSoon(q), blocked: roomBlock(eventId).blocked, fee: q.fee };
     },
 
     /** Justo antes de enviar el start: la reserva queda como incierta hasta saber el resultado. */
     starting({ userId, eventId }) {
       const { f } = seat(eventId, userId);
-      try { replaceJson(f('quote'), { ...readJson(f('quote')), uncertain: true }); } catch { return storage(); }
+      try { replaceJson(f('quote'), { ...readJson(f('quote')), uncertain: true, sentAt: now() }); } catch { return storage(); }
       return null;
     },
 
@@ -347,9 +367,12 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     const eventId = params.id.toLowerCase();
     const { f, entry, attempt, result, sent } = seat(eventId, userId);
     const q = entry ? null : readJson(f('quote'));
+    const doubt = doubtOf(q);
     return reply(200, {
       // entrada enviada sin saber si se cobró: solo se puede seguir confirmando ESTE precio
       reserved: q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null,
+      // sin reserva que seguir, pero hubo una de ese precio que pudo cobrarse: no se puede decir «no se ha cobrado»
+      doubt: doubt && { entryFee: doubt.entryFee, currency: doubt.currency },
       roomId: eventId, joined: !!entry, sessionId: entry?.sessionId ?? null, started: !!attempt,
       startedAt: attempt?.startedAt ?? null, expiresAt: attempt?.expiresAt ?? null, serverTime: now(),
       validated: result?.ok === true, submitted: sent, score: result?.ok ? result.score : null,

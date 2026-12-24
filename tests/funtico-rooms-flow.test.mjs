@@ -706,6 +706,205 @@ test('F12.14: los textos de una reserva sin aclarar no afirman que no se haya co
   for (const [lang, re] of Object.entries(claims)) {
     const d = JSON.parse(readFileSync(join(ROOT, `src/funtico/i18n/locales/${lang}.json`), 'utf8'));
     assert.match(d['rooms.notCharged'], re);
-    for (const k of ['rooms.reserved', 'rooms.unsure', 'rooms.err.held', 'rooms.err.gone']) { assert.ok(d[k], `${lang} ${k}`); assert.doesNotMatch(d[k], re, `${lang} ${k}`); }
+    for (const k of ['rooms.reserved', 'rooms.unsure', 'rooms.doubt', 'rooms.err.held', 'rooms.err.gone']) { assert.ok(d[k], `${lang} ${k}`); assert.doesNotMatch(d[k], re, `${lang} ${k}`); }
+  }
+});
+
+// ───────── F12.15: lo que sacaron las historias al azar ─────────
+
+test('F12.15-1: sin reparto no se afirma que no se haya cobrado: otro dispositivo puede pagar mientras se abre la sala', async () => {
+  const x = await setup();
+  x.patch.listRooms = async () => {
+    await x.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 }); // el otro dispositivo, con el estado ya leído
+    return { ok: true, value: [{ ...x.M.MOCK_ROOMS[0], prizes: null }] };
+  };
+  x.go({ roomId: A }); await x.at('error');
+  assert.equal(x.s.infoTxt.text, 'rooms.err.noSplit');
+  for (const [lang, re] of Object.entries({ en: /CHARGED/, es: /COBRADO/, ja: /支払いはありません/ })) {
+    const d = JSON.parse(readFileSync(join(ROOT, `src/funtico/i18n/locales/${lang}.json`), 'utf8'));
+    assert.ok(d['rooms.err.noSplit']); assert.doesNotMatch(d['rooms.err.noSplit'], re, lang);
+  }
+  x.s.onMain(); await x.at('seat'); // REINTENTAR enseña la plaza pagada
+  assert.deepEqual(x.marks(), { A: false });
+});
+
+test('F12.15-2: reserva retirada que pudo cobrarse: ni «no se ha cobrado» ni se pierde de vista la sala', async () => {
+  for (const [code, fee, alert] of [['room_quote_rejected', 250, 'rooms.doubt'], ['room_entry_unsettled', 250, 'rooms.doubt'], ['fee_changed', 400, 'rooms.doubt'], ['fee_changed', 0, 'rooms.unsure'], ['fee_changed', null, null]]) {
+    const x = await heldRoom(); x.h.reserved = null;
+    x.go({ roomId: A }); await x.at('confirm');
+    x.patch.getRoomState = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, reserved: null, doubt: { entryFee: 250, currency: 1 } } });
+    x.patch.listRooms = async () => ({ ok: true, value: fee === null ? [] : [{ ...x.room, ...(fee ? { entryFee: fee } : FREE) }] });
+    x.patch.joinRoom = async () => no(409, code);
+    await x.answer(() => x.s.onMain());
+    assert.deepEqual(x.marks(), { A: false }, `${code} ${fee}: la nota sigue`);
+    if (alert) { assert.equal(x.s.phase, 'confirm'); assert.equal(x.s.alertTxt.text, alert); }
+    else { assert.match(x.s.infoTxt.text, /^rooms\.err\.held\{"fee":"250/); assert.equal(x.s.main.text, 'rooms.checkEntry'); }
+    if (!alert) continue;
+    x.go({ roomId: A }); await x.at('confirm'); // al volver a abrirla, tampoco
+    assert.equal(x.s.alertTxt.text, alert);
+  }
+});
+
+test('F12.15-3: plaza pagada en otro dispositivo y la sala ya no se lista: se apunta y sale en la lista', async () => {
+  const x = await setup();
+  x.go({ roomId: A }); await x.at('confirm'); x.s.leave(); // aquí solo se ha visto
+  await x.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 });
+  x.patch.listRooms = async () => ({ ok: true, value: [] });
+  x.go({ roomId: A }); await x.at('seat');
+  assert.match(x.s.infoTxt.text, /rooms\.entry\{"n":"250/);
+  assert.deepEqual(x.marks(), { A: false });
+  const marks = x.M.flow.roomMarks(7001);
+  assert.deepEqual(x.M.flow.roomRows(marks, [await x.real.getRoomState(A)], []).map((r) => [r.info.id, r.action]), [[A, 'play']]);
+});
+
+test('F12.15-4: otro dispositivo paga mientras se lee la lista tras un «no»: se da la plaza, no «no se ha cobrado»', async () => {
+  const x = await setup();
+  x.go({ roomId: A }); await x.at('confirm');
+  x.patch.joinRoom = async () => no(409, 'fee_changed');
+  const list = x.real.listRooms;
+  x.patch.listRooms = async () => {
+    await new Promise((r) => setTimeout(r, 20)); // el estado, si se pide a la vez, ya se ha leído
+    await x.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 });
+    return list();
+  };
+  x.s.onMain(); await wait(() => x.s.phase !== 'loading' && x.calls.joinRoom.length === 1, 'la respuesta');
+  assert.equal(x.s.phase, 'seat', x.s.alertTxt.text);
+});
+
+test('F12.15-5: un «no» definitivo solo dice que no se ha cobrado si no consta otra entrada de la cuenta', async () => {
+  const get = (x, extra) => async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, ...extra } });
+  for (const [state, text] of [
+    [{}, 'rooms.err.full'],
+    [{ doubt: { entryFee: 250, currency: 1 } }, 'rooms.err.unclear{"code":" (room_full)"}'],
+    [null, 'rooms.err.unclear{"code":" (room_full)"}'],
+  ]) {
+    const x = await setup();
+    x.go({ roomId: A }); await x.at('confirm');
+    x.patch.joinRoom = async () => no(409, 'room_full');
+    x.patch.getRoomState = state ? get(x, state) : async () => no(502, undefined, 'network');
+    x.s.onMain(); await x.at('error');
+    assert.equal(x.s.infoTxt.text, text);
+    assert.equal(x.s.main.text, text === 'rooms.err.full' ? 'rooms.others' : 'rooms.checkEntry');
+    assert.deepEqual(x.marks(), text === 'rooms.err.full' ? {} : { A: false });
+  }
+  const y = await setup();
+  y.go({ roomId: A }); await y.at('confirm');
+  y.patch.joinRoom = async () => { await y.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 }); return no(409, 'room_full'); };
+  y.s.onMain(); await y.at('seat');
+});
+
+test('F12.15-8: «no» seguro a esta entrada y la lista o el estado caen al releer: la nota sigue mientras no se lea que no queda otra', async () => {
+  for (const st of ['doubt', 'reserved']) {
+    const x = await heldRoom(); x.h.reserved = null;
+    x.go({ roomId: A }); await x.at('confirm');
+    const { getRoomState, listRooms } = x.patch;
+    const extra = { reserved: null, doubt: null, [st]: { entryFee: 250, currency: 1 } };
+    const other = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, ...extra } });
+    x.patch.getRoomState = other;
+    x.patch.joinRoom = async () => no(409, 'fee_changed');
+    x.patch.listRooms = async () => no(502, undefined, 'network');
+    await x.answer(() => x.s.onMain());
+    assert.equal(x.s.phase, 'error');
+    assert.deepEqual(x.marks(), { A: false }, `${st}: lista caída`);
+    assert.equal(x.M.flow.roomRows(x.M.flow.roomMarks(7001), [], []).length, 1, 'cerrada la sala, sigue en la lista');
+    x.patch.listRooms = listRooms; x.patch.getRoomState = async () => no(502, undefined, 'network');
+    x.s.onMain(); await x.at('error');
+    assert.deepEqual(x.marks(), { A: false }, `${st}: estado caído`);
+    x.patch.getRoomState = getRoomState; // y si al final no quedaba ninguna, se borra
+    x.s.onMain(); await x.at('confirm');
+    assert.equal(x.s.alertTxt.text, 'rooms.notCharged');
+    assert.deepEqual(x.marks(), {});
+  }
+});
+
+test('F12.15-8: se sale de la sala con la entrada en vuelo y llega un «no» seguro: la nota solo se borra si no consta otra', async () => {
+  for (const [doubt, left] of [[null, {}], [{ entryFee: 250, currency: 1 }, { A: false }]]) {
+    const x = await heldRoom(); x.h.reserved = null;
+    x.go({ roomId: A }); await x.at('confirm');
+    const g = gate();
+    x.patch.joinRoom = async () => { await g.p; return no(409, 'room_full'); };
+    x.patch.getRoomState = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, reserved: null, doubt } });
+    x.s.onMain(); await wait(() => x.calls.joinRoom.length, 'la entrada');
+    x.s.leave(); g.open(); await new Promise((r) => setTimeout(r, 30));
+    assert.deepEqual(x.marks(), left);
+  }
+});
+
+test('F12.15-9: plaza recuperada con COMPROBAR, reservada en otro dispositivo y ya fuera de la lista: se apunta con su precio', async () => {
+  const x = await setup();
+  x.go({ roomId: A }); await x.at('confirm'); x.s.leave(); // aquí solo se ha visto
+  const held = { entryFee: 100, currency: 1 };
+  x.patch.listRooms = async () => ({ ok: true, value: [] });
+  x.patch.getRoomState = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, reserved: held, doubt: held } });
+  x.go({ roomId: A }); await x.at('seat');
+  assert.equal(x.s.main.text, 'rooms.checkEntry');
+  assert.equal(x.s.infoTxt.text, 'rooms.entry{"n":"100\u00a0TICO"}');
+  assert.deepEqual(x.marks(), {}, 'mirar no apunta nada');
+  x.patch.getRoomState = null;
+  x.patch.joinRoom = async (id) => x.real.joinRoom(id, { confirmed: true, entryFee: 250, currency: 1 });
+  x.s.onMain(); await wait(() => x.s.main.text === 'rooms.play', 'la plaza');
+  assert.deepEqual(x.marks(), { A: false });
+  assert.equal(x.M.flow.roomMarks(7001)[0].info.entryFee, 100);
+  x.s.leave();
+  assert.deepEqual(x.M.flow.roomRows(x.M.flow.roomMarks(7001), [await x.real.getRoomState(A)], []).map((r) => r.action), ['play']);
+});
+
+test('F12.15-10: entrada sin aclarar y un «no» que no cambia (catálogo nuevo, sala llena): se puede renunciar, sin cobrar', async () => {
+  for (const code of ['room_catalog_changed', 'room_full']) for (const st of ['reserved', 'doubt']) for (const listed of [true, false]) {
+    const tag = `${code} ${st} ${listed}`;
+    const x = await heldRoom();
+    const extra = { reserved: null, doubt: null, [st]: { entryFee: 250, currency: 1 } };
+    x.patch.getRoomState = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, ...extra } });
+    x.go({ roomId: A }); await x.at('confirm');
+    if (!listed) x.patch.listRooms = async () => ({ ok: true, value: [] });
+    x.patch.joinRoom = async () => no(409, code);
+    for (let i = 0; i < 2; i++) {
+      await x.answer(() => x.s.onMain());
+      assert.equal(x.s.main.text, 'rooms.checkEntry', tag);
+      assert.equal(x.s.alt.text, 'rooms.release', tag);
+      assert.deepEqual(x.marks(), { A: false }, tag);
+    }
+    assert.equal(await x.M.flow.pendingRoom(x.real), A);
+    await x.answer(() => x.s.onAlt()); await x.next();
+    assert.equal(x.s.next.key, 'RoomsScene');
+    assert.deepEqual(x.fees(), [250, Number.MIN_VALUE, Number.MIN_VALUE], tag);
+    assert.deepEqual(x.marks(), { A: true }, tag);
+    assert.equal(await x.M.flow.pendingRoom(x.real), null, 'deja de abrirse sola');
+  }
+});
+
+test('F12.15-10: entrada retirada que pudo cobrarse y la sala se queda sin reparto: comprobar o renunciar, no un callejón', async () => {
+  const x = await heldRoom({ now: { prizes: null } }); x.h.reserved = null;
+  x.patch.getRoomState = async (id) => ({ ok: true, value: { ...(await x.real.getRoomState(id)).value, reserved: null, doubt: { entryFee: 250, currency: 1 } } });
+  x.go({ roomId: A }); await x.at('seat');
+  await x.answer(() => x.s.onMain());
+  assert.match(x.s.infoTxt.text, /^rooms\.err\.held\{"fee":"250/);
+  assert.equal(x.s.alt.text, 'rooms.release');
+  await x.answer(() => x.s.onAlt()); await x.next();
+  assert.deepEqual(x.marks(), { A: true });
+});
+
+test('F12.15-11: reintento antes de tiempo con la reserva en pie: la pantalla dice que hay que esperar', async () => {
+  for (const fee of [250, 400]) {
+    const x = await heldRoom({ now: { entryFee: fee } });
+    x.go({ roomId: A }); await x.at('confirm');
+    x.patch.joinRoom = async () => no(409, 'room_entry_unsettled');
+    await x.answer(() => x.s.onMain());
+    assert.equal(x.s.phase, 'confirm');
+    assert.equal(x.s.alertTxt.text, 'rooms.doubt');
+    assert.equal(x.s.main.text, 'rooms.pay{"fee":"250\u00a0TICO"}');
+    assert.deepEqual(x.marks(), { A: false });
+  }
+});
+
+test('F12.15-12: un 404 del estado sin el código del servidor (proxy) no es «no consta»: ni «no se ha cobrado» ni se borra la nota', async () => {
+  for (const [r, text, marks] of [[no(404), 'rooms.err.unclear{"code":" (room_full)"}', { A: false }], [no(404, 'room_unknown'), 'rooms.err.full', {}]]) {
+    const x = await setup();
+    x.go({ roomId: A }); await x.at('confirm');
+    x.patch.joinRoom = async () => no(409, 'room_full');
+    x.patch.getRoomState = async () => r;
+    x.s.onMain(); await x.at('error');
+    assert.equal(x.s.infoTxt.text, text);
+    assert.deepEqual(x.marks(), marks);
   }
 });

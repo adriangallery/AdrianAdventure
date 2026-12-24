@@ -27,7 +27,7 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  boardId, dropRun, entryText, feeLabel, feeText, heldFee, heldStep, joinErrorText, joinRefused, joinUnclear, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, savedRun,
+  boardId, dropRun, entryText, feeLabel, feeText, heldFee, heldStep, joinErrorText, joinRefused, joinUnclear, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, roomUnknown, savedRun, seeRooms, seenRoom,
   potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, unclearText, unmarkRoom, unsentRun,
 } from './flow';
 
@@ -153,6 +153,12 @@ export class RoomScene extends Screen {
 
   private get bridge(): FunticoBridge { return this.registry.get(REG.bridge) as FunticoBridge; }
 
+  private async rooms(): ReturnType<FunticoBridge['listRooms']> {
+    const r = await this.bridge.listRooms();
+    if (r.ok) seeRooms(r.value);
+    return r;
+  }
+
   /** Tras una espera: ¿sigue esta misma visita a la pantalla? */
   private alive(visit: number): boolean { return visit === this.visit && this.sys.isActive(); }
 
@@ -206,16 +212,17 @@ export class RoomScene extends Screen {
       return this.fail(e, loadErrorText(e), () => void this.open());
     }
     const mark = roomMarks(this.userId).find((m) => m.info.id === this.roomId);
-    this.info ??= mark?.info ?? null;
+    this.info ??= mark?.info ?? seenRoom(this.roomId);
     if (this.model) return this.send(this.model);
-    const [st, rooms] = await Promise.all([this.bridge.getRoomState(this.roomId), this.bridge.listRooms()]);
+    const [st, rooms] = await Promise.all([this.bridge.getRoomState(this.roomId), this.rooms()]);
     if (!this.alive(v)) return;
     const listed = rooms.ok ? rooms.value.find((r) => r.id === this.roomId) : undefined;
-    if (!st.ok && st.error.status !== 404) return this.fail(st.error, loadErrorText(st.error), () => void this.open());
+    if (!st.ok && !roomUnknown(st.error)) return this.fail(st.error, loadErrorText(st.error), () => void this.open());
     const s = st.ok ? st.value : null;
     this.info = listed ?? this.info;
     // una reserva de otro dispositivo también se apunta aquí; la nota que ya hay (renunciada o no) no se toca
-    if (s && !s.joined && s.reserved && listed && !mark) markRoom(this.userId, heldStep(listed, s.reserved).info, false);
+    const earlier = s?.reserved ?? s?.doubt;
+    if (!s?.joined && earlier && listed && !mark) markRoom(this.userId, heldStep(listed, earlier).info, false);
     if (s?.joined) {
       if (this.info && !mark) markRoom(this.userId, this.info, false);
       this.score = s.score;
@@ -229,7 +236,11 @@ export class RoomScene extends Screen {
       case 'resume': return this.show('seat', { info: this.facts(), note: t('rooms.running'), main: t('rooms.resume'), onMain: () => void this.play() });
       case 'play': return this.seat();
       case 'listDown': return rooms.ok ? undefined : this.fail(rooms.error, loadErrorText(rooms.error), again);
-      case 'check': return this.check(mark?.info ?? listed ?? null, s?.reserved);
+      case 'check': {
+        // sin nota ni lista vale lo visto antes: sin datos de la sala, la plaza que se recupere no se podría apuntar
+        const known = listed ?? this.info;
+        return this.check(mark?.info ?? (known && earlier ? heldStep(known, earlier).info : known), earlier);
+      }
       case 'gone':
         unmarkRoom(this.userId, this.roomId); // solo llega aquí una nota ya terminada, o ninguna
         return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null);
@@ -239,6 +250,7 @@ export class RoomScene extends Screen {
       case 'noSplit': return this.noSplit();
       case 'confirm':
         if (s?.reserved && listed) return this.held(listed, s.reserved);
+        if (s?.doubt && listed) return this.confirm({ alert: this.doubtText(listed), unsure: true });
         return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure'), unsure: true } : {});
     }
   }
@@ -265,18 +277,19 @@ export class RoomScene extends Screen {
     });
   }
 
-  /** Final de una entrada que no se aclara: no se repite; lo único que queda es preguntar, que nunca cobra. */
-  private unclear(e: FunticoError, text: string): void {
-    this.show('error', { info: [text], main: t('rooms.checkEntry'), onMain: () => void this.enter(ASK) });
+  /** Final de una entrada que no se aclara: no se repite; queda preguntar, que nunca cobra, y con `release`, renunciar. */
+  private unclear(e: FunticoError, text: string, release = false): void {
+    this.show('error', { info: [text], main: t('rooms.checkEntry'), onMain: () => void this.enter(ASK), alt: t('rooms.release'), onAlt: release ? () => void this.enter(ASK, true) : undefined });
     this.error = e;
   }
 
-  /** Hay una entrada anterior sin aclarar: se enseña con su precio, que es el único que se cobraría, y se puede renunciar. */
-  private held(now: RoomInfo, reserved: NonNullable<RoomState['reserved']>): void {
+  /** Hay una entrada anterior sin aclarar: se enseña con su precio, que es el único que se cobraría, y se puede renunciar.
+   * `wait`: se acaba de intentar y el servidor aún no la repite; se dice que hay que esperar. */
+  private held(now: RoomInfo, reserved: NonNullable<RoomState['reserved']>, wait = false): void {
     const { step, info } = heldStep(now, reserved);
     this.info = info;
-    if (step === 'same') return this.confirm({ alert: t('rooms.unsure'), unsure: true });
-    if (step === 'pay') return this.confirm({ alert: t('rooms.reserved', { now: feeText(now), fee: feeText(info) }), changed: true, unsure: true, release: () => void this.enter(ASK, true) });
+    if (step === 'same') return this.confirm({ alert: t(wait ? 'rooms.doubt' : 'rooms.unsure'), unsure: true });
+    if (step === 'pay') return this.confirm({ alert: wait ? t('rooms.doubt') : t('rooms.reserved', { now: feeText(now), fee: feeText(info) }), changed: true, unsure: true, release: () => void this.enter(ASK, true) });
     this.stuck(reserved);
   }
 
@@ -286,6 +299,10 @@ export class RoomScene extends Screen {
     this.error = { code: 'rejected', message: 'held entry, room changed' };
   }
 
+  /** Hubo una entrada que pudo cobrarse y ya no hay reserva que seguir: ni «no se ha cobrado» ni «no pagarás otra vez». */
+  private doubtText(now: RoomInfo): string { return t(now.isFree ? 'rooms.unsure' : 'rooms.doubt'); }
+
+  /** No dice si se ha cobrado: al abrir la sala no se sabe qué hace otro dispositivo de la misma cuenta. */
   private noSplit(): void {
     this.fail({ code: 'rejected', message: 'no prize split' }, t('rooms.err.noSplit'), () => void this.open());
   }
@@ -340,39 +357,66 @@ export class RoomScene extends Screen {
     if (r) markRoom(userId, r, false);
     this.loading(c === ASK ? 'rooms.opening' : 'rooms.entering');
     const j = await this.bridge.joinRoom(roomId, c);
-    // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró
+    // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró, y después
+    // de leer que tampoco queda otra entrada sin aclarar (`readState`; si se sigue aquí, en `feeChanged` o `refusal`)
     const refused = !j.ok && joinRefused(j.error);
-    if (refused && this.tries.get(roomId) === n) { if (release && r) markRoom(userId, r, true); else unmarkRoom(userId, roomId); }
-    if (!this.alive(v)) return;
+    if (refused && release && r && this.tries.get(roomId) === n) markRoom(userId, r, true);
+    if (!this.alive(v)) { if (refused && !release) void this.readState(roomId, userId, n); return; }
     this.busy = false;
     if (refused && release) { this.scene.start('RoomsScene'); return; }
     if (j.ok) return c === ASK ? this.seat() : this.play();
     const e = j.error;
     // con `room_quote_rejected` el puente ya ha vuelto a preguntar y no consta el cobro: se enseña el precio otra vez
-    if (e.serverCode === 'fee_changed' || e.serverCode === 'room_quote_rejected') return this.feeChanged();
+    // `room_entry_unsettled`: hay otra entrada que pudo cobrarse y el servidor no envía esta; la pantalla pide esperar
+    if (['fee_changed', 'room_quote_rejected', 'room_entry_unsettled'].includes(e.serverCode ?? '')) return this.feeChanged(e);
     if (e.serverCode === 'room_paid_no_session') return this.unclear(e, t('rooms.err.paidNoSeat'));
     if (e.serverCode === 'room_already_played') return this.open();
+    if (refused) return this.refusal(e);
     if (joinUnclear(e) && ++this.unclears > 1) return this.unclear(e, unclearText(e));
-    this.fail(e, joinErrorText(e), refused ? null : () => void this.enter(c, release));
+    this.fail(e, joinErrorText(e), () => void this.enter(c, release));
+  }
+
+  /** Estado de la sala tras un «no» seguro a su entrada nº `n`: si no consta plaza ni otra entrada sin aclarar, se borra la nota. */
+  private async readState(roomId: string, userId: number | null, n: number | undefined): ReturnType<FunticoBridge['getRoomState']> {
+    const st = await this.bridge.getRoomState(roomId);
+    const none = st.ok ? !st.value.joined && !st.value.reserved && !st.value.doubt : roomUnknown(st.error);
+    if (none && this.tries.get(roomId) === n) unmarkRoom(userId, roomId);
+    return st;
+  }
+
+  /** «No» definitivo a esta entrada. Su texto dice que no se ha cobrado: antes se mira que no conste otra de la cuenta. */
+  private async refusal(e: FunticoError): Promise<void> {
+    const v = this.visit;
+    const st = await this.readState(this.roomId, this.userId, this.tries.get(this.roomId));
+    if (!this.alive(v)) return;
+    if (st.ok && st.value.joined) return this.open();
+    // si consta esa entrada, comprobar puede dar siempre el mismo «no» (catálogo cambiado, sala llena): se puede renunciar
+    if (st.ok ? st.value.reserved || st.value.doubt : !roomUnknown(st.error)) return this.unclear(e, unclearText(e), st.ok);
+    this.fail(e, joinErrorText(e), null);
   }
 
   /**
    * El servidor no ha cobrado lo que se le pidió: confirmación normal, con el precio de ahora (y el de antes, si era otro).
-   * Que no se haya cobrado NADA solo se dice si consta: sin reserva sin aclarar y sin que la lista la dé por pagada.
+   * Que no se haya cobrado NADA solo se dice si consta: sin entrada anterior sin aclarar, sin que la lista la dé por pagada
+   * y con el estado leído lo último, que la lista tarda y otro dispositivo puede pagar mientras.
    */
-  private async feeChanged(): Promise<void> {
+  private async feeChanged(e: FunticoError): Promise<void> {
     const v = this.visit;
-    const was = this.info;
-    const [rooms, st] = await Promise.all([this.bridge.listRooms(), this.bridge.getRoomState(this.roomId)]);
+    const { info: was, roomId, userId } = this;
+    const n = this.tries.get(roomId);
+    const rooms = await this.rooms();
+    const st = await (joinRefused(e) ? this.readState(roomId, userId, n) : this.bridge.getRoomState(roomId));
     if (!this.alive(v)) return;
     if (st.ok && st.value.joined) return this.open(); // la entrada ya consta: la plaza, no otro PAGAR
-    const bad = !rooms.ok ? rooms.error : !st.ok && st.error.status !== 404 ? st.error : null;
-    if (!rooms.ok || bad) return this.fail(bad as FunticoError, loadErrorText(bad as FunticoError), () => void this.feeChanged());
+    const bad = !rooms.ok ? rooms.error : !st.ok && !roomUnknown(st.error) ? st.error : null;
+    if (!rooms.ok || bad) return this.fail(bad as FunticoError, loadErrorText(bad as FunticoError), () => void this.feeChanged(e));
     const now = rooms.value.find((r) => r.id === this.roomId);
     const reserved = st.ok ? st.value.reserved : null;
-    if (!now && reserved) {
-      if (was) markRoom(this.userId, this.info = heldStep(was, reserved).info, false);
-      return this.stuck(reserved);
+    const doubt = st.ok ? st.value.doubt : null;
+    const earlier = reserved ?? doubt;
+    if (!now && earlier) {
+      if (was) markRoom(this.userId, this.info = heldStep(was, earlier).info, false);
+      return this.stuck(earlier);
     }
     if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null); // sin la lista no se sabe si está pagada
     this.info = now;
@@ -383,11 +427,15 @@ export class RoomScene extends Screen {
     // Con una entrada anterior sin aclarar, el servidor solo sigue con el precio de aquella: es el que se enseña y se
     // confirma. Si Funtico ya no la quiere, la retira sin cobrar y aquí se vuelve con el precio de la sala
     if (reserved) {
-      markRoom(this.userId, heldStep(now, reserved).info, false); // el `fee_changed` acaba de borrarla
-      return this.held(now, reserved);
+      markRoom(this.userId, heldStep(now, reserved).info, false);
+      return this.held(now, reserved, e.serverCode === 'room_entry_unsettled');
+    }
+    if (doubt) { // pudo cobrarse: la sala no se pierde de vista
+      markRoom(this.userId, now, false);
+      if (!splitKnown(now)) return this.stuck(doubt); // no se puede ofrecer pagar: comprobar o renunciar
     }
     const changed = !!was && was.entryFee !== now.entryFee;
-    this.confirm({ alert: now.prePaid ? t('rooms.unsure') : changed ? t('rooms.changed', { fee: feeText(was) }) : t('rooms.notCharged'), changed });
+    this.confirm({ alert: now.prePaid ? t('rooms.unsure') : doubt ? this.doubtText(now) : changed ? t('rooms.changed', { fee: feeText(was) }) : t('rooms.notCharged'), changed, unsure: !!doubt });
   }
 
   /**
@@ -476,7 +524,7 @@ export class RoomScene extends Screen {
 
   private async loadBoard(): Promise<void> {
     const v = this.visit;
-    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? Promise.race([this.bridge.listRooms(), new Promise<null>((done) => { setTimeout(() => done(null), LIST_MS); })]) : null]);
+    const [b, open] = await Promise.all([this.bridge.getRoomLeaderboard(this.roomId), this.another === undefined ? Promise.race([this.rooms(), new Promise<null>((done) => { setTimeout(() => done(null), LIST_MS); })]) : null]);
     if (!this.alive(v)) return;
     if (open?.ok && this.info) this.another = nextRoom(open.value, this.info, roomMarks(this.userId)) ?? null;
     if (b.ok) {
