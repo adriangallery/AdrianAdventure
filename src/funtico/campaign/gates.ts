@@ -12,6 +12,13 @@
  *   pending  compra sin confirmar (protocolo de hints.ts: id guardado antes de enviar y el mismo hasta una respuesta
  *            definitiva, dentro de un cerrojo entre pestañas).
  *
+ *   by       cómo se abrió (solo con `remote`): con qué se le pide al servidor.
+ *
+ * F12.9b: con `remote` (apagado por defecto; null = nada cambia) el libro se fusiona con el del save-server: abierto en
+ * cualquiera de los dos = abierto. El servidor nunca cierra nada aquí: si falla, tarda o rechaza, manda el libro local y
+ * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: justo antes se vuelve a
+ * leer, y sin respuesta no se cobra (podría estar ya abierto en otro dispositivo).
+ *
  * El candado solo AÑADE: un expediente bloqueado (por el progreso o por el servidor) sigue bloqueado, y quien llama solo
  * pregunta aquí por los que ya están abiertos.
  */
@@ -21,6 +28,7 @@ import { FLOPPY_TIMEOUT_MS, readItemCount, type ReadInventory } from './floppies
 import { FLOPPY_GAME_ITEM_ID } from './floppyItem.js';
 import { campaignKey, caseRecord, chapterSaveStore, type CampaignProgress, type CaseState } from './progress';
 import { savedState } from './resume';
+import type { CasesView, CaseVia } from './cases.js';
 
 export const GATED_CASES: readonly number[] = [3, 4, 5];
 
@@ -67,14 +75,17 @@ export function qaGatesConfig(search: string): (GatesConfig & { balance: number 
 
 // ─── Libro ───
 
-export interface GateLedger { v: 1; needs: boolean; open: boolean; pending: PendingPurchase | null }
+export interface GateLedger { v: 1; needs: boolean; open: boolean; pending: PendingPurchase | null; by?: CaseVia }
 
 export const gateKey = (userId: string | number | null, chapter: number): string => campaignKey(userId, `gate_ch${chapter}`);
 
 export function readGate(store: Pick<HintStore, 'getItem'>, key: string): GateLedger {
   try {
     const r = JSON.parse(store.getItem(key) ?? 'null') as Partial<GateLedger> | null;
-    if (r && r.v === 1) return { v: 1, needs: r.needs === true, open: r.open === true, pending: parsePending(r.pending) };
+    if (r && r.v === 1) {
+      const led: GateLedger = { v: 1, needs: r.needs === true, open: r.open === true, pending: parsePending(r.pending) };
+      return r.by === 'items' || r.by === 'purchase' ? { ...led, by: r.by } : led;
+    }
   } catch { /* de cero */ }
   return { v: 1, needs: false, open: false, pending: null };
 }
@@ -110,6 +121,16 @@ export interface GateUi {
   close(): void;
 }
 
+/** F12.9b: el libro del save-server. Puede lanzar o no contestar nunca: CaseGates pone el tope. */
+export interface CaseRemote {
+  /** null = el save-server contesta que no lleva expedientes (apagado allí). */
+  read(): Promise<CasesView | null>;
+  needs(chapter: number): Promise<CasesView>;
+  open(chapter: number, by: CaseVia): Promise<CasesView>;
+}
+/** Tope de cada llamada al save-server: pasado esto manda el libro local. */
+export const REMOTE_TIMEOUT_MS = 3000;
+
 export interface CaseGatesDeps {
   config: GatesConfig;
   store: HintStore & { removeItem(key: string): void };
@@ -122,6 +143,9 @@ export interface CaseGatesDeps {
   /** Tope de la lectura de la mochila. */
   bagMs?: number;
   lock?: HintLock;
+  /** F12.9b: null o ausente = solo el libro local. */
+  remote?: CaseRemote | null;
+  remoteMs?: number;
   log?: (m: string, e?: unknown) => void;
 }
 
@@ -129,6 +153,8 @@ export class CaseGates {
   readonly config: GatesConfig;
   readonly canPay: boolean;
   private asking = false;
+  /** La lectura del servidor en marcha o ya buena (con tope): `request` la espera para no pedir lo que ya se abrió en otro sitio. */
+  private syncing: Promise<boolean> | null = null;
   private readonly d: CaseGatesDeps;
   private readonly timeoutMs: number;
   private readonly lock: HintLock;
@@ -164,6 +190,8 @@ export class CaseGates {
     const next = chapter + 1;
     if (nextWas === 'open' || !GATED_CASES.includes(next)) return;
     this.write(next, { ...this.ledger(next), needs: true });
+    const { remote } = this.d;
+    if (remote) this.track(this.call(() => remote.needs(next)));
   }
 
   /**
@@ -171,17 +199,28 @@ export class CaseGates {
    * se entra por otra cosa (partida guardada, completado), queda abierto: esa partida se puede borrar después.
    */
   async enter(chapter: number, progress: CampaignProgress, completed = false): Promise<boolean> {
-    if (this.closed(chapter, progress, completed)) return this.request(chapter);
+    // F12.9b: por URL o en un dispositivo nuevo el libro local puede no saber nada todavía
+    if (this.d.remote && !completed && GATED_CASES.includes(chapter) && !this.ledger(chapter).open) await this.sync();
+    if (this.closed(chapter, progress, completed)) return this.prompt(chapter, false); // ya leído: no se espera otro tope
     const led = this.ledger(chapter);
     if (led.needs && !led.open) this.write(chapter, { ...led, open: true });
     return true;
   }
 
   /** Pregunta y abre. true = abierto (y guardado). Nunca lanza. */
-  async request(chapter: number): Promise<boolean> {
+  request(chapter: number): Promise<boolean> {
+    return this.prompt(chapter, true);
+  }
+
+  private async prompt(chapter: number, sync: boolean): Promise<boolean> {
     if (this.asking) return false;
     this.asking = true;
     try {
+      if (sync && this.d.remote) {
+        this.d.ui.busy(chapter);
+        await this.sync();
+        if (this.ledger(chapter).open) return true;
+      }
       return await this.ask(chapter);
     } catch (e) {
       this.d.log?.('[funtico] no se pudo abrir el expediente', e);
@@ -190,6 +229,74 @@ export class CaseGates {
       this.asking = false;
       this.d.ui.close();
     }
+  }
+
+  /**
+   * F12.9b: trae lo del servidor al libro local y, sin esperarlo, sube lo que allí falte. true = el libro ha cambiado.
+   * Una vez por página (si falla, el siguiente intento la repite); nunca lanza y nunca tarda más que `remoteMs`. Sin `remote`, no hace nada.
+   */
+  sync(): Promise<boolean> {
+    const { remote } = this.d;
+    if (!remote) return Promise.resolve(false);
+    return this.syncing ?? this.track(this.call(() => remote.read()), (v) => { void this.upload(remote, v); }); // caído: no se sube nada
+  }
+
+  /** Fusiona lo que conteste y lo deja como la lectura de esta página; fallida, no se queda puesta. */
+  private track(answer: Promise<CasesView | null>, then?: (v: CasesView) => void): Promise<boolean> {
+    const run: Promise<boolean> = answer.then((v) => {
+      if (!v && this.syncing === run) this.syncing = null;
+      const changed = this.merge(v);
+      if (v) then?.(v);
+      return changed;
+    });
+    this.syncing = run;
+    return run;
+  }
+
+  /** Lo abierto y lo marcado aquí que el servidor no tiene. Un rechazo no toca el libro local. */
+  private async upload(remote: CaseRemote, there: CasesView): Promise<void> {
+    for (const n of GATED_CASES) {
+      const led = this.ledger(n);
+      if (there.open.includes(n)) continue;
+      // Sin `by` (abierto antes de F12.9b, o por tener la partida guardada): por si tiene los ítems
+      if (led.open) await this.call(() => remote.open(n, led.by ?? 'items'));
+      else if (led.needs && !there.needs.includes(n)) await this.call(() => remote.needs(n));
+    }
+  }
+
+  /** Solo suma: abierto o con candado en el servidor → también aquí. */
+  private merge(view: CasesView | null): boolean {
+    let changed = false;
+    for (const n of view ? GATED_CASES : []) {
+      const led = this.ledger(n);
+      const next = { ...led, open: led.open || view!.open.includes(n), needs: led.needs || view!.needs.includes(n) };
+      if (next.open === led.open && next.needs === led.needs) continue;
+      if (this.write(n, next)) changed = true;
+    }
+    return changed;
+  }
+
+  /** Una llamada al servidor con tope. null = caído, tarde o rechazada (queda en el registro). */
+  private async call(fn: () => Promise<CasesView | null>): Promise<CasesView | null> {
+    const ms = this.d.remoteMs ?? REMOTE_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timeout (${ms} ms)`)), ms); });
+      return await Promise.race([fn(), late]);
+    } catch (e) {
+      this.d.log?.('[funtico] expedientes: el servidor no lo ha apuntado; manda el libro local', e);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Abre en el libro local y, si hay servidor, lo sube ya (con tope): los ítems podrían no estar en la carga siguiente. */
+  private async open(chapter: number, by: CaseVia, change: Partial<GateLedger> = {}): Promise<boolean> {
+    const { remote } = this.d;
+    if (!this.write(chapter, { ...this.ledger(chapter), ...change, open: true, ...(remote ? { by } : {}) })) return false;
+    if (remote) await this.call(() => remote.open(chapter, by));
+    return true;
   }
 
   private hasSave(chapter: number): boolean {
@@ -236,7 +343,7 @@ export class CaseGates {
       if (answer === 'again' || (have === null && (answer !== 'buy' || !pending))) continue; // sin mochila, solo repetir
       if (answer === 'items') {
         if (have === null || have < need) continue;
-        if (this.write(chapter, { ...this.ledger(chapter), open: true })) return true;
+        if (await this.open(chapter, 'items')) return true;
         after = 'nosave';
         continue;
       }
@@ -263,6 +370,20 @@ export class CaseGates {
 
   /** Dentro del cerrojo, con el libro releído. `changed` = lo que se aceptó ya no vale. */
   private async buy(chapter: number, price: number, shown: PendingPurchase | null): Promise<PurchaseStatus | 'not-sent' | 'given' | 'changed'> {
+    if (this.ledger(chapter).open) return 'given';
+    const { remote } = this.d;
+    if (remote) {
+      // Otro dispositivo pudo abrirlo después de la lectura de esta página
+      let off = false;
+      const view = await this.call(async () => {
+        const v = await remote.read();
+        off = v === null;
+        return v;
+      });
+      this.merge(view);
+      if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
+      if (!view && !off) return 'not-sent';
+    }
     const { open, pending } = this.ledger(chapter);
     if (open) return 'given';
     if ((pending?.price ?? this.config.price) !== price || (shown && pending?.id !== shown.id)) return 'changed';
@@ -275,6 +396,6 @@ export class CaseGates {
     });
     if (status !== 'confirmed') return status;
     // Cobrado y sin poder apuntarlo: la compra sigue pendiente y el reintento repite su id, sin cobrar otra vez
-    return this.write(chapter, { ...this.ledger(chapter), open: true, pending: null }) ? 'given' : 'unknown';
+    return await this.open(chapter, 'purchase', { pending: null }) ? 'given' : 'unknown';
   }
 }

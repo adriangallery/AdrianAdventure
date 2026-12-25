@@ -178,3 +178,21 @@ Off: `/community/*` answers 404 and the client makes no call.
   (section 4 of the Campaign calls; our relay checks their shape, not the play) and from the level's minimum duration.
 - One person with several Funtico accounts counts once per account.
 - The record of who already contributed lives in our server's data volume: losing it would allow one repeat per case.
+
+## 9. Gated cases (cases 3-5, kept on our server; switched off by default)
+
+Behind `FUNTICO_CASES_ENABLED` + `FUNTICO_CASES_ITEM` (GameItemId) + `FUNTICO_CASES_ITEM_COUNT` on our server, and
+`VITE_FUNTICO_CASES` (with `VITE_FUNTICO_GATES*`) in the build. The item and the count must match
+`VITE_FUNTICO_GATES_ITEM` and `VITE_FUNTICO_GATES_ITEM_COUNT`. Off, or half configured: `/cases*` answers 404. With the
+client switch off the client makes no call.
+
+- `GET /cases` answers `{ "open": [3], "needs": [4] }` for the owner of the token (asked to Funtico, never read from the
+  body). `POST /cases/needs` records that a case is gated; it never closes an open one.
+- `POST /cases/open` with `"by": "items"`: our server reads `GET /Inventory` with the player's token and checks the item
+  and the count itself. Nothing is spent. Once open, a case stays open and repeating the call gives the same answer.
+- A case that was opened with no recorded origin (before this ledger existed, or because it had a saved game) is uploaded
+  with `"by": "items"`; if our server rejects it, the case stays open on that device only.
+- `"by": "purchase"` answers 409 `purchase_unavailable` and opens nothing: there is no purchase check yet (we need to know
+  how Funtico charges and how a purchase can be looked up). It plugs in as `verifyPurchase` in `createFunticoRelay`.
+- **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
+  edit its local copy; the gate itself is still drawn and enforced by the client.

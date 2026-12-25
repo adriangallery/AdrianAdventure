@@ -44,6 +44,7 @@ import { evaluateRules } from './campaign/rules.js';
 import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './campaign/floppyItem.js';
 import type { OwnedItem } from './campaign/floppies';
 import { parseCommunity, qaCommunity, type CommunityView } from './campaign/community.js';
+import { parseCases, type CasesView, type CaseVia } from './campaign/cases.js';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 
@@ -328,6 +329,12 @@ export interface FunticoPlatform {
   getCommunityGoal(): Promise<CommunityView | null>;
   /** F12.11: cuenta este capítulo completado (live: `POST /community/contribute`; la cifra la pone el servidor). */
   contributeCommunity(chapter: number, clues: number): Promise<CommunityView | null>;
+  /** F12.9b: expedientes abiertos y con candado de este jugador en el save-server (live: `GET /cases`). */
+  getCases(): Promise<CasesView>;
+  /** F12.9b: apunta que un expediente tiene candado (live: `POST /cases/needs`). */
+  markCaseGated(chapter: number): Promise<CasesView>;
+  /** F12.9b: abre un expediente (live: `POST /cases/open`; lo comprueba el servidor). */
+  openCase(chapter: number, by: CaseVia): Promise<CasesView>;
   /** `StartCampaignLevel(levelId)`. */
   startCampaignLevel(levelId: string): Promise<CampaignAttemptData>;
   /** `GetActiveCampaignAttempt()`. */
@@ -384,6 +391,9 @@ export interface FunticoBridge {
   getInventory(): Promise<FunticoResult<OwnedItem[]>>;
   getCommunityGoal(): Promise<FunticoResult<CommunityView | null>>;
   contributeCommunity(chapter: number, clues: number): Promise<FunticoResult<CommunityView | null>>;
+  getCases(): Promise<FunticoResult<CasesView>>;
+  markCaseGated(chapter: number): Promise<FunticoResult<CasesView>>;
+  openCase(chapter: number, by: CaseVia): Promise<FunticoResult<CasesView>>;
   startCampaignLevel(levelId: string): Promise<FunticoResult<CampaignAttemptData>>;
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<FunticoResult<CampaignCompletionResult>>;
@@ -1071,6 +1081,11 @@ export class MockPlatform implements FunticoPlatform {
     return first ? { ...view, added: 1 + clues } : view;
   }
 
+  // F12.9b: en simulado no hay servidor de expedientes y nadie lo llama (casesOn): el libro es solo local
+  async getCases(): Promise<CasesView> { throw new BridgeFailure('rejected', 'cases: live only'); }
+  async markCaseGated(_chapter: number): Promise<CasesView> { return this.getCases(); }
+  async openCase(_chapter: number, _by: CaseVia): Promise<CasesView> { return this.getCases(); }
+
   async getCampaignLevels(): Promise<CampaignLevelsViewModel> {
     const progress = this.progress();
     const levels: CampaignLevelViewModel[] = MOCK_LEVELS.map((lvl, i) => {
@@ -1281,6 +1296,19 @@ export class LivePlatform implements FunticoPlatform {
 
   async contributeCommunity(chapter: number, clues: number): Promise<CommunityView | null> {
     return parseCommunity(await this.relay('POST', '/community/contribute', JSON.stringify({ chapter, clues })));
+  }
+
+  /** F12.9b: apagado en el servidor (404), rechazado o caído → lanza, y manda el libro local. */
+  async getCases(): Promise<CasesView> {
+    return casesOrFail(await this.relay('GET', '/cases'));
+  }
+
+  async markCaseGated(chapter: number): Promise<CasesView> {
+    return casesOrFail(await this.relay('POST', '/cases/needs', JSON.stringify({ chapter })));
+  }
+
+  async openCase(chapter: number, by: CaseVia): Promise<CasesView> {
+    return casesOrFail(await this.relay('POST', '/cases/open', JSON.stringify({ chapter, by })));
   }
 
   /** F9.2: 404 = el save-server no tiene la semilla diaria encendida → null (sin error). */
@@ -1600,6 +1628,12 @@ class BridgeFailure extends Error {
   }
 }
 
+function casesOrFail(body: unknown): CasesView {
+  const view = parseCases(body);
+  if (!view) throw new BridgeFailure('rejected', 'cases: malformed response', 200);
+  return view;
+}
+
 /** F12.6a: fallos de `submitRoom` que se arreglan repitiendo la llamada. */
 const ROOM_RETRYABLE: ReadonlySet<string> = new Set(['funtico_unavailable', 'storage_unavailable', 'room_submit_in_progress', 'triage_unconfigured']);
 /** F12.6a: textos de los 5xx del relay que no son un código. */
@@ -1827,6 +1861,9 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     getInventory: () => call(() => platform.getInventory()),
     getCommunityGoal: () => call(() => platform.getCommunityGoal()),
     contributeCommunity: (chapter, clues) => call(() => platform.contributeCommunity(chapter, clues)),
+    getCases: () => call(() => platform.getCases()),
+    markCaseGated: (chapter) => call(() => platform.markCaseGated(chapter)),
+    openCase: (chapter, by) => call(() => platform.openCase(chapter, by)),
     startCampaignLevel: (levelId) => call(() => platform.startCampaignLevel(levelId)),
     getActiveCampaignAttempt: () => quiet(() => platform.getActiveCampaignAttempt(), null),
     completeCampaignLevel: (metrics, attempt) => call(() => platform.completeCampaignLevel(metrics, attempt)),
