@@ -605,10 +605,81 @@ test('.tmp huérfanos: al arrancar, solo los viejos; al guardar, los de ese juga
   const alike = tmp(111, 4);
   writeFileSync(join(booksOf(s), 'nota.tmp'), 'x');
   utimesSync(join(booksOf(s), 'nota.tmp'), 1, 1);
-  mk({ dataDir: s.dataDir });
+  const s2 = mk({ dataDir: s.dataDir });
   const left = () => readdirSync(booksOf(s)).sort();
   assert.deepEqual(left(), [inUse, mine, alike, 'nota.tmp'].sort());
   assert.equal(existsSync(join(booksOf(s), old)), false);
-  await s.needs(3);
+  await s2.needs(3);
   assert.deepEqual(left(), ['11.json', inUse, alike, 'nota.tmp'].sort());
+});
+
+test('carpeta de .tmp de quien murió escribiendo: la quita ese jugador al guardar o, si es vieja, el arranque', async () => {
+  const s = mk();
+  const dirOf = (user, age = 0) => {
+    const d = join(booksOf(s), `${user}.tmp`);
+    mkdirSync(d);
+    writeFileSync(join(d, '77.x'), '{');
+    const at = (Date.now() - age) / 1000;
+    utimesSync(d, at, at);
+  };
+  dirOf(11); dirOf(22); dirOf(33, TMP_STALE_MS + 60_000);
+  mk({ dataDir: s.dataDir });
+  assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.tmp', '22.tmp']);
+  await s.needs(3);
+  assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.json', '22.tmp']);
+});
+
+test('coger el cerrojo no recorre el directorio de todos los jugadores', async () => {
+  const s = mk({ verifyPurchase: async () => false });
+  await s.list();
+  const seen = [];
+  await patched('readdirSync', (real) => (path, ...o) => { seen.push(String(path)); return real(path, ...o); }, async () => {
+    await s.needs(3);
+    await s.release((await s.reserve('a')).body.turn);
+  });
+  assert.deepEqual(seen.filter((p) => p === booksOf(s)), []);
+  assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
+});
+
+test('entrada dañada: al repararla se conserva tal como estaba, también cuando ya se da turno o se abre', async () => {
+  for (const [entry, viaNeeds] of [[{ open: 'yes' }, false], [{ needs: true, open: 1, by: 'items' }, false], ['x', false], [true, true]]) {
+    let t = 1e12;
+    let bought = false;
+    const s = mk({ now: () => t, verifyPurchase: async () => bought });
+    const book = join(booksOf(s), '11.json');
+    const now3 = () => JSON.parse(readFileSync(book, 'utf8'))[3];
+    const kept = () => { const { was } = now3(); return viaNeeds ? was.was : was; };
+    writeFileSync(book, JSON.stringify({ 3: entry }));
+    if (viaNeeds) await s.needs(3);
+    assert.ok((await s.reserve('a')).body.busy);
+    assert.deepEqual(kept(), entry);
+    assert.deepEqual((await s.list()).body.open, [], 'es una pista, no un permiso');
+    t += HOLD_MS;
+    const { turn } = (await s.reserve('a')).body;
+    assert.ok(turn);
+    await s.release(turn);
+    assert.deepEqual(kept(), entry);
+    bought = true;
+    assert.deepEqual((await s.open(3, 'purchase')).body.open, [3]);
+    assert.deepEqual(kept(), entry);
+  }
+});
+
+test('petición vieja del mismo id que acaba después de una nueva: no le quita el turno, y soltarlo lo deja libre', async () => {
+  const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  const w = twoProcesses();
+  const stale = w.old.reserve({ id: 'a' }); // recargó: a esta ya no la espera nadie
+  await w.old.waiting(1);
+  await pause(80);
+  const live = w.fresh.reserve({ id: 'a' });
+  await w.fresh.waiting(1);
+  w.fresh.asked[0](false);
+  const { turn } = await live;
+  assert.ok(turn);
+  w.old.asked[0](false);
+  const r = await Promise.race([stale, pause(300)]);
+  assert.ok(r?.busy > 0 && !r.turn);
+  assert.equal(entryOf(w).hold.turn, turn);
+  await w.fresh.release({ turn });
+  assert.equal(entryOf(w).hold, undefined);
 });

@@ -525,10 +525,12 @@ test('otro dispositivo está pagando y el verificador, por eso, no se pronuncia:
 });
 
 test('sin cerrojo, otra pestaña paga con el mismo turno mientras esta pregunta quién lo tiene: no se le suelta', async () => {
-  for (const [name, before, during, releases] of [
-    ['nadie más', {}, null, 1],
-    ['la otra ya lo ha enviado', {}, { pending: PENDING }, 0],
-    ['la otra ha pedido el turno y aún no lo ha enviado', { hold: 'h1' }, null, 0],
+  for (const [name, before, during, releases, alone] of [
+    ['con cerrojo, nadie más', {}, null, 1, true],
+    ['sin cerrojo, la otra puede haber leído el id recién escrito', {}, null, 0, false],
+    ['cerrojo que no dice si lo es', {}, null, 0, undefined],
+    ['la otra ya lo ha enviado', {}, { pending: PENDING }, 0, true],
+    ['la otra ha pedido el turno y aún no lo ha enviado', { hold: 'h1' }, null, 0, true],
   ]) {
     const srv = realServer();
     srv.paid = null;
@@ -541,9 +543,25 @@ test('sin cerrojo, otra pestaña paga con el mismo turno mientras esta pregunta 
       return r;
     };
     const b = buyer(srv, 'b', async () => 'confirmed', { store, answers: ['buy'] });
+    b.gates.lock = (_n, fn) => fn(alone);
     assert.equal(await b.gates.request(3), false, name);
     assert.deepEqual([srv.releases, b.shop.sent.length], [releases, 0], name);
     assert.equal((await reserve(3, 'otro')).busy === undefined, releases === 1, name);
+  }
+});
+
+test('el cerrojo entre pestañas dice si de verdad lo es', async () => {
+  const { webLock } = await import('../src/funtico/campaign/hints.ts');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const granted = { request: async (_n, _o, fn) => fn({}) };
+  const refused = { request: async () => { throw new Error('SecurityError'); } };
+  try {
+    for (const [locks, alone] of [[granted, true], [undefined, false], [refused, false]]) {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks } });
+      assert.equal(await webLock(50)('x', async (a) => a), alone);
+    }
+  } finally {
+    if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
   }
 });
 

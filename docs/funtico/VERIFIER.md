@@ -228,7 +228,8 @@ client switch off the client makes no call.
     request arrived (504): the client is no longer waiting for it.
   - If the recorded turn is damaged, `verifyPurchase` runs with `doubt: { since: 0 }` (time unknown): `true` opens the case,
     `false` does not grant a turn yet: the damaged turn is replaced by one that belongs to nobody and lasts 120 s (`busy`).
-    When it is over, `verifyPurchase` runs again, still with `since: 0`, and a certain `false` grants a turn.
+    When it is over, `verifyPurchase` runs again, still with `since: 0`, and a certain `false` grants a turn. The entry as it
+    was is kept in `was`, only for a person to look at.
   - Today's Funtico SDK has no in-app purchase and so no idempotent purchase id (`idempotencyKey` exists only for joining
     rooms). If one is added, the shop must send the purchase id we already keep and repeat, as a second barrier.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
