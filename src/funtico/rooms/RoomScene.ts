@@ -259,7 +259,7 @@ export class RoomScene extends Screen {
       case 'noSplit': return this.noSplit();
       case 'confirm':
         if (s?.reserved && listed) return this.held(listed, s.reserved, s.waitMs);
-        if (s?.doubt && listed) return this.doubted(listed, s.waitMs);
+        if (s?.doubt && listed) return this.doubted(listed, s.doubt, s.waitMs);
         return this.confirm(mark && !mark.done ? { alert: t('rooms.unsure'), unsure: true } : {});
     }
   }
@@ -313,14 +313,18 @@ export class RoomScene extends Screen {
   }
 
   /** Hubo una entrada que pudo cobrarse y ya no hay reserva que seguir: ni «no se ha cobrado» ni «no pagarás otra vez».
-   * Se puede pagar la de ahora o renunciar, que pregunta por aquella y deja de abrir la sala sola. */
-  private doubted(now: RoomInfo, waitMs: number | undefined, changed = false): void {
-    this.confirm({ ...(now.isFree ? { alert: t('rooms.unsure') } : this.waiting(waitMs ?? null, t('rooms.doubtReady'))), changed, unsure: true, release: () => void this.enter(ASK, true) });
+   * Se puede pagar la de ahora o renunciar, que pregunta por aquella y deja de abrir la sala sola. Si aquella (o, siendo
+   * igual, `was`: lo último que se confirmó) era de otro precio, se dice; no con `rooms.changed`, que afirma que no se ha cobrado. */
+  private doubted(now: RoomInfo, doubt: NonNullable<RoomState['doubt']>, waitMs: number | undefined, was = doubt.entryFee): void {
+    const before = doubt.entryFee !== now.entryFee ? doubt.entryFee : was;
+    const changed = before !== now.entryFee;
+    const lead = changed ? `${t('rooms.doubtWas', { fee: heldFee({ ...doubt, entryFee: before }) })} ` : '';
+    this.confirm({ ...(now.isFree ? { alert: lead + t('rooms.unsure') } : this.waiting(waitMs ?? null, t('rooms.doubtReady'), undefined, lead)), changed, unsure: true, release: () => void this.enter(ASK, true) });
   }
 
-  /** Aviso con su cuenta atrás (ver `waitAlert`), para `confirm`. */
-  private waiting(ms: number | null, after: string, held?: { now: string; fee: string }): { alert: string; wait?: Wait } {
-    const text = (left: number | null) => waitAlert(left, after, held);
+  /** Aviso con su cuenta atrás (ver `waitAlert`), para `confirm`. `lead`: lo que va siempre delante. */
+  private waiting(ms: number | null, after: string, held?: { now: string; fee: string }, lead = ''): { alert: string; wait?: Wait } {
+    const text = (left: number | null) => lead + waitAlert(left, after, held);
     return { alert: text(ms), ...(ms ? { wait: { until: Date.now() + ms, text } } : {}) };
   }
 
@@ -388,9 +392,12 @@ export class RoomScene extends Screen {
     this.busy = true;
     const n = (this.tries.get(roomId) ?? 0) + 1;
     this.tries.set(roomId, n);
-    if (r) markRoom(userId, r, false);
+    // solo preguntar no deshace una renuncia: la nota vuelve a pendiente si resulta que está pagada
+    const asked = c === ASK && this.released();
+    if (r && !asked) markRoom(userId, r, false);
     this.loading(c === ASK ? 'rooms.opening' : 'rooms.entering');
     const j = await this.bridge.joinRoom(roomId, c);
+    if (r && asked && (j.ok || j.error.serverCode === 'room_paid_no_session') && this.released(roomId, userId)) markRoom(userId, r, false);
     // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró, y después
     // de leer que tampoco queda otra entrada sin aclarar (`readState`; si se sigue aquí, en `feeChanged` o `refusal`)
     const refused = !j.ok && joinRefused(j.error);
@@ -408,6 +415,17 @@ export class RoomScene extends Screen {
     if (refused) return this.refusal(e);
     if (joinUnclear(e) && ++this.unclears > 1) return this.unclear(e, unclearText(e));
     this.fail(e, joinErrorText(e), () => void this.enter(c, release));
+  }
+
+  /** ¿Renunció el jugador a la entrada de esta sala? */
+  private released(roomId = this.roomId, userId = this.userId): boolean {
+    return !!roomMarks(userId).find((m) => m.info.id === roomId)?.released;
+  }
+
+  /** Apunta la sala con una entrada sin aclarar: pendiente, o renunciada si ya lo estaba (no consta plaza). */
+  private keepMark(info: RoomInfo): void {
+    const released = this.released();
+    markRoom(this.userId, info, released, released);
   }
 
   /** Estado de la sala tras un «no» seguro a su entrada nº `n`: si no consta plaza ni otra entrada sin aclarar, se borra la nota. */
@@ -450,7 +468,7 @@ export class RoomScene extends Screen {
     const waitMs = st.ok ? st.value.waitMs : undefined;
     const earlier = reserved ?? doubt;
     if (!now && earlier) {
-      if (was) markRoom(this.userId, this.info = heldStep(was, earlier).info, false);
+      if (was) this.keepMark(this.info = heldStep(was, earlier).info);
       return this.stuck(earlier);
     }
     if (!now) return this.fail({ code: 'rejected', message: 'not listed' }, t('rooms.err.gone'), null); // sin la lista no se sabe si está pagada
@@ -462,14 +480,14 @@ export class RoomScene extends Screen {
     // Con una entrada anterior sin aclarar, el servidor solo sigue con el precio de aquella: es el que se enseña y se
     // confirma. Si Funtico ya no la quiere, la retira sin cobrar y aquí se vuelve con el precio de la sala
     if (reserved) {
-      markRoom(this.userId, heldStep(now, reserved).info, false);
+      this.keepMark(heldStep(now, reserved).info);
       return this.held(now, reserved, waitMs, e.serverCode === 'room_entry_unsettled');
     }
     const changed = !!was && was.entryFee >= 0 && was.entryFee !== now.entryFee;
     if (doubt) { // pudo cobrarse: la sala no se pierde de vista
-      markRoom(this.userId, now, false);
+      this.keepMark(now);
       if (!splitKnown(now)) return this.stuck(doubt, true); // no se puede ofrecer pagar: comprobar o renunciar
-      return this.doubted(now, waitMs, changed);
+      return this.doubted(now, doubt, waitMs, changed ? was.entryFee : undefined);
     }
     this.confirm({ alert: now.prePaid ? t('rooms.unsure') : changed ? t('rooms.changed', { fee: feeText(was) }) : t('rooms.notCharged'), changed });
   }

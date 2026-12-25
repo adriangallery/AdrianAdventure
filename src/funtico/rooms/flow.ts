@@ -222,8 +222,8 @@ export const feeText = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : mo
 /** Precio de una entrada reservada, sin necesitar los datos de la sala. */
 export const heldFee = (h: NonNullable<RoomState['reserved']>): string => (h.entryFee === 0 ? t('rooms.free') : money(h.entryFee));
 export const entryText = (r: RoomInfo): string => (r.entryFee < 0 ? '' : t('rooms.entry', { n: feeText(r) }));
-/** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
-export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
+/** Bote. Sin él, una gratis lo dice; una de pago, o una de la que no se sabe más que la reserva (`bareRoom`), lo deja vacío. */
+export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree && !isBare(r) ? t('rooms.noPot') : '');
 
 /** Lo que falta, en m:ss. */
 export function waitTime(ms: number): string {

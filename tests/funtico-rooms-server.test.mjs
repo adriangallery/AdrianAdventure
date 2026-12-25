@@ -1091,3 +1091,19 @@ test('F12.6b9-6: reserva retirada en otro navegador: el estado dice que pudo cob
   const { reserved, doubt, waitMs } = (await state(relay, R1, ANA2)).body;
   assert.deepEqual({ reserved, doubt, waitMs }, { reserved: null, doubt: { entryFee: 250, currency: 1 }, waitMs: DOUBT_MS });
 }));
+
+test('F12.6b9-8: la sala pasa a gratis con una de pago en duda: `waitMs` no enseña una espera que el servidor no pide', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const seen = async () => { const { reserved, doubt, waitMs } = (await state(relay, R1, ANA)).body; return { reserved, doubt, waitMs }; };
+  const doubt = { entryFee: 250, currency: 1 };
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA);
+  clock.t += DOUBT_MS; fail[START] = 409; await bridgeEnter(relay, R1, ANA);
+  assert.deepEqual(await seen(), { reserved: null, doubt, waitMs: DOUBT_MS }, 'de pago: espera');
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_entry_unsettled');
+  fx.rooms[R1].ticket = { type: 0, currency_amount: 0 };
+  const free = { EntryFee: 0, Currency: 0 };
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA, free); delete fail[START];
+  assert.deepEqual(await seen(), { reserved: { entryFee: 0, currency: 0 }, doubt, waitMs: 0 }, 'gratis: la duda sigue constando, sin espera');
+  assert.ok((await bridgeEnter(relay, R1, ANA, free)).sid, 'y el servidor deja entrar');
+}));

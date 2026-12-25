@@ -423,10 +423,11 @@ async function main() {
       await patch(page, 'listRooms', null);
       await patch(page, 'getRoomState', null);
       const first = await scr(page, 'alert');
-      check((/1\D?000/.test(first) && /1\D?500/.test(first)) === !!reserved, `[${lang}] ${name}: el aviso lleva la espera${reserved ? ' y los dos precios' : ''} → ${JSON.stringify(first)}`);
+      check(/1\D?500/.test(first) && /1\D?000/.test(first) === !!reserved, `[${lang}] ${name}: el aviso lleva la espera y ${reserved ? 'los dos precios' : 'el precio de antes'} → ${JSON.stringify(first)}`);
       check((await bounds(page)).find((b) => b.id === 'room-alt')?.text === J['rooms.release'], `[${lang}] ${name}: se puede renunciar`);
       await sizes(page, lang, name);
-      check((await scr(page, 'alert')) !== first, `[${lang}] ${name}: la cuenta atrás baja`);
+      const fell = await page.waitForFunction((f) => window.__funtico.screen.alert() !== f, { timeout: 5000 }, first).then(() => true, () => false);
+      check(fell, `[${lang}] ${name}: la cuenta atrás baja`);
     }
     // La misma entrada y la sala pasa a gratis: con ella no se entra; comprobar o renunciar, que vuelve a la lista
     await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: 0, currency: 0, isFree: true, prizePool: 0, prizes: [] } : r)) });
