@@ -50,7 +50,7 @@ const A = '00000000-0000-4000-8000-0000000000a0';
 const B = '00000000-0000-4000-8000-0000000000a1';
 const store = () => { const d = {}; return { getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = String(v); } }; };
 const no = (status, serverCode, code = 'rejected') => ({ ok: false, error: { code, message: `x ${status}`, status, ...(serverCode ? { serverCode } : {}) } });
-const wait = async (f, what) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error(`no llega: ${what}`); };
+const wait = async (f, what) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error(`no llega: ${typeof what === 'function' ? what() : what}`); };
 
 /** Módulos nuevos, puente simulado del jugador `a` y métodos cambiables con `patch` (valor null = el de verdad). */
 async function setup() {
@@ -69,8 +69,8 @@ async function setup() {
     scene: { key: 'RoomScene', start: (key, data) => { s.next = { key, data }; gone = true; } },
   });
   const go = (data) => { gone = false; s.next = null; s.init(data); s.create(); };
-  const at = (phase) => wait(() => s.phase === phase, `${phase} (está en ${s.phase}: ${s.infoTxt?.text})`);
-  const next = () => wait(() => s.next, `otra escena (${s.phase}: ${s.infoTxt?.text})`);
+  const at = (phase) => wait(() => s.phase === phase, () => `${phase} (está en ${s.phase}: ${s.infoTxt?.text})`);
+  const next = () => wait(() => s.next, () => `otra escena (${s.phase}: ${s.infoTxt?.text})`);
   /** Lo que hace TriageScene.create + jugar: sesión guardada con unos toques. */
   const playRun = async (room, { taps = 3 } = {}) => {
     const { run, runId } = s.next.data;
@@ -1028,7 +1028,8 @@ test('F12.6b9-5: plaza o reserva de otro navegador en una sala que ni se lista n
   assert.equal(x.s.infoTxt.text, 'rooms.entry{"n":"250\u00a0TICO"}', 'ni «0 plazas» ni bote inventados');
   // ya consta la plaza: no se sabe ni la entrada, y no se pinta ninguna
   const y = await setup();
-  await y.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 });
+  await y.real.init(); // sin iniciar, el puente rechaza la entrada (`not_initialized`) y no habría plaza que encontrar
+  assert.ok((await y.real.joinRoom(A, { confirmed: true, entryFee: 250, currency: 1 })).ok, 'la plaza del otro navegador');
   const { listRooms } = y.patch;
   y.patch.listRooms = async () => ({ ok: true, value: [] });
   y.go({ roomId: A }); await y.at('seat');

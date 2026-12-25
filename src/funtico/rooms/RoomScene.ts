@@ -696,7 +696,8 @@ export class RoomScene extends Screen {
   private strip(a: Area, buttons: Button[]): void {
     this.unjoin();
     this.join(this.infoTxt, this.infoTxt.text.replace(/\n/g, '   '));
-    for (const o of [...this.cols, this.alertTxt]) this.join(o, o.text.replace(/\n/g, ' '));
+    // tras un signo japonés no va espacio: con él, Phaser baja entera a otro renglón la frase que sigue
+    for (const o of [...this.cols, this.alertTxt]) this.join(o, o.text.replace(/\n/g, ' ').replace(/([、。]) /g, '$1'));
     this.join(this.priceTxt, this.price);
     this.join(this.noteTxt, (this.price ? this.noteTxt.text.slice(this.price.length + 1) : this.noteTxt.text).replace(/\n/g, ' '));
     const top = this.row(buttons, a.x, a.y + a.h, a.w, 44, buttons.length === 2 ? 0.62 : this.phase === 'confirm' ? 0.5 : undefined);
