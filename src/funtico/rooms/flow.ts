@@ -100,7 +100,7 @@ export function unmarkRoom(userId: number | null, roomId: string): void {
  */
 export function settledRooms(marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[] | null): Map<string, number> {
   const none = (r?: FunticoResult<RoomState>): boolean => !!r && (r.ok ? !r.value.joined && !r.value.reserved && !r.value.doubt : roomUnknown(r.error));
-  return new Map(open ? marks.filter((m, i) => none(states[i]) && !open.some((o) => o.id === m.info.id)).map((m) => [m.info.id, m.at]) : []);
+  return new Map(open ? marks.filter((m, i) => none(states[i]) && !open.some((o) => o.id === m.info.id)).map((m): [string, number] => [m.info.id, m.at]) : []);
 }
 
 /** Olvida las renunciadas de `settled`. Vuelve a leer las notas: una que se haya vuelto a escribir mientras tanto se queda. */
