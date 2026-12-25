@@ -7,15 +7,18 @@
  * y si ya se jugó lo dice siempre el puente.
  */
 import { t } from '../i18n';
-import type { FunticoBridge, FunticoError, FunticoResult, RoomInfo, RoomPrizePlace, RoomState } from '../FunticoBridge';
+import type { FunticoBridge, FunticoError, FunticoResult, RoomInfo, RoomPrizePlace, RoomState, RoomTierId } from '../FunticoBridge';
 import { parseTriage, type TriageSave } from '../triage/resume';
 import type { TriageModel } from '../triage/TriageModel';
 
 const KEY = 'adrian_adventure_funtico_room_marks'; // «…_rooms» es del puente simulado
 const MAX_MARKS = 5;
 
-/** `done`: ya no queda nada por hacer en ella (entregada o cerrada); se guarda para poder volver a ver la tabla. */
-export interface RoomMark { info: RoomInfo; at: number; done: boolean }
+/**
+ * `done`: ya no queda nada por hacer en ella (entregada o cerrada); se guarda para poder volver a ver la tabla.
+ * `released`: terminada porque el jugador renunció a la entrada. Aquella pudo cobrarse: no se abre sola, pero no se olvida.
+ */
+export interface RoomMark { info: RoomInfo; at: number; done: boolean; released?: boolean }
 
 /** ¿Se enseñan las salas? live: lo dice el servidor. Simulado: solo con `?rooms=1` (el build se ve como sin salas). */
 export async function roomsEnabled(bridge: FunticoBridge | undefined): Promise<boolean> {
@@ -42,10 +45,11 @@ export function roomMarks(userId: number | null): RoomMark[] {
   return Array.isArray(list) ? list.filter((m) => typeof m?.info?.id === 'string') : [];
 }
 
-/** Lo que se guarda: las sin terminar, todas (son entradas pagadas); las terminadas, hasta completar MAX_MARKS. */
+/** Lo que se guarda: las sin terminar y las renunciadas, todas (pueden estar pagadas); las terminadas, hasta completar MAX_MARKS. */
 export function trimMarks(list: RoomMark[]): RoomMark[] {
-  let room = MAX_MARKS - list.filter((m) => !m.done).length;
-  return list.filter((m) => !m.done || room-- > 0);
+  const keep = (m: RoomMark): boolean => !m.done || !!m.released;
+  let room = MAX_MARKS - list.filter(keep).length;
+  return list.filter((m) => keep(m) || room-- > 0);
 }
 
 /** Sin usuario no se apunta nada: esa nota no la encontraría nadie al recargar (y sin usuario no se deja pagar). */
@@ -54,8 +58,8 @@ function write(userId: number | null, list: RoomMark[]): void {
   try { localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [String(userId)]: trimMarks(list) })); } catch { /* sin almacén */ }
 }
 
-export function markRoom(userId: number | null, info: RoomInfo, done: boolean): void {
-  write(userId, [{ info, at: Date.now(), done }, ...roomMarks(userId).filter((m) => m.info.id !== info.id)]);
+export function markRoom(userId: number | null, info: RoomInfo, done: boolean, released = false): void {
+  write(userId, [{ info, at: Date.now(), done, ...(released ? { released } : {}) }, ...roomMarks(userId).filter((m) => m.info.id !== info.id)]);
 }
 
 export function unmarkRoom(userId: number | null, roomId: string): void {
@@ -66,6 +70,17 @@ export function unmarkRoom(userId: number | null, roomId: string): void {
 const seen = new Map<string, RoomInfo>();
 export const seeRooms = (rooms: RoomInfo[]): void => { for (const r of rooms) seen.set(r.id, r); };
 export const seenRoom = (roomId: string): RoomInfo | null => seen.get(roomId) ?? null;
+
+/**
+ * Lo poco que se sabe de una sala que ni se lista ni se ha visto aquí (plaza o reserva hecha en otro navegador), para poder
+ * apuntarla. Lo que no se sabe no se pinta: nivel y entrada van a -1, y plazas y bote a 0.
+ */
+export function bareRoom(id: string, held?: RoomState['reserved']): RoomInfo {
+  return { id, name: '', tier: -1 as RoomTierId, size: 0, entryFee: held?.entryFee ?? -1, currency: held?.currency ?? 1, isFree: held?.entryFee === 0, prizePool: 0, prizes: null, prePaid: false, canUseVoucher: false };
+}
+export const isBare = (r: RoomInfo): boolean => r.tier < 0;
+/** Nivel de la sala, o el nombre de la pantalla si no se sabe. */
+export const tierText = (r: RoomInfo | null): string => (r && !isBare(r) ? t(`rooms.tier${r.tier}`) : t('rooms.title'));
 
 /** Sala sin terminar de este jugador (para abrirla al recargar), o null. Sin nota no toca la red. */
 export async function pendingRoom(bridge: FunticoBridge): Promise<string | null> {
@@ -112,7 +127,8 @@ const expired = (s: RoomState): boolean => s.started && s.expiresAt !== null && 
 
 /**
  * Filas de la lista: primero las salas con plaza y las que quedaron sin confirmar y ya no se listan (`check`, para poder
- * comprobar si se cobró); detrás, las abiertas. `open` null: la lista no llegó.
+ * comprobar si se cobró), también si se renunció a ellas mientras la entrada siga sin aclararse; detrás, las abiertas.
+ * `open` null: la lista no llegó.
  */
 export type RoomAction = 'join' | 'play' | 'resume' | 'view' | 'check';
 export function roomRows(marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[] | null): { info: RoomInfo; action: RoomAction }[] {
@@ -121,9 +137,11 @@ export function roomRows(marks: RoomMark[], states: FunticoResult<RoomState>[], 
   marks.forEach((m, i) => {
     const r = states[i];
     const s = r?.ok && r.value.joined ? r.value : null;
-    if (!s && (m.done || open?.some((o) => o.id === m.info.id))) return; // sin plaza: si sigue abierta, sale con las demás
+    // renunciada: cuenta lo que diga el servidor y, si no contesta, no se da por perdida
+    const maybe = !m.done || (r?.ok ? !!r.value.reserved || !!r.value.doubt : !!m.released && !!r && !roomUnknown(r.error));
+    if (!s && (!maybe || open?.some((o) => o.id === m.info.id))) return; // sin plaza: si sigue abierta, sale con las demás
     mine.add(m.info.id);
-    rows.push({ info: m.info, action: !s ? 'check' : s.validated || s.submitted || s.rejected || m.done ? 'view' : s.started ? 'resume' : 'play' });
+    rows.push({ info: m.info, action: !s ? 'check' : s.validated || s.submitted || s.rejected || (m.done && !m.released) ? 'view' : s.started ? 'resume' : 'play' });
   });
   // las abiertas: las gratis primero (orden estable)
   for (const o of [...(open ?? [])].sort((a, b) => Number(b.isFree) - Number(a.isFree))) if (!mine.has(o.id)) rows.push({ info: o, action: o.prePaid ? 'play' : 'join' });
@@ -203,9 +221,25 @@ export const money = (n: number): string => `${n}\u00a0TICO`; // espacio duro: l
 export const feeText = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : money(r.entryFee));
 /** Precio de una entrada reservada, sin necesitar los datos de la sala. */
 export const heldFee = (h: NonNullable<RoomState['reserved']>): string => (h.entryFee === 0 ? t('rooms.free') : money(h.entryFee));
-export const entryText = (r: RoomInfo): string => t('rooms.entry', { n: feeText(r) });
+export const entryText = (r: RoomInfo): string => (r.entryFee < 0 ? '' : t('rooms.entry', { n: feeText(r) }));
 /** Bote. Sin él, una gratis lo dice; una de pago lo deja vacío (no ha llegado). */
 export const potText = (r: RoomInfo): string => (r.prizePool > 0 ? t('rooms.pot', { n: money(r.prizePool) }) : r.isFree ? t('rooms.noPot') : '');
+
+/** Lo que falta, en m:ss. */
+export function waitTime(ms: number): string {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/**
+ * Aviso de una entrada anterior que pudo cobrarse. `ms`: lo que falta para poder pagar, según el servidor; null = hay que
+ * esperar y no se sabe cuánto; sin nada que esperar, `after`. `held`: aquella es de otro precio, y eso no se deja de decir.
+ */
+export function waitAlert(ms: number | null, after: string, held?: { now: string; fee: string }): string {
+  if (ms === null) return [held ? t('rooms.reserved', held) : '', t('rooms.doubt')].filter(Boolean).join('\n');
+  if (ms <= 0) return after;
+  const time = waitTime(ms);
+  return held ? t('rooms.heldWait', { ...held, time }) : t('rooms.doubtWait', { time });
+}
 
 /** Entrada como va dentro de un botón: la cifra sola, o «gratis». */
 export const feeLabel = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : String(r.entryFee));
