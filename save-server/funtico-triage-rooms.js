@@ -224,7 +224,10 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     // primero la copia y luego el cambio, que es atómico: nunca hay un momento sin result.json
     const aside = `${file}.${randomBytes(6).toString('hex')}.corrupt`;
     try {
-      linkSync(file, aside);
+      for (let i = 0; ; i++) {
+        // si otro proceso cambia el fichero justo mientras se enlaza, el kernel da ENOENT aunque nunca falte: otra vez
+        try { linkSync(file, aside); break; } catch (e) { if (e?.code !== 'ENOENT' || i >= 20) throw e; }
+      }
       let fixed = null;
       // otro proceso que también repara puede haber quitado ya esta copia: no impide rehacer el fichero
       try { fixed = parse(readFileSync(aside, 'utf8')); } catch (e) { if (e?.code !== 'ENOENT') throw e; }
