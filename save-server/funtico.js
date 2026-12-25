@@ -445,6 +445,12 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     const mine = data.filter((x) => String(x?.id).toLowerCase() === eventId.toLowerCase());
     return { paid: mine.length > 0, left: mine.some((x) => x.attempts_left > 0) };
   }
+  /** El «no» de join-room en una de pago, ¿vale tal cual? Pagada y sin jugar, no; y sin intentos tampoco se dice «no cobrado». */
+  async function joinRefusal(eventId, auth, fee) {
+    if (fee.entryFee === 0) return;
+    const { paid, left } = await prePaid(eventId, auth);
+    if (paid) throw new Reject(409, left ? 'room_paid_no_session' : 'room_entry_used');
+  }
   /** Pagada según Funtico pero sin sesión: un start podría cobrarla otra vez. En una gratis no hay nada que cobrar. */
   async function neverTwice(eventId, auth, fee) {
     if (fee?.entryFee !== 0 && (await prePaid(eventId, auth)).paid) throw new Reject(409, 'room_paid_no_session');
@@ -515,14 +521,23 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
       }
       // nada de esto impide recuperar una entrada ya pagada; una sala que no se sabe si se puede jugar aquí, sí
-      if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)).left)) throw stop;
+      if (stop) {
+        const recover = stop.error !== 'room_unsupported' && (['fee_changed', 'voucher_unavailable'].includes(stop.error) || s.known);
+        if (!recover && (stop.status >= 500 || stop.status === 401)) throw stop; // no dice nada de la entrada
+        const { paid, left } = await prePaid(eventId, auth);
+        // «esa sala ya no está» se leería como «no se te ha cobrado»
+        if (!recover && left) throw new Reject(409, 'room_paid_no_session');
+        // room.json dañado y solo se preguntaba (0): no consta pagada, y con un 503 no se podría renunciar nunca a la nota
+        if (!paid && s.blocked === 'storage_unavailable' && b.EntryFee === 0) throw new Reject(409, 'room_unavailable');
+        if (!left) throw stop;
+      }
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
       // con `stop` solo se llega aquí si Funtico la da por pagada y sin jugar: su «llena» o «sin saldo» se leería como «no se
       // te ha cobrado». El 401 es del token y no dice nada de la entrada
       if (!ok2xx(r) && !(stop && r.status !== 401)) {
         // sin `stop` aún no se ha preguntado: pagada → room_paid_no_session; si no se sabe, 502, que no dice «no cobrado»
-        if (r.status !== 401) await neverTwice(eventId, auth, fee);
+        if (r.status !== 401) await joinRefusal(eventId, auth, fee);
         return passThrough(r);
       }
       const { sessionId, quoteId } = ok2xx(r) ? joinAnswer(r.text) : {};
@@ -558,7 +573,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       record('POST /Rooms/start-room-sp', r.status);
       orTransient(r);
       if (!ok2xx(r)) {
-        if (s.retry && r.status === 401) return passThrough(r); // no dice nada de la reserva
+        if (s.retry && r.status === 401) { rooms.startUnsent({ userId, eventId, sentAt: s.sentAt }); return passThrough(r); } // no dice nada de la reserva
         rooms.startRejected({ userId, eventId, retry: s.retry });
         if (s.retry) throw new Reject(409, 'room_quote_rejected');
         return passThrough(r);
