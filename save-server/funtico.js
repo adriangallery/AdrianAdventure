@@ -242,7 +242,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   // Rutas nuestras que preguntan a Funtico con el token del jugador (F12.11, F12.9b)
   const sharedRoutes = {
     ...(community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {}),
-    ...(cases ? { 'GET /cases': cases.list, 'POST /cases/needs': cases.needs, 'POST /cases/open': cases.open } : {}),
+    ...(cases ? { 'GET /cases': cases.list, 'POST /cases/needs': cases.needs, 'POST /cases/open': cases.open, 'POST /cases/reserve': cases.reserve, 'POST /cases/release': cases.release } : {}),
   };
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
@@ -666,6 +666,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (shared) {
         if (!auth) throw new Reject(401, 'Unauthorized');
         if (search && search !== '?') throw bad('Invalid query');
+        const since = performance.now(); // el tope de los expedientes cuenta también identificar al jugador
         const userId = await userIdFor(auth);
         const call = async (m, p, qs, b) => {
           const r = await upstream(m, p, qs, auth, b);
@@ -673,7 +674,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
           if (m === 'POST') record(`${m} ${p}`, r.status);
           return r;
         };
-        const r = await shared({ userId, bodyText, upstream: call });
+        const r = await shared({ since, userId, bodyText, upstream: call });
         return json(r.status, r.body);
       }
       if (roomRoute) return await handleRoom(roomRoute, { path, search, auth, bodyText });

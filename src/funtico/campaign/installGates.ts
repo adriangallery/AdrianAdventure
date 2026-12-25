@@ -26,6 +26,8 @@ function caseRemote(bridge: FunticoBridge): CaseRemote {
     },
     needs: (chapter) => orThrow(bridge.markCaseGated(chapter)),
     open: (chapter, by) => orThrow(bridge.openCase(chapter, by)),
+    reserve: (chapter, id) => orThrow(bridge.reserveCase(chapter, id)),
+    release: (chapter, turn) => orThrow(bridge.releaseCase(chapter, turn)),
   };
 }
 

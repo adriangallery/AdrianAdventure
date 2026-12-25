@@ -15,3 +15,17 @@ export function parseCases(body) {
   const list = (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && n > 0);
   return body && list(body.open) && list(body.needs) ? { open: [...body.open], needs: [...body.needs] } : null;
 }
+
+/**
+ * F12.6b13: respuesta a pedir turno para cobrar. Solo tres valen: concedido (`turn` y `seconds`), ocupado (`busy`) o ya
+ * abierto. Cualquier otra, o dos a la vez, es null: sin turno claro no se cobra.
+ */
+export function parseTurn(body, chapter) {
+  const view = parseCases(body);
+  if (!view) return null;
+  if (view.open.includes(chapter)) return view;
+  const secs = (v) => Number.isInteger(v) && v > 0;
+  const { turn, seconds, busy } = body;
+  if (busy !== undefined) return secs(busy) && turn === undefined ? { ...view, busy } : null;
+  return typeof turn === 'string' && turn && secs(seconds) ? { ...view, turn, seconds } : null;
+}

@@ -323,6 +323,7 @@
   "gate.pay": "PAY {tokens}",
   "gate.confirm": "PAY {tokens} TO OPEN CASE {n} FOR GOOD?",
   "gate.bag": "COULDN'T READ YOUR FUNTICO BACKPACK. NOTHING WAS OPENED OR CHARGED.",
+  "gate.busy": "THIS CASE IS ALREADY BEING BOUGHT ON ANOTHER DEVICE. TRY AGAIN IN {s} S. NO NEW CHARGE WAS MADE.",
   "gate.nosave": "COULDN'T SAVE THE OPEN CASE. NOTHING WAS CHARGED.",
 
   "secret.head": "SECRET FILES",
