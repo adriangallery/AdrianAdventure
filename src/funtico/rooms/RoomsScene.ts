@@ -10,7 +10,7 @@ import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { Screen, ScrollList, type Row } from '../lobby/Screen';
 import { fitLine } from '../fitName';
 import { IconButton, loadUser } from '../lobby/widgets';
-import { entryText, feeLabel, forgetReleased, howLines, loadErrorText, potText, roomMarks, roomRows, seeRooms, settledRooms, splitParts, subText, tierText, type RoomAction } from './flow';
+import { entryText, feeLabel, forgetReleased, howLines, loadErrorText, notePrePaid, potText, roomMarks, roomRows, seeRooms, settledRooms, splitParts, subText, tierText, type RoomAction } from './flow';
 
 class RoomRow implements Row {
   private bg: Phaser.GameObjects.Rectangle;
@@ -110,7 +110,7 @@ export class RoomsScene extends Screen {
     const me = await loadUser(this);
     const marks = roomMarks(me.id);
     const [open, states] = await Promise.all([bridge.listRooms(), Promise.all(marks.map((m) => bridge.getRoomState(m.info.id)))]);
-    if (open.ok) seeRooms(open.value);
+    if (open.ok) { seeRooms(open.value); notePrePaid(me.id, marks, states, open.value); }
     forgetReleased(me.id, settledRooms(marks, states, open.ok ? open.value : null));
     if (!this.sys.isActive()) return;
     for (const r of this.list.rows as RoomRow[]) r.destroy();

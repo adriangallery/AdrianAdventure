@@ -3,7 +3,7 @@
 //   npm run test:funtico-server
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -1124,4 +1124,27 @@ test('F12.6b11-2: con la última reserva gratis rechazada y una de pago en duda,
   clock.t += DOUBT_MS - 30000;
   assert.equal((await seen()).waitMs, 0);
   assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+}));
+
+test('F12.6b11: estado ilegible o volumen caído → 503, no «sin nada»; un fichero que no existe sí es «sin nada»', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay } = boot(dir, { clock });
+  const none = await state(relay, R1, ANA);
+  assert.equal(none.status, 200);
+  assert.deepEqual([none.body.joined, none.body.reserved, none.body.doubt], [false, null, null]);
+  const rooms = join(dir, 'funtico', 'triage', 'rooms');
+  const seat = join(rooms, R1, String(USERS[ANA]));
+  mkdirSync(seat, { recursive: true });
+  for (const name of ['entry', 'quote', 'result', 'attempt', 'sent']) {
+    for (const bad of ['', '{"a":', 'null']) {
+      writeFileSync(join(seat, `${name}.json`), bad);
+      const r = await state(relay, R1, ANA);
+      assert.deepEqual([r.status, r.body.error], [503, 'storage_unavailable'], `${name} ${bad}`);
+    }
+    rmSync(join(seat, `${name}.json`));
+  }
+  mkdirSync(join(seat, 'quote.json')); // no se puede leer
+  assert.equal((await state(relay, R1, ANA)).status, 503);
+  rmSync(rooms, { recursive: true });
+  assert.equal((await state(relay, R1, ANA)).status, 503, 'volumen sin montar');
 }));

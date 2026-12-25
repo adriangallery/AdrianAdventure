@@ -17,8 +17,10 @@ const MAX_MARKS = 5;
 /**
  * `done`: ya no queda nada por hacer en ella (entregada o cerrada); se guarda para poder volver a ver la tabla.
  * `released`: terminada porque el jugador renunció a la entrada. Aquella pudo cobrarse: no se abre sola, pero no se olvida.
+ * `paid`: Funtico la da por pagada y aún no hay plaza. Va siempre sin terminar: ni se renuncia ni se borra hasta que haya un
+ * resultado definitivo (`paidSettled`, plaza o partida entregada), aunque el estado del relay, que no lo sabe, salga vacío.
  */
-export interface RoomMark { info: RoomInfo; at: number; done: boolean; released?: boolean }
+export interface RoomMark { info: RoomInfo; at: number; done: boolean; released?: boolean; paid?: boolean }
 
 /** ¿Se enseñan las salas? live: lo dice el servidor. Simulado: solo con `?rooms=1` (el build se ve como sin salas). */
 export async function roomsEnabled(bridge: FunticoBridge | undefined): Promise<boolean> {
@@ -47,23 +49,45 @@ export function roomMarks(userId: number | null): RoomMark[] {
 
 /**
  * Lo que se guarda: las sin terminar y las renunciadas, todas (pueden estar pagadas); las terminadas, hasta completar
- * MAX_MARKS. `settled`: salas en las que consta que no queda nada (`settledRooms`); de esas se van las renunciadas.
+ * MAX_MARKS. `settled`: salas en las que consta que no queda nada (`settledRooms`) y la fecha de la nota que se miró; de
+ * esas se van las renunciadas, si la nota sigue siendo aquella.
  */
-export function trimMarks(all: RoomMark[], settled: ReadonlySet<string> = new Set()): RoomMark[] {
-  const list = all.filter((m) => !(m.done && m.released && settled.has(m.info.id)));
+export function trimMarks(all: RoomMark[], settled: ReadonlyMap<string, number> = new Map()): RoomMark[] {
+  const list = all.filter((m) => !(m.done && m.released && !m.paid && settled.get(m.info.id) === m.at));
   const keep = (m: RoomMark): boolean => !m.done || !!m.released;
   let room = MAX_MARKS - list.filter(keep).length;
   return list.filter((m) => keep(m) || room-- > 0);
 }
 
 /** Sin usuario no se apunta nada: esa nota no la encontraría nadie al recargar (y sin usuario no se deja pagar). */
-function write(userId: number | null, list: RoomMark[], settled?: ReadonlySet<string>): void {
+function write(userId: number | null, list: RoomMark[], settled?: ReadonlyMap<string, number>): void {
   if (userId === null) return;
   try { localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [String(userId)]: trimMarks(list, settled) })); } catch { /* sin almacén */ }
 }
 
-export function markRoom(userId: number | null, info: RoomInfo, done: boolean, released = false): void {
-  write(userId, [{ info, at: Date.now(), done, ...(released ? { released } : {}) }, ...roomMarks(userId).filter((m) => m.info.id !== info.id)]);
+/** Sin `paid`, la marca de pagada se conserva (y con ella la nota sigue pendiente), salvo que la sala quede jugada o cerrada. */
+export function markRoom(userId: number | null, info: RoomInfo, done: boolean, released = false, paid?: boolean): void {
+  const keep = paid ?? ((!done || released) && isPaid(userId, info.id));
+  const state = keep ? { done: false, paid: true } : { done, ...(released ? { released } : {}) };
+  write(userId, [{ info, at: Date.now(), ...state }, ...roomMarks(userId).filter((m) => m.info.id !== info.id)]);
+}
+
+/** ¿La da Funtico por pagada, sin plaza todavía? */
+export const isPaid = (userId: number | null, roomId: string): boolean => roomMarks(userId).some((m) => m.info.id === roomId && !!m.paid);
+
+/** Funtico dice que está pagada. Una ya jugada o cerrada no vuelve a pendiente: la lista de pagadas puede ir con retraso. */
+export function markPaid(userId: number | null, info: RoomInfo): void {
+  const m = roomMarks(userId).find((x) => x.info.id === info.id);
+  if (!m?.paid && !(m?.done && !m.released)) markRoom(userId, info, false, false, true);
+}
+
+/** Marca las notas de las salas que la lista da por pagadas y en las que no consta plaza. */
+export function notePrePaid(userId: number | null, marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[]): void {
+  marks.forEach((m, i) => {
+    const o = open.find((x) => x.id === m.info.id);
+    const s = states[i];
+    if (o?.prePaid && !o.isFree && !(s?.ok && s.value.joined)) markPaid(userId, o);
+  });
 }
 
 export function unmarkRoom(userId: number | null, roomId: string): void {
@@ -72,15 +96,15 @@ export function unmarkRoom(userId: number | null, roomId: string): void {
 
 /**
  * Salas que ya no se listan y en las que el servidor contesta que no hay plaza, reserva ni cobro en duda. Sin la lista
- * (`open` null) o sin respuesta clara del estado no consta nada, y la sala no sale aquí.
+ * (`open` null) o sin respuesta clara del estado no consta nada, y la sala no sale aquí. → sala y fecha de su nota.
  */
-export function settledRooms(marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[] | null): Set<string> {
+export function settledRooms(marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[] | null): Map<string, number> {
   const none = (r?: FunticoResult<RoomState>): boolean => !!r && (r.ok ? !r.value.joined && !r.value.reserved && !r.value.doubt : roomUnknown(r.error));
-  return new Set(open ? marks.filter((m, i) => none(states[i]) && !open.some((o) => o.id === m.info.id)).map((m) => m.info.id) : []);
+  return new Map(open ? marks.filter((m, i) => none(states[i]) && !open.some((o) => o.id === m.info.id)).map((m) => [m.info.id, m.at]) : []);
 }
 
-/** Olvida las renunciadas de `settled`. Vuelve a leer las notas: una que mientras tanto volvió a pendiente se queda. */
-export function forgetReleased(userId: number | null, settled: ReadonlySet<string>): void {
+/** Olvida las renunciadas de `settled`. Vuelve a leer las notas: una que se haya vuelto a escribir mientras tanto se queda. */
+export function forgetReleased(userId: number | null, settled: ReadonlyMap<string, number>): void {
   if (settled.size) write(userId, roomMarks(userId), settled);
 }
 
@@ -190,11 +214,18 @@ export const joinUnclear = (e: FunticoError): boolean => !joinRefused(e) && e.st
 /** Los «no» a una pregunta que dicen algo de la entrada: está pagada, jugada o hay que esperar. Con ellos no se renuncia. */
 const ENTRY_KNOWN: ReadonlySet<string> = new Set(['room_paid_no_session', 'room_already_played', 'room_quote_rejected', 'room_entry_unsettled']);
 /**
- * ¿Vale la renuncia aunque la pregunta de antes haya fallado? Con un «no» seguro, sí. Si no se aclara, solo cuando ya había
- * fallado otra (`insisted`): si join-room no vuelve a contestar bien (sala llena o cerrada), no se saldría nunca de ella. No
- * se da por no cobrada: la sala sigue en la lista mientras el servidor no diga que no queda nada.
+ * Los «no» que el save-server solo da tras preguntar a Funtico si la entrada está pagada y oír que no: quitan la marca de
+ * pagada. Los demás de `NOT_CHARGED` (y «llena» o «sin saldo») pueden llegar sin esa pregunta.
  */
-export const releaseStands = (e: FunticoError, insisted: boolean): boolean => joinRefused(e) || (insisted && joinUnclear(e) && !ENTRY_KNOWN.has(e.serverCode ?? ''));
+const PAID_SETTLED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_catalog_changed']);
+export const paidSettled = (e: FunticoError): boolean => e.code === 'rejected' && PAID_SETTLED.has(e.serverCode ?? '');
+/**
+ * ¿Vale la renuncia aunque la pregunta de antes haya fallado? Con un «no» seguro, sí. Si no se aclara, solo cuando ya había
+ * fallado otra y el servidor tiene apuntada una reserva o un cobro en duda (`held`): si join-room no vuelve a contestar bien
+ * (sala llena o cerrada), no se saldría nunca de ella, y con eso apuntado la sala sigue en la lista. Con el estado vacío no
+ * vale: pudo pagarse fuera del relay y la nota es lo único que lo recuerda. Una que consta pagada no llega aquí.
+ */
+export const releaseStands = (e: FunticoError, held: boolean): boolean => joinRefused(e) || (held && joinUnclear(e) && !ENTRY_KNOWN.has(e.serverCode ?? ''));
 
 /**
  * Qué hacer con la partida cuando la entrega falla sin ser la red. Manda el servidor (`state`; null = no contestó): solo
@@ -358,8 +389,10 @@ function commonError(e: FunticoError): string | null {
   }
 }
 
-/** Entrar en la sala. Funtico no da siempre un motivo legible: si no lo da, se dicen los dos posibles. */
-export function joinErrorText(e: FunticoError): string {
+/** Entrar en la sala. Funtico no da siempre un motivo legible: si no lo da, se dicen los dos posibles. `release`: se estaba
+ * renunciando, y REINTENTAR vuelve a renunciar. */
+export function joinErrorText(e: FunticoError, release = false): string {
+  if (release && joinUnclear(e)) return t('rooms.err.releaseDown', { code: e.code === 'network' ? '' : code(e) });
   if (joinRefused(e)) return t(NO_BALANCE.test(why(e)) ? 'rooms.err.balance' : FULL.test(why(e)) ? 'rooms.err.full' : 'rooms.err.joinGone');
   const c = commonError(e);
   if (c) return c;

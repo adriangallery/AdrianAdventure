@@ -113,6 +113,18 @@ export function unconfiguredRooms() {
 export function createTriageRooms({ dir, salt, now, log, catId, catHash, version, durationMs, expiryMarginMs, maxTaps, replay, parseEvents, logRun }) {
   const userDir = (eventId, userId) => join(dir, eventId.toLowerCase(), String(userId));
   const readJson = (f) => { try { const x = JSON.parse(readFileSync(f, 'utf8')); return isObj(x) ? x : null; } catch { return null; } };
+  /** Como `readJson`, pero null es solo «no existe»: lanza si el fichero no se puede leer o si falta el directorio de salas. */
+  function readStrict(f) {
+    let text;
+    try { text = readFileSync(f, 'utf8'); } catch (e) {
+      if (e?.code !== 'ENOENT') throw e;
+      statSync(dir); // volumen sin montar: también da ENOENT, y no dice nada de la plaza
+      return null;
+    }
+    const x = JSON.parse(text);
+    if (!isObj(x)) throw new Error('bad json');
+    return x;
+  }
   const drop = (f) => { try { unlinkSync(f); } catch { /* ya no está */ } };
   const tmpFor = (f) => `${f}.${randomBytes(6).toString('hex')}.tmp`;
   function replaceJson(f, data) {
@@ -369,8 +381,17 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     if (bodyText) return reply(400, { error: 'unexpected_body' });
     if (!ROOM_ID_RE.test(params.id ?? '')) return badId;
     const eventId = params.id.toLowerCase();
-    const { f, entry, attempt, result, sent } = seat(eventId, userId);
-    const q = entry ? null : readJson(f('quote'));
+    // con un «sin nada» el cliente olvida la sala: si no se puede leer, se dice
+    let entry; let attempt; let result; let q; let sent;
+    try {
+      const read = (n) => readStrict(join(userDir(eventId, userId), `${n}.json`));
+      [entry, attempt, result] = ['entry', 'attempt', 'result'].map(read);
+      q = entry ? null : read('quote');
+      sent = read('sent') !== null;
+    } catch {
+      log.error('[funtico-triage] no se pudo leer el estado de una sala');
+      return reply(503, { error: 'storage_unavailable' });
+    }
     const doubt = doubtOf(q);
     const reserved = q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null;
     return reply(200, {
