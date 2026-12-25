@@ -1633,6 +1633,41 @@ test('F12.6b15-6: room.json dañado: preguntar sin pagar da un «no» claro si n
   assert.equal(fx.starts.length, 1);
 }));
 
+test('F12.6b15-junta: renunciar con room.json dañado tal como lo manda el cliente; ni otro cobro ni «no cobrado» antes de tiempo', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const ask = (auth = ANA) => joinLeg(relay, R1, auth, { EntryFee: Number.MIN_VALUE, Currency: 0 });
+  const is = (r, status, error) => assert.deepEqual([r.status, r.body.error], [status, error]);
+  await enter(relay, R1, BOB); await begin(relay, R1, BOB);
+  const file = join(roomsDir(dir), R1, 'room.json');
+  const good = readFileSync(file, 'utf8');
+  writeFileSync(file, '{');
+  // sin reserva: el «no» claro, y lo que no se sabe o consta pagado, como con 0
+  is(await ask(), 409, 'room_unavailable');
+  fail[PRE] = 503; is(await ask(), 502, 'funtico_unavailable'); delete fail[PRE];
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }]; is(await ask(), 409, 'room_paid_no_session');
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }]; is(await ask(), 503, 'storage_unavailable');
+  fx.ctl.prePaid = [];
+  // con una entrada enviada que se cobró, pero Funtico aún no lo enseña
+  writeFileSync(file, good);
+  const id = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'lost'; await startLeg(relay, R1, ANA, id); delete fail[START];
+  const [sid, session] = [...fx.sessions].at(-1); fx.sessions.delete(sid);
+  const [charges, starts] = [fx.charges.length, count(fx, START)];
+  writeFileSync(file, '{');
+  is(await ask(), 409, 'room_entry_unsettled');
+  clock.t += DOUBT_MS;
+  is(await ask(), 409, 'room_unavailable');
+  // la renuncia no olvida nada: pagar sigue cerrado y la reserva, apuntada
+  is(await joinLeg(relay, R1, ANA), 503, 'storage_unavailable');
+  is(await startLeg(relay, R1, ANA, id), 503, 'storage_unavailable');
+  assert.deepEqual((await state(relay, R1, ANA)).body.reserved, { entryFee: 250, currency: 1 });
+  // y en cuanto consta el cobro, la plaza, aun con el fichero dañado
+  fx.sessions.set(sid, session);
+  assert.equal((await ask()).body.game_session_id_or_match_id, sid);
+  assert.deepEqual([fx.charges.length, count(fx, START)], [charges, starts]);
+}));
+
 test('F12.6b15-7: repetir la entrada con el token caducado (401) no abre otra espera; un 5xx sí', withDir(async (dir) => {
   const clock = { t: T0 };
   const { relay, fx, fail } = boot(dir, { clock });

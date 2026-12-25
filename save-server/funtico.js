@@ -493,6 +493,12 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     return sessionId;
   }
 
+  /**
+   * ¿Solo se pregunta, sin pagar? El cliente (`ASK`, RoomScene.ts), al comprobar o renunciar, manda la menor cantidad que
+   * existe, que ninguna sala tiene; 0 tampoco paga nada.
+   */
+  const asksOnly = (b) => b.EntryFee === 0 || b.EntryFee === Number.MIN_VALUE;
+
   async function joinRoom(qs, auth, bodyText) {
     const b = parseJson(bodyText);
     checkJoinBody(b);
@@ -505,11 +511,17 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (!s.ok) throw new Reject(s.status, s.error);
       if (s.sessionId) { rooms.link({ userId, eventId, token: tokenHash(auth) }); return inRoom(eventId, s.sessionId); }
       const fee = { entryFee: b.EntryFee, currency: b.Currency, useVoucher: b.UseVoucher === true };
+      // room.json dañado y solo se pregunta: con un 503 no se podría renunciar nunca. Se usa tras comprobar que no consta
+      // pagada; si aún es pronto para creerlo, se dice eso. La reserva se conserva: pagar sigue dando 503 y, arreglado el
+      // fichero, lo primero es volver a preguntar si cobró
+      const askedBlind = s.blocked === 'storage_unavailable' && asksOnly(b);
+      const notPaid = () => new Reject(409, s.wait ? 'room_entry_unsettled' : 'room_unavailable');
       if (s.uncertain) {
         const paid = await paidSession(userId, eventId, auth, s.fee);
         if (paid) return inRoom(eventId, paid);
       }
       if (s.uncertain && !s.rejected) {
+        if (askedBlind) throw notPaid();
         if (s.blocked) throw blockedBy(s.blocked);
         // la reserva cobra lo que se confirmó al pedirla, no lo de ahora. La salida: `GET /room/:id` dice por cuánto está
         // (`reserved`) y, confirmando eso, se sigue con ella; si Funtico ya no la quiere, se retira y se pide otra
@@ -527,8 +539,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         const { paid, left } = await prePaid(eventId, auth);
         // «esa sala ya no está» se leería como «no se te ha cobrado»
         if (!recover && left) throw new Reject(409, 'room_paid_no_session');
-        // room.json dañado y solo se preguntaba (0): no consta pagada, y con un 503 no se podría renunciar nunca a la nota
-        if (!paid && s.blocked === 'storage_unavailable' && b.EntryFee === 0) throw new Reject(409, 'room_unavailable');
+        if (!paid && askedBlind) throw notPaid();
         if (!left) throw stop;
       }
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));

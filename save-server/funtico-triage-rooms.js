@@ -47,6 +47,7 @@
 // veredicto claro → 503 room_result_corrupt y nada se toca: ni se repite la partida ni se aceptan otros toques. Hay que
 // mirarlo a mano. entry, attempt y quote dañados → 503 storage_unavailable, nunca «no existe»: se volvería a cobrar o a
 // jugar. Con room.json dañado no se sabe con qué catálogo se juega la sala: nadie más paga (503) hasta que se arregle.
+// Preguntar sin pagar sí contesta (409 room_unavailable, o room_entry_unsettled antes de DOUBT_MS), para poder renunciar.
 // `<eventId>/tokens/<sha256 del token>.json`: de quién es el token con el que se entró o empezó, para poder validar y
 // guardar la carrera aunque Funtico no conteste. No se purga: es lo que impide un segundo intento.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, linkSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';
@@ -336,7 +337,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
      * Antes de reenviar join-room. → { ok, sessionId } (ya está dentro) | { ok, uncertain, quoteId, fee, blocked } (hay un
      * start de resultado incierto: preguntar a Funtico si cobró y, si no, seguir con ESA reserva; con `rejected`, Funtico ya
      * no la quiere: preguntar igual y, si no cobró, pedir otra) | { ok, blocked, known } | { ok:false, … }. `blocked` = motivo para no pagar,
-     * que no vale para quien ya pagó (`room_catalog_changed`, o `storage_unavailable` si no se puede saber); `known` = este relay ya dio por buena la sala.
+     * que no vale para quien ya pagó (`room_catalog_changed`, o `storage_unavailable` si no se puede saber); `known` = este relay ya dio por buena la sala;
+     * `wait` = hay una entrada que pudo cobrarse y aún es pronto para creer a Funtico si dice que no.
      */
     beforeJoin({ userId, eventId }) {
       const s = seat(eventId, userId);
@@ -346,8 +348,9 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       let q; // una reserva que no se puede leer pudo cobrarse: no es «sin reserva»
       try { q = readStrict(s.f('quote'), goodQuote); } catch { return unreadable(s.f('quote')); }
       const { live, blocked } = roomBlock(eventId);
-      if (q?.uncertain) return { ok: true, uncertain: true, rejected: q.rejected === true, quoteId: q.quoteId, fee: q.fee, blocked, known: true };
-      return { ok: true, blocked, known: !!q || live };
+      const wait = waitOf(doubtOf(q)) > 0;
+      if (q?.uncertain) return { ok: true, uncertain: true, rejected: q.rejected === true, quoteId: q.quoteId, fee: q.fee, blocked, known: true, wait };
+      return { ok: true, blocked, known: !!q || live, wait };
     },
 
     /** join-room respondió bien: reserva (quoteId, con lo que confirmó el jugador en `fee`) o sesión que ya existía (sessionId = entrada hecha). */
