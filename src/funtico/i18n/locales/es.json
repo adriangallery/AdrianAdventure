@@ -211,6 +211,7 @@
 
   "rooms.title": "SALAS",
   "rooms.sub": "{n} JUGADORES, LOS MISMOS CASOS. UN INTENTO CADA UNO.",
+  "rooms.confirmFirst": "ANTES DE PAGAR SE CONFIRMA.",
   "rooms.loading": "CARGANDO SALAS...",
   "rooms.none": "AHORA NO HAY SALAS ABIERTAS.\nPRUEBA DENTRO DE UN RATO.",
   "rooms.tier0": "CONTENDER",

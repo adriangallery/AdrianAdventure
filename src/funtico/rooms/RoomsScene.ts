@@ -10,7 +10,7 @@ import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { Screen, ScrollList, type Row } from '../lobby/Screen';
 import { fitLine } from '../fitName';
 import { IconButton, loadUser } from '../lobby/widgets';
-import { entryText, feeLabel, howLines, loadErrorText, potText, roomMarks, roomRows, seeRooms, splitParts, tierText, type RoomAction } from './flow';
+import { entryText, feeLabel, howLines, loadErrorText, potText, roomMarks, roomRows, seeRooms, splitParts, subText, tierText, type RoomAction } from './flow';
 
 class RoomRow implements Row {
   private bg: Phaser.GameObjects.Rectangle;
@@ -117,7 +117,7 @@ export class RoomsScene extends Screen {
       .map(({ info, action }) => new RoomRow(this, info, action, () => this.scene.start('RoomScene', { roomId: info.id })));
     this.list.setRows(rows);
     const listed = open.ok ? open.value : [];
-    this.sub.setText(listed.length ? t('rooms.sub', { n: listed[0].size }) : '');
+    this.sub.setText(subText(listed));
     this.how = howLines(listed);
     this.link.setVisible(listed.length > 0);
     this.failed = !open.ok;

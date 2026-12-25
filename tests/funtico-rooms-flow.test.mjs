@@ -1047,3 +1047,16 @@ test('F12.6b9-7: si falla la lista (o la consulta de pagadas, que va dentro) no 
   assert.equal(x.s.main.text, 'rooms.retry');
   assert.equal(x.calls.joinRoom.length, 0);
 });
+
+test('F12.6b9-9: la lista avisa de que se confirma antes de pagar, solo si hay de pago, y la comisión va sin cifras', async () => {
+  const { M } = await setup();
+  const [paid, , , free] = M.MOCK_ROOMS;
+  assert.equal(M.flow.subText([free, paid]), 'rooms.sub{"n":5} rooms.confirmFirst');
+  assert.equal(M.flow.subText([free]), 'rooms.sub{"n":5}');
+  assert.equal(M.flow.subText([]), '');
+  for (const lang of ['en', 'es', 'ja']) {
+    const d = JSON.parse(readFileSync(join(ROOT, `src/funtico/i18n/locales/${lang}.json`), 'utf8'));
+    assert.ok(d['rooms.confirmFirst'], lang);
+    assert.doesNotMatch(d['rooms.fee'], /[\d%％]/, lang);
+  }
+});

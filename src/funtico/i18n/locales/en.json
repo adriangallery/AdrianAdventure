@@ -211,6 +211,7 @@
 
   "rooms.title": "ROOMS",
   "rooms.sub": "{n} PLAYERS, SAME CASES. ONE ATTEMPT EACH.",
+  "rooms.confirmFirst": "YOU CONFIRM BEFORE PAYING.",
   "rooms.loading": "LOADING ROOMS...",
   "rooms.none": "NO ROOMS OPEN RIGHT NOW.\nTRY AGAIN IN A WHILE.",
   "rooms.tier0": "CONTENDER",

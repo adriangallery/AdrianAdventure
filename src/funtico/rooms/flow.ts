@@ -241,6 +241,12 @@ export function waitAlert(ms: number | null, after: string, held?: { now: string
   return held ? t('rooms.heldWait', { ...held, time }) : t('rooms.doubtWait', { time });
 }
 
+/** Subtítulo de la lista. Con alguna de pago, avisa de que el botón de la fila no cobra: antes se confirma. */
+export function subText(rooms: RoomInfo[]): string {
+  if (!rooms.length) return '';
+  return [t('rooms.sub', { n: rooms[0].size }), ...(rooms.some((r) => !r.isFree) ? [t('rooms.confirmFirst')] : [])].join(' ');
+}
+
 /** Entrada como va dentro de un botón: la cifra sola, o «gratis». */
 export const feeLabel = (r: RoomInfo): string => (r.isFree ? t('rooms.free') : String(r.entryFee));
 

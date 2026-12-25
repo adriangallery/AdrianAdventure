@@ -211,6 +211,7 @@
 
   "rooms.title": "ルーム",
   "rooms.sub": "{n}人が同じ症例に挑戦。1人1回だけ。",
+  "rooms.confirmFirst": "支払い前に確認画面があります。",
   "rooms.loading": "ルームを読み込み中...",
   "rooms.none": "今は開いているルームがありません。\nあとでもう一度試してください。",
   "rooms.tier0": "CONTENDER",
