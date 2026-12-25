@@ -32,6 +32,9 @@ ARG VITE_FUNTICO_GATES_PRICE=
 ARG VITE_FUNTICO_GATES_PRODUCT=
 ARG VITE_FUNTICO_GATES_ITEM=
 ARG VITE_FUNTICO_GATES_ITEM_COUNT=
+# F12.9b: el candado, también en el save-server (no se pierde al cambiar de dispositivo). Vacío = apagado; =1 encendido (y
+# FUNTICO_CASES_ENABLED + _ITEM + _ITEM_COUNT en el relay, con el mismo ítem y cantidad que los de arriba)
+ARG VITE_FUNTICO_CASES=
 # F12.11: objetivo de comunidad en Campaign. Vacío = apagado; =1 encendido (y FUNTICO_COMMUNITY_ENABLED + _CHAIN en el relay)
 ARG VITE_FUNTICO_COMMUNITY=
 # F12.10: archivos secretos (casos extra). Vacío = apagado; encendido (=1) necesita ITEM (GameItemId) e ITEM_COUNT (y

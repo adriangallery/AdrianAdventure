@@ -204,7 +204,18 @@ export class CampaignMapScene extends Phaser.Scene {
       community: () => this.community?.text ?? null,
       rewards: () => this.cards.map((c) => ({ chapter: c.chapter, tiers: this.rewardTiers.get(c.chapter) ?? [], text: c.rewards.visible ? c.rewards.text : '' })),
     };
-    void this.loadUser().then(() => this.loadCommunity());
+    void this.loadUser().then(() => {
+      void this.syncGates();
+      return this.loadCommunity();
+    });
+  }
+
+  /** F12.9b: con el mapa ya puesto, lo abierto en otro dispositivo. Apagado o con el servidor caído, el mapa no cambia. */
+  private async syncGates(): Promise<void> {
+    const gates = this.gates;
+    if (!gates || !this.ready || !(await gates.sync()) || this.gates !== gates || !this.sys.isActive()) return;
+    this.refresh();
+    this.layout(this.scale.width, this.scale.height);
   }
 
   /** F12.11: después de todo lo demás y sin bloquear; apagado, cerrado o con fallo, el mapa no cambia. */

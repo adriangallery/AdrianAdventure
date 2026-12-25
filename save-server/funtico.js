@@ -15,12 +15,15 @@
 // - F12.8: mochila (ITEM_ROUTES, solo lectura) solo con FUNTICO_ITEMS_ENABLED (apagado por defecto: 404).
 // - F12.11: objetivo de comunidad ('/community/*', funtico-community.js) solo con FUNTICO_COMMUNITY_ENABLED y
 //   FUNTICO_COMMUNITY_CHAIN (apagado por defecto: 404).
+// - F12.9b: expedientes con candado ('/cases', funtico-cases.js) solo con FUNTICO_CASES_ENABLED, FUNTICO_CASES_ITEM y
+//   FUNTICO_CASES_ITEM_COUNT (apagado por defecto: 404). Lee la mochila por su cuenta: no necesita FUNTICO_ITEMS_ENABLED.
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, sessionKey, signKey } from './funtico-crypto.js';
 import { createCommunity } from './funtico-community.js';
+import { createCases } from './funtico-cases.js';
 
 /**
  * Relleno público que el cliente pasa al SDK como `privateGameKey` (`FUNTICO_PLACEHOLDER` del puente). NO es secreto:
@@ -204,11 +207,12 @@ const tokenHash = (auth) => createHash('sha256').update(auth).digest('hex');
  * @param {Record<string,Function>} [o.local]            rutas propias del save-server (F2.2: 'POST /run/start'), con el
  *                                                       jugador ya identificado: ({ userId, bodyText, now }) → { status, body }
  * @param {object|null} [o.rooms]                        F12.6a: `createTriageRuns().rooms`; solo con FUNTICO_ROOMS_ENABLED
+ * @param {Function|null} [o.verifyPurchase]              F12.9b: comprueba en Funtico la compra de un expediente; hoy no hay
  * @param {{warn:Function,error:Function}} [o.log]
  * @param {number} [o.timeoutMs]
  * @returns {(req:{method:string,path:string,search?:string,headers?:Record<string,string|undefined>,bodyText?:string}) => Promise<{status:number,body:string,contentType:string}>}
  */
-export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, rooms = null, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
+export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, rooms = null, verifyPurchase = null, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
   const loaded = loadFunticoConfig(env);
   if (!loaded.enabled) {
     const off = async () => NOT_FOUND;
@@ -232,7 +236,14 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   const community = isEnabled(env.FUNTICO_COMMUNITY_ENABLED)
     ? createCommunity({ chain: String(env.FUNTICO_COMMUNITY_CHAIN ?? '').trim(), env: cfg.env, privateKey: cfg.privateKey, dir: funticoDir, log })
     : null;
-  const communityRoutes = community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {};
+  const cases = isEnabled(env.FUNTICO_CASES_ENABLED)
+    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, log, now })
+    : null;
+  // Rutas nuestras que preguntan a Funtico con el token del jugador (F12.11, F12.9b)
+  const sharedRoutes = {
+    ...(community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {}),
+    ...(cases ? { 'GET /cases': cases.list, 'POST /cases/needs': cases.needs, 'POST /cases/open': cases.open } : {}),
+  };
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -636,7 +647,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (m && typeof fn === 'function') { own = fn; params = { id: m[1] }; break; }
       }
     }
-    const shared = Object.hasOwn(communityRoutes, routeKey) ? communityRoutes[routeKey] : null; // F12.11
+    const shared = Object.hasOwn(sharedRoutes, routeKey) ? sharedRoutes[routeKey] : null; // F12.11, F12.9b
     if (!route && !own && !roomRoute && !shared) return NOT_FOUND;
     try {
       if (Buffer.byteLength(bodyText || '') > MAX_BODY_BYTES) return json(413, { error: 'Too large' });

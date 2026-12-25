@@ -1,0 +1,251 @@
+// F12.9b: el candado de los expedientes y el save-server, en el cliente (gates.ts, cases.js y el puente).  npm run test:funtico
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+
+const HOOK = `export async function resolve(s, c, n) {
+  try { return await n(s, c); } catch (e) {
+    if (e && e.code === 'ERR_MODULE_NOT_FOUND' && /^\\.{1,2}\\//.test(s) && !/\\.[a-z]+$/.test(s)) return n(s + '.ts', c);
+    throw e;
+  }
+}`;
+register('data:text/javascript,' + encodeURIComponent(HOOK));
+const G = await import('../src/funtico/campaign/gates.ts');
+const P = await import('../src/funtico/campaign/progress.ts');
+const C = await import('../src/funtico/campaign/cases.js');
+const B = await import('../src/funtico/FunticoBridge.ts');
+const S = await import('../save-server/funtico-cases.js');
+
+const UID = 42;
+const CONFIG = { price: 11, productId: 'prod', itemId: 'thing', itemCount: 3 };
+const ENV = { VITE_FUNTICO_GATES: '1', VITE_FUNTICO_GATES_PRICE: '11', VITE_FUNTICO_GATES_PRODUCT: 'prod', VITE_FUNTICO_GATES_ITEM: 'thing', VITE_FUNTICO_GATES_ITEM_COUNT: '3' };
+const kv = (d = {}) => ({ d, getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; } });
+const done = (...ns) => ({ v: 1, active: {}, cases: Object.fromEntries(ns.map((n) => [n, { stars: 1, bestTimeS: 9, completions: 1 }])) });
+const bag = (n) => async () => ({ ok: true, value: [{ gameItemId: 'thing', count: n }] });
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const never = () => new Promise(() => {});
+
+/** Save-server de mentira: `refuse` rechaza las aperturas; `down` = 'fail' (error) o 'mute' (no contesta). */
+function server(o = {}) {
+  const s = { calls: [], open: [], needs: [], refuse: false, down: null, ...o };
+  const answer = (name, fn = () => {}) => {
+    s.calls.push(name);
+    if (s.down === 'mute') return never();
+    if (s.down === 'fail') return Promise.reject(new Error('caído'));
+    try { fn(); } catch (e) { return Promise.reject(e); }
+    return Promise.resolve({ open: [...s.open], needs: s.needs.filter((n) => !s.open.includes(n)) });
+  };
+  s.remote = {
+    read: () => answer('read'),
+    needs: (n) => answer(`needs ${n}`, () => { if (!s.needs.includes(n)) s.needs.push(n); }),
+    open: (n, by) => answer(`open ${n} ${by}`, () => {
+      if (s.refuse) throw new Error('rejected: not_enough_items');
+      if (!s.open.includes(n)) s.open.push(n);
+    }),
+  };
+  return s;
+}
+function device({ srv = null, store = kv(), answers = [], items = 0, shop } = {}) {
+  const seen = [];
+  const ui = { busy() {}, close() {}, ask: async (v) => { seen.push(v.kind); return answers.shift() ?? 'cancel'; } };
+  let ids = 0;
+  const gates = new G.CaseGates({
+    config: CONFIG, store, userId: UID, read: bag(items), ui, newId: () => `id${++ids}`, lock: (_n, fn) => fn(), timeoutMs: 20, bagMs: 20,
+    shop: shop ?? { blocked: 'live', balance: never, purchase: never }, remote: srv?.remote ?? null, remoteMs: 20,
+  });
+  return { gates, store, seen, led: (n) => gates.ledger(n) };
+}
+const ledger = (o) => ({ [G.gateKey(UID, 3)]: JSON.stringify({ v: 1, needs: false, open: false, pending: null, ...o }) });
+
+test('expedientes: los mismos con candado en el cliente y en el servidor', () => {
+  assert.deepEqual([...S.GATED_CASES], [...G.GATED_CASES]);
+});
+
+test('interruptor del cliente: apagado por defecto; ni en simulado ni sin jugador', () => {
+  for (const flag of [undefined, '', '0', 'false', null]) assert.equal(C.casesOn({ flag, live: true, player: UID }), false);
+  assert.equal(C.casesOn({ flag: '1', live: true, player: UID }), true);
+  assert.equal(C.casesOn({ flag: '1', live: true, player: 0 }), true);
+  assert.equal(C.casesOn({ flag: '1', live: false, player: UID }), false);
+  for (const player of [null, '']) assert.equal(C.casesOn({ flag: '1', live: true, player }), false);
+});
+
+test('respuesta del servidor con forma rara = nada', () => {
+  assert.deepEqual(C.parseCases({ open: [3], needs: [], otra: 1 }), { open: [3], needs: [] });
+  for (const b of [null, undefined, 'x', {}, { open: [3] }, { open: 3, needs: [] }, { open: ['3'], needs: [] }, { open: [], needs: [0] }]) assert.equal(C.parseCases(b), null);
+});
+
+test('fusión: abierto en otro dispositivo entra sin preguntar; el candado también viaja', async () => {
+  const srv = server();
+  const a = device({ srv, answers: ['items'], items: 3 });
+  a.gates.noteFinished(2, 'locked');
+  assert.equal(await a.gates.request(3), true);
+  a.gates.noteFinished(3, 'locked');
+  await settle();
+  assert.deepEqual([srv.open, srv.needs], [[3], [3, 4]]);
+
+  const b = device({ srv });
+  assert.equal(b.gates.closed(4, done(1, 2, 3)), false, 'antes de leer no se sabe');
+  assert.equal(await b.gates.sync(), true);
+  assert.equal(b.gates.closed(4, done(1, 2, 3)), true);
+  assert.equal(await b.gates.enter(3, done(1, 2)), true);
+  assert.deepEqual(b.seen, []);
+});
+
+test('fusión: el servidor abre lo cerrado aquí y nunca cierra lo abierto aquí', async () => {
+  const opened = device({ srv: server({ open: [3] }), store: kv(ledger({ needs: true })) });
+  assert.equal(await opened.gates.sync(), true);
+  assert.equal(opened.gates.closed(3, done(1, 2)), false);
+  const kept = device({ srv: server({ needs: [3], refuse: true }), store: kv(ledger({ needs: true, open: true })) });
+  assert.equal(await kept.gates.sync(), false);
+  await settle();
+  assert.equal(kept.gates.closed(3, done(1, 2)), false);
+});
+
+test('por URL en un dispositivo nuevo: se pregunta al servidor antes de decidir', async () => {
+  const gated = device({ srv: server({ needs: [3] }) });
+  assert.equal(await gated.gates.enter(3, done(1, 2)), false);
+  assert.deepEqual(gated.seen, ['offer']);
+  const finished = device({ srv: server({ needs: [3] }) });
+  assert.equal(await finished.gates.enter(3, done(1, 2, 3), true), true, 'completado: como siempre');
+  const srv = server();
+  assert.equal(await device({ srv }).gates.enter(2, done(1)), true);
+  assert.deepEqual(srv.calls, [], 'el 1 y el 2 no llevan candado: ni una llamada');
+});
+
+test('tocar el caso antes de que conteste el servidor: se espera y entra sin ventana', async () => {
+  const d = device({ srv: server({ open: [3] }), store: kv(ledger({ needs: true })) });
+  const sync = d.gates.sync();
+  assert.equal(await d.gates.request(3), true);
+  assert.deepEqual(d.seen, []);
+  await sync;
+});
+
+test('servidor caído o mudo: manda lo local, con tope, y lo no subido se reintenta en la carga siguiente', async () => {
+  for (const down of ['fail', 'mute']) {
+    const srv = server({ down });
+    const d = device({ srv, answers: ['items'], items: 3 });
+    d.gates.noteFinished(2, 'locked');
+    assert.equal(await d.gates.request(3), true, down);
+    assert.equal(d.led(3).open, true);
+
+    const still = device({ srv, store: d.store });
+    srv.calls.length = 0;
+    assert.equal(await still.gates.sync(), false, down);
+    await settle();
+    assert.deepEqual(srv.calls, ['read'], 'caído: no insiste');
+
+    srv.down = null;
+    await device({ srv, store: d.store }).gates.sync();
+    await settle();
+    assert.deepEqual(srv.open, [3], down);
+  }
+});
+
+test('rechazo del servidor: no cierra en local y se vuelve a intentar', async () => {
+  const srv = server({ refuse: true });
+  const store = kv(ledger({ needs: true, open: true, by: 'purchase' }));
+  for (let i = 0; i < 2; i++) {
+    const d = device({ srv, store });
+    await d.gates.sync();
+    await settle();
+    assert.equal(d.led(3).open, true);
+    assert.equal(await d.gates.enter(3, done(1, 2)), true);
+  }
+  assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase']);
+});
+
+test('pagado: queda abierto aquí aunque el servidor no lo pueda comprobar, y se pide como compra', async () => {
+  const srv = server({ refuse: true });
+  let charged = 0;
+  const d = device({ srv, answers: ['buy', 'buy'], shop: { blocked: null, balance: async () => 50, purchase: async () => { charged++; return 'confirmed'; } } });
+  d.gates.noteFinished(2, 'locked');
+  assert.equal(await d.gates.request(3), true);
+  assert.equal(charged, 1);
+  assert.deepEqual(d.led(3), { v: 1, needs: true, open: true, pending: null, by: 'purchase' });
+  assert.ok(srv.calls.includes('open 3 purchase'));
+});
+
+test('sin servidor: el libro queda como siempre, sin campos nuevos', async () => {
+  const d = device({ answers: ['items'], items: 3 });
+  d.gates.noteFinished(2, 'locked');
+  assert.equal(await d.gates.sync(), false);
+  assert.equal(await d.gates.request(3), true);
+  assert.deepEqual(d.led(3), { v: 1, needs: true, open: true, pending: null });
+});
+
+test('puente en vivo: rutas, cuerpo y token; 404, rechazo y basura son error', async () => {
+  const sent = [];
+  let reply = [200, { open: [3], needs: [] }];
+  const p = new B.LivePlatform({
+    sdkLoader: async () => ({ FunticoSDK: { Instance: { Initialize: async () => {}, getUserToken: () => 'jwt' } }, FunticoEnvironment: { PROD: 0, STAGING: 1 } }),
+    token: 't', env: 'staging', apiBaseUrl: '/save-api/funtico', publicGameKey: 'pub',
+    fetch: async (url, init) => {
+      sent.push([init.method, url, init.body, init.headers.Authorization]);
+      return { ok: reply[0] < 300, status: reply[0], text: async () => JSON.stringify(reply[1]) };
+    },
+  });
+  await p.init();
+  assert.deepEqual(await p.getCases(), { open: [3], needs: [] });
+  await p.markCaseGated(4);
+  await p.openCase(3, 'items');
+  assert.deepEqual(sent, [
+    ['GET', '/save-api/funtico/cases', undefined, 'Bearer jwt'],
+    ['POST', '/save-api/funtico/cases/needs', '{"chapter":4}', 'Bearer jwt'],
+    ['POST', '/save-api/funtico/cases/open', '{"chapter":3,"by":"items"}', 'Bearer jwt'],
+  ]);
+  for (const r of [[404, 'x'], [409, { error: 'not_enough_items' }], [502, {}], [200, { ok: true }]]) {
+    reply = r;
+    await assert.rejects(p.getCases(), JSON.stringify(r));
+  }
+});
+
+/** installGates y el mapa, empaquetados con un Phaser de mentira y esas variables de compilación. */
+async function page(env) {
+  const { build } = await import('esbuild');
+  const root = new URL('..', import.meta.url).pathname;
+  const out = await build({
+    stdin: {
+      contents: `export { installGates } from './src/funtico/campaign/installGates';
+        export { CampaignMapScene } from './src/funtico/campaign/CampaignMapScene';`,
+      resolveDir: root, loader: 'ts',
+    },
+    bundle: true, write: false, format: 'esm', logLevel: 'error', alias: { '@': `${root}src` },
+    define: { 'import.meta.env': JSON.stringify(env) }, loader: { '.woff2': 'empty', '.png': 'empty' },
+    plugins: [{
+      name: 'phaser', setup(b) {
+        b.onResolve({ filter: /^phaser$/ }, () => ({ path: 'phaser', namespace: 'stub' }));
+        b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'const P = new Proxy(function () {}, { get: (_t, k) => (k === "prototype" ? {} : k === Symbol.toPrimitive ? () => 0 : P), apply: () => P }); module.exports = P;' }));
+      },
+    }],
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+}
+
+test('el mapa: encendido se repinta con lo del servidor; apagado, ni una llamada', async () => {
+  const el = () => ({ style: {}, dataset: {}, setAttribute() {}, addEventListener() {}, appendChild() {}, replaceChildren() {}, remove() {}, focus() {} });
+  for (const [env, calls, repaints, open] of [[{ ...ENV, VITE_FUNTICO_CASES: '1' }, 1, 1, true], [ENV, 0, 0, false], [{ VITE_FUNTICO_CASES: '1' }, 0, 0, false]]) {
+    const { installGates, CampaignMapScene } = await page(env);
+    const store = kv(ledger({ needs: true }));
+    Object.assign(globalThis, { window: globalThis, location: new URL('http://x/index.html?token=x'), localStorage: store, document: { body: el(), createElement: el }, addEventListener() {}, removeEventListener() {} });
+    let asked = 0;
+    const cases = async () => { asked++; return { ok: true, value: { open: [3], needs: [] } }; };
+    const bridge = { mode: 'live', getInventory: bag(0), getCases: cases, markCaseGated: cases, openCase: cases };
+    const gates = installGates(bridge, { guest: false, userId: UID, player: UID, search: '?token=x' });
+    let painted = 0;
+    const map = Object.assign(Object.create(CampaignMapScene.prototype), { gates, ready: true, sys: { isActive: () => true }, scale: {}, refresh() { painted++; }, layout() {} });
+    await map.syncGates();
+    await settle();
+    assert.deepEqual([asked, painted, G.readGate(store, G.gateKey(UID, 3)).open], [calls, repaints, open], JSON.stringify(env));
+  }
+});
+
+test('invitado: su libro no llega al servidor ni al jugador; el del jugador se conserva al registrarse', async () => {
+  const store = kv({ ...ledger({ needs: true, open: true }), [G.gateKey(P.GUEST_ID, 4)]: JSON.stringify({ v: 1, needs: false, open: true, pending: null }) });
+  P.migrateGuest(store, UID, Object.keys(store.d));
+  const srv = server();
+  const d = device({ srv, store });
+  await d.gates.sync();
+  await settle();
+  assert.deepEqual(srv.open, [3]);
+  assert.equal(d.led(4).open, false);
+});

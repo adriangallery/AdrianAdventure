@@ -1,0 +1,146 @@
+// F12.9b (plan FUNTICO_ADVENTURE): el derecho a los expedientes con candado (3-5) también en el servidor, para no perderlo
+// al cambiar de dispositivo. APAGADO por defecto: FUNTICO_CASES_ENABLED + FUNTICO_CASES_ITEM (GameItemId) +
+// FUNTICO_CASES_ITEM_COUNT. Rutas propias del relay, siempre con el jugador del token (nunca el del cuerpo):
+//   GET  /cases                                        → { open: [3], needs: [4] }  (needs = con candado y sin abrir)
+//   POST /cases/needs { chapter }                      → apunta que ese expediente tiene candado; uno abierto sigue abierto
+//   POST /cases/open  { chapter, by: items|purchase }  → lo abre para siempre; repetirlo da lo mismo
+// `needs` lo dice el cliente (solo él sabe si el expediente ya estaba abierto antes de encender el candado) y únicamente
+// puede perjudicar a quien lo manda. `open` no se lo cree: por ítems, este servidor lee la mochila con el token del
+// jugador (no se gasta nada); por compra hace falta `verifyPurchase`, que HOY NO EXISTE: Funtico no ha dicho cómo se
+// cobra ni cómo se consulta una compra. Sin él se contesta 409 `purchase_unavailable` y no se abre.
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Expedientes que pueden llevar candado (los de src/funtico/campaign/gates.ts; un test comprueba que coinciden). */
+export const GATED_CASES = Object.freeze([3, 4, 5]);
+
+const reply = (status, error) => ({ status, body: { error } });
+const INVALID = Object.freeze(reply(400, 'Invalid body'));
+const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
+
+const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Cuántos hay del ítem en la respuesta de `GET /Inventory`; null = no se entiende («no se sabe» no es 0). */
+function countItem(body, itemId) {
+  if (!isObj(body) || !(Array.isArray(body.Items) || body.Items === null)) return null;
+  let n = 0;
+  for (const it of body.Items ?? []) {
+    if (it?.IsGameItem === true && it.GameItemId === itemId && Number.isSafeInteger(it.Count) && it.Count > 0) n += it.Count;
+  }
+  return n;
+}
+
+/**
+ * @param {object} o
+ * @param {string} o.itemId      GameItemId que abre
+ * @param {string} o.itemCount   cuántos hay que tener
+ * @param {string} o.env         staging | production (cada uno con su libro)
+ * @param {string|null} o.dir    <dataDir>/funtico
+ * @param {null|((q:{userId:number,chapter:number,upstream:Function}) => Promise<boolean>)} [o.verifyPurchase]
+ *        true = Funtico confirma que ESE jugador compró ESE expediente. Por defecto no hay.
+ * @returns {null | {list:Function, needs:Function, open:Function}} null = apagado (a medias también, con aviso)
+ */
+export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, log = console, now = () => Date.now() }) {
+  const item = String(itemId ?? '').trim();
+  const countText = String(itemCount ?? '').trim();
+  const need = /^[1-9]\d{0,8}$/.test(countText) ? Number(countText) : null;
+  if (!item || need === null) {
+    log.warn('[funtico] FUNTICO_CASES_ENABLED sin FUNTICO_CASES_ITEM o FUNTICO_CASES_ITEM_COUNT válidos: expedientes apagados en el servidor');
+    return null;
+  }
+  if (!dir) {
+    log.warn('[funtico] expedientes sin directorio de datos: apagados en el servidor');
+    return null;
+  }
+  const ledgerDir = join(dir, 'cases', env);
+  try { mkdirSync(ledgerDir, { recursive: true }); } catch {
+    log.warn('[funtico] expedientes: no se pudo crear su directorio; apagados en el servidor');
+    return null;
+  }
+  const locks = new Map(); // userId → promesa de la última petición (una a la vez por jugador)
+
+  /** Libro del jugador: { "3": { needs, open, by?, at? } }. Ilegible → lanza: no se pisa a ciegas un derecho ya dado. */
+  function load(userId) {
+    let ledger;
+    try { ledger = JSON.parse(readFileSync(join(ledgerDir, `${userId}.json`), 'utf8')); } catch (err) {
+      if (err?.code === 'ENOENT') return {};
+      throw err;
+    }
+    if (!isObj(ledger)) throw new Error('libro de expedientes ilegible');
+    return ledger;
+  }
+  function save(userId, ledger) {
+    const file = join(ledgerDir, `${userId}.json`);
+    writeFileSync(`${file}.tmp`, JSON.stringify(ledger));
+    renameSync(`${file}.tmp`, file);
+  }
+  const view = (ledger) => ({
+    status: 200,
+    body: {
+      open: GATED_CASES.filter((n) => ledger[n]?.open === true),
+      needs: GATED_CASES.filter((n) => ledger[n]?.needs === true && ledger[n].open !== true),
+    },
+  });
+
+  async function oneAtATime(userId, fn) {
+    const before = locks.get(userId) ?? Promise.resolve();
+    const run = before.catch(() => {}).then(fn);
+    locks.set(userId, run);
+    try { return await run; } finally { if (locks.get(userId) === run) locks.delete(userId); }
+  }
+
+  /** null = comprobado; si no, la respuesta que toca. */
+  async function refusal({ by, userId, chapter, upstream }) {
+    if (by === 'purchase') {
+      if (typeof verifyPurchase !== 'function') return reply(409, 'purchase_unavailable');
+      let bought;
+      try { bought = await verifyPurchase({ userId, chapter, upstream }); } catch {
+        log.warn('[funtico] expedientes: no se pudo comprobar una compra');
+        return UNAVAILABLE;
+      }
+      return bought === true ? null : reply(409, 'purchase_not_found');
+    }
+    const r = await upstream('GET', '/Inventory', '');
+    const have = r.status >= 200 && r.status < 300 ? countItem(parse(r.text), item) : null;
+    if (have === null) return UNAVAILABLE;
+    return have >= need ? null : reply(409, 'not_enough_items');
+  }
+
+  /** El cuerpo, con esas claves y ninguna más, y un expediente de los que llevan candado; si no, null. */
+  function bodyOf(bodyText, keys) {
+    const b = parse(bodyText);
+    return isObj(b) && Object.keys(b).every((k) => keys.includes(k)) && GATED_CASES.includes(b.chapter) ? b : null;
+  }
+
+  return {
+    list: async ({ userId }) => view(load(userId)),
+
+    async needs({ userId, bodyText }) {
+      const b = bodyOf(bodyText, ['chapter']);
+      if (!b) return INVALID;
+      return oneAtATime(userId, () => {
+        const ledger = load(userId);
+        if (ledger[b.chapter]?.needs !== true) {
+          ledger[b.chapter] = { ...ledger[b.chapter], needs: true };
+          save(userId, ledger);
+        }
+        return view(ledger);
+      });
+    },
+
+    async open({ userId, bodyText, upstream }) {
+      const b = bodyOf(bodyText, ['chapter', 'by']);
+      if (!b || (b.by !== 'items' && b.by !== 'purchase')) return INVALID;
+      return oneAtATime(userId, async () => {
+        const ledger = load(userId);
+        if (ledger[b.chapter]?.open === true) return view(ledger); // para siempre, aunque ya no tenga los ítems
+        const no = await refusal({ by: b.by, userId, chapter: b.chapter, upstream });
+        if (no) return no;
+        ledger[b.chapter] = { ...ledger[b.chapter], open: true, by: b.by, at: new Date(now()).toISOString() };
+        save(userId, ledger);
+        return view(ledger);
+      });
+    },
+  };
+}

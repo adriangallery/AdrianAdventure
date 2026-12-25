@@ -1,0 +1,163 @@
+// F12.9b: los expedientes con candado en el save-server (funtico-cases.js tras el relay).  npm run test:funtico-server
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFunticoRelay } from '../save-server/funtico.js';
+
+const USERS = { 'Bearer jwt-ana': 11, 'Bearer jwt-bea': 22 };
+const ANA = 'Bearer jwt-ana';
+const BEA = 'Bearer jwt-bea';
+const ITEM = 'lab_floppy';
+const baseEnv = () => ({
+  FUNTICO_ENABLED: '1', FUNTICO_PUBLIC_KEY: 'pub-0123456789', FUNTICO_PRIVATE_KEY: 'priv-ABCDEFGH-0123456789-zyxwvuts',
+  FUNTICO_CASES_ENABLED: '1', FUNTICO_CASES_ITEM: ITEM, FUNTICO_CASES_ITEM_COUNT: '3',
+});
+const item = (Count, GameItemId = ITEM, IsGameItem = true) => ({ ItemId: 5, GameItemId, Name: 'x', Count, IsGameItem });
+
+function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase, bags = {} } = {}) {
+  const f = { calls: [], bags, bag: null };
+  const warns = [];
+  const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const user = USERS[init.headers.Authorization];
+    f.calls.push(`${init.method} ${u.pathname}${u.search}`);
+    if (user === undefined) return res(401, 'no');
+    if (u.pathname === '/User/get-full-data') return res(200, { UserId: user });
+    if (u.pathname === '/Inventory') return f.bag ? f.bag(res) : res(200, { Items: f.bags[user] ?? [] });
+    return res(404, 'nope');
+  };
+  const relay = createFunticoRelay({ env, fetch, dataDir, verifyPurchase, log: { warn: (m) => warns.push(m), error() {} } });
+  const call = async (method, path, body, auth = ANA) => {
+    const r = await relay({ method, path, headers: auth ? { authorization: auth } : {}, bodyText: body === undefined ? '' : JSON.stringify(body) });
+    let parsed = r.body;
+    try { parsed = JSON.parse(r.body); } catch { /* texto */ }
+    return { status: r.status, body: parsed };
+  };
+  return {
+    f, warns, dataDir, call,
+    list: (auth) => call('GET', '/cases', undefined, auth),
+    needs: (chapter, auth) => call('POST', '/cases/needs', { chapter }, auth),
+    open: (chapter, by = 'items', auth = ANA) => call('POST', '/cases/open', { chapter, by }, auth),
+    bagReads: () => f.calls.filter((c) => c === 'GET /Inventory').length,
+  };
+}
+
+test('expedientes: apagado o a medias, 404 y ni una llamada a Funtico', async () => {
+  const off = [{ FUNTICO_CASES_ENABLED: undefined }, { FUNTICO_CASES_ENABLED: '0' }, { FUNTICO_CASES_ITEM: '' },
+    ...[undefined, '', '0', '-1', '1.5', 'x'].map((v) => ({ FUNTICO_CASES_ITEM_COUNT: v }))];
+  for (const o of off) {
+    const s = mk({ env: { ...baseEnv(), ...o } });
+    const none = await s.call('GET', '/no-existe');
+    for (const r of [await s.list(), await s.needs(3), await s.open(3)]) assert.deepEqual(r, none, JSON.stringify(o));
+    assert.equal(none.status, 404);
+    assert.equal(s.f.calls.length, 0);
+    assert.equal(s.warns.length, 'FUNTICO_CASES_ENABLED' in o ? 0 : 1);
+  }
+});
+
+test('expedientes: sin sesión o con una que Funtico no reconoce, 401', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  for (const auth of [null, 'Bearer otro', 'Basic abc']) {
+    for (const r of [await s.list(auth), await s.needs(3, auth), await s.open(3, 'items', auth)]) assert.equal(r.status, 401, String(auth));
+  }
+  assert.equal(s.bagReads(), 0);
+});
+
+test('expedientes: con los ítems abre; otro jugador no ve nada ni puede decir que es otro', async () => {
+  const s = mk({ bags: { 11: [item(2), item(1)] } });
+  assert.deepEqual((await s.list()).body, { open: [], needs: [] });
+  assert.deepEqual(await s.needs(3), { status: 200, body: { open: [], needs: [3] } });
+  assert.deepEqual(await s.open(3), { status: 200, body: { open: [3], needs: [] } });
+  assert.deepEqual((await s.list(BEA)).body, { open: [], needs: [] });
+  assert.equal((await s.open(3, 'items', BEA)).status, 409);
+  assert.equal((await s.call('POST', '/cases/open', { chapter: 3, by: 'items', userId: 11 }, BEA)).status, 400);
+  assert.deepEqual((await s.list(BEA)).body, { open: [], needs: [] });
+});
+
+test('expedientes: repetir da lo mismo; abierto es para siempre, sin ítems, con otro `needs` y tras reiniciar', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  const first = await s.open(4);
+  s.f.bags[11] = [];
+  assert.deepEqual(await s.open(4), first);
+  assert.deepEqual(await s.open(4, 'purchase'), first);
+  assert.equal(s.bagReads(), 1);
+  assert.deepEqual(await s.needs(4), first);
+  assert.deepEqual(await s.needs(5), await s.needs(5));
+  assert.deepEqual((await mk({ dataDir: s.dataDir }).list()).body, { open: [4], needs: [5] });
+});
+
+test('expedientes: ítems insuficientes, de otro tipo o de otro juego no abren', async () => {
+  for (const items of [[], [item(2)], [item(9, 'otro')], [item(9, ITEM, false)], [item('9')], [item(-3), item(2)]]) {
+    const s = mk({ bags: { 11: items } });
+    assert.deepEqual(await s.open(3), { status: 409, body: { error: 'not_enough_items' } }, JSON.stringify(items));
+    assert.deepEqual((await s.list()).body.open, []);
+  }
+});
+
+test('expedientes: mochila caída o ilegible no abre ni se toma por vacía', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  for (const bag of [(res) => res(500, 'x'), (res) => res(200, 'no es json'), (res) => res(200, { Items: 'x' }), () => { throw new TypeError('red'); }]) {
+    s.f.bag = bag;
+    assert.equal((await s.open(3)).status, 502);
+  }
+  s.f.bag = null;
+  assert.deepEqual((await s.open(3)).body.open, [3]);
+});
+
+test('expedientes: compra sin verificador = no disponible, aunque tenga los ítems', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  assert.deepEqual(await s.open(3, 'purchase'), { status: 409, body: { error: 'purchase_unavailable' } });
+  assert.deepEqual((await s.list()).body, { open: [], needs: [] });
+});
+
+test('expedientes: con verificador, solo un true abre', async () => {
+  const asked = [];
+  let answer = () => false;
+  const s = mk({ verifyPurchase: async ({ userId, chapter }) => { asked.push([userId, chapter]); return answer(); } });
+  for (const v of [false, undefined, 1, 'true', {}]) {
+    answer = () => v;
+    assert.deepEqual(await s.open(5, 'purchase'), { status: 409, body: { error: 'purchase_not_found' } });
+  }
+  answer = () => { throw new Error('caído'); };
+  assert.equal((await s.open(5, 'purchase')).status, 502);
+  assert.deepEqual((await s.list()).body.open, []);
+  answer = () => true;
+  assert.deepEqual((await s.open(5, 'purchase')).body.open, [5]);
+  assert.deepEqual(asked[0], [11, 5]);
+});
+
+test('expedientes: capítulo o cuerpo inválido, 400 sin leer la mochila', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  for (const chapter of [0, 1, 2, 6, -3, 3.5, '3', null, [3], undefined]) {
+    assert.equal((await s.open(chapter)).status, 400, JSON.stringify(chapter));
+    assert.equal((await s.needs(chapter)).status, 400, JSON.stringify(chapter));
+  }
+  for (const b of [undefined, null, [], { chapter: 3 }, { chapter: 3, by: 'gratis' }, { chapter: 3, by: 'items', x: 1 }]) {
+    assert.equal((await s.call('POST', '/cases/open', b)).status, 400, JSON.stringify(b));
+  }
+  assert.equal(s.bagReads(), 0);
+});
+
+test('expedientes: aperturas a la vez del mismo jugador, ni se pisan ni se comprueban dos veces', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  await s.list(); // jugador ya identificado: las cuatro entran por orden
+  const [a, b, c] = await Promise.all([s.open(3), s.open(3), s.open(4), s.needs(5)]);
+  assert.deepEqual([a.body, b.body, c.body.open], [{ open: [3], needs: [] }, { open: [3], needs: [] }, [3, 4]]);
+  assert.equal(s.bagReads(), 2);
+  assert.deepEqual((await s.list()).body, { open: [3, 4], needs: [5] });
+});
+
+test('expedientes: un libro ilegible da error y no se pisa', async () => {
+  const s = mk({ bags: { 11: [item(3)] } });
+  await s.open(3);
+  const dir = join(s.dataDir, 'funtico', 'cases', 'staging');
+  assert.deepEqual(readdirSync(dir), ['11.json']);
+  for (const bad of ['{"3":', '[]', 'null']) {
+    writeFileSync(join(dir, '11.json'), bad);
+    for (const r of [await s.list(), await s.needs(4), await s.open(4)]) assert.equal(r.status, 500, bad);
+  }
+  assert.deepEqual((await s.list(BEA)).body, { open: [], needs: [] });
+});
