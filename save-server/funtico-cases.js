@@ -8,7 +8,8 @@
 // puede perjudicar a quien lo manda. `open` no se lo cree: por ítems, este servidor lee la mochila con el token del
 // jugador (no se gasta nada); por compra hace falta `verifyPurchase`, que HOY NO EXISTE: Funtico no ha dicho cómo se
 // cobra ni cómo se consulta una compra. Sin él se contesta 409 `purchase_unavailable` y no se abre.
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Expedientes que pueden llevar candado (los de src/funtico/campaign/gates.ts; un test comprueba que coinciden). */
@@ -17,6 +18,7 @@ export const GATED_CASES = Object.freeze([3, 4, 5]);
 const reply = (status, error) => ({ status, body: { error } });
 const INVALID = Object.freeze(reply(400, 'Invalid body'));
 const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
+const LATE = Symbol('late');
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -39,9 +41,10 @@ function countItem(body, itemId) {
  * @param {string|null} o.dir    <dataDir>/funtico
  * @param {null|((q:{userId:number,chapter:number,upstream:Function}) => Promise<boolean>)} [o.verifyPurchase]
  *        true = Funtico confirma que ESE jugador compró ESE expediente. Por defecto no hay.
+ * @param {number} [o.verifyMs]  tope de `verifyPurchase`: pasado, 504 `purchase_timeout`, sin abrir ni tocar el libro
  * @returns {null | {list:Function, needs:Function, open:Function}} null = apagado (a medias también, con aviso)
  */
-export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, log = console, now = () => Date.now() }) {
+export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, verifyMs = 10000, log = console, now = () => Date.now() }) {
   const item = String(itemId ?? '').trim();
   const countText = String(itemCount ?? '').trim();
   const need = /^[1-9]\d{0,8}$/.test(countText) ? Number(countText) : null;
@@ -72,8 +75,18 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
   }
   function save(userId, ledger) {
     const file = join(ledgerDir, `${userId}.json`);
-    writeFileSync(`${file}.tmp`, JSON.stringify(ledger));
-    renameSync(`${file}.tmp`, file);
+    const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      const fd = openSync(tmp, 'wx');
+      try {
+        writeFileSync(fd, JSON.stringify(ledger));
+        fsyncSync(fd); // en disco antes de sustituir al bueno: un corte de luz no deja el libro vacío
+      } finally { closeSync(fd); }
+      renameSync(tmp, file);
+    } catch (err) {
+      try { rmSync(tmp, { force: true }); } catch { /* manda el error de escritura */ }
+      throw err;
+    }
   }
   const view = (ledger) => ({
     status: 200,
@@ -95,9 +108,19 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     if (by === 'purchase') {
       if (typeof verifyPurchase !== 'function') return reply(409, 'purchase_unavailable');
       let bought;
-      try { bought = await verifyPurchase({ userId, chapter, upstream }); } catch {
+      let timer;
+      try {
+        const late = new Promise((resolve) => { timer = setTimeout(resolve, verifyMs, LATE); });
+        bought = await Promise.race([verifyPurchase({ userId, chapter, upstream }), late]);
+      } catch {
         log.warn('[funtico] expedientes: no se pudo comprobar una compra');
         return UNAVAILABLE;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (bought === LATE) { // si contesta después no cuenta: quien pregunte otra vez lo vuelve a comprobar
+        log.warn(`[funtico] expedientes: comprobar una compra ha pasado de ${verifyMs} ms; no se abre`);
+        return reply(504, 'purchase_timeout');
       }
       return bought === true ? null : reply(409, 'purchase_not_found');
     }

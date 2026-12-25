@@ -14,13 +14,14 @@ import { campaignShop, newPurchaseId } from './installHints';
 function caseRemote(bridge: FunticoBridge): CaseRemote {
   const orThrow = async <T>(call: Promise<FunticoResult<T>>): Promise<T> => {
     const r = await call;
-    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    // `serverCode`: gates.ts solo cobra con un `purchase_not_found` del servidor
+    if (!r.ok) throw Object.assign(new Error(`${r.error.code}: ${r.error.message}`), { serverCode: r.error.serverCode });
     return r.value;
   };
   return {
     read: async () => {
       const r = await bridge.getCases();
-      // 404 sin código = `/cases` apagado en el save-server (como en getDailyStatus): no es un fallo
+      // 404 sin código = `/cases` apagado en el save-server (como en getDailyStatus): no es un fallo, pero tampoco se cobra
       return !r.ok && r.error.status === 404 && !r.error.serverCode ? null : orThrow(Promise.resolve(r));
     },
     needs: (chapter) => orThrow(bridge.markCaseGated(chapter)),

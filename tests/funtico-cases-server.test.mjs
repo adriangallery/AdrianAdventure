@@ -1,7 +1,8 @@
 // F12.9b: los expedientes con candado en el save-server (funtico-cases.js tras el relay).  npm run test:funtico-server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
@@ -16,7 +17,7 @@ const baseEnv = () => ({
 });
 const item = (Count, GameItemId = ITEM, IsGameItem = true) => ({ ItemId: 5, GameItemId, Name: 'x', Count, IsGameItem });
 
-function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase, bags = {} } = {}) {
+function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase, timeoutMs, bags = {} } = {}) {
   const f = { calls: [], bags, bag: null };
   const warns = [];
   const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -29,7 +30,7 @@ function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), 
     if (u.pathname === '/Inventory') return f.bag ? f.bag(res) : res(200, { Items: f.bags[user] ?? [] });
     return res(404, 'nope');
   };
-  const relay = createFunticoRelay({ env, fetch, dataDir, verifyPurchase, log: { warn: (m) => warns.push(m), error() {} } });
+  const relay = createFunticoRelay({ env, fetch, dataDir, verifyPurchase, timeoutMs, log: { warn: (m) => warns.push(m), error() {} } });
   const call = async (method, path, body, auth = ANA) => {
     const r = await relay({ method, path, headers: auth ? { authorization: auth } : {}, bodyText: body === undefined ? '' : JSON.stringify(body) });
     let parsed = r.body;
@@ -160,4 +161,54 @@ test('expedientes: un libro ilegible da error y no se pisa', async () => {
     for (const r of [await s.list(), await s.needs(4), await s.open(4)]) assert.equal(r.status, 500, bad);
   }
   assert.deepEqual((await s.list(BEA)).body, { open: [], needs: [] });
+});
+
+test('expedientes: verificador colgado, 504 con tope y aviso; ni abre ni pierde el derecho, y no bloquea al jugador', async () => {
+  let answer = () => new Promise(() => {});
+  const s = mk({ timeoutMs: 30, verifyPurchase: () => answer() });
+  await s.needs(3);
+  let timer;
+  const hung = new Promise((r) => { timer = setTimeout(r, 2000, 'colgado'); });
+  const r = await Promise.race([s.open(3, 'purchase'), hung]);
+  clearTimeout(timer);
+  assert.deepEqual(r, { status: 504, body: { error: 'purchase_timeout' } });
+  assert.equal(s.warns.filter((w) => /30 ms/.test(w)).length, 1);
+  assert.deepEqual((await s.list()).body, { open: [], needs: [3] });
+  // Contesta que sí, pero tarde: esa respuesta no abre
+  answer = () => new Promise((ok) => { setTimeout(ok, 60, true); });
+  assert.equal((await s.open(3, 'purchase')).status, 504);
+  await new Promise((ok) => { setTimeout(ok, 60); });
+  assert.deepEqual((await s.list()).body.open, []);
+  answer = async () => true;
+  assert.deepEqual((await s.open(3, 'purchase')).body.open, [3]);
+});
+
+const booksOf = (s) => join(s.dataDir, 'funtico', 'cases', 'staging');
+
+test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de sustituir el libro', async () => {
+  const s = mk();
+  mkdirSync(join(booksOf(s), '11.json.tmp')); // el nombre fijo de antes, ocupado
+  const { fsyncSync, renameSync } = fs;
+  const steps = [];
+  fs.fsyncSync = (fd) => { steps.push('fsync'); return fsyncSync(fd); };
+  fs.renameSync = (a, b) => { steps.push(a); return renameSync(a, b); };
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await s.needs(3)).status, 200);
+    assert.equal((await s.needs(4)).status, 200);
+  } finally {
+    Object.assign(fs, { fsyncSync, renameSync });
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual([steps.length, steps[0], steps[2]], [4, 'fsync', 'fsync']);
+  assert.notEqual(steps[1], steps[3]);
+  assert.deepEqual((await s.list()).body, { open: [], needs: [3, 4] });
+  assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.json', '11.json.tmp']);
+});
+
+test('expedientes: si no se puede sustituir el libro, error y sin .tmp olvidado', async () => {
+  // Entre leer el libro y guardarlo aparece un directorio con su nombre: el rename falla
+  const s = mk({ verifyPurchase: async () => { mkdirSync(join(booksOf(s), '11.json')); return true; } });
+  assert.equal((await s.open(3, 'purchase')).status, 500);
+  assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
 });

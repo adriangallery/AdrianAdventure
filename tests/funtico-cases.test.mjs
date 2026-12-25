@@ -1,7 +1,10 @@
 // F12.9b: el candado de los expedientes y el save-server, en el cliente (gates.ts, cases.js y el puente).  npm run test:funtico
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
 import { register } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const HOOK = `export async function resolve(s, c, n) {
   try { return await n(s, c); } catch (e) {
@@ -25,7 +28,9 @@ const bag = (n) => async () => ({ ok: true, value: [{ gameItemId: 'thing', count
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const never = () => new Promise(() => {});
 
-/** Save-server de mentira: `refuse` rechaza las aperturas; `down` = 'fail' (error) o 'mute' (no contesta). */
+const refusal = (serverCode, status = 409) => Object.assign(new Error(`rejected: ${serverCode}`), { serverCode, status });
+
+/** Save-server de mentira (no le consta ninguna compra): `refuse` rechaza las aperturas; `down` = 'fail' (error) o 'mute' (no contesta). */
 function server(o = {}) {
   const s = { calls: [], open: [], needs: [], refuse: false, down: null, ...o };
   const answer = (name, fn = () => {}) => {
@@ -40,7 +45,9 @@ function server(o = {}) {
     needs: (n) => answer(`needs ${n}`, () => { if (!s.needs.includes(n)) s.needs.push(n); }),
     open: (n, by) => answer(`open ${n} ${by}`, () => {
       if (s.refuse) throw new Error('rejected: not_enough_items');
-      if (!s.open.includes(n)) s.open.push(n);
+      if (s.open.includes(n)) return;
+      if (by === 'purchase') throw refusal('purchase_not_found');
+      s.open.push(n);
     }),
   };
   return s;
@@ -154,15 +161,15 @@ test('rechazo del servidor: no cierra en local y se vuelve a intentar', async ()
   assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase']);
 });
 
-test('pagado: queda abierto aquí aunque el servidor no lo pueda comprobar, y se pide como compra', async () => {
-  const srv = server({ refuse: true });
+test('pagado: queda abierto aquí aunque al servidor aún no le conste, y se pide como compra', async () => {
+  const srv = server();
   let charged = 0;
   const d = device({ srv, answers: ['buy', 'buy'], shop: { blocked: null, balance: async () => 50, purchase: async () => { charged++; return 'confirmed'; } } });
   d.gates.noteFinished(2, 'locked');
   assert.equal(await d.gates.request(3), true);
   assert.equal(charged, 1);
   assert.deepEqual(d.led(3), { v: 1, needs: true, open: true, pending: null, by: 'purchase' });
-  assert.ok(srv.calls.includes('open 3 purchase'));
+  assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase'], 'antes y después de cobrar');
 });
 
 /** Tienda que cobra siempre; `sent` = lo enviado. */
@@ -173,7 +180,7 @@ const till = () => {
 };
 const PENDING = { id: 'viejo', productId: 'prod', price: 11 };
 
-test('antes de cobrar se relee el servidor: abierto en otro dispositivo → se abre sin cobrar', async () => {
+test('antes de cobrar se pregunta al servidor: abierto en otro dispositivo → se abre sin cobrar', async () => {
   for (const pending of [null, PENDING]) {
     const srv = server({ needs: [3] });
     const shop = till();
@@ -215,16 +222,66 @@ test('compra sin confirmar y servidor mudo: no se reenvía ni se dice que no se 
   assert.deepEqual(d.led(3).pending, PENDING);
 });
 
-test('servidor de casos apagado (sin `remote`, o contesta que no los lleva): se cobra como siempre', async () => {
-  const off = { remote: { read: async () => null, needs: async () => { throw new Error('404'); }, open: async () => { throw new Error('404'); } } };
-  for (const srv of [null, off]) {
-    const shop = till();
-    const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
-    assert.equal(await d.gates.request(3), true);
-    assert.deepEqual(d.seen, ['offer', 'confirm']);
-    assert.equal(shop.sent.length, 1);
-    assert.equal(d.led(3).open, true);
+test('interruptor de casos apagado (sin `remote`): se cobra como siempre', async () => {
+  const shop = till();
+  const d = device({ shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+  assert.equal(await d.gates.request(3), true);
+  assert.deepEqual(d.seen, ['offer', 'confirm']);
+  assert.equal(shop.sent.length, 1);
+  assert.equal(d.led(3).open, true);
+});
+
+test('solo se cobra con `purchase_not_found`: 404, red, 5xx, otro rechazo o respuesta rara, no; y se dice', async () => {
+  const fail = (e) => async () => { throw e; };
+  const cases = {
+    404: fail(refusal(undefined, 404)),
+    red: fail(new TypeError('Failed to fetch')),
+    500: fail(refusal(undefined, 500)),
+    502: fail(refusal('funtico_unavailable', 502)),
+    504: fail(refusal('purchase_timeout', 504)),
+    'sin verificador': fail(refusal('purchase_unavailable')),
+    'nombrado en el mensaje, no como código': fail(new Error('purchase_not_found')),
+    'error vacío': fail(undefined),
+    'no lo abre ni lo niega': async () => ({ open: [], needs: [3] }),
+    vacía: async () => null,
+  };
+  for (const [name, open] of Object.entries(cases)) {
+    for (const read of [async () => ({ open: [], needs: [3] }), async () => null]) {
+      const shop = till();
+      const d = device({ srv: { remote: { read, needs: read, open } }, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+      assert.equal(await d.gates.request(3), false, name);
+      assert.deepEqual(d.seen, ['offer', 'confirm', 'notsent'], name);
+      assert.equal(shop.sent.length, 0, name);
+      assert.deepEqual([d.led(3).open, d.led(3).pending], [false, null], name);
+    }
   }
+});
+
+test('dos dispositivos, una sola compra: pagado en uno sin llegar a apuntarse en el servidor, el otro abre sin cobrar', async () => {
+  const paid = new Set();
+  const srv = S.createCases({ itemId: 'thing', itemCount: '3', env: 'staging', dir: mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase: async ({ chapter }) => paid.has(chapter) });
+  const un = (r) => { if (r.status !== 200) throw refusal(r.body.error, r.status); return r.body; };
+  const send = (o) => ({ userId: UID, bodyText: JSON.stringify(o) });
+  let cut = false; // sin red justo después de cobrar
+  const remote = {
+    read: async () => un(await srv.list({ userId: UID })),
+    needs: async (chapter) => un(await srv.needs(send({ chapter }))),
+    open: async (chapter, by) => { if (cut) throw new TypeError('Failed to fetch'); return un(await srv.open(send({ chapter, by }))); },
+  };
+  let charges = 0;
+  const shop = { blocked: null, balance: async () => 50, purchase: async () => { charges++; paid.add(3); cut = true; return 'confirmed'; } };
+  const a = device({ srv: { remote }, shop, answers: ['buy', 'buy'] });
+  a.gates.noteFinished(2, 'locked');
+  await settle();
+  assert.equal(await a.gates.request(3), true);
+  assert.equal(charges, 1);
+  cut = false;
+  assert.deepEqual((await remote.read()).open, [], 'el servidor no se enteró');
+  const b = device({ srv: { remote }, shop, answers: ['buy', 'buy'] });
+  assert.equal(await b.gates.request(3), true);
+  assert.equal(charges, 1);
+  assert.equal(b.led(3).open, true);
+  assert.deepEqual((await remote.read()).open, [3]);
 });
 
 test('sincronización fallida: no queda fijada, el siguiente intento la repite; la buena no se repite', async () => {
@@ -313,13 +370,14 @@ async function page(env) {
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
 }
 
-test('404 de /cases = apagado en el save-server: se cobra; cualquier otro fallo, no', async () => {
+test('404 de /cases = apagado en el save-server, no un fallo; y el código del rechazo llega a quien decide si cobra', async () => {
   const { installGates } = await page({ ...ENV, VITE_FUNTICO_CASES: '1' });
   for (const [error, read] of [[{ status: 404 }, null], [{ status: 404, serverCode: 'x' }, 'error'], [{ status: 502 }, 'error'], [{}, 'error']]) {
     Object.assign(globalThis, { window: globalThis, localStorage: kv() });
     const cases = async () => ({ ok: false, error: { code: 'rejected', message: 'cases', ...error } });
     const gates = installGates({ mode: 'live', getInventory: bag(0), getCases: cases, markCaseGated: cases, openCase: cases }, { guest: false, userId: UID, player: UID, search: '?token=x' });
     assert.equal(await gates.d.remote.read().catch(() => 'error'), read, JSON.stringify(error));
+    assert.equal(await gates.d.remote.open(3, 'purchase').catch((e) => e.serverCode), error.serverCode, JSON.stringify(error));
   }
 });
 

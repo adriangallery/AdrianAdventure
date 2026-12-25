@@ -237,7 +237,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     ? createCommunity({ chain: String(env.FUNTICO_COMMUNITY_CHAIN ?? '').trim(), env: cfg.env, privateKey: cfg.privateKey, dir: funticoDir, log })
     : null;
   const cases = isEnabled(env.FUNTICO_CASES_ENABLED)
-    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, log, now })
+    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, verifyMs: timeoutMs, log, now })
     : null;
   // Rutas nuestras que preguntan a Funtico con el token del jugador (F12.11, F12.9b)
   const sharedRoutes = {

@@ -16,8 +16,10 @@
  *
  * F12.9b: con `remote` (apagado por defecto; null = nada cambia) el libro se fusiona con el del save-server: abierto en
  * cualquiera de los dos = abierto. El servidor nunca cierra nada aquí: si falla, tarda o rechaza, manda el libro local y
- * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: justo antes se vuelve a
- * leer, y sin respuesta no se cobra (podría estar ya abierto en otro dispositivo).
+ * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: justo antes se le pide
+ * abrirlo como ya comprado. Si lo abre, no se cobra; solo se cobra si contesta que esa compra no existe
+ * (`purchase_not_found`). Con cualquier otra cosa (apagado, caído, sin verificador, respuesta rara) no se cobra: podría
+ * estar ya pagado en otro dispositivo.
  *
  * El candado solo AÑADE: un expediente bloqueado (por el progreso o por el servidor) sigue bloqueado, y quien llama solo
  * pregunta aquí por los que ya están abiertos.
@@ -126,8 +128,11 @@ export interface CaseRemote {
   /** null = el save-server contesta que no lleva expedientes (apagado allí). */
   read(): Promise<CasesView | null>;
   needs(chapter: number): Promise<CasesView>;
+  /** Rechazo del servidor: el error lleva su código en `serverCode`. */
   open(chapter: number, by: CaseVia): Promise<CasesView>;
 }
+/** El único rechazo con el que se puede cobrar: el servidor lo ha comprobado y ese expediente no está comprado. */
+const NOT_BOUGHT = 'purchase_not_found';
 /** Tope de cada llamada al save-server: pasado esto manda el libro local. */
 export const REMOTE_TIMEOUT_MS = 3000;
 
@@ -373,16 +378,20 @@ export class CaseGates {
     if (this.ledger(chapter).open) return 'given';
     const { remote } = this.d;
     if (remote) {
-      // Otro dispositivo pudo abrirlo después de la lectura de esta página
-      let off = false;
+      // Otro dispositivo pudo abrirlo, o pagarlo sin que el servidor llegara a apuntarlo
+      let notBought = false;
       const view = await this.call(async () => {
-        const v = await remote.read();
-        off = v === null;
-        return v;
+        try {
+          return await remote.open(chapter, 'purchase');
+        } catch (e) {
+          if ((e as { serverCode?: unknown } | null)?.serverCode !== NOT_BOUGHT) throw e;
+          notBought = true;
+          return null;
+        }
       });
       this.merge(view);
       if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
-      if (!view && !off) return 'not-sent';
+      if (!notBought) return 'not-sent';
     }
     const { open, pending } = this.ledger(chapter);
     if (open) return 'given';
