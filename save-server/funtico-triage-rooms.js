@@ -161,7 +161,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
   const doubtOf = (q) => (q?.uncertain && q.fee && q.fee.entryFee !== 0 ? { entryFee: q.fee.entryFee, currency: q.fee.currency, at: q.sentAt ?? q.at } : q?.doubt ?? null);
   /** Lo que falta (ms) para creer a Funtico si dice que no cobró aquella entrada; 0 = ya, o no hay ninguna. */
   const waitOf = (doubt) => (doubt ? Math.max(0, doubt.at + DOUBT_MS - now()) : 0);
-  /** Lo que falta (ms) para poder enviar esta reserva, y lo que enseña `GET /room/:id`. Una gratis no espera, aunque arrastre la duda de otra de pago. */
+  /** Lo que falta (ms) para poder enviar esta reserva. Una gratis no espera, aunque arrastre la duda de otra de pago. */
   const sendWait = (q) => (q?.fee?.entryFee === 0 ? 0 : waitOf(doubtOf(q)));
   /** ¿Es aún pronto para enviar esta reserva de pago? Lo único que caduca a los DOUBT_MS. */
   const tooSoon = (q) => sendWait(q) > 0;
@@ -372,13 +372,15 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     const { f, entry, attempt, result, sent } = seat(eventId, userId);
     const q = entry ? null : readJson(f('quote'));
     const doubt = doubtOf(q);
+    const reserved = q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null;
     return reply(200, {
       // entrada enviada sin saber si se cobró: solo se puede seguir confirmando ESTE precio
-      reserved: q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null,
+      reserved,
       // sin reserva que seguir, pero hubo una de ese precio que pudo cobrarse: no se puede decir «no se ha cobrado»
       doubt: doubt && { entryFee: doubt.entryFee, currency: doubt.currency },
-      // lo que falta para que se deje pagar (409 room_entry_unsettled): cuenta desde el último envío, no desde que se mira
-      waitMs: sendWait(q),
+      // lo que falta para que se deje pagar (409 room_entry_unsettled): cuenta desde el último envío, no desde que se mira.
+      // Sin reserva que seguir se pagaría otra nueva, que espera por la duda aunque la última que se pidió fuera gratis
+      waitMs: reserved ? sendWait(q) : waitOf(doubt),
       roomId: eventId, joined: !!entry, sessionId: entry?.sessionId ?? null, started: !!attempt,
       startedAt: attempt?.startedAt ?? null, expiresAt: attempt?.expiresAt ?? null, serverTime: now(),
       validated: result?.ok === true, submitted: sent, score: result?.ok ? result.score : null,
