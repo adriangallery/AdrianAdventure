@@ -413,6 +413,21 @@ async function main() {
     check(/1\D?000/.test(held) && /1\D?500/.test(held), `[${lang}] entrada reservada: el aviso lleva el precio de ahora y el que se cobra → ${JSON.stringify(held)}`);
     check((await bounds(page)).find((b) => b.id === 'room-alt')?.text === J['rooms.release'], `[${lang}] entrada reservada: se puede renunciar`);
     await sizes(page, lang, 'entrada-reservada');
+    // F12.6b9: lo mismo con la espera del servidor en marcha (el aviso más largo), y sin reserva que seguir. La cuenta baja sola
+    const currency = listed.value.find((r) => r.id === CONTENDER).currency;
+    for (const [name, fee, reserved] of [['espera-entrada-reservada', 1000, { entryFee: 1500, currency }], ['espera-sin-entrada-reservada', 1000, null]]) {
+      await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: fee } : r)) });
+      await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved, doubt: { entryFee: 1500, currency }, waitMs: 110000 } });
+      await tap(page, 'room-main');
+      await page.waitForFunction(() => window.__funtico.screen.phase() === 'confirm' && /1:[0-5]\d/.test(window.__funtico.screen.alert()), { timeout: 10000 });
+      await patch(page, 'listRooms', null);
+      await patch(page, 'getRoomState', null);
+      const first = await scr(page, 'alert');
+      check((/1\D?000/.test(first) && /1\D?500/.test(first)) === !!reserved, `[${lang}] ${name}: el aviso lleva la espera${reserved ? ' y los dos precios' : ''} → ${JSON.stringify(first)}`);
+      check((await bounds(page)).find((b) => b.id === 'room-alt')?.text === J['rooms.release'], `[${lang}] ${name}: se puede renunciar`);
+      await sizes(page, lang, name);
+      check((await scr(page, 'alert')) !== first, `[${lang}] ${name}: la cuenta atrás baja`);
+    }
     // La misma entrada y la sala pasa a gratis: con ella no se entra; comprobar o renunciar, que vuelve a la lista
     await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: 0, currency: 0, isFree: true, prizePool: 0, prizes: [] } : r)) });
     await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved: { entryFee: 1500, currency: listed.value.find((r) => r.id === CONTENDER).currency } } });
