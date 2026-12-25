@@ -1107,3 +1107,21 @@ test('F12.6b9-8: la sala pasa a gratis con una de pago en duda: `waitMs` no ense
   assert.deepEqual(await seen(), { reserved: { entryFee: 0, currency: 0 }, doubt, waitMs: 0 }, 'gratis: la duda sigue constando, sin espera');
   assert.ok((await bridgeEnter(relay, R1, ANA, free)).sid, 'y el servidor deja entrar');
 }));
+
+test('F12.6b11-2: con la última reserva gratis rechazada y una de pago en duda, `waitMs` es lo que falta por la duda', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const seen = async () => { const { reserved, doubt, waitMs } = (await state(relay, R1, ANA)).body; return { reserved, doubt, waitMs }; };
+  const doubt = { entryFee: 250, currency: 1 };
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA);
+  clock.t += DOUBT_MS; fail[START] = 409; await bridgeEnter(relay, R1, ANA);
+  fx.rooms[R1].ticket = { type: 0, currency_amount: 0 };
+  await bridgeEnter(relay, R1, ANA, { EntryFee: 0, Currency: 0 }); delete fail[START];
+  fx.rooms[R1].ticket = { type: 1, currency_amount: 250 };
+  clock.t += 30000;
+  assert.deepEqual(await seen(), { reserved: null, doubt, waitMs: DOUBT_MS - 30000 });
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_entry_unsettled', 'y es lo que el servidor hace esperar');
+  clock.t += DOUBT_MS - 30000;
+  assert.equal((await seen()).waitMs, 0);
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+}));

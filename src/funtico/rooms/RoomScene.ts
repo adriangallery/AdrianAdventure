@@ -27,7 +27,7 @@ import catalog from '../triage/catalog.json';
 import { gameEventsFor } from '../triage/verifierEvents';
 import { resumeSceneData } from '../triage/resume';
 import {
-  bareRoom, boardId, dropRun, entryText, feeLabel, feeText, heldFee, heldStep, isBare, joinErrorText, joinRefused, joinUnclear, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, roomMarks, roomUnknown, savedRun, seeRooms, seenRoom,
+  bareRoom, boardId, dropRun, entryText, feeLabel, feeText, heldFee, heldStep, isBare, joinErrorText, joinRefused, joinUnclear, keepRun, loadErrorText, lowBalance, markRoom, money, nextRoom, openStep, placePrize, potText, releaseStands, roomMarks, roomUnknown, savedRun, seeRooms, seenRoom,
   potBelowEntries, sendErrorText, sendStep, splitKnown, splitParts, splitTable, tierText, unclearText, unmarkRoom, unsentRun, waitAlert,
 } from './flow';
 
@@ -276,13 +276,14 @@ export class RoomScene extends Screen {
     this.show('seat', { info: this.facts(), note: t('rooms.seat'), main: t('rooms.play'), onMain: () => void this.play() });
   }
 
-  /** Una entrada que pudo cobrarse, en una sala que ya no se puede enseñar entera: solo se pregunta, nunca cobra.
+  /** Una entrada que pudo cobrarse, en una sala que ya no se puede enseñar entera: se pregunta, que nunca cobra, o se renuncia.
    * `r` null: solo consta la reserva (hecha en otro navegador) y la sala ya no se lista. */
   private check(r: RoomInfo | null, reserved?: RoomState['reserved']): void {
     this.info = r;
     const fee = reserved ? t('rooms.entry', { n: heldFee(reserved) }) : r ? entryText(r) : '';
     this.show('seat', {
       info: [fee], note: t('rooms.checkNote'), main: t('rooms.checkEntry'), onMain: () => void this.enter(ASK),
+      alt: t('rooms.release'), onAlt: r && !this.released() ? () => void this.enter(ASK, true) : undefined,
     });
   }
 
@@ -313,12 +314,11 @@ export class RoomScene extends Screen {
   }
 
   /** Hubo una entrada que pudo cobrarse y ya no hay reserva que seguir: ni «no se ha cobrado» ni «no pagarás otra vez».
-   * Se puede pagar la de ahora o renunciar, que pregunta por aquella y deja de abrir la sala sola. Si aquella (o, siendo
-   * igual, `was`: lo último que se confirmó) era de otro precio, se dice; no con `rooms.changed`, que afirma que no se ha cobrado. */
-  private doubted(now: RoomInfo, doubt: NonNullable<RoomState['doubt']>, waitMs: number | undefined, was = doubt.entryFee): void {
-    const before = doubt.entryFee !== now.entryFee ? doubt.entryFee : was;
-    const changed = before !== now.entryFee;
-    const lead = changed ? `${t('rooms.doubtWas', { fee: heldFee({ ...doubt, entryFee: before }) })} ` : '';
+   * Se puede pagar la de ahora o renunciar, que pregunta por aquella y deja de abrir la sala sola. Si el precio
+   * es otro (el de aquella, o `changed`: el último que se confirmó), se dice por cuánto fue la que está en duda, que es lo que pudo
+   * cobrarse; no con `rooms.changed`, que afirma que no se ha cobrado. */
+  private doubted(now: RoomInfo, doubt: NonNullable<RoomState['doubt']>, waitMs: number | undefined, changed = doubt.entryFee !== now.entryFee): void {
+    const lead = changed ? `${t('rooms.doubtWas', { fee: heldFee(doubt) })} ` : '';
     this.confirm({ ...(now.isFree ? { alert: lead + t('rooms.unsure') } : this.waiting(waitMs ?? null, t('rooms.doubtReady'), undefined, lead)), changed, unsure: true, release: () => void this.enter(ASK, true) });
   }
 
@@ -382,7 +382,7 @@ export class RoomScene extends Screen {
   /**
    * Lo único que cobra. `c` son la entrada y la moneda que se le enseñaron al jugador (o `ASK`: preguntar sin cobrar).
    * `release` (con `ASK`): renuncia a la entrada reservada. Se pregunta antes: si se cobró, da la plaza; con un «no» seguro,
-   * la nota queda como renunciada y la sala deja de abrirse sola (sigue en la lista mientras no conste qué pasó, `roomRows`). El servidor conserva la reserva y no deja pagar otra encima.
+   * o si no se aclara y no es el primer fallo (`releaseStands`), la nota queda como renunciada y la sala deja de abrirse sola (sigue en la lista mientras no conste qué pasó, `roomRows`). El servidor conserva la reserva y no deja pagar otra encima.
    */
   private async enter(c: RoomEntryConfirmation, release = false): Promise<void> {
     const r = this.info;
@@ -390,6 +390,7 @@ export class RoomScene extends Screen {
     if (this.busy || (!r && c !== ASK) || userId === null) return; // sin datos de la sala solo se puede preguntar
     const v = this.visit;
     this.busy = true;
+    const insisted = this.unclears > 0;
     const n = (this.tries.get(roomId) ?? 0) + 1;
     this.tries.set(roomId, n);
     // solo preguntar no deshace una renuncia: la nota vuelve a pendiente si resulta que está pagada
@@ -401,10 +402,11 @@ export class RoomScene extends Screen {
     // La nota es de la sala que preguntó, se siga aquí o no. Solo la borra un «no» que asegura que no se cobró, y después
     // de leer que tampoco queda otra entrada sin aclarar (`readState`; si se sigue aquí, en `feeChanged` o `refusal`)
     const refused = !j.ok && joinRefused(j.error);
-    if (refused && release && r && this.tries.get(roomId) === n) markRoom(userId, r, true, true);
+    const quit = release && !j.ok && releaseStands(j.error, insisted);
+    if (quit && r && this.tries.get(roomId) === n) markRoom(userId, r, true, true);
     if (!this.alive(v)) { if (refused && !release) void this.readState(roomId, userId, n); return; }
     this.busy = false;
-    if (refused && release) { this.scene.start('RoomsScene'); return; }
+    if (quit) { this.scene.start('RoomsScene'); return; }
     if (j.ok) return c === ASK ? this.seat() : this.play();
     const e = j.error;
     // con `room_quote_rejected` el puente ya ha vuelto a preguntar y no consta el cobro: se enseña el precio otra vez
@@ -413,7 +415,7 @@ export class RoomScene extends Screen {
     if (e.serverCode === 'room_paid_no_session') return this.unclear(e, t('rooms.err.paidNoSeat'));
     if (e.serverCode === 'room_already_played') return this.open();
     if (refused) return this.refusal(e);
-    if (joinUnclear(e) && ++this.unclears > 1) return this.unclear(e, unclearText(e));
+    if (joinUnclear(e) && ++this.unclears > 1) return this.unclear(e, unclearText(e), !!r);
     this.fail(e, joinErrorText(e), () => void this.enter(c, release));
   }
 
@@ -487,7 +489,7 @@ export class RoomScene extends Screen {
     if (doubt) { // pudo cobrarse: la sala no se pierde de vista
       this.keepMark(now);
       if (!splitKnown(now)) return this.stuck(doubt, true); // no se puede ofrecer pagar: comprobar o renunciar
-      return this.doubted(now, doubt, waitMs, changed ? was.entryFee : undefined);
+      return this.doubted(now, doubt, waitMs, changed || undefined);
     }
     this.confirm({ alert: now.prePaid ? t('rooms.unsure') : changed ? t('rooms.changed', { fee: feeText(was) }) : t('rooms.notCharged'), changed });
   }

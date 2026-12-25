@@ -45,17 +45,21 @@ export function roomMarks(userId: number | null): RoomMark[] {
   return Array.isArray(list) ? list.filter((m) => typeof m?.info?.id === 'string') : [];
 }
 
-/** Lo que se guarda: las sin terminar y las renunciadas, todas (pueden estar pagadas); las terminadas, hasta completar MAX_MARKS. */
-export function trimMarks(list: RoomMark[]): RoomMark[] {
+/**
+ * Lo que se guarda: las sin terminar y las renunciadas, todas (pueden estar pagadas); las terminadas, hasta completar
+ * MAX_MARKS. `settled`: salas en las que consta que no queda nada (`settledRooms`); de esas se van las renunciadas.
+ */
+export function trimMarks(all: RoomMark[], settled: ReadonlySet<string> = new Set()): RoomMark[] {
+  const list = all.filter((m) => !(m.done && m.released && settled.has(m.info.id)));
   const keep = (m: RoomMark): boolean => !m.done || !!m.released;
   let room = MAX_MARKS - list.filter(keep).length;
   return list.filter((m) => keep(m) || room-- > 0);
 }
 
 /** Sin usuario no se apunta nada: esa nota no la encontraría nadie al recargar (y sin usuario no se deja pagar). */
-function write(userId: number | null, list: RoomMark[]): void {
+function write(userId: number | null, list: RoomMark[], settled?: ReadonlySet<string>): void {
   if (userId === null) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [String(userId)]: trimMarks(list) })); } catch { /* sin almacén */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [String(userId)]: trimMarks(list, settled) })); } catch { /* sin almacén */ }
 }
 
 export function markRoom(userId: number | null, info: RoomInfo, done: boolean, released = false): void {
@@ -64,6 +68,20 @@ export function markRoom(userId: number | null, info: RoomInfo, done: boolean, r
 
 export function unmarkRoom(userId: number | null, roomId: string): void {
   write(userId, roomMarks(userId).filter((m) => m.info.id !== roomId));
+}
+
+/**
+ * Salas que ya no se listan y en las que el servidor contesta que no hay plaza, reserva ni cobro en duda. Sin la lista
+ * (`open` null) o sin respuesta clara del estado no consta nada, y la sala no sale aquí.
+ */
+export function settledRooms(marks: RoomMark[], states: FunticoResult<RoomState>[], open: RoomInfo[] | null): Set<string> {
+  const none = (r?: FunticoResult<RoomState>): boolean => !!r && (r.ok ? !r.value.joined && !r.value.reserved && !r.value.doubt : roomUnknown(r.error));
+  return new Set(open ? marks.filter((m, i) => none(states[i]) && !open.some((o) => o.id === m.info.id)).map((m) => m.info.id) : []);
+}
+
+/** Olvida las renunciadas de `settled`. Vuelve a leer las notas: una que mientras tanto volvió a pendiente se queda. */
+export function forgetReleased(userId: number | null, settled: ReadonlySet<string>): void {
+  if (settled.size) write(userId, roomMarks(userId), settled);
 }
 
 /** Salas vistas en la lista desde que se abrió el juego: para apuntar una plaza hecha en otro dispositivo cuando ya no se lista. */
@@ -168,6 +186,15 @@ export function joinRefused(e: FunticoError): boolean {
  * solo los iguales, dos que se alternan no llegarían nunca. La sesión caducada tiene su propio texto y no llega a cobrar.
  */
 export const joinUnclear = (e: FunticoError): boolean => !joinRefused(e) && e.status !== 401 && e.code !== 'not_initialized';
+
+/** Los «no» a una pregunta que dicen algo de la entrada: está pagada, jugada o hay que esperar. Con ellos no se renuncia. */
+const ENTRY_KNOWN: ReadonlySet<string> = new Set(['room_paid_no_session', 'room_already_played', 'room_quote_rejected', 'room_entry_unsettled']);
+/**
+ * ¿Vale la renuncia aunque la pregunta de antes haya fallado? Con un «no» seguro, sí. Si no se aclara, solo cuando ya había
+ * fallado otra (`insisted`): si join-room no vuelve a contestar bien (sala llena o cerrada), no se saldría nunca de ella. No
+ * se da por no cobrada: la sala sigue en la lista mientras el servidor no diga que no queda nada.
+ */
+export const releaseStands = (e: FunticoError, insisted: boolean): boolean => joinRefused(e) || (insisted && joinUnclear(e) && !ENTRY_KNOWN.has(e.serverCode ?? ''));
 
 /**
  * Qué hacer con la partida cuando la entrega falla sin ser la red. Manda el servidor (`state`; null = no contestó): solo
