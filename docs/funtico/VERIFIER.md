@@ -194,5 +194,9 @@ client switch off the client makes no call.
   with `"by": "items"`; if our server rejects it, the case stays open on that device only.
 - `"by": "purchase"` answers 409 `purchase_unavailable` and opens nothing: there is no purchase check yet (we need to know
   how Funtico charges and how a purchase can be looked up). It plugs in as `verifyPurchase` in `createFunticoRelay`.
+  Its contract: `true` = that player bought that case; `false` = it is certain that there is no purchase (409
+  `purchase_not_found`, the only answer that lets the client charge). In any doubt, including a lookup that may lag
+  behind a recent purchase, it must throw. A throw or any other value answers 502 and opens nothing; no answer within
+  2.5 s, 504 `purchase_timeout`.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
   edit its local copy; the gate itself is still drawn and enforced by the client.

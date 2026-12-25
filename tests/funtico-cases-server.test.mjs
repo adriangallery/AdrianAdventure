@@ -114,14 +114,21 @@ test('expedientes: compra sin verificador = no disponible, aunque tenga los íte
   assert.deepEqual((await s.list()).body, { open: [], needs: [] });
 });
 
-test('expedientes: con verificador, solo un true abre', async () => {
+test('expedientes: con verificador, solo un true abre y solo un false dice que no está comprada', async () => {
   const asked = [];
   let answer = () => false;
   const s = mk({ verifyPurchase: async ({ userId, chapter }) => { asked.push([userId, chapter]); return answer(); } });
-  for (const v of [false, undefined, 1, 'true', {}]) {
+  answer = () => false;
+  assert.deepEqual(await s.open(5, 'purchase'), { status: 409, body: { error: 'purchase_not_found' } });
+  assert.equal(s.warns.length, 0);
+  // Ni sí ni no: nunca `purchase_not_found`, que es el permiso para cobrar
+  const doubts = [undefined, null, {}, 1, 0, '', 'true', 'false'];
+  for (const v of doubts) {
     answer = () => v;
-    assert.deepEqual(await s.open(5, 'purchase'), { status: 409, body: { error: 'purchase_not_found' } });
+    assert.deepEqual(await s.open(5, 'purchase'), { status: 502, body: { error: 'funtico_unavailable' } }, JSON.stringify(v));
   }
+  assert.equal(s.warns.length, doubts.length);
+  assert.deepEqual(readdirSync(booksOf(s)), [], 'el libro no se toca');
   answer = () => { throw new Error('caído'); };
   assert.equal((await s.open(5, 'purchase')).status, 502);
   assert.deepEqual((await s.list()).body.open, []);
@@ -183,14 +190,20 @@ test('expedientes: verificador colgado, 504 con tope y aviso; ni abre ni pierde 
   assert.deepEqual((await s.open(3, 'purchase')).body.open, [3]);
 });
 
+test('expedientes: el tope del verificador es el suyo (2,5 s), no el del resto del relay', async () => {
+  const s = mk({ verifyPurchase: () => new Promise(() => {}) });
+  assert.deepEqual(await s.open(3, 'purchase'), { status: 504, body: { error: 'purchase_timeout' } });
+  assert.equal(s.warns.filter((w) => / 2500 ms/.test(w)).length, 1);
+});
+
 const booksOf = (s) => join(s.dataDir, 'funtico', 'cases', 'staging');
 
-test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de sustituir el libro', async () => {
+test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de sustituir el libro; después, el directorio', async () => {
   const s = mk();
   mkdirSync(join(booksOf(s), '11.json.tmp')); // el nombre fijo de antes, ocupado
   const { fsyncSync, renameSync } = fs;
   const steps = [];
-  fs.fsyncSync = (fd) => { steps.push('fsync'); return fsyncSync(fd); };
+  fs.fsyncSync = (fd) => { steps.push(fs.fstatSync(fd).isDirectory() ? 'dir' : 'file'); return fsyncSync(fd); };
   fs.renameSync = (a, b) => { steps.push(a); return renameSync(a, b); };
   syncBuiltinESMExports();
   try {
@@ -200,8 +213,8 @@ test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de
     Object.assign(fs, { fsyncSync, renameSync });
     syncBuiltinESMExports();
   }
-  assert.deepEqual([steps.length, steps[0], steps[2]], [4, 'fsync', 'fsync']);
-  assert.notEqual(steps[1], steps[3]);
+  assert.deepEqual([steps.length, steps[0], steps[2], steps[3], steps[5]], [6, 'file', 'dir', 'file', 'dir']);
+  assert.notEqual(steps[1], steps[4]);
   assert.deepEqual((await s.list()).body, { open: [], needs: [3, 4] });
   assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.json', '11.json.tmp']);
 });

@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, sessionKey, signKey } from './funtico-crypto.js';
 import { createCommunity } from './funtico-community.js';
-import { createCases } from './funtico-cases.js';
+import { VERIFY_MS, createCases } from './funtico-cases.js';
 
 /**
  * Relleno público que el cliente pasa al SDK como `privateGameKey` (`FUNTICO_PLACEHOLDER` del puente). NO es secreto:
@@ -207,7 +207,7 @@ const tokenHash = (auth) => createHash('sha256').update(auth).digest('hex');
  * @param {Record<string,Function>} [o.local]            rutas propias del save-server (F2.2: 'POST /run/start'), con el
  *                                                       jugador ya identificado: ({ userId, bodyText, now }) → { status, body }
  * @param {object|null} [o.rooms]                        F12.6a: `createTriageRuns().rooms`; solo con FUNTICO_ROOMS_ENABLED
- * @param {Function|null} [o.verifyPurchase]              F12.9b: comprueba en Funtico la compra de un expediente; hoy no hay
+ * @param {Function|null} [o.verifyPurchase]              F12.9b: comprueba en Funtico la compra de un expediente (contrato en funtico-cases.js); hoy no hay
  * @param {{warn:Function,error:Function}} [o.log]
  * @param {number} [o.timeoutMs]
  * @returns {(req:{method:string,path:string,search?:string,headers?:Record<string,string|undefined>,bodyText?:string}) => Promise<{status:number,body:string,contentType:string}>}
@@ -237,7 +237,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     ? createCommunity({ chain: String(env.FUNTICO_COMMUNITY_CHAIN ?? '').trim(), env: cfg.env, privateKey: cfg.privateKey, dir: funticoDir, log })
     : null;
   const cases = isEnabled(env.FUNTICO_CASES_ENABLED)
-    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, verifyMs: timeoutMs, log, now })
+    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, verifyMs: Math.min(timeoutMs, VERIFY_MS), log, now })
     : null;
   // Rutas nuestras que preguntan a Funtico con el token del jugador (F12.11, F12.9b)
   const sharedRoutes = {

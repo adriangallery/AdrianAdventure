@@ -16,8 +16,9 @@
  *
  * F12.9b: con `remote` (apagado por defecto; null = nada cambia) el libro se fusiona con el del save-server: abierto en
  * cualquiera de los dos = abierto. El servidor nunca cierra nada aquí: si falla, tarda o rechaza, manda el libro local y
- * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: justo antes se le pide
- * abrirlo como ya comprado. Si lo abre, no se cobra; solo se cobra si contesta que esa compra no existe
+ * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: antes de mirar el saldo
+ * (pudo gastarse en otro dispositivo, comprando esto mismo) y otra vez justo antes de cobrar se le pide abrirlo como ya
+ * comprado. Si lo abre, no se cobra; solo se cobra si contesta que esa compra no existe
  * (`purchase_not_found`). Con cualquier otra cosa (apagado, caído, sin verificador, respuesta rara) no se cobra: podría
  * estar ya pagado en otro dispositivo.
  *
@@ -355,6 +356,9 @@ export class CaseGates {
       if (!this.canPay || (have !== null && have >= need)) continue; // con los ítems no se cobra
       if (!pending) {
         ui.busy(chapter);
+        const bought = await this.alreadyBought(chapter);
+        if (bought === 'given') return true;
+        if (bought === 'unknown') { after = 'notsent'; continue; }
         balance = await readBalance(shop, this.timeoutMs, this.d.log);
         if (balance === null) { after = 'balance'; continue; }
         if (balance < price) { after = 'poor'; continue; }
@@ -373,26 +377,34 @@ export class CaseGates {
     }
   }
 
+  /**
+   * F12.9b: otro dispositivo pudo abrirlo, o pagarlo sin que el servidor llegara a apuntarlo. `no` = se puede cobrar (el
+   * servidor dice que no está comprado, o no hay servidor); `unknown` = no se sabe: no se cobra.
+   */
+  private async alreadyBought(chapter: number): Promise<'given' | 'no' | 'unknown'> {
+    const { remote } = this.d;
+    if (!remote) return 'no';
+    let notBought = false;
+    const view = await this.call(async () => {
+      try {
+        return await remote.open(chapter, 'purchase');
+      } catch (e) {
+        if ((e as { serverCode?: unknown } | null)?.serverCode !== NOT_BOUGHT) throw e;
+        notBought = true;
+        return null;
+      }
+    });
+    this.merge(view);
+    if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
+    return notBought ? 'no' : 'unknown';
+  }
+
   /** Dentro del cerrojo, con el libro releído. `changed` = lo que se aceptó ya no vale. */
   private async buy(chapter: number, price: number, shown: PendingPurchase | null): Promise<PurchaseStatus | 'not-sent' | 'given' | 'changed'> {
     if (this.ledger(chapter).open) return 'given';
-    const { remote } = this.d;
-    if (remote) {
-      // Otro dispositivo pudo abrirlo, o pagarlo sin que el servidor llegara a apuntarlo
-      let notBought = false;
-      const view = await this.call(async () => {
-        try {
-          return await remote.open(chapter, 'purchase');
-        } catch (e) {
-          if ((e as { serverCode?: unknown } | null)?.serverCode !== NOT_BOUGHT) throw e;
-          notBought = true;
-          return null;
-        }
-      });
-      this.merge(view);
-      if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
-      if (!notBought) return 'not-sent';
-    }
+    const bought = await this.alreadyBought(chapter);
+    if (bought === 'given') return 'given';
+    if (bought === 'unknown') return 'not-sent';
     const { open, pending } = this.ledger(chapter);
     if (open) return 'given';
     if ((pending?.price ?? this.config.price) !== price || (shown && pending?.id !== shown.id)) return 'changed';

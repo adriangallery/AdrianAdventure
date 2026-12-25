@@ -19,6 +19,8 @@ const reply = (status, error) => ({ status, body: { error } });
 const INVALID = Object.freeze(reply(400, 'Invalid body'));
 const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
 const LATE = Symbol('late');
+/** Tope de `verifyPurchase` en el relay: menos que lo que espera el cliente (REMOTE_TIMEOUT_MS, gates.ts), para que el 504 llegue. */
+export const VERIFY_MS = 2500;
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -40,11 +42,13 @@ function countItem(body, itemId) {
  * @param {string} o.env         staging | production (cada uno con su libro)
  * @param {string|null} o.dir    <dataDir>/funtico
  * @param {null|((q:{userId:number,chapter:number,upstream:Function}) => Promise<boolean>)} [o.verifyPurchase]
- *        true = Funtico confirma que ESE jugador compró ESE expediente. Por defecto no hay.
+ *        true = Funtico confirma que ESE jugador compró ESE expediente. false = SEGURO que no hay compra: es el permiso
+ *        para cobrar en el cliente. Ante la duda (error, respuesta rara, consulta que puede ir con retraso) se lanza;
+ *        cualquier otro valor cuenta como duda: 502, sin abrir. Por defecto no hay.
  * @param {number} [o.verifyMs]  tope de `verifyPurchase`: pasado, 504 `purchase_timeout`, sin abrir ni tocar el libro
  * @returns {null | {list:Function, needs:Function, open:Function}} null = apagado (a medias también, con aviso)
  */
-export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, verifyMs = 10000, log = console, now = () => Date.now() }) {
+export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, verifyMs = VERIFY_MS, log = console, now = () => Date.now() }) {
   const item = String(itemId ?? '').trim();
   const countText = String(itemCount ?? '').trim();
   const need = /^[1-9]\d{0,8}$/.test(countText) ? Number(countText) : null;
@@ -87,6 +91,11 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
       try { rmSync(tmp, { force: true }); } catch { /* manda el error de escritura */ }
       throw err;
     }
+    // El cambio de nombre también a disco. Si esto falla el libro ya es el nuevo: se avisa y vale
+    try {
+      const fd = openSync(ledgerDir, 'r');
+      try { fsyncSync(fd); } finally { closeSync(fd); }
+    } catch { log.warn('[funtico] expedientes: no se pudo asegurar en disco el directorio del libro'); }
   }
   const view = (ledger) => ({
     status: 200,
@@ -122,7 +131,10 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         log.warn(`[funtico] expedientes: comprobar una compra ha pasado de ${verifyMs} ms; no se abre`);
         return reply(504, 'purchase_timeout');
       }
-      return bought === true ? null : reply(409, 'purchase_not_found');
+      if (bought === true) return null;
+      if (bought === false) return reply(409, 'purchase_not_found'); // con esto el cliente cobra: solo un «no» seguro
+      log.warn(`[funtico] expedientes: comprobar una compra no ha dado ni sí ni no (${bought === null ? 'null' : typeof bought}); no se abre`);
+      return UNAVAILABLE;
     }
     const r = await upstream('GET', '/Inventory', '');
     const have = r.status >= 200 && r.status < 300 ? countItem(parse(r.text), item) : null;

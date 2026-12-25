@@ -18,6 +18,7 @@ const P = await import('../src/funtico/campaign/progress.ts');
 const C = await import('../src/funtico/campaign/cases.js');
 const B = await import('../src/funtico/FunticoBridge.ts');
 const S = await import('../save-server/funtico-cases.js');
+const { createFunticoRelay } = await import('../save-server/funtico.js');
 
 const UID = 42;
 const CONFIG = { price: 11, productId: 'prod', itemId: 'thing', itemCount: 3 };
@@ -66,6 +67,10 @@ const ledger = (o) => ({ [G.gateKey(UID, 3)]: JSON.stringify({ v: 1, needs: fals
 
 test('expedientes: los mismos con candado en el cliente y en el servidor', () => {
   assert.deepEqual([...S.GATED_CASES], [...G.GATED_CASES]);
+});
+
+test('el servidor deja de esperar al verificador antes de que el cliente deje de esperar al servidor', () => {
+  assert.ok(S.VERIFY_MS < G.REMOTE_TIMEOUT_MS);
 });
 
 test('interruptor del cliente: apagado por defecto; ni en simulado ni sin jugador', () => {
@@ -169,7 +174,7 @@ test('pagado: queda abierto aquí aunque al servidor aún no le conste, y se pid
   assert.equal(await d.gates.request(3), true);
   assert.equal(charged, 1);
   assert.deepEqual(d.led(3), { v: 1, needs: true, open: true, pending: null, by: 'purchase' });
-  assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase'], 'antes y después de cobrar');
+  assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase', 'open 3 purchase'], 'antes de mirar el saldo, antes de cobrar y después');
 });
 
 /** Tienda que cobra siempre; `sent` = lo enviado. */
@@ -188,7 +193,7 @@ test('antes de cobrar se pregunta al servidor: abierto en otro dispositivo → s
     await d.gates.sync();
     srv.open.push(3); // el otro dispositivo, con esta página ya sincronizada
     assert.equal(await d.gates.request(3), true);
-    assert.deepEqual(d.seen, pending ? ['retry'] : ['offer', 'confirm']);
+    assert.deepEqual(d.seen, pending ? ['retry'] : ['offer']);
     assert.equal(shop.sent.length, 0);
     assert.equal(d.led(3).open, true);
   }
@@ -203,13 +208,38 @@ test('servidor caído o mudo al ir a cobrar: no se cobra, se dice, y al volver s
     await d.gates.sync();
     srv.down = down;
     assert.equal(await d.gates.request(3), false, down);
-    assert.deepEqual(d.seen, ['offer', 'confirm', 'notsent'], down);
+    assert.deepEqual(d.seen, ['offer', 'notsent'], down);
     assert.equal(shop.sent.length, 0, down);
     assert.equal(d.led(3).pending, null, down);
     srv.down = null;
     answers.push('buy', 'buy');
     assert.equal(await d.gates.request(3), true, down);
     assert.equal(shop.sent.length, 1, down);
+  }
+});
+
+test('comprado en otro dispositivo y sin tokens: entra sin «no te llega»; sin comprar, sí se dice', async () => {
+  for (const bought of [true, false]) {
+    const srv = server({ needs: [3] });
+    const shop = { ...till(), balance: async () => 0 };
+    const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers: ['buy'] });
+    await d.gates.sync();
+    if (bought) srv.open.push(3);
+    assert.equal(await d.gates.request(3), bought);
+    assert.deepEqual(d.seen, bought ? ['offer'] : ['offer', 'poor']);
+    assert.equal(shop.sent.length, 0);
+  }
+});
+
+test('entre la confirmación y el cobro se vuelve a preguntar: caído, no se cobra; abierto en otro sitio, entra sin cobrar', async () => {
+  for (const [change, ok, seen] of [[{ down: 'fail' }, false, ['offer', 'confirm', 'notsent']], [{ open: [3] }, true, ['offer', 'confirm']]]) {
+    const srv = server({ needs: [3] });
+    const shop = till();
+    shop.balance = async () => { Object.assign(srv, change); return 50; }; // después de la primera pregunta
+    const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+    assert.equal(await d.gates.request(3), ok);
+    assert.deepEqual(d.seen, seen);
+    assert.equal(shop.sent.length, 0);
   }
 });
 
@@ -250,7 +280,7 @@ test('solo se cobra con `purchase_not_found`: 404, red, 5xx, otro rechazo o resp
       const shop = till();
       const d = device({ srv: { remote: { read, needs: read, open } }, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
       assert.equal(await d.gates.request(3), false, name);
-      assert.deepEqual(d.seen, ['offer', 'confirm', 'notsent'], name);
+      assert.deepEqual(d.seen, ['offer', 'notsent'], name);
       assert.equal(shop.sent.length, 0, name);
       assert.deepEqual([d.led(3).open, d.led(3).pending], [false, null], name);
     }
@@ -378,6 +408,36 @@ test('404 de /cases = apagado en el save-server, no un fallo; y el código del r
     const gates = installGates({ mode: 'live', getInventory: bag(0), getCases: cases, markCaseGated: cases, openCase: cases }, { guest: false, userId: UID, player: UID, search: '?token=x' });
     assert.equal(await gates.d.remote.read().catch(() => 'error'), read, JSON.stringify(error));
     assert.equal(await gates.d.remote.open(3, 'purchase').catch((e) => e.serverCode), error.serverCode, JSON.stringify(error));
+  }
+});
+
+test('de punta a punta (relay, puente en vivo, installGates y buy): con un `false` del verificador se cobra; con una duda, no', async () => {
+  const { installGates } = await page({ ...ENV, VITE_FUNTICO_CASES: '1' });
+  for (const [verdict, charges] of [[false, 1], [undefined, 0], [true, 0]]) {
+    const answers = [];
+    const relay = createFunticoRelay({
+      env: { FUNTICO_ENABLED: '1', FUNTICO_PUBLIC_KEY: 'pub-0123456789', FUNTICO_PRIVATE_KEY: 'priv-ABCDEFGH-0123456789-zyxwvuts', FUNTICO_CASES_ENABLED: '1', FUNTICO_CASES_ITEM: 'thing', FUNTICO_CASES_ITEM_COUNT: '3' },
+      dataDir: mkdtempSync(join(tmpdir(), 'cases-')), log: { warn() {}, error() {} }, verifyPurchase: async () => verdict,
+      fetch: async () => new Response(JSON.stringify({ UserId: UID }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const bridge = B.wrapPlatform(new B.LivePlatform({
+      sdkLoader: async () => ({ FunticoSDK: { Instance: { Initialize: async () => {}, getUserToken: () => 'jwt' } }, FunticoEnvironment: { PROD: 0, STAGING: 1 } }),
+      token: 't', env: 'staging', apiBaseUrl: '/save-api/funtico', publicGameKey: 'pub',
+      fetch: async (url, init) => {
+        const r = await relay({ method: init.method, path: url.replace('/save-api/funtico', ''), headers: { authorization: init.headers.Authorization }, bodyText: init.body ?? '' });
+        if (url.endsWith('/open')) answers.push(r.status);
+        return { ok: r.status < 300, status: r.status, text: async () => r.body };
+      },
+    }), 't');
+    await bridge.init();
+    Object.assign(globalThis, { window: globalThis, localStorage: kv() });
+    const { remote } = installGates(bridge, { guest: false, userId: UID, player: UID, search: '?token=x' }).d;
+    const shop = till(); // en vivo aún no hay cobro: la tienda es lo único de mentira
+    const d = device({ srv: { remote }, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+    d.gates.d.remoteMs = 2000;
+    assert.equal(await d.gates.request(3), verdict !== undefined, String(verdict));
+    assert.equal(shop.sent.length, charges, String(verdict));
+    assert.equal(answers[0], { false: 409, undefined: 502, true: 200 }[verdict]);
   }
 });
 
