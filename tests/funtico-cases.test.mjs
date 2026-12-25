@@ -451,7 +451,77 @@ test('dormido con el turno en la mano: no se cobra con uno que puede caducar', a
     const a = buyer(srv, 'a', async () => 'confirmed');
     assert.equal(await a.gates.request(3), false);
     assert.deepEqual([a.shop.sent.length, a.seen.at(-1)], [0, 'notsent']);
+    assert.deepEqual([srv.releases, a.led(3).hold], [1, undefined], 'no se cobró: se suelta');
+    assert.ok((await srv.remote.reserve(3, 'otro')).turn);
   }
+});
+
+test('la compra que se iba a repetir ya no está al recibir el turno («changed»): no se cobra y se suelta', async () => {
+  const srv = realServer();
+  const store = kv(ledger({ needs: true, pending: PENDING }));
+  const { reserve } = srv.remote;
+  srv.remote.reserve = async (...q) => {
+    const r = await reserve(...q);
+    store.setItem(G.gateKey(UID, 3), JSON.stringify({ ...JSON.parse(store.getItem(G.gateKey(UID, 3))), pending: null }));
+    return r;
+  };
+  const a = buyer(srv, 'a', async () => 'confirmed', { store, answers: ['buy'] });
+  assert.equal(await a.gates.request(3), false);
+  assert.deepEqual([a.shop.sent.length, a.seen, srv.releases], [0, ['retry', 'offer'], 1]);
+  assert.ok((await reserve(3, 'otro')).turn);
+});
+
+test('dos pestañas (mismo libro, mismo id de turno): con cerrojo, un cobro; sin él, los dos envíos llevan el mismo id de compra', async () => {
+  for (const locked of [true, false]) {
+    const srv = realServer();
+    const store = kv(ledger({ needs: true, hold: 'h1' }));
+    const pay = async () => { await settle(); srv.paid = true; return 'confirmed'; };
+    let tail = Promise.resolve();
+    const mutex = (_n, fn) => { const run = tail.then(fn); tail = run.catch(() => {}); return run; };
+    let ready = 0; let go;
+    const both = new Promise((r) => { go = r; });
+    const tabs = ['a', 'b'].map((id) => {
+      const d = buyer(srv, id, pay, { store });
+      const { ask } = d.gates.d.ui;
+      d.gates.d.ui.ask = async (v) => { if (v.kind === 'confirm') { if (++ready === 2) go(); await both; } return ask(v); };
+      d.gates.timeoutMs = 2000;
+      if (locked) d.gates.lock = mutex;
+      return d;
+    });
+    assert.deepEqual(await Promise.all(tabs.map((d) => d.gates.request(3))), [true, true]);
+    const sent = tabs.flatMap((d) => d.shop.sent.map((p) => p.id));
+    assert.equal(new Set(sent).size, 1, String(sent));
+    if (locked) assert.equal(sent.length, 1);
+  }
+});
+
+test('id de turno: nuevo tras soltarlo; el mismo si no se sabe si se soltó o la compra es dudosa', async () => {
+  for (const [status, lost, same] of [['rejected', false, false], ['rejected', true, true], ['unknown', false, true]]) {
+    const srv = realServer();
+    const ids = [];
+    const { reserve, release } = srv.remote;
+    srv.remote.reserve = (n, id) => { ids.push(id); return reserve(n, id); };
+    srv.remote.release = lost ? async () => { throw new TypeError('Failed to fetch'); } : release;
+    const a = buyer(srv, 'a', async () => status, { answers: ['buy', 'buy', 'buy', 'buy'] });
+    assert.equal(await a.gates.request(3), false);
+    assert.ok(ids.length >= 2);
+    assert.equal(ids[0] === ids[1], same, `${status} ${lost}`);
+    assert.equal(a.seen.includes('busy'), false, 'no se bloquea a sí mismo');
+  }
+});
+
+test('otro dispositivo está pagando y el verificador, por eso, no se pronuncia: «ocupado», no «no se pudo iniciar»', async () => {
+  const srv = realServer();
+  const held = await srv.remote.reserve(3, 'otro');
+  srv.paid = null;
+  const b = buyer(srv, 'b', async () => 'confirmed', { answers: ['buy'] });
+  assert.equal(await b.gates.request(3), false);
+  assert.deepEqual([b.seen, b.shop.sent.length, srv.releases], [['offer', 'busy'], 0, 0]);
+  // Nadie lo tiene y sigue sin saberse: no se cobra y se dice
+  await srv.remote.release(3, held.turn);
+  const c = buyer(srv, 'c', async () => 'confirmed', { answers: ['buy'] });
+  assert.equal(await c.gates.request(3), false);
+  assert.deepEqual([c.seen, c.shop.sent.length], [['offer', 'notsent'], 0]);
 });
 
 test('libro local con la compra pendiente dañada: se pide turno con otro id, no con el que ya cobró', () => {
@@ -459,6 +529,7 @@ test('libro local con la compra pendiente dañada: se pide turno con otro id, no
   assert.equal(at({ hold: 'h1' }), 'h1');
   assert.equal(at({ hold: 'h1', pending: PENDING }), 'h1');
   assert.equal(at({ hold: 'h1', pending: { id: 'x' } }), undefined);
+  for (const pending of [0, '', false]) assert.equal(at({ hold: 'h1', pending }), undefined, JSON.stringify(pending));
   for (const hold of [7, '', 'a b', null]) assert.equal(at({ hold }), undefined);
 });
 

@@ -212,8 +212,14 @@ client switch off the client makes no call.
     grants it to another device. With `doubt`, `false` also states that the earlier charge will not show up later; if
     Funtico cannot tell yet, throw.
   - The client does not send the charge if its turn could run out before the charge times out (15 s), e.g. after sleep.
-  - The turn is kept by one save-server process per data volume. Today's Funtico SDK has no in-app purchase and so no
-    idempotent purchase id (`idempotencyKey` exists only for joining rooms). If one is added, the shop must send the
-    purchase id we already keep and repeat, as a second barrier.
+  - Several save-server processes on the same machine may share the data volume (two containers overlap during a deploy).
+    Every read-decide-write of a player's record happens under an exclusive lock file, never held while waiting for
+    Funtico; after `verifyPurchase` answers, the record is read again, and if the turn changed meanwhile the answer is
+    `busy`. If the lock cannot be taken within 0.4 s: 500, no turn, no charge. A lock left by a dead process is
+    removed after 10 s; a process that lost its lock does not write.
+  - If the recorded turn is damaged, `verifyPurchase` runs with `doubt: { since: 0 }` (time unknown): `true` opens the case,
+    `false` does not grant a turn.
+  - Today's Funtico SDK has no in-app purchase and so no idempotent purchase id (`idempotencyKey` exists only for joining
+    rooms). If one is added, the shop must send the purchase id we already keep and repeat, as a second barrier.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
   edit its local copy; the gate itself is still drawn and enforced by the client.

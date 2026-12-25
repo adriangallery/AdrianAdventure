@@ -24,7 +24,8 @@
  *
  * F12.6b13: esa segunda pregunta es ahora pedir TURNO (`reserve`): el servidor se lo da a un solo dispositivo a la vez y,
  * sin él, no se cobra. `hold` (solo con `remote`) es el id con el que se pide: se guarda antes y es el mismo hasta abrir
- * el caso, así que recargar no se bloquea a sí mismo. Se suelta solo si es seguro que no se cobró; con una duda, no.
+ * el caso o soltar el turno, así que recargar no se bloquea a sí mismo. Se suelta solo si es seguro que no se cobró; con una
+ * duda, no. Soltado, el intento siguiente lleva otro id: un perfil del navegador clonado no comparte turno con el original.
  *
  * El candado solo AÑADE: un expediente bloqueado (por el progreso o por el servidor) sigue bloqueado, y quien llama solo
  * pregunta aquí por los que ya están abiertos.
@@ -93,7 +94,7 @@ export function readGate(store: Pick<HintStore, 'getItem'>, key: string): GateLe
       const led: GateLedger = { v: 1, needs: r.needs === true, open: r.open === true, pending: parsePending(r.pending) };
       if (r.by === 'items' || r.by === 'purchase') led.by = r.by;
       // Con la compra pendiente dañada ya no se sabe qué se cobró: se pide turno como un dispositivo nuevo, que espera
-      if (typeof r.hold === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(r.hold) && (led.pending || !r.pending)) led.hold = r.hold;
+      if (typeof r.hold === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(r.hold) && (led.pending || (r.pending ?? null) === null)) led.hold = r.hold;
       return led;
     }
   } catch { /* de cero */ }
@@ -147,6 +148,8 @@ export interface CaseRemote {
 }
 /** El único rechazo con el que se sigue hacia el cobro: el servidor lo ha comprobado y ese expediente no está comprado. */
 const NOT_BOUGHT = 'purchase_not_found';
+/** El servidor contesta, pero no ha podido saber si está comprado: puede ser porque otro dispositivo lo está pagando. */
+const IN_DOUBT: readonly unknown[] = ['funtico_unavailable', 'purchase_timeout'];
 /** Tope de cada llamada al save-server: pasado esto manda el libro local. */
 export const REMOTE_TIMEOUT_MS = 3000;
 
@@ -376,6 +379,7 @@ export class CaseGates {
         ui.busy(chapter);
         const bought = await this.alreadyBought(chapter);
         if (bought === 'given') return true;
+        if (typeof bought === 'object') { wait = bought.busy; continue; }
         if (bought === 'unknown') { after = 'notsent'; continue; }
         balance = await readBalance(shop, this.timeoutMs, this.d.log);
         if (balance === null) { after = 'balance'; continue; }
@@ -398,28 +402,47 @@ export class CaseGates {
 
   /**
    * F12.9b: otro dispositivo pudo abrirlo, o pagarlo sin que el servidor llegara a apuntarlo. `no` = se puede cobrar (el
-   * servidor dice que no está comprado, o no hay servidor); `unknown` = no se sabe: no se cobra.
+   * servidor dice que no está comprado, o no hay servidor); `unknown` = no se sabe: no se cobra;
+   * `busy` = no se sabe porque otro dispositivo tiene el turno.
    */
-  private async alreadyBought(chapter: number): Promise<'given' | 'no' | 'unknown'> {
+  private async alreadyBought(chapter: number): Promise<'given' | 'no' | 'unknown' | { busy: number }> {
     const { remote } = this.d;
     if (!remote) return 'no';
     let notBought = false;
+    let inDoubt = false;
     const view = await this.call(async () => {
       try {
         return await remote.open(chapter, 'purchase');
       } catch (e) {
-        if ((e as { serverCode?: unknown } | null)?.serverCode !== NOT_BOUGHT) throw e;
+        const code = (e as { serverCode?: unknown } | null)?.serverCode;
+        inDoubt = IN_DOUBT.includes(code);
+        if (code !== NOT_BOUGHT) throw e;
         notBought = true;
         return null;
       }
     });
     this.merge(view);
     if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
-    return notBought ? 'no' : 'unknown';
+    if (notBought) return 'no';
+    if (!inDoubt) return 'unknown';
+    return this.lock(gateKey(this.d.userId, chapter), () => this.whoHolds(chapter)).catch((): 'unknown' => 'unknown');
+  }
+
+  /** Dentro del cerrojo. Solo pedir turno dice si lo tiene otro; si resulta que nos lo dan, se suelta: aquí no se cobra. */
+  private async whoHolds(chapter: number): Promise<'given' | 'unknown' | { busy: number }> {
+    const { open, pending } = this.ledger(chapter);
+    if (open) return 'given';
+    if (pending) return 'unknown'; // otra pestaña la ha dejado dudosa: ese turno, que es el nuestro, no se suelta
+    const turn = await this.takeTurn(chapter);
+    if (turn === 'given') return turn;
+    if (turn === null || turn === 'not-sent') return 'unknown';
+    if ('busy' in turn) return turn;
+    await turn.release();
+    return 'unknown';
   }
 
   /** F12.6b13: turno del servidor para cobrar (ya comprueba que no esté comprado). null = sin servidor: no hace falta. */
-  private async takeTurn(chapter: number): Promise<null | 'given' | 'not-sent' | { busy: number } | { remote: CaseRemote; id: string; valid: () => boolean }> {
+  private async takeTurn(chapter: number): Promise<null | 'given' | 'not-sent' | { busy: number } | { release: () => Promise<void>; valid: () => boolean }> {
     const { remote } = this.d;
     if (!remote) return null;
     const hold = this.ledger(chapter).hold ?? this.d.newId();
@@ -434,7 +457,12 @@ export class CaseGates {
     const seconds = r?.seconds;
     if (!turn || !seconds) return 'not-sent';
     return {
-      remote, id: turn,
+      // Con la respuesta del servidor (suelto seguro) se olvida el id. Sin ella se conserva: puede seguir siendo nuestro
+      release: async () => {
+        if (!await this.call(() => remote.release(chapter, turn))) return;
+        const led = this.ledger(chapter);
+        if (led.hold === hold && !led.pending) this.write(chapter, { ...led, hold: undefined });
+      },
       valid: () => { const gone = now() - asked; return gone >= 0 && gone + this.timeoutMs < seconds * 1000; },
     };
   }
@@ -446,15 +474,15 @@ export class CaseGates {
     if (turn === 'given' || turn === 'not-sent' || (turn && 'busy' in turn)) return turn;
     const { open, pending } = this.ledger(chapter);
     if (open) return 'given';
-    /** Seguro que no se cobró. Sin esperarlo: si llega tarde o se pierde, solo suelta (o deja caducar) ESTE turno. */
-    const release = (): void => { if (turn) void this.call(() => turn.remote.release(chapter, turn.id)); };
+    /** Seguro que no se cobró. Con tope y dentro del cerrojo: si llega tarde o se pierde, solo suelta (o deja caducar) ESTE turno. */
+    const release = async (): Promise<void> => { await turn?.release(); };
     if ((pending?.price ?? this.config.price) !== price || (shown && pending?.id !== shown.id)) {
-      if (!pending) release();
+      if (!pending) await release();
       return 'changed';
     }
     // Aparato dormido con el turno en la mano: si puede caducar con el cobro en marcha, no se envía
     if (turn && !turn.valid()) {
-      if (!pending) release();
+      if (!pending) await release();
       return 'not-sent';
     }
     const save = (p: PendingPurchase | null): boolean => this.write(chapter, { ...this.ledger(chapter), pending: p });
@@ -464,7 +492,7 @@ export class CaseGates {
       persist: save,
       clear: () => { save(null); },
     });
-    if (status === 'insufficient' || status === 'rejected' || (status === 'not-sent' && !pending)) release();
+    if (status === 'insufficient' || status === 'rejected' || (status === 'not-sent' && !pending)) await release();
     if (status !== 'confirmed') return status;
     // Cobrado y sin poder apuntarlo: la compra sigue pendiente y el reintento repite su id, sin cobrar otra vez
     return await this.open(chapter, 'purchase', { pending: null, hold: undefined }) ? 'given' : 'unknown';

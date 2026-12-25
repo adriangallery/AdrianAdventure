@@ -1,12 +1,12 @@
 // F12.9b: los expedientes con candado en el save-server (funtico-cases.js tras el relay).  npm run test:funtico-server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
-import { HOLD_MS } from '../save-server/funtico-cases.js';
+import { HOLD_MS, LOCK_STALE_MS, createCases } from '../save-server/funtico-cases.js';
 
 const USERS = { 'Bearer jwt-ana': 11, 'Bearer jwt-bea': 22 };
 const ANA = 'Bearer jwt-ana';
@@ -224,10 +224,19 @@ test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de
 });
 
 test('expedientes: si no se puede sustituir el libro, error y sin .tmp olvidado', async () => {
-  // Entre leer el libro y guardarlo aparece un directorio con su nombre: el rename falla
-  const s = mk({ verifyPurchase: async () => { mkdirSync(join(booksOf(s), '11.json')); return true; } });
-  assert.equal((await s.open(3, 'purchase')).status, 500);
+  const s = mk({ verifyPurchase: async () => true });
+  await s.needs(3);
+  const { renameSync } = fs;
+  fs.renameSync = () => { throw new Error('disco'); };
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await s.open(3, 'purchase')).status, 500);
+  } finally {
+    fs.renameSync = renameSync;
+    syncBuiltinESMExports();
+  }
   assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
+  assert.deepEqual((await s.list()).body, { open: [], needs: [3] });
 });
 
 test('turno: dos a la vez, uno solo; el mismo id lo renueva; cada jugador y cada caso, el suyo', async () => {
@@ -319,4 +328,149 @@ test('el tope cuenta desde que llega la petición: identificar al jugador y la c
   assert.ok(all.every((r) => r.status === 504));
   assert.ok(performance.now() - t0 < 8 * 40, 'no se suman los topes');
   assert.ok(asked < 8);
+});
+
+/** Dos procesos con el mismo /data (los dos contenedores de un deploy): cada uno con su memoria y su verificador, que se contesta a mano. */
+function twoProcesses() {
+  const dir = mkdtempSync(join(tmpdir(), 'cases-'));
+  const book = join(dir, 'cases', 'staging');
+  const proc = () => {
+    const p = { asked: [] };
+    const srv = createCases({
+      itemId: ITEM, itemCount: '3', env: 'staging', dir, log: { warn() {} },
+      verifyPurchase: () => new Promise((ok) => { p.asked.push(ok); }),
+    });
+    const send = (fn) => (body) => srv[fn]({ userId: 11, bodyText: JSON.stringify({ chapter: 3, ...body }) }).then((r) => r.body);
+    for (const fn of ['needs', 'open', 'reserve', 'release']) p[fn] = send(fn);
+    p.waiting = async (n) => { for (let i = 0; i < 200 && p.asked.length < n; i++) await new Promise((r) => { setTimeout(r, 5); }); assert.equal(p.asked.length, n); };
+    return p;
+  };
+  return { old: proc(), fresh: proc(), book, file: join(book, '11.json'), lock: join(book, '11.lock') };
+}
+const entryOf = (w) => JSON.parse(readFileSync(w.file, 'utf8'))[3];
+
+test('dos procesos, reserve: los dos preguntan a la vez y solo uno da turno; el otro no pisa el libro', async () => {
+  const w = twoProcesses();
+  await w.old.needs({});
+  const a = w.old.reserve({ id: 'a' });
+  await w.old.waiting(1);
+  const b = w.fresh.reserve({ id: 'b' });
+  await w.fresh.waiting(1);
+  w.fresh.asked[0](false);
+  const won = await b;
+  assert.ok(won.turn);
+  w.old.asked[0](false);
+  const lost = await a;
+  assert.equal(lost.turn, undefined);
+  assert.ok(lost.busy > 0 && lost.busy <= HOLD_MS / 1000);
+  assert.deepEqual([entryOf(w).hold.id, entryOf(w).hold.turn], ['b', won.turn]);
+  assert.deepEqual(readdirSync(w.book), ['11.json'], 'sin cerrojos olvidados');
+  // Soltado mientras el otro preguntaba: tampoco vale aquel «no»
+  const c = w.old.reserve({ id: 'b' });
+  await w.old.waiting(2);
+  await w.fresh.release({ turn: won.turn });
+  w.old.asked[1](false);
+  assert.equal((await c).busy, 1);
+  assert.equal(entryOf(w).hold, undefined);
+});
+
+test('dos procesos, abierto en uno mientras el otro pregunta: el otro lo ve abierto, sin turno', async () => {
+  const w = twoProcesses();
+  const a = w.old.reserve({ id: 'a' });
+  const o = w.old;
+  await o.waiting(1);
+  const b = w.fresh.open({ by: 'purchase' });
+  await w.fresh.waiting(1);
+  w.fresh.asked[0](true);
+  assert.deepEqual((await b).open, [3]);
+  o.asked[0](false);
+  assert.deepEqual(await a, { open: [3], needs: [] });
+  assert.equal(entryOf(w).open, true);
+});
+
+test('dos procesos, open: no pisa con un libro viejo lo que el otro ha guardado; y con un «no», si ya está abierto, lo dice', async () => {
+  const w = twoProcesses();
+  const a = w.old.open({ by: 'purchase' });
+  await w.old.waiting(1);
+  await w.fresh.needs({ chapter: 5 });
+  const c = w.fresh.open({ chapter: 4, by: 'purchase' });
+  await w.fresh.waiting(1);
+  w.fresh.asked[0](true);
+  await c;
+  w.old.asked[0](true);
+  assert.deepEqual(await a, { open: [3, 4], needs: [5] });
+  const d = w.old.open({ chapter: 5, by: 'purchase' });
+  await w.old.waiting(2);
+  const e = w.fresh.open({ chapter: 5, by: 'purchase' });
+  await w.fresh.waiting(2);
+  w.fresh.asked[1](true);
+  await e;
+  w.old.asked[1](false);
+  assert.deepEqual((await d).open, [3, 4, 5]);
+});
+
+test('cerrojo del libro: cogido por otro, error y sin turno; abandonado, se quita; perdido a medias, no se escribe', async () => {
+  const s = mk({ verifyPurchase: async () => false });
+  await s.needs(3);
+  const lock = join(booksOf(s), '11.lock');
+  writeFileSync(lock, 'otro');
+  assert.equal((await s.reserve('a')).status, 500);
+  assert.equal((await s.needs(4)).status, 500);
+  assert.equal(readFileSync(lock, 'utf8'), 'otro', 'uno vivo no se toca');
+  assert.deepEqual((await s.list()).body, { open: [], needs: [3] });
+  for (const age of [-2 * LOCK_STALE_MS, 2 * LOCK_STALE_MS]) { // en el futuro: el reloj se atrasó
+    writeFileSync(lock, 'muerto');
+    const at = (Date.now() + age) / 1000;
+    utimesSync(lock, at, at);
+    const r = await s.reserve('a');
+    assert.ok(r.body.turn);
+    assert.equal((await s.release(r.body.turn)).status, 200);
+    assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
+  }
+  // Parado en la escritura tanto tiempo que otro le quita el cerrojo
+  const { fsyncSync } = fs;
+  fs.fsyncSync = (fd) => { writeFileSync(lock, 'nuevo'); return fsyncSync(fd); };
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await s.reserve('a')).status, 500);
+  } finally {
+    fs.fsyncSync = fsyncSync;
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(lock, 'utf8'), 'nuevo', 'ni suelta el del otro');
+  assert.equal(JSON.parse(readFileSync(join(booksOf(s), '11.json'), 'utf8'))[3].hold, undefined);
+  assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.json', '11.lock']);
+});
+
+test('turno apuntado en el futuro: cuenta desde ahora y se acaba', async () => {
+  let t = 1e12;
+  const s = mk({ now: () => t, verifyPurchase: async () => false });
+  await s.reserve('a');
+  t -= 1e9;
+  assert.equal((await s.reserve('b')).body.busy, HOLD_MS / 1000);
+  t += HOLD_MS - 1000;
+  assert.equal((await s.reserve('b')).body.busy, 1);
+  t += 1000;
+  assert.ok((await s.reserve('b')).body.turn);
+});
+
+test('entrada dañada: un sí confirmado abre, por ítems también; un «no» no da turno, ni marcándola antes', async () => {
+  for (const entry of [null, 'x', { hold: null }, { needs: true, hold: { id: 'a', turn: 't' } }]) {
+    const asked = [];
+    let bought = false;
+    const s = mk({ bags: { 11: [item(3)] }, verifyPurchase: async ({ doubt }) => { asked.push(doubt); return bought; } });
+    const put = () => writeFileSync(join(booksOf(s), '11.json'), JSON.stringify({ 3: entry }));
+    const name = JSON.stringify(entry);
+    put();
+    assert.equal((await s.needs(3)).status, 200, name);
+    assert.equal((await s.reserve('a')).status, 500, name);
+    assert.equal((await s.open(3, 'purchase')).status, 500, name);
+    assert.deepEqual(asked, [{ since: 0 }, { since: 0 }], name);
+    bought = true;
+    for (const go of [() => s.reserve('a'), () => s.open(3, 'purchase'), () => s.open(3)]) {
+      put();
+      assert.deepEqual((await go()).body, { open: [3], needs: [] }, name);
+      assert.equal(JSON.parse(readFileSync(join(booksOf(s), '11.json'), 'utf8'))[3].hold, undefined, name);
+    }
+  }
 });
