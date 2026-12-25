@@ -451,9 +451,14 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     const { paid, left } = await prePaid(eventId, auth);
     if (paid) throw new Reject(409, left ? 'room_paid_no_session' : 'room_entry_used');
   }
-  /** Pagada según Funtico pero sin sesión: un start podría cobrarla otra vez. En una gratis no hay nada que cobrar. */
-  async function neverTwice(eventId, auth, fee) {
-    if (fee?.entryFee !== 0 && (await prePaid(eventId, auth)).paid) throw new Reject(409, 'room_paid_no_session');
+  /**
+   * Pagada según Funtico pero sin sesión: un start podría cobrarla otra vez. En una gratis no hay nada que cobrar.
+   * `settled`: solo se pregunta y ya pasó la espera. Entonces, sin intentos, no queda plaza que esperar y se deja renunciar.
+   */
+  async function neverTwice(eventId, auth, fee, settled = false) {
+    if (fee?.entryFee === 0) return;
+    const { paid, left } = await prePaid(eventId, auth);
+    if (paid) throw new Reject(409, settled && !left ? 'room_entry_used' : 'room_paid_no_session');
   }
 
   /** ¿Es gratis ahora mismo? Solo con un sí claro de Funtico. */
@@ -481,13 +486,13 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
    * sin guardarla. Sin una respuesta clara lanza: nunca se repite el start a ciegas. La clave de idempotencia es siempre nueva: con la del
    * cliente, Funtico podría repetir una respuesta de antes del cobro.
    */
-  async function paidSession(userId, eventId, auth, fee) {
+  async function paidSession(userId, eventId, auth, fee, settled = false) {
     const r = await upstream('POST', '/Rooms/join-room', `?idempotencyKey=${randomUUID()}&getLobbyQuote=true`, auth, joinBody(eventId, false));
     record('POST /Rooms/join-room', r.status);
     if (r.status === 401) throw new Reject(401, 'Unauthorized');
     if (!ok2xx(r)) throw new Reject(502, 'funtico_unavailable');
     const { sessionId } = joinAnswer(r.text);
-    if (!sessionId) { await neverTwice(eventId, auth, fee); return null; }
+    if (!sessionId) { await neverTwice(eventId, auth, fee, settled); return null; }
     orReject(rooms.joined({ userId, eventId, sessionId }));
     rooms.link({ userId, eventId, token: tokenHash(auth) });
     return sessionId;
@@ -514,14 +519,15 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       // Respuesta a quien solo pregunta (comprobar o renunciar), tras mirar que no conste una plaza; `e` = el motivo normal.
       // Si una entrada enviada pudo cobrarse y aún es pronto para creer que no, se dice eso, esté room.json sano o dañado:
       // cualquier otro «no» soltaría una plaza quizá pagada. Con room.json dañado un 503 no dejaría renunciar nunca: se dice
-      // lo que consta (`used`: pagada y sin intentos, que no es «no se ha cobrado»). La reserva se conserva: pagar sigue
+      // que la sala no está. La reserva se conserva: pagar sigue
       // dando 503 y, arreglado el fichero, lo primero es volver a preguntar si cobró. Con room.json sano, 0 no es preguntar:
       // es confirmar una gratis
       const askedBlind = s.blocked === 'storage_unavailable' && asksOnly(b);
-      const early = (e) => (s.wait && (askedBlind || b.EntryFee === Number.MIN_VALUE) ? new Reject(409, 'room_entry_unsettled') : e);
-      const answer = (e, used = false) => early(askedBlind ? new Reject(409, used ? 'room_entry_used' : 'room_unavailable') : e);
+      const asking = askedBlind || b.EntryFee === Number.MIN_VALUE;
+      const early = (e) => (s.wait && asking ? new Reject(409, 'room_entry_unsettled') : e);
+      const answer = (e) => early(askedBlind ? new Reject(409, 'room_unavailable') : e);
       if (s.uncertain) {
-        const paid = await paidSession(userId, eventId, auth, s.fee);
+        const paid = await paidSession(userId, eventId, auth, s.fee, asking && !s.wait);
         if (paid) return inRoom(eventId, paid);
       }
       if (s.uncertain && !s.rejected) {
@@ -542,7 +548,9 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         const { paid, left } = await prePaid(eventId, auth);
         // «esa sala ya no está» se leería como «no se te ha cobrado»
         if (!recover && left) throw new Reject(409, 'room_paid_no_session');
-        if (!left) throw answer(stop, paid);
+        // pagada y sin intentos: ningún otro motivo vale, que el cliente los lee como «no se te ha cobrado»
+        if (paid && !left) throw early(new Reject(409, 'room_entry_used'));
+        if (!left) throw answer(stop);
       }
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);

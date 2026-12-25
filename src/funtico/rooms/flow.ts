@@ -396,6 +396,7 @@ function commonError(e: FunticoError): string | null {
 /** Entrar en la sala. Funtico no da siempre un motivo legible: si no lo da, se dicen los dos posibles. `release`: se estaba
  * renunciando, y REINTENTAR vuelve a renunciar. */
 export function joinErrorText(e: FunticoError, release = false): string {
+  if (e.serverCode === 'room_entry_used') return t('rooms.err.used');
   if (release && joinUnclear(e)) return t('rooms.err.releaseDown', { code: e.code === 'network' ? '' : code(e) });
   if (joinRefused(e)) return t(NO_BALANCE.test(why(e)) ? 'rooms.err.balance' : FULL.test(why(e)) ? 'rooms.err.full' : 'rooms.err.joinGone');
   const c = commonError(e);

@@ -706,7 +706,7 @@ test('F12.14: los textos de una reserva sin aclarar no afirman que no se haya co
   for (const [lang, re] of Object.entries(claims)) {
     const d = JSON.parse(readFileSync(join(ROOT, `src/funtico/i18n/locales/${lang}.json`), 'utf8'));
     assert.match(d['rooms.notCharged'], re);
-    for (const k of ['rooms.reserved', 'rooms.unsure', 'rooms.doubt', 'rooms.doubtWait', 'rooms.doubtReady', 'rooms.doubtWas', 'rooms.heldWait', 'rooms.err.held', 'rooms.err.heldNoSplit', 'rooms.err.gone']) { assert.ok(d[k], `${lang} ${k}`); assert.doesNotMatch(d[k], re, `${lang} ${k}`); }
+    for (const k of ['rooms.reserved', 'rooms.unsure', 'rooms.doubt', 'rooms.doubtWait', 'rooms.doubtReady', 'rooms.doubtWas', 'rooms.heldWait', 'rooms.err.held', 'rooms.err.heldNoSplit', 'rooms.err.heldWait', 'rooms.err.used', 'rooms.err.gone']) { assert.ok(d[k], `${lang} ${k}`); assert.doesNotMatch(d[k], re, `${lang} ${k}`); }
   }
 });
 
@@ -1392,5 +1392,42 @@ test('F12.6b13-3: resultado dañado en el servidor: texto propio al abrir y al e
       assert.equal(x.s.infoTxt.text, 'rooms.err.resultLost');
       assert.deepEqual(x.marks(), { A: false });
     }
+  }
+});
+
+test('F12.6b16-7: renunciar antes de tiempo con la sala fuera de la lista: se dice cuánto falta, y la cuenta baja', async () => {
+  for (const extra of [{ reserved: WAS, doubt: WAS }, { reserved: null, doubt: WAS }]) {
+    const x = await emptyRoom(null);
+    x.M.flow.markRoom(7001, x.room, false);
+    x.patch.getRoomState = stateWith(x, { ...extra, waitMs: 60000 });
+    x.answers(no(409, 'room_entry_unsettled'));
+    x.go({ roomId: A }); await x.at('seat');
+    await x.answer(() => x.s.onAlt());
+    assert.equal(x.s.phase, 'error');
+    assert.equal(x.s.infoTxt.text, 'rooms.err.held{"fee":"250\u00a0TICO"}');
+    assert.equal(x.s.alertTxt.text, 'rooms.err.heldWait{"time":"1:00"}');
+    assert.equal(x.s.alt.text, 'rooms.release');
+    x.s.wait.until = Date.now() + 2500; x.s.tick();
+    assert.equal(x.s.alertTxt.text, 'rooms.err.heldWait{"time":"0:03"}');
+    x.s.wait.until = 0; x.s.tick();
+    assert.equal(x.s.alertTxt.text, '', 'ya se puede');
+    assert.deepEqual(x.marks(), { A: false });
+  }
+});
+
+test('F12.6b16-8: pagada y sin intentos: texto propio y RENUNCIAR a la primera, también si constaba pagada', async () => {
+  for (const paid of [false, true]) {
+    const x = await emptyRoom(paid ? { prePaid: true } : {});
+    x.answers(no(409, 'room_entry_used'));
+    x.go({ roomId: A }); await x.at(paid ? 'seat' : 'confirm');
+    await x.answer(() => x.s.onMain());
+    assert.equal(x.s.phase, 'error');
+    assert.equal(x.s.infoTxt.text, 'rooms.err.used');
+    assert.equal(x.s.main.text, 'rooms.checkEntry');
+    assert.equal(x.s.alt.text, 'rooms.release');
+    await x.answer(() => x.s.onAlt()); await x.next();
+    assert.equal(x.s.next.key, 'RoomsScene');
+    assert.equal(x.fees().at(-1), Number.MIN_VALUE, 'renunciar solo pregunta');
+    assert.deepEqual(x.marks(), { A: true });
   }
 });

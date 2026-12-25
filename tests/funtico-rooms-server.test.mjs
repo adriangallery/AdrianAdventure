@@ -1703,12 +1703,12 @@ test('F12.6b16-3: room.json dañado y pagada sin intentos: se puede renunciar, s
   const starts = count(fx, START);
   fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }];
   answers(await joinLeg(relay, R1, CAI, ASK), 409, 'room_entry_used');
-  answers(await joinLeg(relay, R1, CAI), 503, 'storage_unavailable');
+  answers(await joinLeg(relay, R1, CAI), 409, 'room_entry_used');
   // con un envío reciente aún puede aparecer su plaza: se espera
   answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_entry_unsettled');
   clock.t += DOUBT_MS;
   answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_entry_used');
-  answers(await joinLeg(relay, R1, ANA), 503, 'storage_unavailable');
+  answers(await joinLeg(relay, R1, ANA), 409, 'room_entry_used');
   assert.equal(count(fx, START), starts);
 }));
 
@@ -1737,4 +1737,43 @@ test('F12.6b16-4: renunciar espera lo mismo con room.json sano, dañado o de otr
       assert.equal(count(fx, START), starts, 'preguntar no cobra');
     }
   }
+}));
+
+test('F12.6b16-5: pagada y sin intentos con room.json sano: nunca un motivo que diga «no cobrado», sea cual sea', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const b = boot(dir, { clock }); const { fx } = b;
+  await enter(b.relay, R1, BOB); await begin(b.relay, R1, BOB);
+  const other = boot(dir, { clock, fx, salt: b.salt, cat: otherCatalog('f') }).relay;
+  const [joins, starts] = [count(fx, JOIN), count(fx, START)];
+  for (const [relay, room, status, error, over] of [
+    [other, R1, 409, 'room_catalog_changed'], [b.relay, randomUUID(), 404, 'room_unavailable'], [b.relay, BIG, 409, 'room_unsupported'],
+    [b.relay, R2, 409, 'fee_changed', { EntryFee: 1 }],
+  ]) {
+    for (const o of [ASK, over ?? {}]) {
+      fx.ctl.prePaid = [];
+      const plain = await joinLeg(relay, room, CAI, o);
+      answers(plain, status, error);
+      fx.ctl.prePaid = [{ id: room, attempts_left: 0 }];
+      answers(await joinLeg(relay, room, CAI, o), 409, 'room_entry_used');
+    }
+  }
+  assert.deepEqual([count(fx, JOIN), count(fx, START)], [joins, starts], 'ni se pide otra ni se cobra');
+}));
+
+test('F12.6b16-6: reserva incierta, pagada y sin intentos: al preguntar pasada la espera se deja renunciar; el start sigue cerrado', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const id = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'net'; await startLeg(relay, R1, ANA, id); delete fail[START];
+  const starts = count(fx, START);
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }];
+  clock.t += DOUBT_MS - 1;
+  answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_paid_no_session');
+  clock.t += 1;
+  answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_entry_used');
+  answers(await joinLeg(relay, R1, ANA), 409, 'room_paid_no_session');
+  for (let i = 0; i < 2; i++) { answers(await startLeg(relay, R1, ANA, id), 409, 'room_paid_no_session'); clock.t += DOUBT_MS; }
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }];
+  answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_paid_no_session');
+  assert.equal(count(fx, START), starts); assert.equal(fx.charges.length, 0);
 }));
