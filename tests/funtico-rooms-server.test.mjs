@@ -1069,8 +1069,11 @@ test('F12.6b9-2: `waitMs` es lo que falta de verdad para poder pagar: baja con e
   assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_entry_unsettled');
   clock.t += 1;
   assert.equal(await left(), 0);
-  // el reenvío que cae (429, 5xx) o no se admite (401) también pudo cobrarse: otra espera entera, y se dice
-  for (const f of [429, 503, 401]) {
+  // un 401 al reenviar es del token: ese envío no pudo cobrar y no abre otra espera (F12.6b15-7)
+  fail[START] = 401; await bridgeEnter(relay, R1, ANA); delete fail[START];
+  assert.equal(await left(), 0, '401');
+  // el reenvío que cae (429, 5xx) también pudo cobrarse: otra espera entera, y se dice
+  for (const f of [429, 503]) {
     fail[START] = f; await bridgeEnter(relay, R1, ANA); delete fail[START];
     assert.equal(await left(), DOUBT_MS, String(f));
     clock.t += DOUBT_MS;
