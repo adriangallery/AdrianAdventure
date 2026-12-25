@@ -1,12 +1,13 @@
 // F12.9b: los expedientes con candado en el save-server (funtico-cases.js tras el relay).  npm run test:funtico-server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
-import { HOLD_MS, LOCK_STALE_MS, createCases } from '../save-server/funtico-cases.js';
+import { HOLD_MS, LOCK_STALE_MS, LOCK_WAIT_MS, TMP_STALE_MS, createCases } from '../save-server/funtico-cases.js';
 
 const USERS = { 'Bearer jwt-ana': 11, 'Bearer jwt-bea': 22 };
 const ANA = 'Bearer jwt-ana';
@@ -301,7 +302,7 @@ test('turno: con el reloj atrasado no se da ni se alarga más de un turno', asyn
   assert.equal((await s.reserve('b')).body.busy, HOLD_MS / 1000);
 });
 
-test('turno: sin verificador, cuerpo inválido o libro dañado, no se da', async () => {
+test('turno: sin verificador, cuerpo inválido o turno dañado, no se da', async () => {
   assert.deepEqual(await mk().reserve('a'), { status: 409, body: { error: 'purchase_unavailable' } });
   const s = mk({ verifyPurchase: async () => false });
   for (const id of [undefined, null, '', 7, 'a b', 'x'.repeat(65), ['a']]) {
@@ -312,7 +313,7 @@ test('turno: sin verificador, cuerpo inválido o libro dañado, no se da', async
   assert.equal((await s.reserve('a', ANA, 2)).status, 400);
   for (const entry of [null, 'x', { open: 'yes' }, { hold: null }, { hold: {} }, { hold: { turn: 't', at: 1 } }, { hold: { id: 'a', turn: 't' } }, { hold: { id: 'a', turn: 't', at: '1' } }]) {
     writeFileSync(join(booksOf(s), '11.json'), JSON.stringify({ 3: entry }));
-    assert.equal((await s.reserve('a')).status, 500, JSON.stringify(entry));
+    assert.deepEqual((await s.reserve('a')).body, { open: [], needs: [], busy: HOLD_MS / 1000 }, JSON.stringify(entry));
   }
 });
 
@@ -345,7 +346,7 @@ function twoProcesses() {
     p.waiting = async (n) => { for (let i = 0; i < 200 && p.asked.length < n; i++) await new Promise((r) => { setTimeout(r, 5); }); assert.equal(p.asked.length, n); };
     return p;
   };
-  return { old: proc(), fresh: proc(), book, file: join(book, '11.json'), lock: join(book, '11.lock') };
+  return { old: proc(), fresh: proc(), dir, book, file: join(book, '11.json'), lock: join(book, '11.lock') };
 }
 const entryOf = (w) => JSON.parse(readFileSync(w.file, 'utf8'))[3];
 
@@ -463,8 +464,8 @@ test('entrada dañada: un sí confirmado abre, por ítems también; un «no» no
     const name = JSON.stringify(entry);
     put();
     assert.equal((await s.needs(3)).status, 200, name);
-    assert.equal((await s.reserve('a')).status, 500, name);
-    assert.equal((await s.open(3, 'purchase')).status, 500, name);
+    assert.deepEqual(await s.open(3, 'purchase'), { status: 502, body: { error: 'funtico_unavailable' } }, name);
+    assert.deepEqual((await s.reserve('a')).body, { open: [], needs: [3], busy: HOLD_MS / 1000 }, name);
     assert.deepEqual(asked, [{ since: 0 }, { since: 0 }], name);
     bought = true;
     for (const go of [() => s.reserve('a'), () => s.open(3, 'purchase'), () => s.open(3)]) {
@@ -473,4 +474,141 @@ test('entrada dañada: un sí confirmado abre, por ítems también; un «no» no
       assert.equal(JSON.parse(readFileSync(join(booksOf(s), '11.json'), 'utf8'))[3].hold, undefined, name);
     }
   }
+});
+
+test('turno dañado: se repara como compra dudosa; espera un turno entero y solo entonces, con otro «no», se da', async () => {
+  let t = 1e12;
+  const asked = [];
+  let answer = false;
+  const s = mk({ now: () => t, verifyPurchase: async ({ doubt }) => { asked.push(doubt); return answer; } });
+  writeFileSync(join(booksOf(s), '11.json'), JSON.stringify({ 3: { needs: true, hold: { id: 'a', turn: 't' } }, 4: { open: true } }));
+  answer = undefined;
+  assert.equal((await s.reserve('a')).status, 502, 'sin un «no» seguro, ni se repara');
+  answer = false;
+  assert.deepEqual((await s.reserve('a')).body, { open: [4], needs: [3], busy: HOLD_MS / 1000 });
+  t += HOLD_MS - 1000;
+  assert.equal((await s.reserve('a')).body.busy, 1);
+  t += 1000;
+  answer = undefined;
+  assert.equal((await s.reserve('a')).status, 502);
+  answer = false;
+  assert.ok((await s.reserve('a')).body.turn);
+  assert.deepEqual(asked, Array(4).fill({ since: 0 }), 'nunca se da por sabida la fecha');
+  assert.ok((await s.reserve('b')).body.busy);
+});
+
+test('dos procesos, el mismo id en los dos (reintento): no es «otro dispositivo»; se pregunta otra vez y se renueva', async () => {
+  for (const verdict of [false, true]) {
+    const w = twoProcesses();
+    const a = w.old.reserve({ id: 'a' });
+    await w.old.waiting(1);
+    const b = w.fresh.reserve({ id: 'a' });
+    await w.fresh.waiting(1);
+    w.old.asked[0](false);
+    const first = await a;
+    assert.ok(first.turn);
+    w.fresh.asked[0](false);
+    await w.fresh.waiting(2); // aquel «no» era de antes del primer turno: no vale
+    assert.equal(entryOf(w).hold.turn, first.turn);
+    w.fresh.asked[1](verdict);
+    const second = await b;
+    assert.equal(second.busy, undefined);
+    if (verdict) { assert.deepEqual(second.open, [3]); continue; }
+    assert.ok(second.turn && second.turn !== first.turn);
+    assert.equal(entryOf(w).hold.turn, second.turn);
+  }
+});
+
+test('turno: si ya nadie espera la respuesta, no se concede (quedaría sin dueño)', async () => {
+  const s = mk({ timeoutMs: 30, verifyPurchase: async () => {
+    const end = performance.now() + 30 + LOCK_WAIT_MS + 20;
+    while (performance.now() < end); // el proceso, parado
+    return false;
+  } });
+  await s.list();
+  assert.deepEqual(await s.reserve('a'), { status: 504, body: { error: 'purchase_timeout' } });
+  assert.deepEqual(readdirSync(booksOf(s)), []);
+});
+
+test('reserve: las esperas al cerrojo y la cola tienen un tope común', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cases-'));
+  const book = join(dir, 'cases', 'staging');
+  const srv = createCases({ itemId: ITEM, itemCount: '3', env: 'staging', dir, log: { warn() {} }, verifyMs: 30, verifyPurchase: async () => false });
+  // Turno «en el futuro»: antes de preguntar ya hace falta el cerrojo, y lo tiene otro
+  writeFileSync(join(book, '11.json'), JSON.stringify({ 3: { hold: { id: 'a', turn: 't', at: Date.now() + 1e9 } } }));
+  writeFileSync(join(book, '11.lock'), 'otro');
+  const t0 = performance.now();
+  await assert.rejects(srv.reserve({ userId: 11, bodyText: '{"chapter":3,"id":"b"}', since: t0 - 30 - LOCK_WAIT_MS }), /ocupado/);
+  assert.ok(performance.now() - t0 < LOCK_WAIT_MS / 2, 'gastado en la cola: no se espera otro tope');
+});
+
+/** Con `fs[name]` cambiada mientras dura `fn`. */
+async function patched(name, fake, fn) {
+  const real = fs[name];
+  fs[name] = fake(real);
+  syncBuiltinESMExports();
+  try { return await fn(); } finally { fs[name] = real; syncBuiltinESMExports(); }
+}
+
+test('parado justo antes de sustituir el libro y con el cerrojo ya de otro: al despertar no lo pisa', async () => {
+  const w = twoProcesses();
+  await w.old.needs({});
+  // El otro, un proceso de verdad: aquí `renameSync` es síncrono y nada más podría correr en medio
+  const code = `import { createCases } from ${JSON.stringify(new URL('../save-server/funtico-cases.js', import.meta.url).href)};
+    const s = createCases({ itemId: 'x', itemCount: '1', env: 'staging', dir: process.argv[1], log: { warn() {} } });
+    await s.needs({ userId: 11, bodyText: '{"chapter":4}' });`;
+  let stopped = false;
+  await patched('renameSync', (real) => (a, b) => {
+    if (!stopped) {
+      stopped = true;
+      const at = (Date.now() - 2 * LOCK_STALE_MS) / 1000;
+      utimesSync(w.lock, at, at);
+      execFileSync(process.execPath, ['--input-type=module', '-e', code, w.dir]);
+    }
+    return real(a, b);
+  }, () => assert.rejects(w.old.needs({ chapter: 5 }), { code: 'ENOENT' }));
+  assert.ok(stopped);
+  const { needs } = await w.old.needs({});
+  assert.deepEqual(needs, [3, 4], 'lo del otro sigue');
+  assert.deepEqual(readdirSync(w.book), ['11.json']);
+});
+
+test('al quitar un cerrojo abandonado que ya era de otro, no queda puesto uno de quien ya acabó', async () => {
+  const s = mk({ verifyPurchase: async () => false });
+  await s.needs(3);
+  const lock = join(booksOf(s), '11.lock');
+  writeFileSync(lock, 'muerto');
+  const at = (Date.now() - 2 * LOCK_STALE_MS) / 1000;
+  utimesSync(lock, at, at);
+  let swapped = false;
+  await patched('statSync', (real) => (path, ...o) => {
+    const st = real(path, ...o);
+    if (path === lock && !swapped) { swapped = true; fs.rmSync(lock); writeFileSync(lock, 'vivo'); }
+    return st;
+  }, async () => assert.equal((await s.needs(4)).status, 200));
+  assert.ok(swapped);
+  assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
+});
+
+test('.tmp huérfanos: al arrancar, solo los viejos; al guardar, los de ese jugador; nada más', async () => {
+  const s = mk();
+  const tmp = (user, n, age = 0) => {
+    const name = `${user}.json.77.${String(n).repeat(8)}-0000-4000-8000-000000000000.tmp`;
+    writeFileSync(join(booksOf(s), name), '{');
+    const at = (Date.now() - age) / 1000;
+    utimesSync(join(booksOf(s), name), at, at);
+    return name;
+  };
+  const old = tmp(22, 1, TMP_STALE_MS + 60_000);
+  const inUse = tmp(22, 2, TMP_STALE_MS - 60_000);
+  const mine = tmp(11, 3);
+  const alike = tmp(111, 4);
+  writeFileSync(join(booksOf(s), 'nota.tmp'), 'x');
+  utimesSync(join(booksOf(s), 'nota.tmp'), 1, 1);
+  mk({ dataDir: s.dataDir });
+  const left = () => readdirSync(booksOf(s)).sort();
+  assert.deepEqual(left(), [inUse, mine, alike, 'nota.tmp'].sort());
+  assert.equal(existsSync(join(booksOf(s), old)), false);
+  await s.needs(3);
+  assert.deepEqual(left(), ['11.json', inUse, alike, 'nota.tmp'].sort());
 });

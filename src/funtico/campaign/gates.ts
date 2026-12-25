@@ -430,14 +430,16 @@ export class CaseGates {
 
   /** Dentro del cerrojo. Solo pedir turno dice si lo tiene otro; si resulta que nos lo dan, se suelta: aquí no se cobra. */
   private async whoHolds(chapter: number): Promise<'given' | 'unknown' | { busy: number }> {
-    const { open, pending } = this.ledger(chapter);
+    const { open, pending, hold } = this.ledger(chapter);
     if (open) return 'given';
     if (pending) return 'unknown'; // otra pestaña la ha dejado dudosa: ese turno, que es el nuestro, no se suelta
     const turn = await this.takeTurn(chapter);
     if (turn === 'given') return turn;
     if (turn === null || turn === 'not-sent') return 'unknown';
     if ('busy' in turn) return turn;
-    await turn.release();
+    // Sin navigator.locks otra pestaña puede estar pagando con este mismo turno: ya apuntado (pending) o a punto (el id ya
+    // estaba). Ante la duda no se suelta: caduca solo
+    if (hold === undefined && !this.ledger(chapter).pending) await turn.release();
     return 'unknown';
   }
 

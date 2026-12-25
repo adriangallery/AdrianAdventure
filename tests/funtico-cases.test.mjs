@@ -524,6 +524,29 @@ test('otro dispositivo está pagando y el verificador, por eso, no se pronuncia:
   assert.deepEqual([c.seen, c.shop.sent.length], [['offer', 'notsent'], 0]);
 });
 
+test('sin cerrojo, otra pestaña paga con el mismo turno mientras esta pregunta quién lo tiene: no se le suelta', async () => {
+  for (const [name, before, during, releases] of [
+    ['nadie más', {}, null, 1],
+    ['la otra ya lo ha enviado', {}, { pending: PENDING }, 0],
+    ['la otra ha pedido el turno y aún no lo ha enviado', { hold: 'h1' }, null, 0],
+  ]) {
+    const srv = realServer();
+    srv.paid = null;
+    const store = kv(ledger({ needs: true, ...before }));
+    const { reserve } = srv.remote;
+    srv.remote.reserve = async (n, id) => {
+      srv.paid = false; // ya se puede saber: se concede
+      const r = await reserve(n, id);
+      if (during) store.setItem(G.gateKey(UID, 3), JSON.stringify({ ...JSON.parse(store.getItem(G.gateKey(UID, 3))), ...during }));
+      return r;
+    };
+    const b = buyer(srv, 'b', async () => 'confirmed', { store, answers: ['buy'] });
+    assert.equal(await b.gates.request(3), false, name);
+    assert.deepEqual([srv.releases, b.shop.sent.length], [releases, 0], name);
+    assert.equal((await reserve(3, 'otro')).busy === undefined, releases === 1, name);
+  }
+});
+
 test('libro local con la compra pendiente dañada: se pide turno con otro id, no con el que ya cobró', () => {
   const at = (o) => G.readGate(kv(ledger(o)), G.gateKey(UID, 3)).hold;
   assert.equal(at({ hold: 'h1' }), 'h1');
