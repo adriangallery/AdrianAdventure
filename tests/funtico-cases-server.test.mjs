@@ -683,3 +683,43 @@ test('petición vieja del mismo id que acaba después de una nueva: no le quita 
   await w.fresh.release({ turn });
   assert.equal(entryOf(w).hold, undefined);
 });
+
+test('petición vieja que acaba cuando el turno nuevo ya se soltó: no recibe uno sin dueño; una posterior sí', async () => {
+  const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  const w = twoProcesses();
+  const stale = w.old.reserve({ id: 'a' }); // lee el libro antes que la nueva
+  await w.old.waiting(1);
+  await pause(80);
+  const live = w.fresh.reserve({ id: 'a' });
+  await w.fresh.waiting(1);
+  w.fresh.asked[0](false);
+  await w.fresh.release({ turn: (await live).turn });
+  w.old.asked[0](false);
+  const r = await stale;
+  assert.deepEqual([r.turn, r.busy], [undefined, 1]);
+  assert.equal(entryOf(w).hold, undefined);
+  // la que llegó antes pero lee el libro después de soltarse (esperaba a saber quién es el jugador)
+  const srv = createCases({ itemId: ITEM, itemCount: '3', env: 'staging', dir: w.dir, log: { warn() {} }, verifyPurchase: async () => false });
+  const late = await srv.reserve({ userId: 11, bodyText: '{"chapter":3,"id":"a"}', since: performance.now() - 1000 });
+  assert.deepEqual([late.body.turn, late.body.busy], [undefined, 1]);
+  assert.equal(entryOf(w).hold, undefined);
+  await pause(80);
+  const next = w.fresh.reserve({ id: 'b' });
+  await w.fresh.waiting(2);
+  w.fresh.asked[1](false);
+  assert.ok((await next).turn, 'nadie se queda esperando');
+});
+
+test('entrada dañada: abrirla sin repararla antes también conserva lo que había; una sana no deja `was`', async () => {
+  for (const entry of [null, 'x', true, [1], { needs: true, open: 1, hold: { id: 'a' } }]) {
+    for (const by of ['items', 'purchase']) {
+      const s = mk({ bags: { 11: [item(3)] }, verifyPurchase: async () => true });
+      const book = join(booksOf(s), '11.json');
+      writeFileSync(book, JSON.stringify({ 3: entry }));
+      assert.deepEqual((await s.open(3, by)).body.open, [3]);
+      assert.deepEqual(JSON.parse(readFileSync(book, 'utf8'))[3].was, entry);
+      await s.needs(4); await s.open(4, by);
+      assert.ok(!('was' in JSON.parse(readFileSync(book, 'utf8'))[4]));
+    }
+  }
+});

@@ -252,7 +252,8 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
 
   /**
    * El turno para cobrar sin soltar. `damaged` = no se entiende: no se sabe si alguien está cobrando, y no se da otro.
-   * `key` cambia si cambia el turno: es lo que se compara tras esperar al verificador.
+   * `key` cambia si cambia el turno: es lo que se compara tras esperar al verificador. Sin turno lleva el último soltado
+   * (`freed`): si mientras se daba y se soltaba uno, no es la misma situación aunque tampoco haya turno.
    */
   function holdOf(entry) {
     const hold = entry?.hold;
@@ -260,12 +261,13 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
       && (hold === undefined || (isObj(hold) && typeof hold.id === 'string' && HOLDER_RE.test(hold.id) && typeof hold.turn === 'string' && Number.isFinite(hold.at)
         && (hold.asked === undefined || Number.isFinite(hold.asked)))));
     if (!fine) return { hold: null, damaged: true, key: `?${JSON.stringify(entry)}` };
-    return { hold: hold ?? null, damaged: false, key: hold ? `=${hold.turn}` : '' };
+    return { hold: hold ?? null, damaged: false, key: hold ? `=${hold.turn}` : entry?.freed ? `-${entry.freed.turn}` : '' };
   }
   /** Lo que se le cuenta al verificador del turno sin soltar. */
   const doubtOf = ({ hold, damaged }) => (damaged || hold?.damaged ? { since: 0 } : hold && { since: Math.min(hold.at, now()) });
   const withoutHold = (entry) => { const { hold: _hold, ...rest } = isObj(entry) ? entry : {}; return rest; };
-  const opened = (entry, by) => ({ ...withoutHold(entry), open: true, by, at: new Date(now()).toISOString() });
+  /** Abierta. Si estaba dañada, `was` la guarda tal cual, igual que al repararla en `reserve`: es la única pista de lo que había. */
+  const opened = (entry, by) => ({ ...withoutHold(entry), ...(holdOf(entry).damaged ? { was: entry } : {}), open: true, by, at: new Date(now()).toISOString() });
   const holdLeft = (hold) => (hold ? Math.min(HOLD_MS, hold.at + HOLD_MS - now()) : 0);
   const busy = (ledger, ms) => { const v = view(ledger); return { ...v, body: { ...v.body, busy: Math.max(1, Math.ceil(ms / 1000)) } }; };
   const DAMAGED = 'turno ilegible';
@@ -370,6 +372,9 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
             // El turno es de una petición posterior de este mismo `id`: a esta ya no la espera nadie (recargó, o es otra
             // pestaña). Renovarlo dejaría sin efecto el `release` de aquella y a todos esperando hasta que caduque
             if (current.hold?.id === b.id && current.hold.asked > asked + ASKED_SLACK_MS && holdLeft(current.hold) > 0) return busy(ledger, holdLeft(current.hold));
+            // Lo mismo si aquel turno, pedido después que este, ya se soltó. Uno «del futuro» (reloj atrasado) no dice nada
+            const freed = current.hold ? null : entry?.freed;
+            if (freed?.asked > asked + ASKED_SLACK_MS && freed.asked <= now()) return busy(ledger, 0);
             if (current.key !== held.key) {
               // Otro proceso ha dado o soltado un turno mientras se preguntaba: ese «no» era sobre otra situación. Si el turno
               // es de este mismo `id` (una petición anterior suya), no es otro dispositivo: se pregunta otra vez, con ese turno
@@ -398,7 +403,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         const { hold, damaged } = holdOf(ledger[b.chapter]);
         if (damaged) throw new Error(DAMAGED);
         if (hold?.turn === b.turn) {
-          ledger[b.chapter] = withoutHold(ledger[b.chapter]);
+          ledger[b.chapter] = { ...withoutHold(ledger[b.chapter]), freed: { turn: hold.turn, asked: hold.asked } };
           save(ledger);
         }
         return view(ledger);
