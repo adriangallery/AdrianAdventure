@@ -1051,3 +1051,43 @@ test('F12.15-7: el tiempo no aclara si se cobró: la entrada retirada sigue cons
   assert.ok((await bridgeEnter(relay, R1, ANA)).sid, 'pero ya deja pagar');
   assert.equal(await get(), null, 'con la plaza, se acabó la duda');
 }));
+
+test('F12.6b9-2: `waitMs` es lo que falta de verdad para poder pagar: baja con el reloj, no lo alarga insistir y se reabre al reenviar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  const left = async (room = R1) => (await state(relay, room, ANA)).body.waitMs;
+  assert.equal(await left(), 0, 'sin entrada anterior');
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA); delete fail[START];
+  assert.equal(await left(), DOUBT_MS);
+  clock.t += 25000;
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_entry_unsettled');
+  assert.equal(await left(), DOUBT_MS - 25000);
+  clock.t += DOUBT_MS - 25001;
+  assert.equal(await left(), 1);
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'room_entry_unsettled');
+  clock.t += 1;
+  assert.equal(await left(), 0);
+  // el reenvío que cae (429, 5xx) o no se admite (401) también pudo cobrarse: otra espera entera, y se dice
+  for (const f of [429, 503, 401]) {
+    fail[START] = f; await bridgeEnter(relay, R1, ANA); delete fail[START];
+    assert.equal(await left(), DOUBT_MS, String(f));
+    clock.t += DOUBT_MS;
+    assert.equal(await left(), 0, String(f));
+  }
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+  assert.equal(await left(), 0, 'con la plaza, nada que esperar');
+  assert.equal(fx.charges.length, 1);
+  // una gratis no espera
+  fx.rooms[R2].ticket = { type: 0, currency_amount: 0 };
+  fail[START] = 'net'; await bridgeEnter(relay, R2, ANA, { EntryFee: 0, Currency: 0 });
+  assert.equal(await left(R2), 0);
+}));
+
+test('F12.6b9-6: reserva retirada en otro navegador: el estado dice que pudo cobrarse aunque `reserved` sea null', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail } = boot(dir, { clock });
+  fail[START] = 'net'; await bridgeEnter(relay, R1, ANA);
+  clock.t += DOUBT_MS; fail[START] = 409; await bridgeEnter(relay, R1, ANA);
+  const { reserved, doubt, waitMs } = (await state(relay, R1, ANA2)).body;
+  assert.deepEqual({ reserved, doubt, waitMs }, { reserved: null, doubt: { entryFee: 250, currency: 1 }, waitMs: DOUBT_MS });
+}));

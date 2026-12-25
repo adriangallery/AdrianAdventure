@@ -159,8 +159,10 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
    * nada. → { entryFee, currency, at }, o null.
    */
   const doubtOf = (q) => (q?.uncertain && q.fee && q.fee.entryFee !== 0 ? { entryFee: q.fee.entryFee, currency: q.fee.currency, at: q.sentAt ?? q.at } : q?.doubt ?? null);
+  /** Lo que falta (ms) para creer a Funtico si dice que no cobró aquella entrada; 0 = ya, o no hay ninguna. */
+  const waitOf = (doubt) => (doubt ? Math.max(0, doubt.at + DOUBT_MS - now()) : 0);
   /** ¿Es aún pronto para enviar esta reserva de pago? Lo único que caduca a los DOUBT_MS. */
-  const tooSoon = (q) => { const d = q.fee?.entryFee !== 0 && doubtOf(q); return !!d && now() - d.at < DOUBT_MS; };
+  const tooSoon = (q) => q.fee?.entryFee !== 0 && waitOf(doubtOf(q)) > 0;
   const played = (s) => s.result || s.sent || (s.attempt && now() > s.attempt.expiresAt);
   const sameCatalog = (a) => a.catalog === catId && a.v === version;
   /** Catálogo con el que se empezó a jugar la sala y, si ya no es el de ahora, el motivo para no dejar pagar. */
@@ -373,6 +375,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       reserved: q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null,
       // sin reserva que seguir, pero hubo una de ese precio que pudo cobrarse: no se puede decir «no se ha cobrado»
       doubt: doubt && { entryFee: doubt.entryFee, currency: doubt.currency },
+      // lo que falta para que se deje pagar (409 room_entry_unsettled): cuenta desde el último envío, no desde que se mira
+      waitMs: waitOf(doubt),
       roomId: eventId, joined: !!entry, sessionId: entry?.sessionId ?? null, started: !!attempt,
       startedAt: attempt?.startedAt ?? null, expiresAt: attempt?.expiresAt ?? null, serverTime: now(),
       validated: result?.ok === true, submitted: sent, score: result?.ok ? result.score : null,

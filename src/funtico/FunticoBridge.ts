@@ -178,6 +178,8 @@ export interface RoomState {
   reserved?: { entryFee: number; currency: RoomCurrency } | null;
   /** Hubo una entrada de ese precio que pudo cobrarse y Funtico aún no lo aclara (con `reserved` o ya retirada). */
   doubt?: { entryFee: number; currency: RoomCurrency } | null;
+  /** Con `doubt`: ms que faltan para que el servidor deje pagar (0 = ya), contados desde el último envío de la entrada. */
+  waitMs?: number;
 }
 /** F12.6a: `score` = la que calculó el servidor. */
 export interface RoomSubmitResult { score: number; alreadySent: boolean }
