@@ -16,7 +16,8 @@
  *
  * F12.9b: con `remote` (apagado por defecto; null = nada cambia) el libro se fusiona con el del save-server: abierto en
  * cualquiera de los dos = abierto. El servidor nunca cierra nada aquí: si falla, tarda o rechaza, manda el libro local y
- * lo que no se haya subido se reintenta en la carga siguiente (`sync`).
+ * lo que no se haya subido se reintenta en la carga siguiente (`sync`). Solo COBRAR lo necesita: justo antes se vuelve a
+ * leer, y sin respuesta no se cobra (podría estar ya abierto en otro dispositivo).
  *
  * El candado solo AÑADE: un expediente bloqueado (por el progreso o por el servidor) sigue bloqueado, y quien llama solo
  * pregunta aquí por los que ya están abiertos.
@@ -122,7 +123,8 @@ export interface GateUi {
 
 /** F12.9b: el libro del save-server. Puede lanzar o no contestar nunca: CaseGates pone el tope. */
 export interface CaseRemote {
-  read(): Promise<CasesView>;
+  /** null = el save-server contesta que no lleva expedientes (apagado allí). */
+  read(): Promise<CasesView | null>;
   needs(chapter: number): Promise<CasesView>;
   open(chapter: number, by: CaseVia): Promise<CasesView>;
 }
@@ -151,7 +153,7 @@ export class CaseGates {
   readonly config: GatesConfig;
   readonly canPay: boolean;
   private asking = false;
-  /** La última lectura del servidor (ya con tope): `request` la espera para no pedir lo que ya se abrió en otro sitio. */
+  /** La lectura del servidor en marcha o ya buena (con tope): `request` la espera para no pedir lo que ya se abrió en otro sitio. */
   private syncing: Promise<boolean> | null = null;
   private readonly d: CaseGatesDeps;
   private readonly timeoutMs: number;
@@ -189,7 +191,7 @@ export class CaseGates {
     if (nextWas === 'open' || !GATED_CASES.includes(next)) return;
     this.write(next, { ...this.ledger(next), needs: true });
     const { remote } = this.d;
-    if (remote) this.syncing = this.call(() => remote.needs(next)).then((v) => this.merge(v));
+    if (remote) this.track(this.call(() => remote.needs(next)));
   }
 
   /**
@@ -199,20 +201,24 @@ export class CaseGates {
   async enter(chapter: number, progress: CampaignProgress, completed = false): Promise<boolean> {
     // F12.9b: por URL o en un dispositivo nuevo el libro local puede no saber nada todavía
     if (this.d.remote && !completed && GATED_CASES.includes(chapter) && !this.ledger(chapter).open) await this.sync();
-    if (this.closed(chapter, progress, completed)) return this.request(chapter);
+    if (this.closed(chapter, progress, completed)) return this.prompt(chapter, false); // ya leído: no se espera otro tope
     const led = this.ledger(chapter);
     if (led.needs && !led.open) this.write(chapter, { ...led, open: true });
     return true;
   }
 
   /** Pregunta y abre. true = abierto (y guardado). Nunca lanza. */
-  async request(chapter: number): Promise<boolean> {
+  request(chapter: number): Promise<boolean> {
+    return this.prompt(chapter, true);
+  }
+
+  private async prompt(chapter: number, sync: boolean): Promise<boolean> {
     if (this.asking) return false;
     this.asking = true;
     try {
-      if (this.syncing) {
+      if (sync && this.d.remote) {
         this.d.ui.busy(chapter);
-        await this.syncing;
+        await this.sync();
         if (this.ledger(chapter).open) return true;
       }
       return await this.ask(chapter);
@@ -227,17 +233,24 @@ export class CaseGates {
 
   /**
    * F12.9b: trae lo del servidor al libro local y, sin esperarlo, sube lo que allí falte. true = el libro ha cambiado.
-   * Una vez por página; nunca lanza y nunca tarda más que `remoteMs`. Sin `remote`, no hace nada.
+   * Una vez por página (si falla, el siguiente intento la repite); nunca lanza y nunca tarda más que `remoteMs`. Sin `remote`, no hace nada.
    */
   sync(): Promise<boolean> {
     const { remote } = this.d;
     if (!remote) return Promise.resolve(false);
-    this.syncing ??= this.call(() => remote.read()).then((v) => {
+    return this.syncing ?? this.track(this.call(() => remote.read()), (v) => { void this.upload(remote, v); }); // caído: no se sube nada
+  }
+
+  /** Fusiona lo que conteste y lo deja como la lectura de esta página; fallida, no se queda puesta. */
+  private track(answer: Promise<CasesView | null>, then?: (v: CasesView) => void): Promise<boolean> {
+    const run: Promise<boolean> = answer.then((v) => {
+      if (!v && this.syncing === run) this.syncing = null;
       const changed = this.merge(v);
-      if (v) void this.upload(remote, v); // caído: ni se intenta, hasta la carga siguiente
+      if (v) then?.(v);
       return changed;
     });
-    return this.syncing;
+    this.syncing = run;
+    return run;
   }
 
   /** Lo abierto y lo marcado aquí que el servidor no tiene. Un rechazo no toca el libro local. */
@@ -264,7 +277,7 @@ export class CaseGates {
   }
 
   /** Una llamada al servidor con tope. null = caído, tarde o rechazada (queda en el registro). */
-  private async call(fn: () => Promise<CasesView>): Promise<CasesView | null> {
+  private async call(fn: () => Promise<CasesView | null>): Promise<CasesView | null> {
     const ms = this.d.remoteMs ?? REMOTE_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -357,6 +370,20 @@ export class CaseGates {
 
   /** Dentro del cerrojo, con el libro releído. `changed` = lo que se aceptó ya no vale. */
   private async buy(chapter: number, price: number, shown: PendingPurchase | null): Promise<PurchaseStatus | 'not-sent' | 'given' | 'changed'> {
+    if (this.ledger(chapter).open) return 'given';
+    const { remote } = this.d;
+    if (remote) {
+      // Otro dispositivo pudo abrirlo después de la lectura de esta página
+      let off = false;
+      const view = await this.call(async () => {
+        const v = await remote.read();
+        off = v === null;
+        return v;
+      });
+      this.merge(view);
+      if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
+      if (!view && !off) return 'not-sent';
+    }
     const { open, pending } = this.ledger(chapter);
     if (open) return 'given';
     if ((pending?.price ?? this.config.price) !== price || (shown && pending?.id !== shown.id)) return 'changed';

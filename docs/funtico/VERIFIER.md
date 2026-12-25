@@ -190,6 +190,8 @@ client switch off the client makes no call.
   body). `POST /cases/needs` records that a case is gated; it never closes an open one.
 - `POST /cases/open` with `"by": "items"`: our server reads `GET /Inventory` with the player's token and checks the item
   and the count itself. Nothing is spent. Once open, a case stays open and repeating the call gives the same answer.
+- A case that was opened with no recorded origin (before this ledger existed, or because it had a saved game) is uploaded
+  with `"by": "items"`; if our server rejects it, the case stays open on that device only.
 - `"by": "purchase"` answers 409 `purchase_unavailable` and opens nothing: there is no purchase check yet (we need to know
   how Funtico charges and how a purchase can be looked up). It plugs in as `verifyPurchase` in `createFunticoRelay`.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already

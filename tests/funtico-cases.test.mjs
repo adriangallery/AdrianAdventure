@@ -165,6 +165,98 @@ test('pagado: queda abierto aquí aunque el servidor no lo pueda comprobar, y se
   assert.ok(srv.calls.includes('open 3 purchase'));
 });
 
+/** Tienda que cobra siempre; `sent` = lo enviado. */
+const till = () => {
+  const s = { blocked: null, sent: [], balance: async () => 50 };
+  s.purchase = async (p) => { s.sent.push(p); return 'confirmed'; };
+  return s;
+};
+const PENDING = { id: 'viejo', productId: 'prod', price: 11 };
+
+test('antes de cobrar se relee el servidor: abierto en otro dispositivo → se abre sin cobrar', async () => {
+  for (const pending of [null, PENDING]) {
+    const srv = server({ needs: [3] });
+    const shop = till();
+    const d = device({ srv, shop, store: kv(ledger({ needs: true, pending })), answers: pending ? ['buy'] : ['buy', 'buy'] });
+    await d.gates.sync();
+    srv.open.push(3); // el otro dispositivo, con esta página ya sincronizada
+    assert.equal(await d.gates.request(3), true);
+    assert.deepEqual(d.seen, pending ? ['retry'] : ['offer', 'confirm']);
+    assert.equal(shop.sent.length, 0);
+    assert.equal(d.led(3).open, true);
+  }
+});
+
+test('servidor caído o mudo al ir a cobrar: no se cobra, se dice, y al volver se puede pagar', async () => {
+  for (const down of ['fail', 'mute']) {
+    const srv = server({ needs: [3] });
+    const shop = till();
+    const answers = ['buy', 'buy'];
+    const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers });
+    await d.gates.sync();
+    srv.down = down;
+    assert.equal(await d.gates.request(3), false, down);
+    assert.deepEqual(d.seen, ['offer', 'confirm', 'notsent'], down);
+    assert.equal(shop.sent.length, 0, down);
+    assert.equal(d.led(3).pending, null, down);
+    srv.down = null;
+    answers.push('buy', 'buy');
+    assert.equal(await d.gates.request(3), true, down);
+    assert.equal(shop.sent.length, 1, down);
+  }
+});
+
+test('compra sin confirmar y servidor mudo: no se reenvía ni se dice que no se ha cobrado; su id se conserva', async () => {
+  const shop = till();
+  const d = device({ srv: server({ down: 'mute' }), shop, store: kv(ledger({ needs: true, pending: PENDING })), answers: ['buy'] });
+  assert.equal(await d.gates.request(3), false);
+  assert.deepEqual(d.seen, ['retry', 'retry']);
+  assert.equal(shop.sent.length, 0);
+  assert.deepEqual(d.led(3).pending, PENDING);
+});
+
+test('servidor de casos apagado (sin `remote`, o contesta que no los lleva): se cobra como siempre', async () => {
+  const off = { remote: { read: async () => null, needs: async () => { throw new Error('404'); }, open: async () => { throw new Error('404'); } } };
+  for (const srv of [null, off]) {
+    const shop = till();
+    const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+    assert.equal(await d.gates.request(3), true);
+    assert.deepEqual(d.seen, ['offer', 'confirm']);
+    assert.equal(shop.sent.length, 1);
+    assert.equal(d.led(3).open, true);
+  }
+});
+
+test('sincronización fallida: no queda fijada, el siguiente intento la repite; la buena no se repite', async () => {
+  const srv = server({ open: [3], down: 'fail' });
+  const d = device({ srv, store: kv(ledger({ needs: true })) });
+  assert.equal(await d.gates.sync(), false);
+  srv.down = null;
+  assert.equal(await d.gates.request(3), true);
+  assert.deepEqual(d.seen, [], 'abierto en el servidor: sin ventana');
+  await d.gates.sync();
+  assert.deepEqual(srv.calls, ['read', 'read']);
+});
+
+test('enter() con el servidor mudo en un caso no abierto: un solo tope y pregunta con el libro local', async () => {
+  const srv = server({ down: 'mute' });
+  const d = device({ srv, store: kv(ledger({ needs: true })) });
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r('colgado'), 2000); });
+  assert.equal(await Promise.race([d.gates.enter(3, done(1, 2)), late]), false);
+  clearTimeout(timer);
+  assert.deepEqual(d.seen, ['offer']);
+  assert.deepEqual(srv.calls, ['read'], 'no se espera un segundo tope');
+});
+
+test('una compra pendiente sobrevive a la fusión, se abra o no el caso', async () => {
+  for (const o of [{ open: [3] }, { needs: [3] }]) {
+    const d = device({ srv: server(o), store: kv(ledger({ pending: PENDING })) });
+    assert.equal(await d.gates.sync(), true);
+    assert.deepEqual(d.led(3), { v: 1, needs: !!o.needs, open: !!o.open, pending: PENDING });
+  }
+});
+
 test('sin servidor: el libro queda como siempre, sin campos nuevos', async () => {
   const d = device({ answers: ['items'], items: 3 });
   d.gates.noteFinished(2, 'locked');
@@ -220,6 +312,16 @@ async function page(env) {
   });
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
 }
+
+test('404 de /cases = apagado en el save-server: se cobra; cualquier otro fallo, no', async () => {
+  const { installGates } = await page({ ...ENV, VITE_FUNTICO_CASES: '1' });
+  for (const [error, read] of [[{ status: 404 }, null], [{ status: 404, serverCode: 'x' }, 'error'], [{ status: 502 }, 'error'], [{}, 'error']]) {
+    Object.assign(globalThis, { window: globalThis, localStorage: kv() });
+    const cases = async () => ({ ok: false, error: { code: 'rejected', message: 'cases', ...error } });
+    const gates = installGates({ mode: 'live', getInventory: bag(0), getCases: cases, markCaseGated: cases, openCase: cases }, { guest: false, userId: UID, player: UID, search: '?token=x' });
+    assert.equal(await gates.d.remote.read().catch(() => 'error'), read, JSON.stringify(error));
+  }
+});
 
 test('el mapa: encendido se repinta con lo del servidor; apagado, ni una llamada', async () => {
   const el = () => ({ style: {}, dataset: {}, setAttribute() {}, addEventListener() {}, appendChild() {}, replaceChildren() {}, remove() {}, focus() {} });

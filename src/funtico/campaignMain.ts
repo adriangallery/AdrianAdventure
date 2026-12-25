@@ -123,7 +123,6 @@ async function start(): Promise<void> {
         showLiveFail({ ok: false, kind, messageKey: LIVE_MESSAGE_KEY[kind], detail: 'GetCampaignLevels' });
         return;
       }
-      hideNotice();
       const next = sm.cases[chapter];
       nextWas = next?.state ?? 'soon';
       nextCompleted = !!next && (next.completed || next.bestStars > 0);
@@ -132,7 +131,10 @@ async function start(): Promise<void> {
     const open = !here || here.state === 'open';
     // En live, con el progreso local del dueño del libro (con `guest=1`, `progress` es el del invitado)
     const own = live ? loadProgress(localStorage, player) : progress;
-    if (open && !(await gates.enter(chapter, own, !!here && (here.completed || here.bestStars > 0)))) {
+    // El aviso de carga sigue puesto mientras `enter` espera al servidor; la ventana del candado sale por encima
+    const entered = !open || await gates.enter(chapter, own, !!here && (here.completed || here.bestStars > 0));
+    hideNotice();
+    if (!entered) {
       go(mapUrl());
       return;
     }

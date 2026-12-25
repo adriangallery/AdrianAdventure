@@ -18,7 +18,11 @@ function caseRemote(bridge: FunticoBridge): CaseRemote {
     return r.value;
   };
   return {
-    read: () => orThrow(bridge.getCases()),
+    read: async () => {
+      const r = await bridge.getCases();
+      // 404 sin código = `/cases` apagado en el save-server (como en getDailyStatus): no es un fallo
+      return !r.ok && r.error.status === 404 && !r.error.serverCode ? null : orThrow(Promise.resolve(r));
+    },
     needs: (chapter) => orThrow(bridge.markCaseGated(chapter)),
     open: (chapter, by) => orThrow(bridge.openCase(chapter, by)),
   };
