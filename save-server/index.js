@@ -10,6 +10,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { publicPlayer, createEnsCache, parseExcluded, excludedFromLeaderboard } from './privacy.js';
 import { parseSample, sampleLine, createRateLimiter, summarize, MAX_BODY_BYTES as TELEMETRY_MAX_BYTES } from './telemetry.js';
 import { normalizeAddress, parseSlot, checkSessionAuth, validateSaveBody, MAX_SAVE_BYTES } from './validate.js';
+import { createIiiSaves, MAX_BODY_BYTES as III_MAX_BYTES } from './iii.js';
 import { createStatsStore } from './stats.js';
 import { createStatsAuth, parseAdmins, loadSessionSecret } from './stats-auth.js';
 import { createStatsRoutes } from './stats-routes.js';
@@ -274,6 +275,23 @@ app.delete('/save/:address/:slot', async (c) => {
   const fp = saveFile(address, slot);
   if (existsSync(fp)) unlinkSync(fp);
   return c.json({ ok: true });
+});
+
+// ─── Perfil de ZEROadventure III: GET/POST/DELETE /iii/save/:address, siempre con la firma de sesión en cabeceras ───
+const iiiSaves = createIiiSaves({ dir: join(DATA_DIR, 'iii'), verify: verifySession, limit: createRateLimiter({ max: 400 }) });
+app.on(['GET', 'POST', 'DELETE'], '/iii/save/:address', bodyLimit({ maxSize: III_MAX_BYTES, onError: (c) => c.json({ error: 'Save too large' }, 413) }), async (c) => {
+  try {
+    const r = await iiiSaves({
+      method: c.req.method, address: c.req.param('address'),
+      signature: c.req.header('x-auth-signature'), timestamp: c.req.header('x-auth-timestamp'),
+      bodyText: c.req.method === 'POST' ? await c.req.text() : '',
+      ip: c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || '?',
+    });
+    return c.json(r.body, r.status, { 'Cache-Control': 'no-store' });
+  } catch (err) {
+    console.error('III save error:', err);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
 });
 
 // ─── A9.14: telemetría anónima de duración por capítulo ───
