@@ -1777,3 +1777,67 @@ test('F12.6b16-6: reserva incierta, pagada y sin intentos: al preguntar pasada l
   answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_paid_no_session');
   assert.equal(count(fx, START), starts); assert.equal(fx.charges.length, 0);
 }));
+
+/** Lo que un corte de luz se llevaría en cada momento: contenidos sin fsync y nombres nuevos de un directorio sin fsync. */
+async function withDisk(fn) {
+  const fds = new Map(); const synced = new Set(); const loose = new Set(); // loose = «directorio ← nombre»
+  const lock = (f) => /(paying|sending)\.json$/.test(f); // un cerrojo no tiene que sobrevivir
+  const named = (from, to) => { if (lock(to)) return; if (!synced.has(from)) loose.add(`contenido ← ${to}`); loose.add(`${join(to, '..')} ← ${to}`); };
+  const disk = { loose: () => [...loose], failOn: null };
+  const wraps = {
+    openSync: (orig) => (f, ...a) => { const fd = orig(f, ...a); fds.set(fd, f); return fd; },
+    fsyncSync: (orig) => (fd) => {
+      const f = fds.get(fd);
+      if (disk.failOn?.(f)) throw Object.assign(new Error('disco'), { code: 'EIO' });
+      orig(fd); synced.add(f);
+      for (const x of loose) if (x.startsWith(`${f} ← `)) loose.delete(x);
+    },
+    renameSync: (orig) => (a, b) => { orig(a, b); named(a, b); },
+    linkSync: (orig) => (a, b) => { orig(a, b); named(a, b); },
+    mkdirSync: (orig) => (d, o) => {
+      const first = orig(d, o);
+      if (first) for (let x = d; x.length >= first.length; x = join(x, '..')) loose.add(`${join(x, '..')} ← ${x}`);
+      return first;
+    },
+  };
+  let run = () => fn(disk);
+  for (const [name, make] of Object.entries(wraps)) { const next = run; run = () => withFs(name, make, next); }
+  return run();
+}
+
+test('F12.6b17-1: lo de una sala está en disco, carpetas nuevas incluidas, antes de cobrar y al contestar cada paso', withDir((dir) => withDisk(async (disk) => {
+  const clock = { t: T0 };
+  const fx = fakeFuntico(clock);
+  const { fetch } = fx;
+  const atPay = [];
+  fx.fetch = (url, init) => {
+    if (new URL(url).pathname === '/Rooms/start-room-sp') atPay.push([disk.loose(), JSON.parse(readFileSync(join(seatDir(dir, R1, ANA), 'quote.json'), 'utf8')).uncertain]);
+    return fetch(url, init);
+  };
+  const { relay } = boot(dir, { clock, fx });
+  assert.deepEqual(disk.loose(), [], 'al arrancar');
+  const id = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  assert.deepEqual(disk.loose(), [], 'reserva');
+  assert.equal((await startLeg(relay, R1, ANA, id)).status, 200);
+  assert.deepEqual(atPay, [[[], true]], 'al salir el cobro, la marca «incierta» ya no se pierde');
+  assert.deepEqual(disk.loose(), [], 'entrada');
+  assert.equal((await call(relay, 'POST', `/room/${R1}/start`, ANA)).status, 200);
+  for (const f of [join(roomsDir(dir), R1, 'room.json'), join(seatDir(dir, R1, ANA), 'attempt.json')]) assert.ok(existsSync(f), f);
+  assert.deepEqual(disk.loose(), [], 'intento');
+})));
+
+test('F12.6b17-2: si la marca «incierta» no llega al disco no se cobra; si solo falla el directorio, se avisa y vale', withDir((dir) => withDisk(async (disk) => {
+  const { relay, fx, logs } = boot(dir, { clock: { t: T0 } });
+  const id = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  const file = join(seatDir(dir, R1, ANA), 'quote.json');
+  const before = readFileSync(file, 'utf8');
+  disk.failOn = (f) => f.endsWith('.tmp');
+  answers(await startLeg(relay, R1, ANA, id), 503, 'storage_unavailable');
+  assert.equal(count(fx, START), 0);
+  assert.equal(readFileSync(file, 'utf8'), before);
+  assert.deepEqual(readdirSync(seatDir(dir, R1, ANA)), ['quote.json'], 'ni temporales ni cerrojo');
+  disk.failOn = (f) => !f.endsWith('.tmp');
+  assert.equal((await startLeg(relay, R1, ANA, id)).status, 200);
+  assert.equal(fx.charges.length, 1);
+  assert.ok(logs.some((m) => m.includes('no se pudo asegurar en disco')));
+})));

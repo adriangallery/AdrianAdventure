@@ -51,9 +51,10 @@
 // renunciar. Antes de DOUBT_MS desde un envío sin aclarar, preguntar da 409 room_entry_unsettled, esté room.json sano o no.
 // `<eventId>/tokens/<sha256 del token>.json`: de quién es el token con el que se entró o empezó, para poder validar y
 // guardar la carrera aunque Funtico no conteste. No se purga: es lo que impide un segundo intento.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, linkSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, linkSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createHmac, randomBytes } from 'node:crypto';
+import { mkdirGrown, syncDir, writeSynced } from './funtico-durable.js';
 
 export const ROOM_SIZE = 5;
 export const ROOM_STATUS_ROUTE = 'GET /rooms/status';
@@ -147,16 +148,29 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     && [x.uncertain, x.rejected].every((b) => b === undefined || typeof b === 'boolean') && (x.doubt === undefined || (goodPaid(x.doubt) && Number.isFinite(x.doubt.at)));
   const drop = (f) => { try { unlinkSync(f); } catch { /* ya no está */ } };
   const tmpFor = (f) => `${f}.${randomBytes(6).toString('hex')}.tmp`;
+  /** Los nombres nuevos, también a disco. Si falla, el cambio ya está hecho y vale: se avisa (como en funtico-cases.js). */
+  function keepDir(d) {
+    try { syncDir(d); } catch { log.warn('[funtico-triage] no se pudo asegurar en disco un directorio de salas'); }
+  }
+  /** Con lo recién creado ya en disco, padres incluidos: si se perdiera la carpeta, se perdería la reserva «incierta» de dentro. */
+  const makeDir = (d) => { for (const x of mkdirGrown(d)) keepDir(x); };
+  // `dir` y lo de encima puede ser recién creado (primer arranque): rooms, triage y funtico en el directorio de datos
+  for (let d = dirname(dir), i = 0; i < 3; i++, d = dirname(d)) keepDir(d);
   function replaceJson(f, data) {
     const tmp = tmpFor(f);
-    try { writeFileSync(tmp, JSON.stringify(data)); renameSync(tmp, f); } catch (e) { drop(tmp); throw e; }
+    try { writeSynced(tmp, JSON.stringify(data)); renameSync(tmp, f); } catch (e) { drop(tmp); throw e; }
+    keepDir(dirname(f));
   }
   /** Crea `f` solo si no existe y ya con todo el contenido (link es atómico). false = ya estaba. */
-  function createJson(f, data) {
+  function createJson(f, data, write = writeSynced) {
     const tmp = tmpFor(f);
-    try { writeFileSync(tmp, JSON.stringify(data), { flag: 'wx' }); } catch (e) { drop(tmp); throw e; }
-    try { linkSync(tmp, f); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { drop(tmp); }
+    try { write(tmp, JSON.stringify(data)); } catch (e) { drop(tmp); throw e; }
+    try { linkSync(tmp, f); } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { drop(tmp); }
+    if (write === writeSynced) keepDir(dirname(f));
+    return true;
   }
+  /** Un cerrojo no espera al disco: tras un corte de luz no queda nadie a quien parar, y uno vacío ya caduca (`staleFile`). */
+  const createLock = (f, data) => createJson(f, data, (tmp, text) => writeFileSync(tmp, text, { flag: 'wx' }));
   /** Quita los `.tmp` de un proceso que murió a medias. Uno en uso dura milisegundos: solo se tocan los viejos. */
   function pruneTmp(d) {
     try {
@@ -257,7 +271,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
   function takeLock(f) {
     const t = now();
     const mine = { at: t, owner: randomBytes(12).toString('hex') };
-    if (createJson(f, mine)) return mine.owner;
+    if (createLock(f, mine)) return mine.owner;
     const held = readJson(f);
     if (held ? t - held.at <= LOCK_STALE_MS : !staleFile(f)) return null;
     const aside = `${f}.${mine.owner}.old`;
@@ -265,7 +279,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     try {
       // entre leerlo y apartarlo otro pudo renovarlo: ese está vivo y se devuelve a su sitio
       if (readJson(aside)?.owner !== held?.owner) { try { linkSync(aside, f); } catch { /* ya hay otro */ } return null; }
-      return createJson(f, mine) ? mine.owner : null;
+      return createLock(f, mine) ? mine.owner : null;
     } finally { drop(aside); }
   }
   /** Cerrojo ilegible (disco lleno, corte de luz): se mira la fecha del fichero. */
@@ -310,7 +324,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     /** Apunta de quién es el token (`token` = su sha256) en esta sala; el usuario lo dio Funtico con ese mismo token. */
     link({ userId, eventId, token }) {
       try {
-        mkdirSync(join(dir, eventId.toLowerCase(), 'tokens'), { recursive: true });
+        makeDir(join(dir, eventId.toLowerCase(), 'tokens'));
         createJson(tokenFile(eventId, token), { userId });
       } catch { storage(); }
     },
@@ -329,7 +343,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       const d = userDir(eventId, userId);
       if (!create && !existsSync(d)) return fail(409, 'room_join_first');
       try {
-        mkdirSync(d, { recursive: true });
+        makeDir(d);
         const lock = takeLock(join(d, 'paying.json'));
         for (const x of [d, dirname(d), join(dirname(d), 'tokens')]) pruneTmp(x);
         return lock ? { ok: true, lock } : fail(409, 'room_join_in_progress');
