@@ -182,8 +182,8 @@ export interface RoomState {
   /** Con `doubt`: ms que faltan para que el servidor deje pagar (0 = ya), contados desde el último envío de la entrada. */
   waitMs?: number;
 }
-/** F12.6a: `score` = la que calculó el servidor. */
-export interface RoomSubmitResult { score: number; alreadySent: boolean }
+/** F12.6a: `score` = la que calculó el servidor; null = ya entregada y el servidor ya no sabe cuál fue. */
+export interface RoomSubmitResult { score: number | null; alreadySent: boolean }
 
 /** F9.4: `POST <apiBaseUrl>/duel/create` (solo con FUNTICO_DUELS_ENABLED). `link` = '?duel=<id>'. */
 export interface DuelCreated { duelId: string; code: string; link: string; expiresAt: number }
@@ -1488,8 +1488,9 @@ export class LivePlatform implements FunticoPlatform {
       if (!reason || RELAY_5XX.has(reason)) throw new BridgeFailure('network', `room submit: ${reason ?? 'no answer from the server'}`);
       throw e;
     }
-    if (!body || !Number.isFinite(body.score)) throw new BridgeFailure('rejected', 'end-room-sp: malformed response', 200);
-    return { score: body.score as number, alreadySent: body.alreadySent === true };
+    const unknown = body?.score === null && body.alreadySent === true;
+    if (!body || (!unknown && !Number.isFinite(body.score))) throw new BridgeFailure('rejected', 'end-room-sp: malformed response', 200);
+    return { score: body.score as number | null, alreadySent: body.alreadySent === true };
   }
 
   async getRoomLeaderboard(roomId: string): Promise<RoomLeaderboardViewModel> {

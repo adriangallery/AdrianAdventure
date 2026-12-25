@@ -216,7 +216,8 @@ const ENTRY_KNOWN: ReadonlySet<string> = new Set(['room_paid_no_session', 'room_
 /**
  * Los «no» que quitan la marca de pagada: el save-server solo los da cuando no queda una entrada de pago por jugar. O ha
  * preguntado a Funtico y no consta pagada (o lo está, sin intentos), o la entrada es gratis y no hay cobro que esperar.
- * Los demás de `NOT_CHARGED` (y «llena» o «sin saldo») pueden llegar sin esa pregunta.
+ * Los demás de `NOT_CHARGED` pueden llegar sin esa pregunta; «llena» o «sin saldo» llegan tras hacerla, pero no se sabe si
+ * es un texto del save-server o de Funtico: tampoco la quitan.
  */
 const PAID_SETTLED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_catalog_changed']);
 export const paidSettled = (e: FunticoError): boolean => e.code === 'rejected' && PAID_SETTLED.has(e.serverCode ?? '');
@@ -385,6 +386,7 @@ function commonError(e: FunticoError): string | null {
     case 'run_expired': return t('rooms.err.expired');
     case 'room_already_played': return t('rooms.err.played');
     case 'room_unknown': case 'room_unsupported': return t('rooms.err.gone');
+    case 'room_result_corrupt': return t('rooms.err.resultLost');
     case 'catalog_mismatch': case 'room_restart_required': return t('rooms.err.version');
     default: return null;
   }
@@ -410,6 +412,7 @@ export const loadErrorText = (e: FunticoError): string => commonError(e) ?? t('r
 
 /** Entrega fallida con la partida guardada: se puede reintentar. */
 export function sendErrorText(e: FunticoError): string {
+  if (e.serverCode === 'room_result_corrupt') return t('rooms.err.resultLost'); // repetirla no la entrega hasta que se arregle
   // el SDK no da el estado HTTP: `funtico_rejected` es también el token caducado (se arregla abriendo el juego otra vez)
   if (e.serverCode === 'funtico_rejected' || e.serverCode === 'Unauthorized' || e.status === 401) return t('rooms.err.sendKept', { code: code(e) });
   return e.code === 'not_initialized' ? t('rooms.err.session') : t('rooms.err.sendDown');

@@ -393,6 +393,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     for (const k of Object.keys(route.query)) if (!Object.hasOwn(q, k) && !route.optional?.includes(k)) throw bad('Invalid query');
     return q;
   }
+  /** Motivo de las salas para no dejar pagar: `storage_unavailable` es un fallo nuestro (503), no un «no». */
+  const blockedBy = (error) => new Reject(error === 'storage_unavailable' ? 503 : 409, error);
   const orReject = (r) => { if (r) throw new Reject(r.status, r.error); };
   const ok2xx = (r) => r.status >= 200 && r.status < 300;
   const jsonOr502 = (text) => {
@@ -502,13 +504,13 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (paid) return inRoom(eventId, paid);
       }
       if (s.uncertain && !s.rejected) {
-        if (s.blocked) throw new Reject(409, s.blocked);
+        if (s.blocked) throw blockedBy(s.blocked);
         // la reserva cobra lo que se confirmó al pedirla, no lo de ahora. La salida: `GET /room/:id` dice por cuánto está
         // (`reserved`) y, confirmando eso, se sigue con ella; si Funtico ya no la quiere, se retira y se pide otra
         if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
         return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
       }
-      let stop = s.blocked ? new Reject(409, s.blocked) : null;
+      let stop = s.blocked ? blockedBy(s.blocked) : null;
       if (!stop) {
         try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
       }
@@ -518,7 +520,11 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       record('POST /Rooms/join-room', r.status);
       // con `stop` solo se llega aquí si Funtico la da por pagada y sin jugar: su «llena» o «sin saldo» se leería como «no se
       // te ha cobrado». El 401 es del token y no dice nada de la entrada
-      if (!ok2xx(r) && !(stop && r.status !== 401)) return passThrough(r);
+      if (!ok2xx(r) && !(stop && r.status !== 401)) {
+        // sin `stop` aún no se ha preguntado: pagada → room_paid_no_session; si no se sabe, 502, que no dice «no cobrado»
+        if (r.status !== 401) await neverTwice(eventId, auth, fee);
+        return passThrough(r);
+      }
       const { sessionId, quoteId } = ok2xx(r) ? joinAnswer(r.text) : {};
       // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar.
       // En una gratis no hay entrada pagada que esperar: se da el motivo de verdad, que tiene salida
@@ -543,7 +549,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (paid) return json(200, { id: paid, game_session_id_or_match_id: null, lobby_quote: null });
       if (!s.retry) await neverTwice(eventId, auth, s.fee);
       // también sin reintento: un despliegue pudo cambiar el catálogo entre la reserva y este start, que es lo que cobra
-      if (s.blocked) throw new Reject(409, s.blocked);
+      if (s.blocked) throw blockedBy(s.blocked);
       // Funtico no enseña el cobro de aquel start, pero puede tardar: repetirlo ya podría ser el segundo
       if (s.wait) throw new Reject(409, 'room_entry_unsettled');
       orReject(rooms.starting({ userId, eventId }));
@@ -591,6 +597,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     const userId = await roomUserId(auth, q.eventId);
     const p = parseJson(decryptOr400(b.EncryptedData, attemptKey(sessionId, cfg.padKey)));
     checkRoomPayload(p);
+    // `score` null: Funtico ya la tiene, pero aquí ya no se sabe cuál fue. La del cliente no vale
     const sentReply = (score, alreadySent) => json(200, { ok: true, score, alreadySent });
     const run = rooms.beginEnd({ userId, eventId: q.eventId, sessionId, gameEvents: p.GameEvents, clientScore: p.Score });
     if (!run.ok) throw new Reject(run.status, run.error);

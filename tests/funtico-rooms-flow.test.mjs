@@ -1362,3 +1362,35 @@ test('F12.6b11-6: la lista de salas olvida las renunciadas en las que ya no qued
   x.show(null);
   assert.deepEqual(await lobbyRows(x), [[A, 'check']]);
 });
+
+test('F12.6b13-4: entregada pero el servidor ya no sabe la puntuación: no se enseña la de aquí', async () => {
+  const sent = { ok: true, value: { score: null, alreadySent: true } };
+  for (const r of [sent, no(200)]) {
+    const x = await setup();
+    await x.enter(A);
+    const model = await x.playRun(A);
+    const st = await x.state(A);
+    x.patch.submitRoom = async () => r;
+    x.patch.getRoomState = async () => ({ ok: true, value: { ...st, submitted: true, validated: false, score: null } });
+    x.go({ roomId: A, model }); await x.at('result');
+    assert.equal(x.s.score, null);
+    assert.ok(!x.s.infoTxt.text.includes('rooms.score'), x.s.infoTxt.text);
+    assert.deepEqual(x.marks(), { A: true });
+  }
+});
+
+test('F12.6b13-3: resultado dañado en el servidor: texto propio al abrir y al entregar, y la nota se conserva', async () => {
+  const x = await setup();
+  await x.enter(A);
+  const model = await x.playRun(A);
+  for (const code of ['network', 'rejected']) {
+    const bad = no(503, 'room_result_corrupt', code);
+    x.patch.submitRoom = async () => bad;
+    x.patch.getRoomState = async () => bad;
+    for (const data of [{ roomId: A, model }, { roomId: A }]) {
+      x.go(data); await x.at('error');
+      assert.equal(x.s.infoTxt.text, 'rooms.err.resultLost');
+      assert.deepEqual(x.marks(), { A: false });
+    }
+  }
+});

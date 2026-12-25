@@ -142,6 +142,11 @@ Behind `FUNTICO_ROOMS_ENABLED` on our server. Off: every `/Rooms/*` call through
   taps name the targets and other players of the room may not have played yet. The taps stay in our log.
 - **Retries:** the validated score is stored before sending. If Funtico does not answer, the player can retry later with
   that same score. A retry first checks `get-history`, and nothing is sent again once Funtico has the score.
+- **Damaged files:** an entry, attempt or quote we cannot read is never taken as "not there": the call answers 503 and
+  nothing is charged. A damaged result is rebuilt from the verdict in our log; without a clear verdict the room answers
+  503 `room_result_corrupt` and the run is neither replayed nor played again.
+- **Refused entries:** if Funtico refuses `join-room` for a paid room (full, no balance), the relay checks `pre-paid`
+  before passing that answer on. If the entry is already paid, it answers `room_paid_no_session` instead.
 - **Content updates:** do not deploy a new content version while rooms are open. If it happens, new entries to rooms
   already being played are refused (`room_catalog_changed`); a paid player with an unfinished attempt gets a new one.
 

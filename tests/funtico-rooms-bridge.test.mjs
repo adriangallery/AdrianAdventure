@@ -329,3 +329,11 @@ test('F12.6b12-1 live: pagada según Funtico y join-room dice «llena»: al clie
   err(await b.joinRoom(ROOM, yes(0)), 'room_paid_no_session', 'rejected');
   assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
 }));
+
+test('F12.6b13-2 live: con el precio bueno, «llena» y pagada → room_paid_no_session; si pre-paid falla, sin confirmar', live(async ({ b, up }) => {
+  up.prePaid = true; up.joinFails = () => true; up.joinStatus = 400;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_paid_no_session', 'rejected');
+  up.prePaidFails = true;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'funtico_unavailable', 'network');
+  assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
+}));

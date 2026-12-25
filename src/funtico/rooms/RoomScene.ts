@@ -579,7 +579,7 @@ export class RoomScene extends Screen {
     if (r.ok) { this.score = r.value.score; return this.result(); }
     if (step === 'keep') return this.fail(r.error, sendErrorText(r.error), () => void this.send(m));
     if (step === 'restart') return this.fail(r.error, loadErrorText(r.error), null);
-    if (step === 'sent') { this.score = (st?.ok ? st.value.score : null) ?? this.score; return this.result(); }
+    if (step === 'sent') { this.score = st?.ok ? st.value.score : null; return this.result(); } // sin la del servidor, ninguna: la de aquí no cuenta
     this.closed(step === 'expired' ? 'run_expired' : (st?.ok && st.value.rejected) || '');
   }
 
