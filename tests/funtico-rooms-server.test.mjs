@@ -1632,7 +1632,7 @@ test('F12.6b15-6: room.json dañado: preguntar sin pagar da un «no» claro si n
   fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }];
   is(await ask(), 409, 'room_paid_no_session');
   fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }];
-  is(await ask(), 503, 'storage_unavailable');
+  is(await ask(), 409, 'room_entry_used');
   assert.equal(fx.starts.length, 1);
 }));
 
@@ -1649,7 +1649,7 @@ test('F12.6b15-junta: renunciar con room.json dañado tal como lo manda el clien
   is(await ask(), 409, 'room_unavailable');
   fail[PRE] = 503; is(await ask(), 502, 'funtico_unavailable'); delete fail[PRE];
   fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }]; is(await ask(), 409, 'room_paid_no_session');
-  fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }]; is(await ask(), 503, 'storage_unavailable');
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }]; is(await ask(), 409, 'room_entry_used');
   fx.ctl.prePaid = [];
   // con una entrada enviada que se cobró, pero Funtico aún no lo enseña
   writeFileSync(file, good);
@@ -1686,4 +1686,55 @@ test('F12.6b15-7: repetir la entrada con el token caducado (401) no abre otra es
   clock.t += DOUBT_MS;
   assert.equal((await startLeg(relay, R1, ANA, id)).status, 200);
   assert.equal(fx.charges.length, 1);
+}));
+
+const ASK = { EntryFee: Number.MIN_VALUE, Currency: 0 }; // lo que manda el cliente al comprobar o renunciar
+const answers = (r, status, error) => assert.deepEqual([r.status, r.body.error], [status, error]);
+
+test('F12.6b16-3: room.json dañado y pagada sin intentos: se puede renunciar, sin decir «no cobrado»; pagar sigue cerrado', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fx, fail } = boot(dir, { clock });
+  await enter(relay, R1, BOB); await begin(relay, R1, BOB);
+  const id = (await joinLeg(relay, R1, ANA)).body.lobby_quote.id;
+  fail[START] = 'net'; await startLeg(relay, R1, ANA, id);
+  clock.t += DOUBT_MS; fail[START] = 409; await startLeg(relay, R1, ANA, id); delete fail[START];
+  assert.equal((await joinLeg(relay, R1, ANA)).status, 200); // retirada y pedida otra: queda la duda de la primera
+  writeFileSync(join(roomsDir(dir), R1, 'room.json'), '{');
+  const starts = count(fx, START);
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 0 }];
+  answers(await joinLeg(relay, R1, CAI, ASK), 409, 'room_entry_used');
+  answers(await joinLeg(relay, R1, CAI), 503, 'storage_unavailable');
+  // con un envío reciente aún puede aparecer su plaza: se espera
+  answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_entry_unsettled');
+  clock.t += DOUBT_MS;
+  answers(await joinLeg(relay, R1, ANA, ASK), 409, 'room_entry_used');
+  answers(await joinLeg(relay, R1, ANA), 503, 'storage_unavailable');
+  assert.equal(count(fx, START), starts);
+}));
+
+test('F12.6b16-4: renunciar espera lo mismo con room.json sano, dañado o de otro catálogo, y nunca suelta una plaza recién cobrada', withDir(async (dir) => {
+  for (const [room, kind, later] of [[R1, 'sano', 'fee_changed'], [R2, 'dañado', 'room_unavailable'], [R1, 'otro catálogo', 'room_catalog_changed']]) {
+    for (const retired of [false, true]) {
+      const clock = { t: T0 };
+      const sub = join(dir, `${kind}-${retired}`); mkdirSync(sub);
+      const b = boot(sub, { clock }); const { fx, fail } = b;
+      await enter(b.relay, room, BOB); await begin(b.relay, room, BOB);
+      const id = (await joinLeg(b.relay, room, ANA)).body.lobby_quote.id;
+      fail[START] = 'lost'; await startLeg(b.relay, room, ANA, id); delete fail[START]; // cobrada, y Funtico aún no lo enseña
+      const [sid, session] = [...fx.sessions].at(-1); fx.sessions.delete(sid);
+      if (retired) { clock.t += DOUBT_MS; fail[START] = 409; await startLeg(b.relay, room, ANA, id); delete fail[START]; }
+      if (kind === 'dañado') writeFileSync(join(roomsDir(sub), room, 'room.json'), '{');
+      const relay = kind === 'otro catálogo' ? boot(sub, { clock, fx, salt: b.salt, cat: otherCatalog('f') }).relay : b.relay;
+      const starts = count(fx, START);
+      const ask = () => joinLeg(relay, room, ANA, ASK);
+      answers(await ask(), 409, 'room_entry_unsettled');
+      clock.t += DOUBT_MS - 1;
+      answers(await ask(), 409, 'room_entry_unsettled');
+      clock.t += 1;
+      answers(await ask(), 409, later);
+      fx.sessions.set(sid, session);
+      assert.equal((await ask()).body.game_session_id_or_match_id, sid, `${kind}: en cuanto consta, la plaza`);
+      assert.equal(count(fx, START), starts, 'preguntar no cobra');
+    }
+  }
 }));

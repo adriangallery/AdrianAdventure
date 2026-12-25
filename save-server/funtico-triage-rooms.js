@@ -47,7 +47,8 @@
 // veredicto claro → 503 room_result_corrupt y nada se toca: ni se repite la partida ni se aceptan otros toques. Hay que
 // mirarlo a mano. entry, attempt y quote dañados → 503 storage_unavailable, nunca «no existe»: se volvería a cobrar o a
 // jugar. Con room.json dañado no se sabe con qué catálogo se juega la sala: nadie más paga (503) hasta que se arregle.
-// Preguntar sin pagar sí contesta (409 room_unavailable, o room_entry_unsettled antes de DOUBT_MS), para poder renunciar.
+// Preguntar sin pagar sí contesta (409 room_unavailable, o room_entry_used si consta pagada y sin intentos), para poder
+// renunciar. Antes de DOUBT_MS desde un envío sin aclarar, preguntar da 409 room_entry_unsettled, esté room.json sano o no.
 // `<eventId>/tokens/<sha256 del token>.json`: de quién es el token con el que se entró o empezó, para poder validar y
 // guardar la carrera aunque Funtico no conteste. No se purga: es lo que impide un segundo intento.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, linkSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';

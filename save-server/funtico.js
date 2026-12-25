@@ -511,21 +511,24 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (!s.ok) throw new Reject(s.status, s.error);
       if (s.sessionId) { rooms.link({ userId, eventId, token: tokenHash(auth) }); return inRoom(eventId, s.sessionId); }
       const fee = { entryFee: b.EntryFee, currency: b.Currency, useVoucher: b.UseVoucher === true };
-      // room.json dañado y solo se pregunta: con un 503 no se podría renunciar nunca. Se usa tras comprobar que no consta
-      // pagada; si aún es pronto para creerlo, se dice eso. La reserva se conserva: pagar sigue dando 503 y, arreglado el
-      // fichero, lo primero es volver a preguntar si cobró
+      // Respuesta a quien solo pregunta (comprobar o renunciar), tras mirar que no conste una plaza; `e` = el motivo normal.
+      // Si una entrada enviada pudo cobrarse y aún es pronto para creer que no, se dice eso, esté room.json sano o dañado:
+      // cualquier otro «no» soltaría una plaza quizá pagada. Con room.json dañado un 503 no dejaría renunciar nunca: se dice
+      // lo que consta (`used`: pagada y sin intentos, que no es «no se ha cobrado»). La reserva se conserva: pagar sigue
+      // dando 503 y, arreglado el fichero, lo primero es volver a preguntar si cobró. Con room.json sano, 0 no es preguntar:
+      // es confirmar una gratis
       const askedBlind = s.blocked === 'storage_unavailable' && asksOnly(b);
-      const notPaid = () => new Reject(409, s.wait ? 'room_entry_unsettled' : 'room_unavailable');
+      const early = (e) => (s.wait && (askedBlind || b.EntryFee === Number.MIN_VALUE) ? new Reject(409, 'room_entry_unsettled') : e);
+      const answer = (e, used = false) => early(askedBlind ? new Reject(409, used ? 'room_entry_used' : 'room_unavailable') : e);
       if (s.uncertain) {
         const paid = await paidSession(userId, eventId, auth, s.fee);
         if (paid) return inRoom(eventId, paid);
       }
       if (s.uncertain && !s.rejected) {
-        if (askedBlind) throw notPaid();
-        if (s.blocked) throw blockedBy(s.blocked);
+        if (s.blocked) throw answer(blockedBy(s.blocked));
         // la reserva cobra lo que se confirmó al pedirla, no lo de ahora. La salida: `GET /room/:id` dice por cuánto está
         // (`reserved`) y, confirmando eso, se sigue con ella; si Funtico ya no la quiere, se retira y se pide otra
-        if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
+        if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw answer(new Reject(409, 'fee_changed'));
         return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
       }
       let stop = s.blocked ? blockedBy(s.blocked) : null;
@@ -539,8 +542,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         const { paid, left } = await prePaid(eventId, auth);
         // «esa sala ya no está» se leería como «no se te ha cobrado»
         if (!recover && left) throw new Reject(409, 'room_paid_no_session');
-        if (!paid && askedBlind) throw notPaid();
-        if (!left) throw stop;
+        if (!left) throw answer(stop, paid);
       }
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
@@ -554,7 +556,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       const { sessionId, quoteId } = ok2xx(r) ? joinAnswer(r.text) : {};
       // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar.
       // En una gratis no hay entrada pagada que esperar: se da el motivo de verdad, que tiene salida
-      if (stop && !sessionId) throw (await freeNow(eventId, auth)) ? stop : new Reject(409, 'room_paid_no_session');
+      if (stop && !sessionId) throw (await freeNow(eventId, auth)) ? early(stop) : new Reject(409, 'room_paid_no_session');
       orReject(rooms.joined({ userId, eventId, quoteId, sessionId, fee }));
       if (sessionId) rooms.link({ userId, eventId, token: tokenHash(auth) });
       return passThrough(r);
