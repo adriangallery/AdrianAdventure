@@ -214,8 +214,9 @@ export const joinUnclear = (e: FunticoError): boolean => !joinRefused(e) && e.st
 /** Los «no» a una pregunta que dicen algo de la entrada: está pagada, jugada o hay que esperar. Con ellos no se renuncia. */
 const ENTRY_KNOWN: ReadonlySet<string> = new Set(['room_paid_no_session', 'room_already_played', 'room_quote_rejected', 'room_entry_unsettled']);
 /**
- * Los «no» que el save-server solo da tras preguntar a Funtico si la entrada está pagada y oír que no: quitan la marca de
- * pagada. Los demás de `NOT_CHARGED` (y «llena» o «sin saldo») pueden llegar sin esa pregunta.
+ * Los «no» que quitan la marca de pagada: el save-server solo los da cuando no queda una entrada de pago por jugar. O ha
+ * preguntado a Funtico y no consta pagada (o lo está, sin intentos), o la entrada es gratis y no hay cobro que esperar.
+ * Los demás de `NOT_CHARGED` (y «llena» o «sin saldo») pueden llegar sin esa pregunta.
  */
 const PAID_SETTLED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_catalog_changed']);
 export const paidSettled = (e: FunticoError): boolean => e.code === 'rejected' && PAID_SETTLED.has(e.serverCode ?? '');

@@ -516,8 +516,10 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)).left)) throw stop;
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
-      if (!ok2xx(r)) return passThrough(r);
-      const { sessionId, quoteId } = joinAnswer(r.text);
+      // con `stop` solo se llega aquí si Funtico la da por pagada y sin jugar: su «llena» o «sin saldo» se leería como «no se
+      // te ha cobrado». El 401 es del token y no dice nada de la entrada
+      if (!ok2xx(r) && !(stop && r.status !== 401)) return passThrough(r);
+      const { sessionId, quoteId } = ok2xx(r) ? joinAnswer(r.text) : {};
       // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar.
       // En una gratis no hay entrada pagada que esperar: se da el motivo de verdad, que tiene salida
       if (stop && !sessionId) throw (await freeNow(eventId, auth)) ? stop : new Reject(409, 'room_paid_no_session');

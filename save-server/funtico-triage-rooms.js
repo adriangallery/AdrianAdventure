@@ -42,6 +42,9 @@
 // `<eventId>/<userId>/`: quote.json (reserva y lo que confirmó el jugador, `fee`; `uncertain` = se mandó el start y no se sabe si cobró), entry.json (sesión pagada), attempt.json (el intento), result.json
 // (veredicto; una vez escrito, los reintentos mandan ESE y no otros toques), tried.json (ya se intentó enviar),
 // sending.json (envío en curso), paying.json (entrada en curso) y sent.json (Funtico lo aceptó).
+// De sent.json solo cuenta que exista: su contenido no se lee. Un result.json corrupto se rehace con el veredicto que el
+// replay dejó en `runs/<runId>.jsonl`, y el dañado queda al lado (`result.json.<azar>.corrupt`). Sin un veredicto claro →
+// 503 room_result_corrupt y nada se toca: ni se repite la partida ni se aceptan otros toques. Hay que mirarlo a mano.
 // `<eventId>/tokens/<sha256 del token>.json`: de quién es el token con el que se entró o empezó, para poder validar y
 // guardar la carrera aunque Funtico no conteste. No se purga: es lo que impide un segundo intento.
 import { mkdirSync, readFileSync, writeFileSync, linkSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';
@@ -109,8 +112,9 @@ export function unconfiguredRooms() {
  * @param {Function} o.replay     el replay de funtico-triage-runs.js (toques, reloj, antibots, puntuación)
  * @param {Function} o.parseEvents
  * @param {Function} o.logRun
+ * @param {Function} o.readRun    registro de una carrera (lista de entradas); lanza si no se puede leer entero
  */
-export function createTriageRooms({ dir, salt, now, log, catId, catHash, version, durationMs, expiryMarginMs, maxTaps, replay, parseEvents, logRun }) {
+export function createTriageRooms({ dir, salt, now, log, catId, catHash, version, durationMs, expiryMarginMs, maxTaps, replay, parseEvents, logRun, readRun }) {
   const userDir = (eventId, userId) => join(dir, eventId.toLowerCase(), String(userId));
   const readJson = (f) => { try { const x = JSON.parse(readFileSync(f, 'utf8')); return isObj(x) ? x : null; } catch { return null; } };
   /** Como `readJson`, pero null es solo «no existe»: lanza si el fichero no se puede leer o si falta el directorio de salas. */
@@ -138,11 +142,54 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     writeFileSync(tmp, JSON.stringify(data), { flag: 'wx' });
     try { linkSync(tmp, f); return true; } catch (e) { if (e?.code === 'EEXIST') return false; throw e; } finally { drop(tmp); }
   }
+  const unreadable = () => { log.error('[funtico-triage] no se pudo leer el estado de una sala'); return fail(503, 'storage_unavailable'); };
+  const goodResult = (x) => isObj(x) && (x.ok === true ? Number.isFinite(x.score) : x.ok === false && Number.isInteger(x.status) && typeof x.error === 'string');
+  /**
+   * El resultado que dio el replay a ese intento, sacado de su registro, o null. Se escribe antes que result.json. Si hay
+   * varios veredictos y no dicen lo mismo, no se sabe cuál fue el bueno: null.
+   */
+  function loggedResult(attempt, userId, eventId) {
+    if (!/^[0-9a-f]{32}$/.test(attempt?.runId ?? '')) return null;
+    let all;
+    try { all = readRun(attempt.runId).filter((x) => x?.ev === 'verdict' && x.runId === attempt.runId && x.userId === userId); } catch { return null; }
+    const [v] = all;
+    if (!v || all.some((x) => x.ok !== v.ok || x.score !== v.score || x.reason !== v.reason)) return null;
+    const at = Date.parse(v.at);
+    const row = v.ok
+      ? { ok: true, runId: v.runId, score: v.score, hits: v.hits, misses: v.misses, endMs: v.endMs, flags: v.flags, sendGapMs: v.sendGapMs, at, recovered: true }
+      : { ok: false, runId: v.runId, status: { run_expired: 410, bad_events: 400, catalog_mismatch: 409 }[v.reason] ?? 422, error: v.reason, at, recovered: true };
+    return goodResult(row) && (!v.ok || v.roomId === eventId.toLowerCase()) ? row : null;
+  }
+  const toldCorrupt = new Set(); // un aviso por fichero y arranque: el cliente pregunta muchas veces
+  /**
+   * result.json, o null si no existe. Dañado: se rehace con el registro de la carrera. Si no se puede → `{ ok: false,
+   * unread: true, status: 503, error }`, que cuenta como que HAY resultado: nunca se vuelve a pasar el replay ni a jugar.
+   */
+  function readResult(eventId, userId, attempt) {
+    const file = join(userDir(eventId, userId), 'result.json');
+    let text;
+    try { text = readFileSync(file, 'utf8'); } catch (e) { return e?.code === 'ENOENT' ? null : { ...unreadable(), unread: true }; }
+    try { const x = JSON.parse(text); if (goodResult(x)) return x; } catch { /* dañado */ }
+    const name = `${eventId.toLowerCase()}/${userId}/result.json (carrera ${attempt?.runId ?? 'desconocida'})`;
+    const row = loggedResult(attempt, userId, eventId);
+    if (!row) {
+      if (!toldCorrupt.has(file)) log.error(`[funtico-triage] resultado de sala dañado y sin veredicto claro en el registro, hay que revisarlo a mano: ${name}`);
+      toldCorrupt.add(file);
+      return { ...fail(503, 'room_result_corrupt'), unread: true };
+    }
+    // primero la copia y luego el cambio, que es atómico: nunca hay un momento sin result.json
+    try { linkSync(file, `${file}.${randomBytes(6).toString('hex')}.corrupt`); replaceJson(file, row); } catch { return { ...storage(), unread: true }; }
+    log.warn(`[funtico-triage] resultado de sala dañado, rehecho con el registro: ${name}`);
+    return row;
+  }
   const seat = (eventId, userId) => {
     const d = userDir(eventId, userId);
     const f = (n) => join(d, `${n}.json`);
-    return { f, entry: readJson(f('entry')), attempt: readJson(f('attempt')), result: readJson(f('result')), sent: existsSync(f('sent')) };
+    const attempt = readJson(f('attempt'));
+    return { f, entry: readJson(f('entry')), attempt, result: readResult(eventId, userId, attempt), sent: existsSync(f('sent')) };
   };
+  /** Hay resultado pero no se puede leer, y no consta entregado: el motivo (503), o null. */
+  const lostResult = (s) => (s.result?.unread && !s.sent ? fail(s.result.status, s.result.error) : null);
   /**
    * Cerrojo en disco: vale entre dispositivos, procesos y contenedores del mismo volumen. → su dueño (para soltarlo), o
    * null si lo tiene otro. El caducado se aparta con rename: si dos lo intentan, solo uno se lo lleva.
@@ -230,9 +277,12 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
      */
     beforeJoin({ userId, eventId }) {
       const s = seat(eventId, userId);
+      const lost = lostResult(s);
+      if (lost) return lost;
       if (played(s)) return fail(409, 'room_already_played');
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
-      const q = readJson(s.f('quote'));
+      let q; // una reserva que no se puede leer pudo cobrarse: no es «sin reserva»
+      try { q = readStrict(s.f('quote')); } catch { return unreadable(); }
       const { room, blocked } = roomBlock(eventId);
       if (q?.uncertain) return { ok: true, uncertain: true, rejected: q.rejected === true, quoteId: q.quoteId, fee: q.fee, blocked, known: true };
       return { ok: true, blocked, known: !!(q || room) };
@@ -243,7 +293,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       const { f } = seat(eventId, userId);
       try {
         if (sessionId) { replaceJson(f('entry'), { sessionId, at: now() }); drop(f('quote')); return null; }
-        const doubt = doubtOf(readJson(f('quote')));
+        const doubt = doubtOf(readStrict(f('quote')));
         replaceJson(f('quote'), { quoteId, fee, at: now(), ...(doubt ? { doubt } : {}) });
       } catch { return storage(); }
       return null;
@@ -257,9 +307,12 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
      */
     beforeStart({ userId, eventId, id, isLobby }) {
       const s = seat(eventId, userId);
+      const lost = lostResult(s);
+      if (lost) return lost;
       if (played(s)) return fail(409, 'room_already_played');
       if (s.entry) return { ok: true, sessionId: s.entry.sessionId };
-      const q = readJson(s.f('quote'));
+      let q;
+      try { q = readStrict(s.f('quote')); } catch { return unreadable(); }
       if (!isLobby || !q?.quoteId || q.quoteId !== id || q.rejected) return fail(409, 'room_join_first');
       // el join de justo antes ya ha preguntado y Funtico no enseña el cobro: aún es pronto para creerlo
       if (!q.uncertain && tooSoon(q)) return fail(409, 'room_entry_unsettled');
@@ -269,15 +322,17 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     /** Justo antes de enviar el start: la reserva queda como incierta hasta saber el resultado. */
     starting({ userId, eventId }) {
       const { f } = seat(eventId, userId);
-      try { replaceJson(f('quote'), { ...readJson(f('quote')), uncertain: true, sentAt: now() }); } catch { return storage(); }
+      try { replaceJson(f('quote'), { ...readStrict(f('quote')), uncertain: true, sentAt: now() }); } catch { return storage(); }
       return null;
     },
 
     /** Funtico dijo que no (4xx claro). En un reintento la reserva pudo gastarse antes: se retira y se vuelve a preguntar. */
     startRejected({ userId, eventId, retry }) {
       const { f } = seat(eventId, userId);
-      const { uncertain, ...q } = readJson(f('quote')) ?? {};
-      try { replaceJson(f('quote'), retry ? { ...q, uncertain, rejected: true } : q); } catch { storage(); }
+      try {
+        const { uncertain, ...q } = readStrict(f('quote')) ?? {};
+        replaceJson(f('quote'), retry ? { ...q, uncertain, rejected: true } : q);
+      } catch { storage(); }
     },
 
     started({ userId, eventId, sessionId }) {
@@ -331,7 +386,7 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
       if (sent) {
         // si esto falla, el reintento lo verá en el historial de Funtico (tried.json)
         try { createJson(f('sent'), { at: now() }); } catch { storage(); }
-        if (result) logRun(result.runId, { ev: 'room_sent', runId: result.runId, userId, score: result.score });
+        if (result?.runId) logRun(result.runId, { ev: 'room_sent', runId: result.runId, userId, score: result.score });
       }
       freeLock(f('sending'), lock);
     },
@@ -350,6 +405,8 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     const eventId = params.id.toLowerCase();
     const s = seat(eventId, userId);
     if (!s.entry) return reply(403, { error: 'room_not_joined' });
+    const lost = lostResult(s);
+    if (lost) return reply(lost.status, { error: lost.error });
     if (s.result || s.sent) return reply(409, { error: 'room_already_played' });
     const t = now();
     let a = s.attempt;
@@ -385,13 +442,17 @@ export function createTriageRooms({ dir, salt, now, log, catId, catHash, version
     let entry; let attempt; let result; let q; let sent;
     try {
       const read = (n) => readStrict(join(userDir(eventId, userId), `${n}.json`));
-      [entry, attempt, result] = ['entry', 'attempt', 'result'].map(read);
+      [entry, attempt] = ['entry', 'attempt'].map(read);
       q = entry ? null : read('quote');
-      sent = read('sent') !== null;
+      sent = statSync(join(userDir(eventId, userId), 'sent.json'), { throwIfNoEntry: false }) !== undefined;
+      result = readResult(eventId, userId, attempt);
+      statSync(dir); // desmontado a media lectura: los «no existe» de arriba no valen
     } catch {
-      log.error('[funtico-triage] no se pudo leer el estado de una sala');
-      return reply(503, { error: 'storage_unavailable' });
+      return reply(503, { error: unreadable().error });
     }
+    const lost = lostResult({ result, sent });
+    if (lost) return reply(lost.status, { error: lost.error });
+    if (result?.unread) result = null; // entregada: la puntuación la tiene Funtico, aquí ya no se sabe
     const doubt = doubtOf(q);
     const reserved = q?.uncertain && !q.rejected && q.fee ? { entryFee: q.fee.entryFee, currency: q.fee.currency } : null;
     return reply(200, {

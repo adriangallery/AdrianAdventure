@@ -1135,7 +1135,7 @@ test('F12.6b11: estado ilegible o volumen caído → 503, no «sin nada»; un fi
   const rooms = join(dir, 'funtico', 'triage', 'rooms');
   const seat = join(rooms, R1, String(USERS[ANA]));
   mkdirSync(seat, { recursive: true });
-  for (const name of ['entry', 'quote', 'result', 'attempt', 'sent']) {
+  for (const name of ['entry', 'quote', 'attempt']) { // sent y result dañados: F12.6b12-3
     for (const bad of ['', '{"a":', 'null']) {
       writeFileSync(join(seat, `${name}.json`), bad);
       const r = await state(relay, R1, ANA);
@@ -1147,4 +1147,124 @@ test('F12.6b11: estado ilegible o volumen caído → 503, no «sin nada»; un fi
   assert.equal((await state(relay, R1, ANA)).status, 503);
   rmSync(rooms, { recursive: true });
   assert.equal((await state(relay, R1, ANA)).status, 503, 'volumen sin montar');
+}));
+
+test('F12.6b12-1: pagada según Funtico y join-room dice «llena» o «sin saldo»: room_paid_no_session, no ese motivo', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  fx.ctl.prePaid = [{ id: R1, attempts_left: 1 }];
+  const ask = { EntryFee: Number.MIN_VALUE, Currency: 0 }; // preguntar: con ese precio nunca se paga
+  for (const status of [400, 402, 404, 409]) {
+    fail[JOIN] = status;
+    assert.deepEqual(await bridgeEnter(relay, R1, ANA, ask), { status: 409, error: 'room_paid_no_session' }, String(status));
+  }
+  // el token caducado y la caída siguen diciendo lo que son
+  fail[JOIN] = 401; assert.equal((await joinLeg(relay, R1, ANA, ask)).status, 401);
+  fail[JOIN] = 503; assert.deepEqual(await bridgeEnter(relay, R1, ANA, ask), { status: 502, error: 'funtico_unavailable' });
+  // una gratis no tiene entrada pagada que esperar, y sin nada pagado el motivo de Funtico pasa tal cual
+  fail[JOIN] = 400; fx.rooms[R1].ticket = { type: 0, currency_amount: 0 };
+  assert.equal((await bridgeEnter(relay, R1, ANA)).error, 'fee_changed');
+  assert.equal((await joinLeg(relay, R2, ANA)).status, 400);
+  assert.deepEqual(fx.starts, []);
+}));
+
+const seatDir = (dir, room, auth) => join(dir, 'funtico', 'triage', 'rooms', room, String(USERS[auth]));
+
+test('F12.6b12-2: reserva ilegible → 503 en join y start, sin salir a Funtico ni pisarla; si no existe, se entra', withDir(async (dir) => {
+  const { relay, fx, fail } = boot(dir, { clock: { t: T0 } });
+  const j = await joinLeg(relay, R1, ANA);
+  const quote = join(seatDir(dir, R1, ANA), 'quote.json');
+  fail[START] = 'lost'; await startLeg(relay, R1, ANA, j.body.lobby_quote.id); delete fail[START]; // cobrada
+  const seen = fx.seen.length;
+  for (const bad of ['', '{"quoteId":', 'null']) {
+    writeFileSync(quote, bad);
+    for (const r of [await joinLeg(relay, R1, ANA), await startLeg(relay, R1, ANA, j.body.lobby_quote.id)]) assert.deepEqual([r.status, r.body.error], [503, 'storage_unavailable'], bad);
+    assert.equal(readFileSync(quote, 'utf8'), bad);
+  }
+  assert.equal(fx.seen.length, seen);
+  rmSync(quote); mkdirSync(quote); // no se puede leer
+  assert.equal((await joinLeg(relay, R1, ANA)).status, 503);
+  rmSync(quote, { recursive: true });
+  assert.ok((await bridgeEnter(relay, R1, ANA)).sid);
+  assert.equal(fx.charges.length, 1);
+}));
+
+test('F12.6b12-3: sent.json dañado: entregada igual, sin volver a enviar ni a jugar', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 200);
+  writeFileSync(join(seatDir(dir, R1, ANA), 'sent.json'), '');
+  const s = await state(relay, R1, ANA);
+  assert.deepEqual([s.status, s.body.submitted, s.body.score], [200, true, p.score]);
+  assert.deepEqual((await end(relay, R1, ANA, p.sid, { ev: [] })).body, { ok: true, score: p.score, alreadySent: true });
+  assert.equal((await begin(relay, R1, ANA)).body.error, 'room_already_played');
+  // y sin saber ya la puntuación, no se inventa
+  writeFileSync(join(seatDir(dir, R1, ANA), 'result.json'), '');
+  rmSync(join(dir, 'funtico', 'triage', 'runs', `${p.ticket.runId}.jsonl`));
+  const t = await state(relay, R1, ANA);
+  assert.deepEqual([t.status, t.body.submitted, t.body.score, t.body.rejected], [200, true, null, null]);
+  assert.equal(ends.length, 1);
+}));
+
+test('F12.6b12-3: result.json dañado y sin entregar: se rehace con el veredicto del registro, y otros toques no cuentan', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, ends, logs } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  fail[END] = 'net'; assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).status, 502); delete fail[END];
+  const file = join(seatDir(dir, R1, ANA), 'result.json');
+  const good = JSON.parse(readFileSync(file, 'utf8'));
+  for (const bad of ['', '{"ok":tr', 'null', '{}']) {
+    writeFileSync(file, bad);
+    const s = await state(relay, R1, ANA);
+    assert.deepEqual([s.status, s.body.validated, s.body.submitted, s.body.score], [200, true, false, p.score], bad);
+    const { recovered, ...row } = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(recovered, true); assert.deepEqual(row, good);
+  }
+  assert.equal(filesUnder(seatDir(dir, R1, ANA)).filter((f) => f.endsWith('.corrupt')).length, 4, 'lo dañado se aparta, no se borra');
+  assert.ok(logs.some((m) => m.includes('rehecho') && m.includes(p.ticket.runId)));
+  writeFileSync(file, ''); // y sin pasar antes por el estado
+  assert.equal((await begin(relay, R1, ANA)).body.error, 'room_already_played');
+  writeFileSync(file, '');
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: events([]) })).body.score, p.score);
+  assert.deepEqual(ends.map((e) => e.payload.Score), [p.score]);
+}));
+
+test('F12.6b12-3: un rechazo del replay dañado se rehace como rechazo, no como otra oportunidad', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, ends } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  const early = events([{ ...p.taps[0], t: 299_000 }]);
+  const first = await end(relay, R1, ANA, p.sid, { ev: early });
+  assert.equal(first.status, 422);
+  writeFileSync(join(seatDir(dir, R1, ANA), 'result.json'), '');
+  const again = await end(relay, R1, ANA, p.sid, { ev: p.ev });
+  assert.deepEqual([again.status, again.body.error], [422, first.body.error]);
+  assert.equal((await state(relay, R1, ANA)).body.rejected, first.body.error);
+  assert.equal(ends.length, 0);
+}));
+
+test('F12.6b12-3: result.json dañado y registro ausente, roto o contradictorio: 503 room_result_corrupt en todo, sin tocar nada', withDir(async (dir) => {
+  const clock = { t: T0 };
+  const { relay, fail, ends, logs, fx } = boot(dir, { clock });
+  const p = await ready(relay, clock, R1, ANA);
+  fail[END] = 'net'; await end(relay, R1, ANA, p.sid, { ev: p.ev }); delete fail[END];
+  const file = join(seatDir(dir, R1, ANA), 'result.json');
+  const run = join(dir, 'funtico', 'triage', 'runs', `${p.ticket.runId}.jsonl`);
+  const text = readFileSync(run, 'utf8');
+  const verdict = JSON.parse(text.trim().split('\n').find((l) => l.includes('"verdict"')));
+  writeFileSync(file, '');
+  const cases = { ausente: null, vacio: '', roto: text.slice(0, -9), dos: `${text}${JSON.stringify({ ...verdict, score: verdict.score + 1 })}\n`, ajeno: text.replaceAll(`"userId":${USERS[ANA]}`, '"userId":9') };
+  const seen = fx.seen.length;
+  for (const [name, log] of Object.entries(cases)) {
+    if (log === null) rmSync(run); else writeFileSync(run, log);
+    for (const r of [await state(relay, R1, ANA), await begin(relay, R1, ANA), await joinLeg(relay, R1, ANA), await startLeg(relay, R1, ANA, p.sid, false), await end(relay, R1, ANA, p.sid, { ev: p.ev })]) {
+      assert.deepEqual([r.status, r.body.error], [503, 'room_result_corrupt'], name);
+    }
+    assert.equal(readFileSync(file, 'utf8'), '', name);
+    assert.equal(existsSync(run) ? readFileSync(run, 'utf8') : null, log, 'ni se vuelve a pasar el replay');
+  }
+  assert.equal(logs.filter((m) => m.includes('a mano')).length, 1);
+  assert.equal(fx.seen.length, seen); assert.equal(ends.length, 0);
+  writeFileSync(run, text); // devuelto el registro, sale sola
+  assert.equal((await end(relay, R1, ANA, p.sid, { ev: p.ev })).body.score, p.score);
 }));
