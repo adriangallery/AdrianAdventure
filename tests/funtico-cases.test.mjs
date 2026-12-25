@@ -203,7 +203,7 @@ test('servidor caído o mudo al ir a cobrar: no se cobra, se dice, y al volver s
   for (const down of ['fail', 'mute']) {
     const srv = server({ needs: [3] });
     const shop = till();
-    const answers = ['buy', 'buy'];
+    const answers = ['buy']; // se pregunta al servidor antes de confirmar: no hay segundo toque
     const d = device({ srv, shop, store: kv(ledger({ needs: true })), answers });
     await d.gates.sync();
     srv.down = down;
@@ -278,7 +278,7 @@ test('solo se cobra con `purchase_not_found`: 404, red, 5xx, otro rechazo o resp
   for (const [name, open] of Object.entries(cases)) {
     for (const read of [async () => ({ open: [], needs: [3] }), async () => null]) {
       const shop = till();
-      const d = device({ srv: { remote: { read, needs: read, open } }, shop, store: kv(ledger({ needs: true })), answers: ['buy', 'buy'] });
+      const d = device({ srv: { remote: { read, needs: read, open } }, shop, store: kv(ledger({ needs: true })), answers: ['buy'] });
       assert.equal(await d.gates.request(3), false, name);
       assert.deepEqual(d.seen, ['offer', 'notsent'], name);
       assert.equal(shop.sent.length, 0, name);
