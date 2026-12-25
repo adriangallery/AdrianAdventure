@@ -3,11 +3,33 @@
  * En live el libro es SIEMPRE el de `player` (el jugador del token), aunque la URL diga `guest=1` y el progreso sea el del
  * invitado; si no se sabe quién es, 'no-user': quien llama avisa y no deja entrar. En simulado, el de `userId`.
  */
-import type { FunticoBridge } from '../FunticoBridge';
+import type { FunticoBridge, FunticoResult } from '../FunticoBridge';
 import { campaignHook } from './context';
 import { GateDialog } from './gateDialog';
-import { CaseGates, gatesConfig, qaGatesConfig } from './gates';
+import { casesOn } from './cases.js';
+import { CaseGates, gatesConfig, qaGatesConfig, type CaseRemote } from './gates';
 import { campaignShop, newPurchaseId } from './installHints';
+
+/** F12.9b: el libro del save-server por el puente, con la sesión del jugador. */
+function caseRemote(bridge: FunticoBridge): CaseRemote {
+  const orThrow = async <T>(call: Promise<FunticoResult<T>>): Promise<T> => {
+    const r = await call;
+    // `serverCode`: gates.ts solo cobra con un `purchase_not_found` del servidor
+    if (!r.ok) throw Object.assign(new Error(`${r.error.code}: ${r.error.message}`), { serverCode: r.error.serverCode });
+    return r.value;
+  };
+  return {
+    read: async () => {
+      const r = await bridge.getCases();
+      // 404 sin código = `/cases` apagado en el save-server (como en getDailyStatus): no es un fallo, pero tampoco se cobra
+      return !r.ok && r.error.status === 404 && !r.error.serverCode ? null : orThrow(Promise.resolve(r));
+    },
+    needs: (chapter) => orThrow(bridge.markCaseGated(chapter)),
+    open: (chapter, by) => orThrow(bridge.openCase(chapter, by)),
+    reserve: (chapter, id) => orThrow(bridge.reserveCase(chapter, id)),
+    release: (chapter, turn) => orThrow(bridge.releaseCase(chapter, turn)),
+  };
+}
 
 export function installGates(bridge: FunticoBridge, o: { guest: boolean; userId: number | string | null; player: number | string | null; search: string }): CaseGates | 'no-user' | null {
   const live = bridge.mode === 'live';
@@ -29,6 +51,7 @@ export function installGates(bridge: FunticoBridge, o: { guest: boolean; userId:
     config, store: localStorage, userId: owner, shop, ui: new GateDialog(), newId: newPurchaseId,
     read: () => bridge.getInventory(),
     bagMs: qa ? 1500 : undefined,
+    remote: casesOn({ flag: import.meta.env.VITE_FUNTICO_CASES, live, player: o.player }) ? caseRemote(bridge) : null,
     log: (m, e) => console.warn(m, e ?? ''),
   });
   campaignHook().gates = { gates, shop };

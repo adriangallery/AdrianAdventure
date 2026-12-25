@@ -142,6 +142,11 @@ Behind `FUNTICO_ROOMS_ENABLED` on our server. Off: every `/Rooms/*` call through
   taps name the targets and other players of the room may not have played yet. The taps stay in our log.
 - **Retries:** the validated score is stored before sending. If Funtico does not answer, the player can retry later with
   that same score. A retry first checks `get-history`, and nothing is sent again once Funtico has the score.
+- **Damaged files:** an entry, attempt or quote we cannot read is never taken as "not there": the call answers 503 and
+  nothing is charged. A damaged result is rebuilt from the verdict in our log; without a clear verdict the room answers
+  503 `room_result_corrupt` and the run is neither replayed nor played again.
+- **Refused entries:** if Funtico refuses `join-room` for a paid room (full, no balance), the relay checks `pre-paid`
+  before passing that answer on. If the entry is already paid, it answers `room_paid_no_session` instead.
 - **Content updates:** do not deploy a new content version while rooms are open. If it happens, new entries to rooms
   already being played are refused (`room_catalog_changed`); a paid player with an unfinished attempt gets a new one.
 
@@ -178,3 +183,48 @@ Off: `/community/*` answers 404 and the client makes no call.
   (section 4 of the Campaign calls; our relay checks their shape, not the play) and from the level's minimum duration.
 - One person with several Funtico accounts counts once per account.
 - The record of who already contributed lives in our server's data volume: losing it would allow one repeat per case.
+
+## 9. Gated cases (cases 3-5, kept on our server; switched off by default)
+
+Behind `FUNTICO_CASES_ENABLED` + `FUNTICO_CASES_ITEM` (GameItemId) + `FUNTICO_CASES_ITEM_COUNT` on our server, and
+`VITE_FUNTICO_CASES` (with `VITE_FUNTICO_GATES*`) in the build. The item and the count must match
+`VITE_FUNTICO_GATES_ITEM` and `VITE_FUNTICO_GATES_ITEM_COUNT`. Off, or half configured: `/cases*` answers 404. With the
+client switch off the client makes no call.
+
+- `GET /cases` answers `{ "open": [3], "needs": [4] }` for the owner of the token (asked to Funtico, never read from the
+  body). `POST /cases/needs` records that a case is gated; it never closes an open one.
+- `POST /cases/open` with `"by": "items"`: our server reads `GET /Inventory` with the player's token and checks the item
+  and the count itself. Nothing is spent. Once open, a case stays open and repeating the call gives the same answer.
+- A case that was opened with no recorded origin (before this ledger existed, or because it had a saved game) is uploaded
+  with `"by": "items"`; if our server rejects it, the case stays open on that device only.
+- `"by": "purchase"` answers 409 `purchase_unavailable` and opens nothing: there is no purchase check yet (we need to know
+  how Funtico charges and how a purchase can be looked up). It plugs in as `verifyPurchase` in `createFunticoRelay`.
+  Its contract: `true` = that player bought that case; `false` = it is certain that there is no purchase (409
+  `purchase_not_found`; the client may then ask for a turn to charge, see below). In any doubt, including a lookup that may lag
+  behind a recent purchase, it must throw. A throw or any other value answers 502 and opens nothing; no answer within
+  2.5 s, 504 `purchase_timeout`. Those 2.5 s start when the request arrives: they include finding out who the player is and
+  waiting for that player's previous request.
+- **One charge at a time.** Two devices of one player could both be told "not bought" and both charge, so the client only
+  charges while it holds a turn given by our server, one per player and case:
+  - `POST /cases/reserve` `{ chapter, id }` (`id` is made by the client and saved before asking) runs `verifyPurchase` and
+    answers 200 with `{ open, needs }` plus: nothing else if the case is (or turns out to be) open; `turn` and
+    `seconds` (120) if granted; `busy` (seconds left) if another `id` holds it. Only `turn` allows a charge. The same
+    `id` can ask again at any time: it renews its own turn. Any error, or an unreadable record: no turn, no charge.
+  - `POST /cases/release` `{ chapter, turn }` frees it. The client sends it only when it is certain that nothing was
+    charged. Every grant has a new `turn`, so a late release cannot free a later grant. Opening the case also frees it.
+  - A charge with no clear answer is not released. When its 120 s are over the turn is **not** simply given away:
+    `verifyPurchase` runs again, with `doubt: { since }` (when that turn was granted, in ms), and only a certain `false`
+    grants it to another device. With `doubt`, `false` also states that the earlier charge will not show up later; if
+    Funtico cannot tell yet, throw.
+  - The client does not send the charge if its turn could run out before the charge times out (15 s), e.g. after sleep.
+  - Several save-server processes on the same machine may share the data volume (two containers overlap during a deploy).
+    Every read-decide-write of a player's record happens under an exclusive lock file, never held while waiting for
+    Funtico; after `verifyPurchase` answers, the record is read again, and if the turn changed meanwhile the answer is
+    `busy`. If the lock cannot be taken within 0.4 s: 500, no turn, no charge. A lock left by a dead process is
+    removed after 10 s; a process that lost its lock does not write.
+  - If the recorded turn is damaged, `verifyPurchase` runs with `doubt: { since: 0 }` (time unknown): `true` opens the case,
+    `false` does not grant a turn.
+  - Today's Funtico SDK has no in-app purchase and so no idempotent purchase id (`idempotencyKey` exists only for joining
+    rooms). If one is added, the shop must send the purchase id we already keep and repeat, as a second barrier.
+- **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
+  edit its local copy; the gate itself is still drawn and enforced by the client.

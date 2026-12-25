@@ -290,6 +290,8 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
     try { appendFileSync(logFile(id), JSON.stringify({ at: new Date(now()).toISOString(), ...entry }) + '\n'); }
     catch { log.error('[funtico-triage] no se pudo escribir el registro de una carrera'); }
   }
+  /** Registro entero de una carrera. Lanza si no está o si alguna línea no se puede leer. */
+  const readRun = (id) => readFileSync(logFile(id), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
   function readOpen(id) {
     try {
       const s = JSON.parse(readFileSync(openFile(id), 'utf8'));
@@ -809,7 +811,7 @@ export function createTriageRuns({ env = process.env, dataDir, now = () => Date.
   if (duelsOn) Object.assign(local, { [DUEL_CREATE_ROUTE]: createDuel, [DUEL_START_ROUTE]: startDuel, [DUEL_SUBMIT_ROUTE]: submitDuel, [DUEL_GET_ROUTE]: getDuel });
   const triageRooms = roomsOn ? createTriageRooms({
     dir: join(baseDir, 'rooms'), salt, now, log, catId, catHash: cat.hash, version: RUN_VERSION, durationMs, expiryMarginMs: L.expiryMarginMs,
-    maxTaps: 64, replay, parseEvents: parseGameEvents, logRun,
+    maxTaps: 64, replay, parseEvents: parseGameEvents, logRun, readRun,
   }) : null;
   if (triageRooms) Object.assign(local, triageRooms.local);
   return { enabled: true, configured: true, daily: dailyOn, duels: duelsOn, rooms: triageRooms?.rooms ?? null, local, validators: { [PRACTICE_ROUTE]: validatePractice }, catalogId: catId };

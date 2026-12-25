@@ -97,8 +97,9 @@ async function liveSetup(dir, { rooms = '1' } = {}) {
       if (up.feeAfterReads && lastRead) r.ticket.currency_amount = up.feeAfterReads;
       return res(200, r);
     }
+    if (key === 'GET /Rooms/pre-paid' && up.prePaidFails) return res(503, {});
     if (key === 'GET /Rooms/pre-paid') return res(200, { data: up.prePaid ? [{ id: ROOM, attempts_left: 1 }] : [] });
-    if (key === 'POST /Rooms/join-room' && up.joinFails?.()) return res(503, {});
+    if (key === 'POST /Rooms/join-room' && up.joinFails?.()) return res(up.joinStatus ?? 503, { message: 'room is full' });
     if (key === 'POST /Rooms/join-room') { up.joins.push(JSON.parse(init.body)); return res(200, { id: ROOM, game_session_id_or_match_id: up.session, lobby_quote: up.session ? null : { id: 'quote-1', exp: 'x' } }); }
     if (key === 'POST /Rooms/start-room-sp' && up.startMode === 'used') return res(409, { message: 'quote used' });
     if (key === 'POST /Rooms/start-room-sp' && up.startMode === 'lost') { up.session = randomUUID(); return res(504, {}); }
@@ -306,4 +307,33 @@ test('F12.13c-3 live: reserva rechazada y la segunda pregunta cae → REINTENTAR
   clock.t += 120000;
   val(await b.joinRoom(ROOM, yes(FEE)));
   assert.equal(starts(), 3, 'con otro sí, entra');
+}));
+
+test('F12.6b9-2 live: el estado de la sala trae lo que falta para poder pagar', live(async ({ b, up, clock }) => {
+  up.startMode = 'lost'; err(await b.joinRoom(ROOM, yes(FEE)), 'funtico_unavailable', 'network');
+  clock.t += 30000;
+  const s = val(await b.getRoomState(ROOM));
+  assert.equal(s.waitMs, 90000);
+  assert.deepEqual(s.reserved, { entryFee: FEE, currency: 1 });
+}));
+
+test('F12.6b9-7 live: si falla la consulta de pagadas, la lista falla entera: ninguna sala sale como sin pagar', live(async ({ b, up }) => {
+  up.prePaidFails = true;
+  assert.equal((await b.listRooms()).ok, false);
+  up.prePaidFails = false;
+  assert.equal(val(await b.listRooms()).length, 1);
+}));
+
+test('F12.6b12-1 live: pagada según Funtico y join-room dice «llena»: al cliente le llega room_paid_no_session', live(async ({ b, up }) => {
+  up.prePaid = true; up.joinFails = () => true; up.joinStatus = 400;
+  err(await b.joinRoom(ROOM, yes(0)), 'room_paid_no_session', 'rejected');
+  assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
+}));
+
+test('F12.6b13-2 live: con el precio bueno, «llena» y pagada → room_paid_no_session; si pre-paid falla, sin confirmar', live(async ({ b, up }) => {
+  up.prePaid = true; up.joinFails = () => true; up.joinStatus = 400;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'room_paid_no_session', 'rejected');
+  up.prePaidFails = true;
+  err(await b.joinRoom(ROOM, yes(FEE)), 'funtico_unavailable', 'network');
+  assert.ok(!up.reqs.includes('POST /Rooms/start-room-sp'));
 }));

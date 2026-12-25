@@ -15,12 +15,15 @@
 // - F12.8: mochila (ITEM_ROUTES, solo lectura) solo con FUNTICO_ITEMS_ENABLED (apagado por defecto: 404).
 // - F12.11: objetivo de comunidad ('/community/*', funtico-community.js) solo con FUNTICO_COMMUNITY_ENABLED y
 //   FUNTICO_COMMUNITY_CHAIN (apagado por defecto: 404).
+// - F12.9b: expedientes con candado ('/cases', funtico-cases.js) solo con FUNTICO_CASES_ENABLED, FUNTICO_CASES_ITEM y
+//   FUNTICO_CASES_ITEM_COUNT (apagado por defecto: 404). Lee la mochila por su cuenta: no necesita FUNTICO_ITEMS_ENABLED.
 // Ver docs/progreso/F2.1.md.
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { encrypt, decrypt, hmacSha256, verifyHmac, practiceKey, attemptKey, sessionKey, signKey } from './funtico-crypto.js';
 import { createCommunity } from './funtico-community.js';
+import { VERIFY_MS, createCases } from './funtico-cases.js';
 
 /**
  * Relleno público que el cliente pasa al SDK como `privateGameKey` (`FUNTICO_PLACEHOLDER` del puente). NO es secreto:
@@ -204,11 +207,12 @@ const tokenHash = (auth) => createHash('sha256').update(auth).digest('hex');
  * @param {Record<string,Function>} [o.local]            rutas propias del save-server (F2.2: 'POST /run/start'), con el
  *                                                       jugador ya identificado: ({ userId, bodyText, now }) → { status, body }
  * @param {object|null} [o.rooms]                        F12.6a: `createTriageRuns().rooms`; solo con FUNTICO_ROOMS_ENABLED
+ * @param {Function|null} [o.verifyPurchase]              F12.9b: comprueba en Funtico la compra de un expediente (contrato en funtico-cases.js); hoy no hay
  * @param {{warn:Function,error:Function}} [o.log]
  * @param {number} [o.timeoutMs]
  * @returns {(req:{method:string,path:string,search?:string,headers?:Record<string,string|undefined>,bodyText?:string}) => Promise<{status:number,body:string,contentType:string}>}
  */
-export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, rooms = null, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
+export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globalThis.fetch, dataDir, validators = {}, local = {}, rooms = null, verifyPurchase = null, log = console, timeoutMs = 10000, now = () => Date.now() } = {}) {
   const loaded = loadFunticoConfig(env);
   if (!loaded.enabled) {
     const off = async () => NOT_FOUND;
@@ -232,7 +236,14 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
   const community = isEnabled(env.FUNTICO_COMMUNITY_ENABLED)
     ? createCommunity({ chain: String(env.FUNTICO_COMMUNITY_CHAIN ?? '').trim(), env: cfg.env, privateKey: cfg.privateKey, dir: funticoDir, log })
     : null;
-  const communityRoutes = community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {};
+  const cases = isEnabled(env.FUNTICO_CASES_ENABLED)
+    ? createCases({ itemId: env.FUNTICO_CASES_ITEM, itemCount: env.FUNTICO_CASES_ITEM_COUNT, env: cfg.env, dir: funticoDir, verifyPurchase, verifyMs: Math.min(timeoutMs, VERIFY_MS), log, now })
+    : null;
+  // Rutas nuestras que preguntan a Funtico con el token del jugador (F12.11, F12.9b)
+  const sharedRoutes = {
+    ...(community ? { 'GET /community/goal': community.goal, 'POST /community/contribute': community.contribute } : {}),
+    ...(cases ? { 'GET /cases': cases.list, 'POST /cases/needs': cases.needs, 'POST /cases/open': cases.open, 'POST /cases/reserve': cases.reserve, 'POST /cases/release': cases.release } : {}),
+  };
   const userCache = new Map(); // sha256(Authorization) → { userId, exp }
   const sessions = new Map();  // Id de la sesión guardada → { sessionId, userId }
 
@@ -382,6 +393,8 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     for (const k of Object.keys(route.query)) if (!Object.hasOwn(q, k) && !route.optional?.includes(k)) throw bad('Invalid query');
     return q;
   }
+  /** Motivo de las salas para no dejar pagar: `storage_unavailable` es un fallo nuestro (503), no un «no». */
+  const blockedBy = (error) => new Reject(error === 'storage_unavailable' ? 503 : 409, error);
   const orReject = (r) => { if (r) throw new Reject(r.status, r.error); };
   const ok2xx = (r) => r.status >= 200 && r.status < 300;
   const jsonOr502 = (text) => {
@@ -491,13 +504,13 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (paid) return inRoom(eventId, paid);
       }
       if (s.uncertain && !s.rejected) {
-        if (s.blocked) throw new Reject(409, s.blocked);
+        if (s.blocked) throw blockedBy(s.blocked);
         // la reserva cobra lo que se confirmó al pedirla, no lo de ahora. La salida: `GET /room/:id` dice por cuánto está
         // (`reserved`) y, confirmando eso, se sigue con ella; si Funtico ya no la quiere, se retira y se pide otra
         if (Object.keys(fee).some((k) => s.fee?.[k] !== fee[k])) throw new Reject(409, 'fee_changed');
         return json(200, { id: eventId, game_session_id_or_match_id: null, lobby_quote: { id: s.quoteId } });
       }
-      let stop = s.blocked ? new Reject(409, s.blocked) : null;
+      let stop = s.blocked ? blockedBy(s.blocked) : null;
       if (!stop) {
         try { stop = await joinProblem(b, eventId, auth); } catch (err) { if (!(err instanceof Reject)) throw err; stop = err; }
       }
@@ -505,8 +518,14 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (stop && (stop.error === 'room_unsupported' || (!['fee_changed', 'voucher_unavailable'].includes(stop.error) && !s.known) || !(await prePaid(eventId, auth)).left)) throw stop;
       const r = orTransient(await upstream('POST', '/Rooms/join-room', qs, auth, joinBody(eventId, !stop && b.UseVoucher)));
       record('POST /Rooms/join-room', r.status);
-      if (!ok2xx(r)) return passThrough(r);
-      const { sessionId, quoteId } = joinAnswer(r.text);
+      // con `stop` solo se llega aquí si Funtico la da por pagada y sin jugar: su «llena» o «sin saldo» se leería como «no se
+      // te ha cobrado». El 401 es del token y no dice nada de la entrada
+      if (!ok2xx(r) && !(stop && r.status !== 401)) {
+        // sin `stop` aún no se ha preguntado: pagada → room_paid_no_session; si no se sabe, 502, que no dice «no cobrado»
+        if (r.status !== 401) await neverTwice(eventId, auth, fee);
+        return passThrough(r);
+      }
+      const { sessionId, quoteId } = ok2xx(r) ? joinAnswer(r.text) : {};
       // se siguió solo para recuperar una entrada pagada: su reserva no se guarda ni se da, que empezarla podría cobrar.
       // En una gratis no hay entrada pagada que esperar: se da el motivo de verdad, que tiene salida
       if (stop && !sessionId) throw (await freeNow(eventId, auth)) ? stop : new Reject(409, 'room_paid_no_session');
@@ -530,7 +549,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (paid) return json(200, { id: paid, game_session_id_or_match_id: null, lobby_quote: null });
       if (!s.retry) await neverTwice(eventId, auth, s.fee);
       // también sin reintento: un despliegue pudo cambiar el catálogo entre la reserva y este start, que es lo que cobra
-      if (s.blocked) throw new Reject(409, s.blocked);
+      if (s.blocked) throw blockedBy(s.blocked);
       // Funtico no enseña el cobro de aquel start, pero puede tardar: repetirlo ya podría ser el segundo
       if (s.wait) throw new Reject(409, 'room_entry_unsettled');
       orReject(rooms.starting({ userId, eventId }));
@@ -578,6 +597,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
     const userId = await roomUserId(auth, q.eventId);
     const p = parseJson(decryptOr400(b.EncryptedData, attemptKey(sessionId, cfg.padKey)));
     checkRoomPayload(p);
+    // `score` null: Funtico ya la tiene, pero aquí ya no se sabe cuál fue. La del cliente no vale
     const sentReply = (score, alreadySent) => json(200, { ok: true, score, alreadySent });
     const run = rooms.beginEnd({ userId, eventId: q.eventId, sessionId, gameEvents: p.GameEvents, clientScore: p.Score });
     if (!run.ok) throw new Reject(run.status, run.error);
@@ -636,7 +656,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
         if (m && typeof fn === 'function') { own = fn; params = { id: m[1] }; break; }
       }
     }
-    const shared = Object.hasOwn(communityRoutes, routeKey) ? communityRoutes[routeKey] : null; // F12.11
+    const shared = Object.hasOwn(sharedRoutes, routeKey) ? sharedRoutes[routeKey] : null; // F12.11, F12.9b
     if (!route && !own && !roomRoute && !shared) return NOT_FOUND;
     try {
       if (Buffer.byteLength(bodyText || '') > MAX_BODY_BYTES) return json(413, { error: 'Too large' });
@@ -646,6 +666,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
       if (shared) {
         if (!auth) throw new Reject(401, 'Unauthorized');
         if (search && search !== '?') throw bad('Invalid query');
+        const since = performance.now(); // el tope de los expedientes cuenta también identificar al jugador
         const userId = await userIdFor(auth);
         const call = async (m, p, qs, b) => {
           const r = await upstream(m, p, qs, auth, b);
@@ -653,7 +674,7 @@ export function createFunticoRelay({ env = process.env, fetch: fetchImpl = globa
           if (m === 'POST') record(`${m} ${p}`, r.status);
           return r;
         };
-        const r = await shared({ userId, bodyText, upstream: call });
+        const r = await shared({ since, userId, bodyText, upstream: call });
         return json(r.status, r.body);
       }
       if (roomRoute) return await handleRoom(roomRoute, { path, search, auth, bodyText });

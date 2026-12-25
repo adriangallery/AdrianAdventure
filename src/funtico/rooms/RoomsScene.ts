@@ -10,7 +10,7 @@ import { Button, C, MIN_TEXT, REG, textBound, txt, type UiBound } from '../ui';
 import { Screen, ScrollList, type Row } from '../lobby/Screen';
 import { fitLine } from '../fitName';
 import { IconButton, loadUser } from '../lobby/widgets';
-import { entryText, feeLabel, howLines, loadErrorText, potText, roomMarks, roomRows, seeRooms, splitParts, type RoomAction } from './flow';
+import { entryText, feeLabel, forgetReleased, howLines, loadErrorText, notePrePaid, potText, roomMarks, roomRows, seeRooms, settledRooms, splitParts, subText, tierText, type RoomAction } from './flow';
 
 class RoomRow implements Row {
   private bg: Phaser.GameObjects.Rectangle;
@@ -21,7 +21,7 @@ class RoomRow implements Row {
     this.bg = scene.add.rectangle(0, 0, 10, 10, action === 'join' ? C.panelN : 0x2a2450).setOrigin(0, 0).setStrokeStyle(2, action === 'join' ? C.borderN : C.yellowN);
     const mk = (s: string, color: string) => txt(scene, s, MIN_TEXT, color).setOrigin(0, 0.5);
     // al entrar, el precio va en el botón; en las demás (con plaza) se recuerda encima
-    this.lines = [mk(t(`rooms.tier${info.tier}`), C.lilac), mk(potText(info), C.yellow), mk(action === 'join' ? '' : entryText(info), C.white), mk('', C.lilac)];
+    this.lines = [mk(tierText(info), C.lilac), mk(potText(info), C.yellow), mk(action === 'join' ? '' : entryText(info), C.white), mk('', C.lilac)];
     this.btn = new Button(scene, `room-${info.tier}-${action}`, action === 'join' ? t('rooms.joinFee', { fee: feeLabel(info) }) : t(`rooms.${action}`), () => {
       // arrastrar la lista empezando en el botón no es pulsarlo
       if (scene.input.activePointer.getDistance() < 12) open();
@@ -110,14 +110,15 @@ export class RoomsScene extends Screen {
     const me = await loadUser(this);
     const marks = roomMarks(me.id);
     const [open, states] = await Promise.all([bridge.listRooms(), Promise.all(marks.map((m) => bridge.getRoomState(m.info.id)))]);
-    if (open.ok) seeRooms(open.value);
+    if (open.ok) { seeRooms(open.value); notePrePaid(me.id, marks, states, open.value); }
+    forgetReleased(me.id, settledRooms(marks, states, open.ok ? open.value : null));
     if (!this.sys.isActive()) return;
     for (const r of this.list.rows as RoomRow[]) r.destroy();
     const rows = roomRows(marks, states, open.ok ? open.value : null)
       .map(({ info, action }) => new RoomRow(this, info, action, () => this.scene.start('RoomScene', { roomId: info.id })));
     this.list.setRows(rows);
     const listed = open.ok ? open.value : [];
-    this.sub.setText(listed.length ? t('rooms.sub', { n: listed[0].size }) : '');
+    this.sub.setText(subText(listed));
     this.how = howLines(listed);
     this.link.setVisible(listed.length > 0);
     this.failed = !open.ok;
