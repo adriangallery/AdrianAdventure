@@ -1,7 +1,7 @@
 // F12.9b: el candado de los expedientes y el save-server, en el cliente (gates.ts, cases.js y el puente).  npm run test:funtico
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -211,7 +211,7 @@ test('servidor caído o mudo al ir a cobrar: no se cobra, se dice, y al volver s
     await d.gates.sync();
     srv.down = down;
     assert.equal(await d.gates.request(3), false, down);
-    assert.deepEqual(d.seen, ['offer', 'notsent'], down);
+    assert.deepEqual(d.seen, ['offer', 'unsure'], down);
     assert.equal(shop.sent.length, 0, down);
     assert.equal(d.led(3).pending, null, down);
     srv.down = null;
@@ -283,7 +283,7 @@ test('solo se cobra con `purchase_not_found`: 404, red, 5xx, otro rechazo o resp
       const shop = till();
       const d = device({ srv: { remote: { read, needs: read, open } }, shop, store: kv(ledger({ needs: true })), answers: ['buy'] });
       assert.equal(await d.gates.request(3), false, name);
-      assert.deepEqual(d.seen, ['offer', 'notsent'], name);
+      assert.deepEqual(d.seen, ['offer', 'unsure'], name);
       assert.equal(shop.sent.length, 0, name);
       assert.deepEqual([d.led(3).open, d.led(3).pending], [false, null], name);
     }
@@ -521,7 +521,7 @@ test('otro dispositivo está pagando y el verificador, por eso, no se pronuncia:
   await srv.remote.release(3, held.turn);
   const c = buyer(srv, 'c', async () => 'confirmed', { answers: ['buy'] });
   assert.equal(await c.gates.request(3), false);
-  assert.deepEqual([c.seen, c.shop.sent.length], [['offer', 'notsent'], 0]);
+  assert.deepEqual([c.seen, c.shop.sent.length], [['offer', 'unsure'], 0]);
 });
 
 test('sin cerrojo, otra pestaña paga con el mismo turno mientras esta pregunta quién lo tiene: no se le suelta', async () => {
@@ -749,4 +749,19 @@ test('invitado: su libro no llega al servidor ni al jugador; el del jugador se c
   await settle();
   assert.deepEqual(srv.open, [3]);
   assert.equal(d.led(4).open, false);
+});
+
+test('F12.6b17: sin saber si ya está comprado, la ventana no dice «no se ha cobrado nada» sino que no se puede comprobar', () => {
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  assert.match(src('funtico/campaign/gateDialog.ts'), /unsure: 'gate\.unsure'/);
+  const chars = src('i18n/fonts/DotGothic16-subset.chars.txt');
+  const says = { en: [/ALREADY BOUGHT/, /THIS TRY CHARGED NOTHING/, /LATER/], es: [/YA ESTÁ COMPRADO/, /ESTE INTENTO NO HA COBRADO/, /MÁS TARDE/], ja: [/購入済み/, /今回の支払いは発生していません/, /後で/] };
+  for (const [lang, parts] of Object.entries(says)) {
+    const l = JSON.parse(src(`funtico/i18n/locales/${lang}.json`));
+    for (const re of parts) assert.match(l['gate.unsure'], re, lang);
+    // la misma ventana que `gate.busy`, que ya cabe a 568x320: como mucho unas letras más
+    assert.ok(l['gate.unsure'].length <= l['gate.busy'].length + 8, `${lang}: ${l['gate.unsure'].length}`);
+  }
+  const ja = JSON.parse(src('funtico/i18n/locales/ja.json'))['gate.unsure'];
+  assert.deepEqual([...ja].filter((c) => !chars.includes(c)), [], 'todo está en la fuente');
 });

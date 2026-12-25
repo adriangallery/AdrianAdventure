@@ -19,7 +19,7 @@ export const gateAsk = (g: CaseGates): string => askText(g.config.itemCount, g.c
 /** Lo que ha pasado, con los mismos textos de cobro que las pistas. */
 const HAPPENED: Partial<Record<GateView['kind'], string>> = {
   retry: 'hint.retry', poor: 'hint.poor', failed: 'hint.failed', balance: 'hint.error', notsent: 'hint.notsent',
-  busy: 'gate.busy', bag: 'gate.bag', ready: 'gate.ready', nosave: 'gate.nosave',
+  unsure: 'gate.unsure', busy: 'gate.busy', bag: 'gate.bag', ready: 'gate.ready', nosave: 'gate.nosave',
 };
 
 export class GateDialog extends PixelDialog<GateAnswer> implements GateUi {
@@ -57,7 +57,7 @@ export class GateDialog extends PixelDialog<GateAnswer> implements GateUi {
       if (v.have !== null) lines.push(['gate-have', t('gate.have', { have: v.have, need: v.need })]);
       lines.push(['gate-keep', t('gate.keep')]);
       if (ready) buttons.push(['gate-open', t('gate.open'), 'items']);
-      else if (v.canPay) buttons.push(['gate-buy', v.kind === 'retry' || v.kind === 'busy' ? t('camp.tryAgain') : t('gate.pay', { tokens: tokens(v.price) }), 'buy']);
+      else if (v.canPay) buttons.push(['gate-buy', v.kind === 'retry' || v.kind === 'busy' || v.kind === 'unsure' ? t('camp.tryAgain') : t('gate.pay', { tokens: tokens(v.price) }), 'buy']);
     }
     buttons.push(['gate-cancel', t(buttons.length ? 'hint.cancel' : 'hint.close'), 'cancel']);
     return this.question(v.kind, lines, buttons, v.kind === 'confirm' ? CONFIRM_GRACE_MS : 0);

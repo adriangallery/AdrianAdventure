@@ -110,6 +110,7 @@ export type GateViewKind =
   | 'retry' // una compra sin confirmar: repetirla (mismo id)
   | 'bag' // la mochila no contesta: reintentar
   | 'poor' | 'failed' | 'balance' | 'notsent' // como `offer`, con lo que ha pasado
+  | 'unsure' // no se sabe si ya está comprado (en otro dispositivo): no se cobra, y no se dice que no se haya cobrado nunca
   | 'busy' // otro dispositivo del jugador lo está comprando
   | 'nosave'; // no se pudo guardar que está abierto
 
@@ -380,7 +381,7 @@ export class CaseGates {
         const bought = await this.alreadyBought(chapter);
         if (bought === 'given') return true;
         if (typeof bought === 'object') { wait = bought.busy; continue; }
-        if (bought === 'unknown') { after = 'notsent'; continue; }
+        if (bought === 'unknown') { after = 'unsure'; continue; }
         balance = await readBalance(shop, this.timeoutMs, this.d.log);
         if (balance === null) { after = 'balance'; continue; }
         if (balance < price) { after = 'poor'; continue; }
