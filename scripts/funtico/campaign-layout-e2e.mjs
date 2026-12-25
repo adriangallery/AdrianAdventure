@@ -517,8 +517,9 @@ try {
       fail(`[390x844] panel con objetos: ${String(err.message ?? err).split('\n')[0]}`);
     }
     // La ruta entera desde el estado canónico: abrir el expediente otra vez (recargar) descarta lo que movieron los
-    // toques reales; el `newGame` de la ruta espera a la primera escena y deja correr la apertura
-    await page.goto(PAGE(), { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    // toques reales; el `newGame` de la ruta espera a la primera escena y deja correr la apertura. `fresh=1`: si el
+    // autoguardado llegó a apuntar los 7 objetos de arriba, sin él la Campaign reanudaría con ellos
+    await page.goto(`${PAGE()}&fresh=1`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await waitQa(page);
     report.passes.portrait = await playChapter(page, '390x844', { rotations: true });
     await ctx.close();
