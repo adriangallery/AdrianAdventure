@@ -4,6 +4,12 @@
 //   GET  /cases                                        → { open: [3], needs: [4] }  (needs = con candado y sin abrir)
 //   POST /cases/needs { chapter }                      → apunta que ese expediente tiene candado; uno abierto sigue abierto
 //   POST /cases/open  { chapter, by: items|purchase }  → lo abre para siempre; repetirlo da lo mismo
+//   POST /cases/reserve { chapter, id }                → turno para cobrar: { …, turn, seconds } | { …, busy: segundos } | ya abierto
+//   POST /cases/release { chapter, turn }              → suelta ese turno (el cliente sabe que no se cobró)
+// F12.6b13: el turno evita que dos dispositivos del mismo jugador cobren a la vez. `id` es de quien compra y está guardado en
+// su libro: repetirlo renueva SU turno. Cada concesión lleva un `turn` nuevo, así que un release que llega tarde no suelta
+// una posterior. Un turno sin soltar es una compra dudosa: dura HOLD_MS y ni siquiera después se da otro sin que
+// `verifyPurchase` diga que SEGURO que no hay compra. Vale para un solo proceso por libro (como el resto de este fichero).
 // `needs` lo dice el cliente (solo él sabe si el expediente ya estaba abierto antes de encender el candado) y únicamente
 // puede perjudicar a quien lo manda. `open` no se lo cree: por ítems, este servidor lee la mochila con el token del
 // jugador (no se gasta nada); por compra hace falta `verifyPurchase`, que HOY NO EXISTE: Funtico no ha dicho cómo se
@@ -21,6 +27,9 @@ const UNAVAILABLE = Object.freeze(reply(502, 'funtico_unavailable'));
 const LATE = Symbol('late');
 /** Tope de `verifyPurchase` en el relay: menos que lo que espera el cliente (REMOTE_TIMEOUT_MS, gates.ts), para que el 504 llegue. */
 export const VERIFY_MS = 2500;
+/** Lo que dura un turno para cobrar sin soltarlo: de sobra sobre lo que el cliente espera un cobro (15 s, gates.ts). */
+export const HOLD_MS = 120_000;
+const HOLDER_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -41,12 +50,14 @@ function countItem(body, itemId) {
  * @param {string} o.itemCount   cuántos hay que tener
  * @param {string} o.env         staging | production (cada uno con su libro)
  * @param {string|null} o.dir    <dataDir>/funtico
- * @param {null|((q:{userId:number,chapter:number,upstream:Function}) => Promise<boolean>)} [o.verifyPurchase]
+ * @param {null|((q:{userId:number,chapter:number,upstream:Function,doubt:null|{since:number}}) => Promise<boolean>)} [o.verifyPurchase]
  *        true = Funtico confirma que ESE jugador compró ESE expediente. false = SEGURO que no hay compra: es el permiso
  *        para cobrar en el cliente. Ante la duda (error, respuesta rara, consulta que puede ir con retraso) se lanza;
- *        cualquier otro valor cuenta como duda: 502, sin abrir. Por defecto no hay.
- * @param {number} [o.verifyMs]  tope de `verifyPurchase`: pasado, 504 `purchase_timeout`, sin abrir ni tocar el libro
- * @returns {null | {list:Function, needs:Function, open:Function}} null = apagado (a medias también, con aviso)
+ *        cualquier otro valor cuenta como duda: 502, sin abrir. Por defecto no hay. `doubt` = hay un turno concedido en
+ *        `since` (ms) que nadie ha soltado: pudo cobrar. false afirma también que ESE cobro ya no va a aparecer.
+ * @param {number} [o.verifyMs]  tope desde que llega la petición (`since`: identificar al jugador, la cola y `verifyPurchase`):
+ *        pasado, 504 `purchase_timeout`, sin abrir ni tocar el libro
+ * @returns {null | {list:Function, needs:Function, open:Function, reserve:Function, release:Function}} null = apagado (a medias también, con aviso)
  */
 export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null, verifyMs = VERIFY_MS, log = console, now = () => Date.now() }) {
   const item = String(itemId ?? '').trim();
@@ -113,14 +124,17 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
   }
 
   /** null = comprobado; si no, la respuesta que toca. */
-  async function refusal({ by, userId, chapter, upstream }) {
+  async function refusal({ by, userId, chapter, upstream, since, doubt }) {
     if (by === 'purchase') {
       if (typeof verifyPurchase !== 'function') return reply(409, 'purchase_unavailable');
-      let bought;
+      const left = verifyMs - (performance.now() - since);
+      let bought = LATE; // sin tiempo ya (identificar al jugador o la cola lo han gastado): ni se pregunta
       let timer;
       try {
-        const late = new Promise((resolve) => { timer = setTimeout(resolve, verifyMs, LATE); });
-        bought = await Promise.race([verifyPurchase({ userId, chapter, upstream }), late]);
+        if (left > 0) {
+          const late = new Promise((resolve) => { timer = setTimeout(resolve, left, LATE); });
+          bought = await Promise.race([verifyPurchase({ userId, chapter, upstream, doubt }), late]);
+        }
       } catch {
         log.warn('[funtico] expedientes: no se pudo comprobar una compra');
         return UNAVAILABLE;
@@ -141,6 +155,17 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     if (have === null) return UNAVAILABLE;
     return have >= need ? null : reply(409, 'not_enough_items');
   }
+
+  /** El turno para cobrar sin soltar, o null. Dañado → lanza: no se sabe si alguien está cobrando, y no se da otro. */
+  function holdOf(entry) {
+    if (entry === undefined) return null;
+    if (!isObj(entry) || (entry.open !== undefined && typeof entry.open !== 'boolean')) throw new Error('expediente ilegible');
+    const { hold } = entry;
+    if (hold === undefined) return null;
+    if (!isObj(hold) || typeof hold.id !== 'string' || !HOLDER_RE.test(hold.id) || typeof hold.turn !== 'string' || !Number.isFinite(hold.at)) throw new Error('turno ilegible');
+    return hold;
+  }
+  const withoutHold = ({ hold: _hold, ...rest } = {}) => rest;
 
   /** El cuerpo, con esas claves y ninguna más, y un expediente de los que llevan candado; si no, null. */
   function bodyOf(bodyText, keys) {
@@ -164,16 +189,58 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
       });
     },
 
-    async open({ userId, bodyText, upstream }) {
+    async open({ userId, bodyText, upstream, since = performance.now() }) {
       const b = bodyOf(bodyText, ['chapter', 'by']);
       if (!b || (b.by !== 'items' && b.by !== 'purchase')) return INVALID;
       return oneAtATime(userId, async () => {
         const ledger = load(userId);
         if (ledger[b.chapter]?.open === true) return view(ledger); // para siempre, aunque ya no tenga los ítems
-        const no = await refusal({ by: b.by, userId, chapter: b.chapter, upstream });
+        const hold = b.by === 'purchase' ? holdOf(ledger[b.chapter]) : null;
+        const no = await refusal({ by: b.by, userId, chapter: b.chapter, upstream, since, doubt: hold && { since: hold.at } });
         if (no) return no;
-        ledger[b.chapter] = { ...ledger[b.chapter], open: true, by: b.by, at: new Date(now()).toISOString() };
+        ledger[b.chapter] = { ...withoutHold(ledger[b.chapter]), open: true, by: b.by, at: new Date(now()).toISOString() };
         save(userId, ledger);
+        return view(ledger);
+      });
+    },
+
+    /** Solo un 200 con `turn` permite cobrar, y durante `seconds`. */
+    async reserve({ userId, bodyText, upstream, since = performance.now() }) {
+      const b = bodyOf(bodyText, ['chapter', 'id']);
+      if (!b || typeof b.id !== 'string' || !HOLDER_RE.test(b.id)) return INVALID;
+      return oneAtATime(userId, async () => {
+        const ledger = load(userId);
+        const entry = ledger[b.chapter];
+        const hold = holdOf(entry);
+        if (entry?.open === true) return view(ledger);
+        const left = hold ? Math.min(HOLD_MS, hold.at + HOLD_MS - now()) : 0; // con el reloj atrasado, nunca más de un turno
+        const answer = view(ledger);
+        if (left > 0 && hold.id !== b.id) return { ...answer, body: { ...answer.body, busy: Math.ceil(left / 1000) } };
+        // Caducado, propio o sin turno: siempre se comprueba; el dueño anterior pudo cobrar sin llegar a decirlo
+        const no = await refusal({ by: 'purchase', userId, chapter: b.chapter, upstream, since, doubt: hold && { since: hold.at } });
+        if (no && no.body.error !== 'purchase_not_found') return no;
+        if (!no) {
+          ledger[b.chapter] = { ...withoutHold(entry), open: true, by: 'purchase', at: new Date(now()).toISOString() };
+          save(userId, ledger);
+          return view(ledger);
+        }
+        const turn = randomUUID();
+        ledger[b.chapter] = { ...entry, hold: { id: b.id, turn, at: now() } };
+        save(userId, ledger); // en disco antes de dar permiso
+        return { ...answer, body: { ...answer.body, turn, seconds: HOLD_MS / 1000 } };
+      });
+    },
+
+    /** Un turno que ya no es el vigente no suelta nada: da lo mismo que repetirlo. */
+    async release({ userId, bodyText }) {
+      const b = bodyOf(bodyText, ['chapter', 'turn']);
+      if (!b || typeof b.turn !== 'string' || !HOLDER_RE.test(b.turn)) return INVALID;
+      return oneAtATime(userId, () => {
+        const ledger = load(userId);
+        if (holdOf(ledger[b.chapter])?.turn === b.turn) {
+          ledger[b.chapter] = withoutHold(ledger[b.chapter]);
+          save(userId, ledger);
+        }
         return view(ledger);
       });
     },

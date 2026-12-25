@@ -44,7 +44,7 @@ import { evaluateRules } from './campaign/rules.js';
 import { FLOPPY_GAME_ITEM_ID, qaFloppies } from './campaign/floppyItem.js';
 import type { OwnedItem } from './campaign/floppies';
 import { parseCommunity, qaCommunity, type CommunityView } from './campaign/community.js';
-import { parseCases, type CasesView, type CaseVia } from './campaign/cases.js';
+import { parseCases, parseTurn, type CasesView, type CaseTurn, type CaseVia } from './campaign/cases.js';
 
 // ───────────────────────────── Tipos públicos ─────────────────────────────
 
@@ -335,6 +335,9 @@ export interface FunticoPlatform {
   markCaseGated(chapter: number): Promise<CasesView>;
   /** F12.9b: abre un expediente (live: `POST /cases/open`; lo comprueba el servidor). */
   openCase(chapter: number, by: CaseVia): Promise<CasesView>;
+  /** F12.6b13: turno para cobrar un expediente (live: `POST /cases/reserve`) y soltarlo si no se cobró (`/cases/release`). */
+  reserveCase(chapter: number, id: string): Promise<CaseTurn>;
+  releaseCase(chapter: number, turn: string): Promise<CasesView>;
   /** `StartCampaignLevel(levelId)`. */
   startCampaignLevel(levelId: string): Promise<CampaignAttemptData>;
   /** `GetActiveCampaignAttempt()`. */
@@ -394,6 +397,8 @@ export interface FunticoBridge {
   getCases(): Promise<FunticoResult<CasesView>>;
   markCaseGated(chapter: number): Promise<FunticoResult<CasesView>>;
   openCase(chapter: number, by: CaseVia): Promise<FunticoResult<CasesView>>;
+  reserveCase(chapter: number, id: string): Promise<FunticoResult<CaseTurn>>;
+  releaseCase(chapter: number, turn: string): Promise<FunticoResult<CasesView>>;
   startCampaignLevel(levelId: string): Promise<FunticoResult<CampaignAttemptData>>;
   getActiveCampaignAttempt(): CampaignAttemptData | null;
   completeCampaignLevel(metrics: CampaignMetrics, attempt?: CampaignAttemptData): Promise<FunticoResult<CampaignCompletionResult>>;
@@ -1085,6 +1090,8 @@ export class MockPlatform implements FunticoPlatform {
   async getCases(): Promise<CasesView> { throw new BridgeFailure('rejected', 'cases: live only'); }
   async markCaseGated(_chapter: number): Promise<CasesView> { return this.getCases(); }
   async openCase(_chapter: number, _by: CaseVia): Promise<CasesView> { return this.getCases(); }
+  async reserveCase(_chapter: number, _id: string): Promise<CaseTurn> { return this.getCases(); }
+  async releaseCase(_chapter: number, _turn: string): Promise<CasesView> { return this.getCases(); }
 
   async getCampaignLevels(): Promise<CampaignLevelsViewModel> {
     const progress = this.progress();
@@ -1309,6 +1316,16 @@ export class LivePlatform implements FunticoPlatform {
 
   async openCase(chapter: number, by: CaseVia): Promise<CasesView> {
     return casesOrFail(await this.relay('POST', '/cases/open', JSON.stringify({ chapter, by })));
+  }
+
+  async reserveCase(chapter: number, id: string): Promise<CaseTurn> {
+    const turn = parseTurn(await this.relay('POST', '/cases/reserve', JSON.stringify({ chapter, id })), chapter);
+    if (!turn) throw new BridgeFailure('rejected', 'cases/reserve: malformed response', 200);
+    return turn;
+  }
+
+  async releaseCase(chapter: number, turn: string): Promise<CasesView> {
+    return casesOrFail(await this.relay('POST', '/cases/release', JSON.stringify({ chapter, turn })));
   }
 
   /** F9.2: 404 = el save-server no tiene la semilla diaria encendida → null (sin error). */
@@ -1864,6 +1881,8 @@ export function wrapPlatform(platform: FunticoPlatform, token = ''): FunticoBrid
     getCases: () => call(() => platform.getCases()),
     markCaseGated: (chapter) => call(() => platform.markCaseGated(chapter)),
     openCase: (chapter, by) => call(() => platform.openCase(chapter, by)),
+    reserveCase: (chapter, id) => call(() => platform.reserveCase(chapter, id)),
+    releaseCase: (chapter, turn) => call(() => platform.releaseCase(chapter, turn)),
     startCampaignLevel: (levelId) => call(() => platform.startCampaignLevel(levelId)),
     getActiveCampaignAttempt: () => quiet(() => platform.getActiveCampaignAttempt(), null),
     completeCampaignLevel: (metrics, attempt) => call(() => platform.completeCampaignLevel(metrics, attempt)),

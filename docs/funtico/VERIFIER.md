@@ -195,8 +195,25 @@ client switch off the client makes no call.
 - `"by": "purchase"` answers 409 `purchase_unavailable` and opens nothing: there is no purchase check yet (we need to know
   how Funtico charges and how a purchase can be looked up). It plugs in as `verifyPurchase` in `createFunticoRelay`.
   Its contract: `true` = that player bought that case; `false` = it is certain that there is no purchase (409
-  `purchase_not_found`, the only answer that lets the client charge). In any doubt, including a lookup that may lag
+  `purchase_not_found`; the client may then ask for a turn to charge, see below). In any doubt, including a lookup that may lag
   behind a recent purchase, it must throw. A throw or any other value answers 502 and opens nothing; no answer within
-  2.5 s, 504 `purchase_timeout`.
+  2.5 s, 504 `purchase_timeout`. Those 2.5 s start when the request arrives: they include finding out who the player is and
+  waiting for that player's previous request.
+- **One charge at a time.** Two devices of one player could both be told "not bought" and both charge, so the client only
+  charges while it holds a turn given by our server, one per player and case:
+  - `POST /cases/reserve` `{ chapter, id }` (`id` is made by the client and saved before asking) runs `verifyPurchase` and
+    answers 200 with `{ open, needs }` plus: nothing else if the case is (or turns out to be) open; `turn` and
+    `seconds` (120) if granted; `busy` (seconds left) if another `id` holds it. Only `turn` allows a charge. The same
+    `id` can ask again at any time: it renews its own turn. Any error, or an unreadable record: no turn, no charge.
+  - `POST /cases/release` `{ chapter, turn }` frees it. The client sends it only when it is certain that nothing was
+    charged. Every grant has a new `turn`, so a late release cannot free a later grant. Opening the case also frees it.
+  - A charge with no clear answer is not released. When its 120 s are over the turn is **not** simply given away:
+    `verifyPurchase` runs again, with `doubt: { since }` (when that turn was granted, in ms), and only a certain `false`
+    grants it to another device. With `doubt`, `false` also states that the earlier charge will not show up later; if
+    Funtico cannot tell yet, throw.
+  - The client does not send the charge if its turn could run out before the charge times out (15 s), e.g. after sleep.
+  - The turn is kept by one save-server process per data volume. Today's Funtico SDK has no in-app purchase and so no
+    idempotent purchase id (`idempotencyKey` exists only for joining rooms). If one is added, the shop must send the
+    purchase id we already keep and repeat, as a second barrier.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already
   edit its local copy; the gate itself is still drawn and enforced by the client.

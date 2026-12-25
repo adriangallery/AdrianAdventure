@@ -1,11 +1,12 @@
 // F12.9b: los expedientes con candado en el save-server (funtico-cases.js tras el relay).  npm run test:funtico-server
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs, { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFunticoRelay } from '../save-server/funtico.js';
+import { HOLD_MS } from '../save-server/funtico-cases.js';
 
 const USERS = { 'Bearer jwt-ana': 11, 'Bearer jwt-bea': 22 };
 const ANA = 'Bearer jwt-ana';
@@ -17,7 +18,7 @@ const baseEnv = () => ({
 });
 const item = (Count, GameItemId = ITEM, IsGameItem = true) => ({ ItemId: 5, GameItemId, Name: 'x', Count, IsGameItem });
 
-function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase, timeoutMs, bags = {} } = {}) {
+function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), verifyPurchase, timeoutMs, now, slowUser = 0, bags = {} } = {}) {
   const f = { calls: [], bags, bag: null };
   const warns = [];
   const res = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -26,11 +27,12 @@ function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), 
     const user = USERS[init.headers.Authorization];
     f.calls.push(`${init.method} ${u.pathname}${u.search}`);
     if (user === undefined) return res(401, 'no');
+    if (u.pathname === '/User/get-full-data' && slowUser) await new Promise((r) => { setTimeout(r, slowUser); });
     if (u.pathname === '/User/get-full-data') return res(200, { UserId: user });
     if (u.pathname === '/Inventory') return f.bag ? f.bag(res) : res(200, { Items: f.bags[user] ?? [] });
     return res(404, 'nope');
   };
-  const relay = createFunticoRelay({ env, fetch, dataDir, verifyPurchase, timeoutMs, log: { warn: (m) => warns.push(m), error() {} } });
+  const relay = createFunticoRelay({ env, fetch, dataDir, verifyPurchase, timeoutMs, now, log: { warn: (m) => warns.push(m), error() {} } });
   const call = async (method, path, body, auth = ANA) => {
     const r = await relay({ method, path, headers: auth ? { authorization: auth } : {}, bodyText: body === undefined ? '' : JSON.stringify(body) });
     let parsed = r.body;
@@ -42,6 +44,8 @@ function mk({ env = baseEnv(), dataDir = mkdtempSync(join(tmpdir(), 'cases-')), 
     list: (auth) => call('GET', '/cases', undefined, auth),
     needs: (chapter, auth) => call('POST', '/cases/needs', { chapter }, auth),
     open: (chapter, by = 'items', auth = ANA) => call('POST', '/cases/open', { chapter, by }, auth),
+    reserve: (id, auth = ANA, chapter = 3) => call('POST', '/cases/reserve', { chapter, id }, auth),
+    release: (turn, auth = ANA, chapter = 3) => call('POST', '/cases/release', { chapter, turn }, auth),
     bagReads: () => f.calls.filter((c) => c === 'GET /Inventory').length,
   };
 }
@@ -52,7 +56,7 @@ test('expedientes: apagado o a medias, 404 y ni una llamada a Funtico', async ()
   for (const o of off) {
     const s = mk({ env: { ...baseEnv(), ...o } });
     const none = await s.call('GET', '/no-existe');
-    for (const r of [await s.list(), await s.needs(3), await s.open(3)]) assert.deepEqual(r, none, JSON.stringify(o));
+    for (const r of [await s.list(), await s.needs(3), await s.open(3), await s.reserve('a'), await s.release('t')]) assert.deepEqual(r, none, JSON.stringify(o));
     assert.equal(none.status, 404);
     assert.equal(s.f.calls.length, 0);
     assert.equal(s.warns.length, 'FUNTICO_CASES_ENABLED' in o ? 0 : 1);
@@ -62,7 +66,7 @@ test('expedientes: apagado o a medias, 404 y ni una llamada a Funtico', async ()
 test('expedientes: sin sesión o con una que Funtico no reconoce, 401', async () => {
   const s = mk({ bags: { 11: [item(3)] } });
   for (const auth of [null, 'Bearer otro', 'Basic abc']) {
-    for (const r of [await s.list(auth), await s.needs(3, auth), await s.open(3, 'items', auth)]) assert.equal(r.status, 401, String(auth));
+    for (const r of [await s.list(auth), await s.needs(3, auth), await s.open(3, 'items', auth), await s.reserve('a', auth), await s.release('t', auth)]) assert.equal(r.status, 401, String(auth));
   }
   assert.equal(s.bagReads(), 0);
 });
@@ -224,4 +228,95 @@ test('expedientes: si no se puede sustituir el libro, error y sin .tmp olvidado'
   const s = mk({ verifyPurchase: async () => { mkdirSync(join(booksOf(s), '11.json')); return true; } });
   assert.equal((await s.open(3, 'purchase')).status, 500);
   assert.deepEqual(readdirSync(booksOf(s)), ['11.json']);
+});
+
+test('turno: dos a la vez, uno solo; el mismo id lo renueva; cada jugador y cada caso, el suyo', async () => {
+  const s = mk({ verifyPurchase: async () => false });
+  await s.needs(3);
+  const [a, b] = await Promise.all([s.reserve('a'), s.reserve('b')]);
+  const [won, lost] = a.body.turn ? [a, b] : [b, a];
+  const winner = won === a ? 'a' : 'b';
+  assert.deepEqual([won.status, won.body.seconds, won.body.busy], [200, HOLD_MS / 1000, undefined]);
+  assert.deepEqual(lost, { status: 200, body: { open: [], needs: [3], busy: lost.body.busy } });
+  assert.ok(lost.body.busy > 0 && lost.body.busy <= HOLD_MS / 1000);
+  const again = await s.reserve(winner);
+  assert.ok(again.body.turn && again.body.turn !== won.body.turn);
+  assert.ok((await s.reserve('b', BEA)).body.turn);
+  assert.ok((await s.reserve('c', ANA, 4)).body.turn);
+  assert.deepEqual((await s.list()).body, { open: [], needs: [3] }, 'el turno no se enseña');
+  assert.ok((await mk({ dataDir: s.dataDir, verifyPurchase: async () => false }).reserve('otro')).body.busy, 'sobrevive a un reinicio');
+});
+
+test('turno: soltar vale solo con el vigente; uno viejo que llega tarde no suelta el nuevo', async () => {
+  const s = mk({ verifyPurchase: async () => false });
+  const first = (await s.reserve('a')).body.turn;
+  const second = (await s.reserve('a')).body.turn;
+  assert.equal((await s.release(first)).status, 200);
+  assert.ok((await s.reserve('b')).body.busy);
+  await s.release(second, BEA);
+  assert.ok((await s.reserve('b')).body.busy);
+  assert.deepEqual(await s.release(second), { status: 200, body: { open: [], needs: [] } });
+  assert.ok((await s.reserve('b')).body.turn);
+});
+
+test('turno: caducado, se vuelve a comprobar avisando de la compra dudosa; sin un «no» seguro no se da', async () => {
+  let t = 1e12;
+  let answer = () => false;
+  const asked = [];
+  const s = mk({ now: () => t, verifyPurchase: async ({ doubt }) => { asked.push(doubt); return answer(); } });
+  await s.reserve('a');
+  t += HOLD_MS - 1;
+  assert.equal((await s.reserve('b')).body.busy, 1);
+  assert.deepEqual(asked, [null], 'ocupado: ni se pregunta');
+  t += 1;
+  for (const bad of [() => undefined, () => { throw new Error('puede ir con retraso'); }]) {
+    answer = bad;
+    assert.equal((await s.reserve('b')).status, 502);
+  }
+  answer = () => false;
+  assert.ok((await s.reserve('b')).body.turn);
+  assert.deepEqual(asked.slice(1), Array(3).fill({ since: 1e12 }));
+  assert.ok((await s.reserve('a')).body.busy, 'el primero ya no lo tiene');
+  t += HOLD_MS;
+  answer = () => true;
+  assert.deepEqual(await s.reserve('a'), { status: 200, body: { open: [3], needs: [] } });
+  assert.equal(JSON.parse(readFileSync(join(booksOf(s), '11.json'), 'utf8'))[3].hold, undefined);
+  assert.deepEqual((await s.reserve('b')).body, { open: [3], needs: [] });
+});
+
+test('turno: con el reloj atrasado no se da ni se alarga más de un turno', async () => {
+  let t = 1e12;
+  const s = mk({ now: () => t, verifyPurchase: async () => false });
+  await s.reserve('a');
+  t -= 1e9;
+  assert.equal((await s.reserve('b')).body.busy, HOLD_MS / 1000);
+});
+
+test('turno: sin verificador, cuerpo inválido o libro dañado, no se da', async () => {
+  assert.deepEqual(await mk().reserve('a'), { status: 409, body: { error: 'purchase_unavailable' } });
+  const s = mk({ verifyPurchase: async () => false });
+  for (const id of [undefined, null, '', 7, 'a b', 'x'.repeat(65), ['a']]) {
+    assert.equal((await s.reserve(id)).status, 400, JSON.stringify(id));
+    assert.equal((await s.release(id)).status, 400, JSON.stringify(id));
+  }
+  assert.equal((await s.call('POST', '/cases/reserve', { chapter: 3, id: 'a', userId: 22 })).status, 400);
+  assert.equal((await s.reserve('a', ANA, 2)).status, 400);
+  for (const entry of [null, 'x', { open: 'yes' }, { hold: null }, { hold: {} }, { hold: { turn: 't', at: 1 } }, { hold: { id: 'a', turn: 't' } }, { hold: { id: 'a', turn: 't', at: '1' } }]) {
+    writeFileSync(join(booksOf(s), '11.json'), JSON.stringify({ 3: entry }));
+    assert.equal((await s.reserve('a')).status, 500, JSON.stringify(entry));
+  }
+});
+
+test('el tope cuenta desde que llega la petición: identificar al jugador y la cola incluidos', async () => {
+  let asked = 0;
+  const slow = mk({ timeoutMs: 40, slowUser: 60, verifyPurchase: async () => { asked++; return false; } });
+  assert.deepEqual(await slow.reserve('a'), { status: 504, body: { error: 'purchase_timeout' } });
+  assert.equal(asked, 0);
+  const s = mk({ timeoutMs: 40, verifyPurchase: () => { asked++; return new Promise(() => {}); } });
+  await s.list();
+  const t0 = performance.now();
+  const all = await Promise.all([s.reserve('a'), s.reserve('a'), s.reserve('a'), s.reserve('a'), s.reserve('a'), s.reserve('a'), s.reserve('a'), s.reserve('a')]);
+  assert.ok(all.every((r) => r.status === 504));
+  assert.ok(performance.now() - t0 < 8 * 40, 'no se suman los topes');
+  assert.ok(asked < 8);
 });

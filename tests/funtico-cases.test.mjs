@@ -41,7 +41,10 @@ function server(o = {}) {
     try { fn(); } catch (e) { return Promise.reject(e); }
     return Promise.resolve({ open: [...s.open], needs: s.needs.filter((n) => !s.open.includes(n)) });
   };
+  let turns = 0;
   s.remote = {
+    reserve: async (n) => { const v = await answer(`reserve ${n}`); return v.open.includes(n) ? v : { ...v, turn: `t${++turns}`, seconds: 120 }; },
+    release: (n, turn) => answer(`release ${n} ${turn}`),
     read: () => answer('read'),
     needs: (n) => answer(`needs ${n}`, () => { if (!s.needs.includes(n)) s.needs.push(n); }),
     open: (n, by) => answer(`open ${n} ${by}`, () => {
@@ -174,7 +177,7 @@ test('pagado: queda abierto aquí aunque al servidor aún no le conste, y se pid
   assert.equal(await d.gates.request(3), true);
   assert.equal(charged, 1);
   assert.deepEqual(d.led(3), { v: 1, needs: true, open: true, pending: null, by: 'purchase' });
-  assert.deepEqual(srv.calls.filter((c) => c.startsWith('open')), ['open 3 purchase', 'open 3 purchase', 'open 3 purchase'], 'antes de mirar el saldo, antes de cobrar y después');
+  assert.deepEqual(srv.calls.filter((c) => /^(open|reserve|release)/.test(c)), ['open 3 purchase', 'reserve 3', 'open 3 purchase'], 'antes de mirar el saldo, turno para cobrar y después');
 });
 
 /** Tienda que cobra siempre; `sent` = lo enviado. */
@@ -297,6 +300,8 @@ test('dos dispositivos, una sola compra: pagado en uno sin llegar a apuntarse en
     read: async () => un(await srv.list({ userId: UID })),
     needs: async (chapter) => un(await srv.needs(send({ chapter }))),
     open: async (chapter, by) => { if (cut) throw new TypeError('Failed to fetch'); return un(await srv.open(send({ chapter, by }))); },
+    reserve: async (chapter, id) => un(await srv.reserve(send({ chapter, id }))),
+    release: async (chapter, turn) => un(await srv.release(send({ chapter, turn }))),
   };
   let charges = 0;
   const shop = { blocked: null, balance: async () => 50, purchase: async () => { charges++; paid.add(3); cut = true; return 'confirmed'; } };
@@ -312,6 +317,160 @@ test('dos dispositivos, una sola compra: pagado en uno sin llegar a apuntarse en
   assert.equal(charges, 1);
   assert.equal(b.led(3).open, true);
   assert.deepEqual((await remote.read()).open, [3]);
+});
+
+/** El servidor de verdad (sin relay), con reloj propio. `paid` = lo que Funtico da por comprado. */
+function realServer() {
+  const w = { t: 1e12, paid: false, doubts: [], down: false, releases: 0 };
+  const srv = S.createCases({
+    itemId: 'thing', itemCount: '3', env: 'staging', dir: mkdtempSync(join(tmpdir(), 'cases-')), now: () => w.t, log: { warn() {} },
+    verifyPurchase: async ({ doubt }) => { w.doubts.push(doubt); if (w.paid === null) throw new Error('no se sabe'); return w.paid; },
+  });
+  const call = async (fn, o) => {
+    if (w.down) throw new TypeError('Failed to fetch');
+    const r = await srv[fn]({ userId: UID, bodyText: JSON.stringify(o) });
+    if (r.status !== 200) throw refusal(r.body.error, r.status);
+    return r.body;
+  };
+  w.remote = {
+    read: () => call('list'), needs: (chapter) => call('needs', { chapter }), open: (chapter, by) => call('open', { chapter, by }),
+    reserve: async (chapter, id) => { const v = C.parseTurn(await call('reserve', { chapter, id }), chapter); assert.ok(v); return v; },
+    release: (chapter, turn) => { w.releases++; return call('release', { chapter, turn }); },
+  };
+  return w;
+}
+const buyer = (srv, id, purchase, o = {}) => {
+  const shop = { blocked: null, sent: [], balance: async () => 50, purchase: async (p) => { shop.sent.push(p); return purchase(p); } };
+  const d = device({ srv, shop, answers: ['buy', 'buy'], ...o, store: o.store ?? kv(ledger({ needs: true })) });
+  let n = 0;
+  Object.assign(d.gates.d, { newId: () => `${id}${++n}`, now: () => srv.t, remoteMs: 2000 });
+  return { ...d, shop };
+};
+
+test('dos dispositivos confirman a la vez: un solo cobro; el otro ve «ocupado» y, cuando se apunta, entra sin pagar', async () => {
+  const srv = realServer();
+  let settlePay;
+  const pay = () => new Promise((ok) => { settlePay = () => { srv.paid = true; ok('confirmed'); }; });
+  // Los dos con la confirmación a la vista antes de que ninguno pague
+  let ready = 0; let go;
+  const both = new Promise((r) => { go = r; });
+  const [a, b] = ['a', 'b'].map((id) => {
+    const d = buyer(srv, id, pay);
+    const { ui } = d.gates.d;
+    const ask = ui.ask;
+    d.views = [];
+    ui.ask = async (v) => { d.views.push(v); if (v.kind === 'confirm') { if (++ready === 2) go(); await both; } return ask(v); };
+    d.gates.timeoutMs = 2000;
+    return d;
+  });
+  const runs = [a, b].map((d) => d.gates.request(3));
+  const loser = await Promise.race(runs.map(async (r, i) => { await r; return i; }));
+  assert.equal(await runs[loser], false);
+  const [lost, won] = loser === 0 ? [a, b] : [b, a];
+  assert.deepEqual([lost.shop.sent.length, won.shop.sent.length], [0, 1]);
+  assert.deepEqual(lost.views.map((v) => [v.kind, v.wait]), [['offer', undefined], ['confirm', undefined], ['busy', 120]]);
+  assert.equal(lost.led(3).pending, null);
+  settlePay();
+  assert.equal(await runs[1 - loser], true);
+  assert.equal(won.led(3).hold, undefined, 'abierto: el libro ya no lo necesita');
+  const again = buyer(srv, 'c', pay, { store: lost.store });
+  assert.equal(await again.gates.request(3), true);
+  assert.equal(again.shop.sent.length, 0);
+});
+
+test('compra dudosa: no suelta el turno; recargar y reintentar repite el mismo cobro sin bloquearse; otro dispositivo espera', async () => {
+  const srv = realServer();
+  const a = buyer(srv, 'a', async () => 'unknown');
+  assert.equal(await a.gates.request(3), false);
+  assert.equal(srv.releases, 0);
+  const b = buyer(srv, 'b', async () => 'confirmed');
+  assert.equal(await b.gates.request(3), false);
+  assert.deepEqual([b.shop.sent.length, b.seen.at(-1)], [0, 'busy']);
+  const a2 = buyer(srv, 'z', async () => 'confirmed', { store: a.store, answers: ['buy'] });
+  assert.equal(await a2.gates.request(3), true);
+  assert.deepEqual(a2.shop.sent, a.shop.sent, 'mismo id de compra');
+});
+
+test('turno caducado con una compra dudosa: solo se da otro si Funtico asegura que no hubo compra', async () => {
+  for (const [paid, charges, ok] of [[true, 0, true], [null, 0, false], [false, 1, true]]) {
+    const srv = realServer();
+    const a = buyer(srv, 'a', async () => 'unknown');
+    await a.gates.request(3);
+    const { t } = srv;
+    srv.t += S.HOLD_MS;
+    const b = buyer(srv, 'b', async () => 'confirmed');
+    b.gates.d.ui.ask = ((ask) => async (v) => { if (v.kind === 'confirm') srv.paid = paid; return ask(v); })(b.gates.d.ui.ask);
+    assert.equal(await b.gates.request(3), ok, String(paid));
+    assert.equal(b.shop.sent.length, charges, String(paid));
+    assert.ok(srv.doubts.some((d) => d?.since === t), 'el verificador sabe que hay una dudosa');
+    if (paid !== false) continue;
+    // Y el primero, al volver, ya no puede cobrar por su cuenta
+    const a2 = buyer(srv, 'z', async () => 'confirmed', { store: a.store, answers: ['buy'] });
+    assert.equal(await a2.gates.request(3), false);
+    assert.deepEqual([a2.shop.sent.length, a2.seen], [0, ['retry', 'busy']]);
+  }
+});
+
+test('rechazada o sin saldo: seguro que no se cobró, se suelta y otro dispositivo puede pagar ya', async () => {
+  for (const no of ['rejected', 'insufficient']) {
+    const srv = realServer();
+    const a = buyer(srv, 'a', async () => no);
+    assert.equal(await a.gates.request(3), false);
+    await settle();
+    assert.equal(srv.releases, 1, no);
+    const b = buyer(srv, 'b', async () => { srv.paid = true; return 'confirmed'; });
+    assert.equal(await b.gates.request(3), true, no);
+    assert.equal(b.shop.sent.length, 1, no);
+  }
+});
+
+test('servidor caído al pedir turno, turno de forma rara o libro que no guarda: no se cobra', async () => {
+  const view = { open: [], needs: [3] };
+  const odd = [async () => { throw new TypeError('Failed to fetch'); }, async () => view, async () => null, async () => ({ ...view, turn: 't' }), never];
+  for (const reserve of odd) {
+    const srv = realServer();
+    srv.remote.reserve = reserve;
+    const a = buyer(srv, 'a', async () => 'confirmed');
+    a.gates.d.remoteMs = 50;
+    assert.equal(await a.gates.request(3), false);
+    assert.deepEqual([a.shop.sent.length, a.seen.at(-1), a.led(3).pending], [0, 'notsent', null]);
+  }
+  const srv = realServer();
+  const store = kv(ledger({ needs: true }));
+  store.setItem = () => { throw new Error('lleno'); };
+  const a = buyer(srv, 'a', async () => 'confirmed', { store });
+  assert.equal(await a.gates.request(3), false);
+  assert.deepEqual([a.shop.sent.length, a.seen.at(-1)], [0, 'notsent']);
+});
+
+test('dormido con el turno en la mano: no se cobra con uno que puede caducar', async () => {
+  for (const jump of [S.HOLD_MS, -5000]) {
+    const srv = realServer();
+    const { reserve } = srv.remote;
+    srv.remote.reserve = async (...q) => { const r = await reserve(...q); srv.t += jump; return r; };
+    const a = buyer(srv, 'a', async () => 'confirmed');
+    assert.equal(await a.gates.request(3), false);
+    assert.deepEqual([a.shop.sent.length, a.seen.at(-1)], [0, 'notsent']);
+  }
+});
+
+test('libro local con la compra pendiente dañada: se pide turno con otro id, no con el que ya cobró', () => {
+  const at = (o) => G.readGate(kv(ledger(o)), G.gateKey(UID, 3)).hold;
+  assert.equal(at({ hold: 'h1' }), 'h1');
+  assert.equal(at({ hold: 'h1', pending: PENDING }), 'h1');
+  assert.equal(at({ hold: 'h1', pending: { id: 'x' } }), undefined);
+  for (const hold of [7, '', 'a b', null]) assert.equal(at({ hold }), undefined);
+});
+
+test('turno: solo valen concedido, ocupado o ya abierto', () => {
+  const v = { open: [], needs: [3] };
+  assert.deepEqual(C.parseTurn({ ...v, turn: 't', seconds: 9 }, 3), { ...v, turn: 't', seconds: 9 });
+  assert.deepEqual(C.parseTurn({ ...v, busy: 9 }, 3), { ...v, busy: 9 });
+  assert.deepEqual(C.parseTurn({ open: [3], needs: [] }, 3), { open: [3], needs: [] });
+  for (const o of [{}, { turn: 't' }, { turn: '', seconds: 9 }, { turn: 't', seconds: 0 }, { turn: 't', seconds: '9' }, { busy: 0 }, { busy: null }, { busy: 9, turn: 't', seconds: 9 }]) {
+    assert.equal(C.parseTurn({ ...v, ...o }, 3), null, JSON.stringify(o));
+  }
+  assert.equal(C.parseTurn({ open: [4], needs: [] }, 3), null);
 });
 
 test('sincronización fallida: no queda fijada, el siguiente intento la repite; la buena no se repite', async () => {
@@ -372,6 +531,16 @@ test('puente en vivo: rutas, cuerpo y token; 404, rechazo y basura son error', a
     ['POST', '/save-api/funtico/cases/needs', '{"chapter":4}', 'Bearer jwt'],
     ['POST', '/save-api/funtico/cases/open', '{"chapter":3,"by":"items"}', 'Bearer jwt'],
   ]);
+  sent.length = 0;
+  reply = [200, { open: [], needs: [4], busy: 7 }];
+  assert.deepEqual(await p.reserveCase(4, 'h1'), reply[1]);
+  await p.releaseCase(4, 't1');
+  assert.deepEqual(sent.map((x) => x.slice(0, 3)), [
+    ['POST', '/save-api/funtico/cases/reserve', '{"chapter":4,"id":"h1"}'],
+    ['POST', '/save-api/funtico/cases/release', '{"chapter":4,"turn":"t1"}'],
+  ]);
+  reply = [200, { open: [], needs: [4] }];
+  await assert.rejects(p.reserveCase(4, 'h1'));
   for (const r of [[404, 'x'], [409, { error: 'not_enough_items' }], [502, {}], [200, { ok: true }]]) {
     reply = r;
     await assert.rejects(p.getCases(), JSON.stringify(r));
