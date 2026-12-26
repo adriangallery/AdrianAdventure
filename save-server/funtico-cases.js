@@ -18,8 +18,9 @@
 // jugador (no se gasta nada); por compra hace falta `verifyPurchase`, que HOY NO EXISTE: Funtico no ha dicho cómo se
 // cobra ni cómo se consulta una compra. Sin él se contesta 409 `purchase_unavailable` y no se abre.
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { mkdirGrown, syncDir, writeSynced } from './funtico-durable.js';
 
 /** Expedientes que pueden llevar candado (los de src/funtico/campaign/gates.ts; un test comprueba que coinciden). */
 export const GATED_CASES = Object.freeze([3, 4, 5]);
@@ -89,9 +90,15 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     return null;
   }
   const ledgerDir = join(dir, 'cases', env);
-  try { mkdirSync(ledgerDir, { recursive: true }); } catch {
+  let grown;
+  try { grown = mkdirGrown(ledgerDir); } catch {
     log.warn('[funtico] expedientes: no se pudo crear su directorio; apagados en el servidor');
     return null;
+  }
+  // Las carpetas recién creadas, también a disco: si un corte de luz se las llevara, se iría el turno de quien está cobrando.
+  // Las de encima, siempre: las pudo crear otro (cases, funtico y el directorio de datos)
+  for (const d of new Set([...grown, dirname(ledgerDir), dirname(dirname(ledgerDir)), dirname(dir)])) {
+    try { syncDir(d); } catch { log.warn('[funtico] expedientes: no se pudo asegurar en disco una carpeta del libro'); }
   }
   const looseTmp = new Map(); // jugador → sus .tmp sueltos de la versión anterior vistos al arrancar y aún recientes
   try {
@@ -125,11 +132,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     const tmp = join(tmpDir, `${process.pid}.${randomUUID()}`);
     try {
       mkdirSync(tmpDir); // dropTmp la acaba de quitar: si está, es de otro que también cree tener el cerrojo
-      const fd = openSync(tmp, 'wx');
-      try {
-        writeFileSync(fd, JSON.stringify(ledger));
-        fsyncSync(fd); // en disco antes de sustituir al bueno: un corte de luz no deja el libro vacío
-      } finally { closeSync(fd); }
+      writeSynced(tmp, JSON.stringify(ledger)); // en disco antes de sustituir al bueno: un corte de luz no deja el libro vacío
       mine();
       renameSync(tmp, file);
     } catch (err) {
@@ -139,10 +142,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
       try { rmdirSync(tmpDir); } catch { /* con algo dentro o ya quitada: lo mira dropTmp */ }
     }
     // El cambio de nombre también a disco. Si esto falla el libro ya es el nuevo: se avisa y vale
-    try {
-      const fd = openSync(ledgerDir, 'r');
-      try { fsyncSync(fd); } finally { closeSync(fd); }
-    } catch { log.warn('[funtico] expedientes: no se pudo asegurar en disco el directorio del libro'); }
+    try { syncDir(ledgerDir); } catch { log.warn('[funtico] expedientes: no se pudo asegurar en disco el directorio del libro'); }
   }
 
   const lockToken = (path) => { try { return readFileSync(path, 'utf8'); } catch (err) { if (err?.code === 'ENOENT') return null; throw err; } };

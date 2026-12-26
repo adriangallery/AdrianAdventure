@@ -224,6 +224,22 @@ test('expedientes: cada escritura va a su propio .tmp y a disco (fsync) antes de
   assert.deepEqual(readdirSync(booksOf(s)).sort(), ['11.json', '11.json.tmp']);
 });
 
+test('F12.6b18-2: las carpetas del libro recién creadas quedan en disco al arrancar; si no se puede, avisa y sigue', async () => {
+  const { openSync, fsyncSync } = fs;
+  for (const broken of [false, true]) {
+    const synced = new Set(); const fds = new Map();
+    fs.openSync = (f, ...a) => { const fd = openSync(f, ...a); fds.set(fd, f); return fd; };
+    fs.fsyncSync = (fd) => { if (broken) throw new Error('disco'); synced.add(fds.get(fd)); return fsyncSync(fd); };
+    syncBuiltinESMExports();
+    let s;
+    try { s = mk(); } finally { Object.assign(fs, { openSync, fsyncSync }); syncBuiltinESMExports(); }
+    const root = join(s.dataDir, 'funtico');
+    if (!broken) for (const d of [s.dataDir, root, join(root, 'cases')]) assert.ok(synced.has(d), d);
+    assert.equal(s.warns.some((w) => /una carpeta del libro/.test(w)), broken);
+    assert.equal((await s.needs(3)).status, 200);
+  }
+});
+
 test('expedientes: si no se puede sustituir el libro, error y sin .tmp olvidado', async () => {
   const s = mk({ verifyPurchase: async () => true });
   await s.needs(3);

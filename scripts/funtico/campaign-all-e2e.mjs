@@ -4,6 +4,8 @@
 //   mapa     tarjeta secreta, candado, recompensas y contador de comunidad a la vez, sin pisarse ni salirse (cajas de
 //            `uiBounds`, recorriendo el desplazamiento; en es, en y ja); cada uno responde a su toque y se vuelve
 //   capitulo terminar el 1 y el 2: recompensa en el resultado y suma a la comunidad una sola vez cada uno
+//   compra   (F12.10c) abrir el archivo secreto y el expediente 1 y comprar el candado del 3: ninguna cambia lo de las
+//            otras, y al recargar sigue todo igual
 // El cierre de capítulo se provoca con su flag (la ruta entera ya la juegan campaign-*-e2e.mjs).
 // `OFF=community` (o gates, secrets, rewards) apaga uno: la prueba tiene que dar rojo.
 //   BASE_URL=http://127.0.0.1:4175 OUT=… node scripts/funtico/campaign-all-e2e.mjs   (ONLY=mapa-390x844,…)
@@ -296,6 +298,71 @@ async function chapter(page, want) {
   want(await goal(page) === two?.current, `y el mapa sigue en ${await goal(page)}`);
 }
 
+// ─── Abrir y comprar, en la misma sesión ───
+
+/** Lo que el mapa dice de cada pieza, más lo cobrado. */
+const snapshot = async (page) => ({
+  ...await page.evaluate(() => {
+    const m = window.__funtico.campaign.map;
+    const list = m.uiBounds();
+    const text = (id) => list.find((b) => b.id === id)?.text ?? null;
+    return {
+      secret: list.filter((b) => /^secret/.test(b.id)).map((b) => `${b.id}: ${b.text ?? ''}`),
+      rewards: m.rewards(),
+      community: m.community(),
+      gates: m.cases().slice(2).map((c) => ({ chapter: c.chapter, state: c.state, status: text(`case-${c.chapter}-status`) })),
+    };
+  }),
+  purse: await page.evaluate(() => {
+    const m = JSON.parse(localStorage.getItem('adrian_adventure_funtico_mock_tokens') ?? 'null');
+    return { charges: m ? Object.keys(m.done).length : 0, balance: m?.balance ?? null };
+  }),
+});
+function same(want, a, b, keys, m) {
+  const diff = keys.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  want(!diff.length, `${m}${diff.map((k) => ` · ${k}: ${JSON.stringify(a[k])} → ${JSON.stringify(b[k])}`).join('')}`);
+}
+const ALL = ['secret', 'rewards', 'community', 'gates', 'purse'];
+const others = (k) => ALL.filter((x) => x !== k);
+
+async function purchase(page, want) {
+  await seed(page);
+  const q = query('en');
+  await openMap(page, q);
+  const start = await snapshot(page);
+  want(start.secret.length > 0 && start.rewards.some((r) => r.tiers.length) && start.community !== null && start.gates[0].state === 'gated' && !start.purse.charges,
+    `las cuatro puestas antes de tocar nada (${JSON.stringify(start)})`);
+
+  await tap(page, 'secret');
+  await playing(page);
+  await exitToMap(page);
+  const secret = await snapshot(page);
+  same(want, start, secret, others('secret'), 'abrir el archivo secreto no cambia candado, recompensas, comunidad ni saldo');
+
+  await tap(page, 'case-1');
+  await playing(page);
+  await exitToMap(page);
+  const one = await snapshot(page);
+  same(want, secret, one, ALL, 'abrir el expediente 1 no cambia ninguna pieza');
+
+  await tap(page, 'case-3');
+  await gateState(page, 'offer');
+  await gateTap(page, 'gate-buy');
+  await gateState(page, 'confirm');
+  await sleep(CONFIRM_MS);
+  await gateTap(page, 'gate-buy');
+  await playing(page);
+  want(/chapter=3/.test(page.url()), 'candado comprado: entra en el 3');
+  await exitToMap(page);
+  const bought = await snapshot(page);
+  want(bought.gates[0].state !== 'gated' && bought.purse.charges === 1 && bought.purse.balance === 13, `el 3 queda abierto con un cobro (${JSON.stringify(bought.purse)})`);
+  same(want, one, bought, others('gates').filter((k) => k !== 'purse'), 'comprar el candado no cambia archivo secreto, recompensas ni comunidad');
+  same(want, { rest: one.gates.slice(1) }, { rest: bought.gates.slice(1) }, ['rest'], 'ni los expedientes 4 y 5');
+
+  await openMap(page, q);
+  same(want, bought, await snapshot(page), ALL, 'tras recargar sigue todo igual');
+}
+
 // ─── Arranque ───
 
 async function run(browser, name, [w, h], fn) {
@@ -305,6 +372,11 @@ async function run(browser, name, [w, h], fn) {
   let page = null;
   try {
     page = await ctx.newPage();
+    // `?lang=` no pasa de página: sin esto, al cambiar de página manda el idioma del sistema (es en el iMac, en en el CI)
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+      Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+    });
     await page.setViewport({ width: w, height: h });
     page.on('pageerror', (e) => problems.push(`${name}: error de página: ${e.message.split('\n')[0]}`));
     page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.some((re) => re.test(m.text()))) problems.push(`${name}: console.error: ${m.text().slice(0, 200)}`); });
@@ -318,7 +390,7 @@ async function run(browser, name, [w, h], fn) {
   await ctx.close().catch(() => {});
 }
 
-const SITUATIONS = VIEWPORTS.flatMap((v) => [[`mapa-${v.join('x')}`, v, map], [`capitulo-${v.join('x')}`, v, chapter]]);
+const SITUATIONS = VIEWPORTS.flatMap((v) => [[`mapa-${v.join('x')}`, v, map], [`capitulo-${v.join('x')}`, v, chapter], [`compra-${v.join('x')}`, v, purchase]]);
 const only = process.env.ONLY?.split(',');
 const browser = await launchBrowser({
   engine: 'chromium',
