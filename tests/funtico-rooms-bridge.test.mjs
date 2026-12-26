@@ -265,7 +265,7 @@ test('F12.6b live: entrada dudosa que no se cobró → comprobar no la repite', 
   up.prePaid = false; up.startMode = 'lost';
   assert.equal((await b.joinRoom(ROOM, yes(FEE))).error.code, 'network');
   up.session = null; // aquel start no llegó a cobrar
-  err(await b.joinRoom(ROOM, { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 }), 'fee_changed');
+  err(await b.joinRoom(ROOM, { confirmed: true, entryFee: Number.MIN_VALUE, currency: 0 }), 'room_entry_unsettled', 'rejected');
   assert.equal(up.reqs.filter((k) => k === 'POST /Rooms/start-room-sp').length, 1);
   up.startMode = undefined;
   err(await b.joinRoom(ROOM, yes(FEE)), 'room_entry_unsettled', 'rejected');

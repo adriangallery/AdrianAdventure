@@ -524,6 +524,47 @@ test('otro dispositivo está pagando y el verificador, por eso, no se pronuncia:
   assert.deepEqual([c.seen, c.shop.sent.length], [['offer', 'notsent'], 0]);
 });
 
+test('sin cerrojo, otra pestaña paga con el mismo turno mientras esta pregunta quién lo tiene: no se le suelta', async () => {
+  for (const [name, before, during, releases, alone] of [
+    ['con cerrojo, nadie más', {}, null, 1, true],
+    ['sin cerrojo, la otra puede haber leído el id recién escrito', {}, null, 0, false],
+    ['cerrojo que no dice si lo es', {}, null, 0, undefined],
+    ['la otra ya lo ha enviado', {}, { pending: PENDING }, 0, true],
+    ['la otra ha pedido el turno y aún no lo ha enviado', { hold: 'h1' }, null, 0, true],
+  ]) {
+    const srv = realServer();
+    srv.paid = null;
+    const store = kv(ledger({ needs: true, ...before }));
+    const { reserve } = srv.remote;
+    srv.remote.reserve = async (n, id) => {
+      srv.paid = false; // ya se puede saber: se concede
+      const r = await reserve(n, id);
+      if (during) store.setItem(G.gateKey(UID, 3), JSON.stringify({ ...JSON.parse(store.getItem(G.gateKey(UID, 3))), ...during }));
+      return r;
+    };
+    const b = buyer(srv, 'b', async () => 'confirmed', { store, answers: ['buy'] });
+    b.gates.lock = (_n, fn) => fn(alone);
+    assert.equal(await b.gates.request(3), false, name);
+    assert.deepEqual([srv.releases, b.shop.sent.length], [releases, 0], name);
+    assert.equal((await reserve(3, 'otro')).busy === undefined, releases === 1, name);
+  }
+});
+
+test('el cerrojo entre pestañas dice si de verdad lo es', async () => {
+  const { webLock } = await import('../src/funtico/campaign/hints.ts');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const granted = { request: async (_n, _o, fn) => fn({}) };
+  const refused = { request: async () => { throw new Error('SecurityError'); } };
+  try {
+    for (const [locks, alone] of [[granted, true], [undefined, false], [refused, false]]) {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks } });
+      assert.equal(await webLock(50)('x', async (a) => a), alone);
+    }
+  } finally {
+    if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
+  }
+});
+
 test('libro local con la compra pendiente dañada: se pide turno con otro id, no con el que ya cobró', () => {
   const at = (o) => G.readGate(kv(ledger(o)), G.gateKey(UID, 3)).hold;
   assert.equal(at({ hold: 'h1' }), 'h1');

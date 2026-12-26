@@ -219,15 +219,16 @@ const ENTRY_KNOWN: ReadonlySet<string> = new Set(['room_paid_no_session', 'room_
  * Los demás de `NOT_CHARGED` pueden llegar sin esa pregunta; «llena» o «sin saldo» llegan tras hacerla, pero no se sabe si
  * es un texto del save-server o de Funtico: tampoco la quitan.
  */
-const PAID_SETTLED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_catalog_changed']);
+const PAID_SETTLED: ReadonlySet<string> = new Set(['fee_changed', 'voucher_unavailable', 'room_catalog_changed', 'room_entry_used']);
 export const paidSettled = (e: FunticoError): boolean => e.code === 'rejected' && PAID_SETTLED.has(e.serverCode ?? '');
 /**
  * ¿Vale la renuncia aunque la pregunta de antes haya fallado? Con un «no» seguro, sí. Si no se aclara, solo cuando ya había
  * fallado otra y el servidor tiene apuntada una reserva o un cobro en duda (`held`): si join-room no vuelve a contestar bien
  * (sala llena o cerrada), no se saldría nunca de ella, y con eso apuntado la sala sigue en la lista. Con el estado vacío no
- * vale: pudo pagarse fuera del relay y la nota es lo único que lo recuerda. Una que consta pagada no llega aquí.
+ * vale: pudo pagarse fuera del relay y la nota es lo único que lo recuerda. Una que consta pagada no llega aquí, salvo
+ * `room_entry_used`: pagada y sin intentos, no queda plaza que perder.
  */
-export const releaseStands = (e: FunticoError, held: boolean): boolean => joinRefused(e) || (held && joinUnclear(e) && !ENTRY_KNOWN.has(e.serverCode ?? ''));
+export const releaseStands = (e: FunticoError, held: boolean): boolean => joinRefused(e) || e.serverCode === 'room_entry_used' || (held && joinUnclear(e) && !ENTRY_KNOWN.has(e.serverCode ?? ''));
 
 /**
  * Qué hacer con la partida cuando la entrega falla sin ser la red. Manda el servidor (`state`; null = no contestó): solo
@@ -395,6 +396,7 @@ function commonError(e: FunticoError): string | null {
 /** Entrar en la sala. Funtico no da siempre un motivo legible: si no lo da, se dicen los dos posibles. `release`: se estaba
  * renunciando, y REINTENTAR vuelve a renunciar. */
 export function joinErrorText(e: FunticoError, release = false): string {
+  if (e.serverCode === 'room_entry_used') return t('rooms.err.used');
   if (release && joinUnclear(e)) return t('rooms.err.releaseDown', { code: e.code === 'network' ? '' : code(e) });
   if (joinRefused(e)) return t(NO_BALANCE.test(why(e)) ? 'rooms.err.balance' : FULL.test(why(e)) ? 'rooms.err.full' : 'rooms.err.joinGone');
   const c = commonError(e);

@@ -139,8 +139,11 @@ export function resetLedger(store: HintStore, key: string): void {
 
 // ─── Cerrojo entre pestañas ───
 
-/** Ejecuta `fn` sin que otra pestaña ejecute la suya con el mismo nombre. Rechaza si no consigue el turno. */
-export type HintLock = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+/**
+ * Ejecuta `fn` sin que otra pestaña ejecute la suya con el mismo nombre. Rechaza si no consigue el turno. `alone`: de verdad
+ * se tiene el cerrojo; si no es true, otra pestaña puede estar en lo mismo.
+ */
+export type HintLock = <T>(name: string, fn: (alone?: boolean) => Promise<T>) => Promise<T>;
 
 /**
  * `navigator.locks`, esperando el turno como mucho `waitMs`. Sin él (navegador viejo o página sin https) se ejecuta sin
@@ -148,17 +151,17 @@ export type HintLock = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
  * segunda encuentra la compra pendiente de la primera y repite su id, que se cobra una sola vez.
  */
 export function webLock(waitMs: number): HintLock {
-  return async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
+  return async <T>(name: string, fn: (alone?: boolean) => Promise<T>): Promise<T> => {
     const locks = typeof navigator === 'undefined' ? undefined : (navigator.locks as LockManager | undefined);
-    if (!locks) return fn();
+    if (!locks) return fn(false);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), waitMs);
     let entered = false;
     try {
-      return (await locks.request(name, { signal: ctl.signal }, () => { entered = true; clearTimeout(timer); return fn(); })) as T;
+      return (await locks.request(name, { signal: ctl.signal }, () => { entered = true; clearTimeout(timer); return fn(true); })) as T;
     } catch (e) {
       if (entered || ctl.signal.aborted) throw e;
-      return fn(); // los cerrojos existen pero aquí no se dejan usar
+      return fn(false); // los cerrojos existen pero aquí no se dejan usar
     } finally {
       clearTimeout(timer);
     }

@@ -216,14 +216,20 @@ client switch off the client makes no call.
     `verifyPurchase` runs again, with `doubt: { since }` (when that turn was granted, in ms), and only a certain `false`
     grants it to another device. With `doubt`, `false` also states that the earlier charge will not show up later; if
     Funtico cannot tell yet, throw.
+  - `doubt.since` is a hint, not a boundary: it comes from our server's clock (which may have been moved), renewing a turn
+    replaces it, and the charge itself may carry Funtico's own time. Do not answer `false` just because a purchase is dated
+    before `since`: look for any purchase of that case by that player.
   - The client does not send the charge if its turn could run out before the charge times out (15 s), e.g. after sleep.
   - Several save-server processes on the same machine may share the data volume (two containers overlap during a deploy).
     Every read-decide-write of a player's record happens under an exclusive lock file, never held while waiting for
     Funtico; after `verifyPurchase` answers, the record is read again, and if the turn changed meanwhile the answer is
     `busy`. If the lock cannot be taken within 0.4 s: 500, no turn, no charge. A lock left by a dead process is
-    removed after 10 s; a process that lost its lock does not write.
+    removed after 10 s; a process that lost its lock does not write. A turn is never granted later than 2.9 s after the
+    request arrived (504): the client is no longer waiting for it.
   - If the recorded turn is damaged, `verifyPurchase` runs with `doubt: { since: 0 }` (time unknown): `true` opens the case,
-    `false` does not grant a turn.
+    `false` does not grant a turn yet: the damaged turn is replaced by one that belongs to nobody and lasts 120 s (`busy`).
+    When it is over, `verifyPurchase` runs again, still with `since: 0`, and a certain `false` grants a turn. The entry as it
+    was is kept in `was`, only for a person to look at.
   - Today's Funtico SDK has no in-app purchase and so no idempotent purchase id (`idempotencyKey` exists only for joining
     rooms). If one is added, the shop must send the purchase id we already keep and repeat, as a second barrier.
 - **What it cannot check:** the `needs` mark comes from the browser. A modified client can leave it out, as it can already

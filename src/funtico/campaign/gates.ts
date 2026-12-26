@@ -425,19 +425,22 @@ export class CaseGates {
     if (view?.open.includes(chapter)) return 'given'; // aunque no se haya podido apuntar aquí
     if (notBought) return 'no';
     if (!inDoubt) return 'unknown';
-    return this.lock(gateKey(this.d.userId, chapter), () => this.whoHolds(chapter)).catch((): 'unknown' => 'unknown');
+    return this.lock(gateKey(this.d.userId, chapter), (alone) => this.whoHolds(chapter, alone === true)).catch((): 'unknown' => 'unknown');
   }
 
   /** Dentro del cerrojo. Solo pedir turno dice si lo tiene otro; si resulta que nos lo dan, se suelta: aquí no se cobra. */
-  private async whoHolds(chapter: number): Promise<'given' | 'unknown' | { busy: number }> {
-    const { open, pending } = this.ledger(chapter);
+  private async whoHolds(chapter: number, alone: boolean): Promise<'given' | 'unknown' | { busy: number }> {
+    const { open, pending, hold } = this.ledger(chapter);
     if (open) return 'given';
     if (pending) return 'unknown'; // otra pestaña la ha dejado dudosa: ese turno, que es el nuestro, no se suelta
     const turn = await this.takeTurn(chapter);
     if (turn === 'given') return turn;
     if (turn === null || turn === 'not-sent') return 'unknown';
     if ('busy' in turn) return turn;
-    await turn.release();
+    // Sin navigator.locks (`alone` false) otra pestaña puede haber leído el id recién escrito y estar a punto de pagar con
+    // este mismo turno, sin que el libro lo diga aún: no se suelta nunca. Con él, tampoco si quedaba algo de antes (el id ya
+    // estaba, o hay una compra apuntada). Caduca solo
+    if (alone && hold === undefined && !this.ledger(chapter).pending) await turn.release();
     return 'unknown';
   }
 

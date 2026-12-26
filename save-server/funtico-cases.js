@@ -18,7 +18,7 @@
 // jugador (no se gasta nada); por compra hace falta `verifyPurchase`, que HOY NO EXISTE: Funtico no ha dicho cómo se
 // cobra ni cómo se consulta una compra. Sin él se contesta 409 `purchase_unavailable` y no se abre.
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Expedientes que pueden llevar candado (los de src/funtico/campaign/gates.ts; un test comprueba que coinciden). */
@@ -36,6 +36,14 @@ export const HOLD_MS = 120_000;
 export const LOCK_WAIT_MS = 400;
 /** Edad a la que un cerrojo se da por abandonado (proceso muerto): su tramo son milisegundos. */
 export const LOCK_STALE_MS = 10_000;
+/** Edad a la que, al arrancar, se borra un .tmp de quien murió escribiendo: escribirlo son milisegundos. */
+export const TMP_STALE_MS = 3_600_000;
+/** .tmp de la versión anterior, sueltos entre los libros: `<jugador>.json.<pid>.<uuid>.tmp`. */
+const TMP_RE = /^([^.]+)\.json\.\d+\.[0-9a-f-]{36}\.tmp$/;
+/** Carpeta de los .tmp de un jugador; solo existe mientras se escribe su libro (o si alguien murió escribiéndolo). */
+const TMP_DIR_RE = /^[^.]+\.tmp$/;
+/** Dos peticiones del mismo id llegadas con menos diferencia que esta no se dan por ordenadas (relojes de dos procesos). */
+const ASKED_SLACK_MS = 50;
 const HOLDER_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
@@ -62,7 +70,8 @@ function countItem(body, itemId) {
  *        para cobrar en el cliente. Ante la duda (error, respuesta rara, consulta que puede ir con retraso) se lanza;
  *        cualquier otro valor cuenta como duda: 502, sin abrir. Por defecto no hay. `doubt` = hay un turno concedido en
  *        `since` (ms) que nadie ha soltado: pudo cobrar. false afirma también que ESE cobro ya no va a aparecer.
- *        `since: 0` = el turno apuntado está dañado y no se sabe de cuándo es.
+ *        `since: 0` = el turno apuntado está (o estaba) dañado y no se sabe de cuándo es. `since` es orientativo: no
+ *        sirve para descartar una compra por ser anterior.
  * @param {number} [o.verifyMs]  tope desde que llega la petición (`since`: identificar al jugador, la cola y `verifyPurchase`):
  *        pasado, 504 `purchase_timeout`, sin abrir ni tocar el libro
  * @returns {null | {list:Function, needs:Function, open:Function, reserve:Function, release:Function}} null = apagado (a medias también, con aviso)
@@ -84,6 +93,18 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     log.warn('[funtico] expedientes: no se pudo crear su directorio; apagados en el servidor');
     return null;
   }
+  const looseTmp = new Map(); // jugador → sus .tmp sueltos de la versión anterior vistos al arrancar y aún recientes
+  try {
+    for (const name of readdirSync(ledgerDir)) {
+      const player = TMP_RE.exec(name)?.[1];
+      if (!player && !TMP_DIR_RE.test(name)) continue;
+      const path = join(ledgerDir, name);
+      const s = statSync(path, { throwIfNoEntry: false }); // puede estar usándolo otro proceso (deploy)
+      if (!s || (!player && !s.isDirectory())) continue;
+      if (Date.now() - s.mtimeMs > TMP_STALE_MS) rmSync(path, { recursive: true, force: true });
+      else if (player) looseTmp.set(player, [...(looseTmp.get(player) ?? []), path]);
+    }
+  } catch { log.warn('[funtico] expedientes: no se pudieron limpiar los .tmp viejos'); }
   const locks = new Map(); // userId → promesa de la última petición (una a la vez por jugador)
 
   /** Libro del jugador: { "3": { needs, open, by?, at? } }. Ilegible → lanza: no se pisa a ciegas un derecho ya dado. */
@@ -96,11 +117,14 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     if (!isObj(ledger)) throw new Error('libro de expedientes ilegible');
     return ledger;
   }
+  const tmpDirOf = (userId) => join(ledgerDir, `${userId}.tmp`);
   /** `mine` lanza si el cerrojo ya no es de quien guarda: se mira lo último, tras la parte lenta (fsync). */
   function save(userId, ledger, mine) {
     const file = join(ledgerDir, `${userId}.json`);
-    const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+    const tmpDir = tmpDirOf(userId);
+    const tmp = join(tmpDir, `${process.pid}.${randomUUID()}`);
     try {
+      mkdirSync(tmpDir); // dropTmp la acaba de quitar: si está, es de otro que también cree tener el cerrojo
       const fd = openSync(tmp, 'wx');
       try {
         writeFileSync(fd, JSON.stringify(ledger));
@@ -111,6 +135,8 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     } catch (err) {
       try { rmSync(tmp, { force: true }); } catch { /* manda el error de escritura */ }
       throw err;
+    } finally {
+      try { rmdirSync(tmpDir); } catch { /* con algo dentro o ya quitada: lo mira dropTmp */ }
     }
     // El cambio de nombre también a disco. Si esto falla el libro ya es el nuevo: se avisa y vale
     try {
@@ -121,30 +147,39 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
 
   const lockToken = (path) => { try { return readFileSync(path, 'utf8'); } catch (err) { if (err?.code === 'ENOENT') return null; throw err; } };
 
-  /** Quita un cerrojo abandonado. Se aparta con un nombre propio y se mira qué se apartó: si era otro, vivo, se devuelve. */
+  /**
+   * Quita un cerrojo abandonado. Si justo entonces otro ya lo había quitado y puesto el suyo, se quita ese: su dueño no
+   * podrá guardar (`mine`, dropTmp) y dará error. No se le devuelve: si ya hubiera acabado, nadie soltaría lo devuelto.
+   */
   function dropStale(path) {
-    const seen = lockToken(path);
     let age;
     try { age = Date.now() - statSync(path).mtimeMs; } catch (err) { if (err?.code === 'ENOENT') return; throw err; }
-    if (seen === null || Math.abs(age) < LOCK_STALE_MS) return; // en valor absoluto: un salto del reloj no lo deja puesto
-    const aside = `${path}.${randomUUID()}.tmp`;
-    try { renameSync(path, aside); } catch (err) { if (err?.code === 'ENOENT') return; throw err; }
-    try {
-      if (lockToken(aside) !== seen) linkSync(aside, path); // si ya hay otro puesto, falla; el dueño del apartado no guardará
-      else log.warn('[funtico] expedientes: se ha quitado un cerrojo abandonado');
-    } catch (err) {
-      if (err?.code !== 'EEXIST') throw err;
-    } finally { rmSync(aside, { force: true }); }
+    if (Math.abs(age) < LOCK_STALE_MS) return; // en valor absoluto: un salto del reloj no lo deja puesto
+    rmSync(path, { force: true });
+    log.warn('[funtico] expedientes: se ha quitado un cerrojo abandonado');
+  }
+
+  /**
+   * Con el cerrojo recién cogido y antes de leer: los .tmp de ese jugador son de quien murió o perdió el cerrojo. Sin su
+   * .tmp, quien se quedó parado entre `mine` y el cambio de nombre ya no puede pisar el libro al despertar. Están en su
+   * carpeta (y los de la versión anterior, apuntados al arrancar): no se recorre la de todos los jugadores.
+   */
+  function dropTmp(userId) {
+    rmSync(tmpDirOf(userId), { recursive: true, force: true });
+    const loose = looseTmp.get(String(userId));
+    if (!loose) return;
+    for (const path of loose) rmSync(path, { force: true });
+    looseTmp.delete(String(userId));
   }
 
   /**
    * `fn(save)`, SÍNCRONA, sin que otro proceso toque el libro de ese jugador: creación exclusiva de `<jugador>.lock`. Si no
-   * se consigue en LOCK_WAIT_MS, lanza. A quien se quedó parado y le quitaron el cerrojo, `save` le lanza sin escribir.
+   * se consigue en LOCK_WAIT_MS (ni pasado `limit`), lanza. A quien se quedó parado y le quitaron el cerrojo, `save` le lanza sin escribir.
    */
-  async function locked(userId, fn) {
+  async function locked(userId, fn, limit = Infinity) {
     const path = join(ledgerDir, `${userId}.lock`);
     const token = randomUUID();
-    const until = performance.now() + LOCK_WAIT_MS;
+    const until = Math.min(performance.now() + LOCK_WAIT_MS, limit);
     for (;;) {
       let fd = null;
       try { fd = openSync(path, 'wx'); } catch (err) { if (err?.code !== 'EEXIST') throw err; }
@@ -152,6 +187,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         let signed = false;
         try {
           try { writeFileSync(fd, token); signed = true; } finally { closeSync(fd); }
+          dropTmp(userId);
           return fn((ledger) => save(userId, ledger, () => { if (lockToken(path) !== token) throw new Error('cerrojo del libro perdido'); }));
         } finally {
           try {
@@ -216,19 +252,22 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
 
   /**
    * El turno para cobrar sin soltar. `damaged` = no se entiende: no se sabe si alguien está cobrando, y no se da otro.
-   * `key` cambia si cambia el turno: es lo que se compara tras esperar al verificador.
+   * `key` cambia si cambia el turno: es lo que se compara tras esperar al verificador. Sin turno lleva el último soltado
+   * (`freed`): si mientras se daba y se soltaba uno, no es la misma situación aunque tampoco haya turno.
    */
   function holdOf(entry) {
     const hold = entry?.hold;
     const fine = entry === undefined || (isObj(entry) && (entry.open === undefined || typeof entry.open === 'boolean')
-      && (hold === undefined || (isObj(hold) && typeof hold.id === 'string' && HOLDER_RE.test(hold.id) && typeof hold.turn === 'string' && Number.isFinite(hold.at))));
+      && (hold === undefined || (isObj(hold) && typeof hold.id === 'string' && HOLDER_RE.test(hold.id) && typeof hold.turn === 'string' && Number.isFinite(hold.at)
+        && (hold.asked === undefined || Number.isFinite(hold.asked)))));
     if (!fine) return { hold: null, damaged: true, key: `?${JSON.stringify(entry)}` };
-    return { hold: hold ?? null, damaged: false, key: hold ? `=${hold.turn}` : '' };
+    return { hold: hold ?? null, damaged: false, key: hold ? `=${hold.turn}` : entry?.freed ? `-${entry.freed.turn}` : '' };
   }
   /** Lo que se le cuenta al verificador del turno sin soltar. */
-  const doubtOf = ({ hold, damaged }) => (damaged ? { since: 0 } : hold && { since: Math.min(hold.at, now()) });
+  const doubtOf = ({ hold, damaged }) => (damaged || hold?.damaged ? { since: 0 } : hold && { since: Math.min(hold.at, now()) });
   const withoutHold = (entry) => { const { hold: _hold, ...rest } = isObj(entry) ? entry : {}; return rest; };
-  const opened = (entry, by) => ({ ...withoutHold(entry), open: true, by, at: new Date(now()).toISOString() });
+  /** Abierta. Si estaba dañada, `was` la guarda tal cual, igual que al repararla en `reserve`: es la única pista de lo que había. */
+  const opened = (entry, by) => ({ ...withoutHold(entry), ...(holdOf(entry).damaged ? { was: entry } : {}), open: true, by, at: new Date(now()).toISOString() });
   const holdLeft = (hold) => (hold ? Math.min(HOLD_MS, hold.at + HOLD_MS - now()) : 0);
   const busy = (ledger, ms) => { const v = view(ledger); return { ...v, body: { ...v.body, busy: Math.max(1, Math.ceil(ms / 1000)) } }; };
   const DAMAGED = 'turno ilegible';
@@ -250,7 +289,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         const entry = ledger[b.chapter];
         if (entry?.needs !== true) {
           // Una entrada dañada lo sigue siendo (`hold: null`): marcarla no puede borrar que quizá alguien estaba cobrando
-          ledger[b.chapter] = { ...(entry === undefined || isObj(entry) ? entry : { hold: null }), needs: true };
+          ledger[b.chapter] = { ...(entry === undefined || isObj(entry) ? entry : { hold: null, was: entry }), needs: true };
           save(ledger);
         }
         return view(ledger);
@@ -268,7 +307,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         if (no) {
           const after = load(userId);
           if (after[b.chapter]?.open === true) return view(after); // lo abrió otro proceso mientras tanto
-          if (b.by === 'purchase' && held.damaged && no.body.error === 'purchase_not_found') throw new Error(DAMAGED);
+          if (b.by === 'purchase' && held.damaged && no.body.error === 'purchase_not_found') return UNAVAILABLE; // no se sabe: al pedir turno se repara
           return no;
         }
         // Con los ítems o la compra comprobados se abre sea cual sea el turno de ahora; lo demás del libro, recién leído
@@ -286,8 +325,10 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     async reserve({ userId, bodyText, upstream, since = performance.now() }) {
       const b = bodyOf(bodyText, ['chapter', 'id']);
       if (!b || typeof b.id !== 'string' || !HOLDER_RE.test(b.id)) return INVALID;
+      const asked = now() - (performance.now() - since); // cuándo llegó esta petición, comparable entre procesos
       return oneAtATime(userId, async () => {
         let before = load(userId);
+        const until = since + verifyMs + LOCK_WAIT_MS; // tope de toda la petición: las esperas al cerrojo no se suman
         if (before[b.chapter]?.open === true) return view(before);
         // Concedido «en el futuro» (el reloj se atrasó): cuenta desde ahora, y se guarda para que de verdad acabe
         const ahead = (ledger) => holdOf(ledger[b.chapter]).hold?.at > now();
@@ -296,38 +337,60 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
             const ledger = load(userId);
             if (ahead(ledger)) {
               const entry = ledger[b.chapter];
-              ledger[b.chapter] = { ...entry, hold: { ...entry.hold, at: now() } };
+              ledger[b.chapter] = { ...entry, hold: { ...entry.hold, at: now(), asked: undefined } }; // `asked` es del reloj de antes
               save(ledger);
             }
             return ledger;
-          });
+          }, until);
           if (before[b.chapter]?.open === true) return view(before);
         }
-        const held = holdOf(before[b.chapter]);
-        const left = holdLeft(held.hold);
-        if (left > 0 && held.hold.id !== b.id) return busy(before, left);
-        // Caducado, propio, dañado o sin turno: siempre se comprueba; el dueño anterior pudo cobrar sin llegar a decirlo
-        const no = await refusal({ by: 'purchase', userId, chapter: b.chapter, upstream, since, doubt: doubtOf(held) });
-        if (no && no.body.error !== 'purchase_not_found') return no;
-        return locked(userId, (save) => {
-          const ledger = load(userId);
-          const entry = ledger[b.chapter];
-          if (entry?.open === true) return view(ledger);
-          if (!no) {
-            ledger[b.chapter] = opened(entry, 'purchase');
-            save(ledger);
-            return view(ledger);
-          }
-          const current = holdOf(entry);
-          if (current.damaged) throw new Error(DAMAGED);
-          // Otro proceso ha dado o soltado un turno mientras se preguntaba: ese «no» era sobre otra situación
-          if (current.key !== held.key) return busy(ledger, holdLeft(current.hold));
-          const turn = randomUUID();
-          ledger[b.chapter] = { ...entry, hold: { id: b.id, turn, at: now() } };
-          save(ledger); // en disco antes de dar permiso
-          const answer = view(ledger);
-          return { ...answer, body: { ...answer.body, turn, seconds: HOLD_MS / 1000 } };
-        });
+        for (;;) {
+          const held = holdOf(before[b.chapter]);
+          const left = holdLeft(held.hold);
+          if (left > 0 && held.hold.id !== b.id) return busy(before, left);
+          // Caducado, propio, dañado o sin turno: siempre se comprueba; el dueño anterior pudo cobrar sin llegar a decirlo
+          const no = await refusal({ by: 'purchase', userId, chapter: b.chapter, upstream, since, doubt: doubtOf(held) });
+          if (no && no.body.error !== 'purchase_not_found') return no;
+          const answer = await locked(userId, (save) => {
+            const ledger = load(userId);
+            const entry = ledger[b.chapter];
+            if (entry?.open === true) return view(ledger);
+            if (!no) {
+              ledger[b.chapter] = opened(entry, 'purchase');
+              save(ledger);
+              return view(ledger);
+            }
+            const current = holdOf(entry);
+            if (current.damaged) {
+              // Quizá alguien está cobrando: se cambia por un turno de nadie que empieza ahora. Al caducar se vuelve a comprobar
+              log.warn('[funtico] expedientes: turno ilegible; se cuenta como una compra dudosa desde ahora');
+              // `was`: la entrada tal como estaba, para mirarla a mano (p. ej. si parecía abierta). Nada la lee
+              ledger[b.chapter] = { ...(entry?.needs === true ? { needs: true } : {}), was: entry, hold: { id: `x-${randomUUID()}`, turn: randomUUID(), at: now(), damaged: true } };
+              save(ledger);
+              return busy(ledger, HOLD_MS);
+            }
+            // El turno es de una petición posterior de este mismo `id`: a esta ya no la espera nadie (recargó, o es otra
+            // pestaña). Renovarlo dejaría sin efecto el `release` de aquella y a todos esperando hasta que caduque
+            if (current.hold?.id === b.id && current.hold.asked > asked + ASKED_SLACK_MS && holdLeft(current.hold) > 0) return busy(ledger, holdLeft(current.hold));
+            // Lo mismo si aquel turno, pedido después que este, ya se soltó. Uno «del futuro» (reloj atrasado) no dice nada
+            const freed = current.hold ? null : entry?.freed;
+            if (freed?.asked > asked + ASKED_SLACK_MS && freed.asked <= now()) return busy(ledger, 0);
+            if (current.key !== held.key) {
+              // Otro proceso ha dado o soltado un turno mientras se preguntaba: ese «no» era sobre otra situación. Si el turno
+              // es de este mismo `id` (una petición anterior suya), no es otro dispositivo: se pregunta otra vez, con ese turno
+              return current.hold?.id === b.id ? { again: ledger } : busy(ledger, holdLeft(current.hold));
+            }
+            // Quien lo pidió ya no espera: sería un turno sin dueño, que bloquea a los demás hasta caducar
+            if (performance.now() > until) return reply(504, 'purchase_timeout');
+            const turn = randomUUID();
+            ledger[b.chapter] = { ...entry, hold: { id: b.id, turn, at: now(), asked } };
+            save(ledger); // en disco antes de dar permiso
+            const v = view(ledger);
+            return { ...v, body: { ...v.body, turn, seconds: HOLD_MS / 1000 } };
+          }, until);
+          if (!answer.again) return answer;
+          before = answer.again;
+        }
       });
     },
 
@@ -340,7 +403,7 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
         const { hold, damaged } = holdOf(ledger[b.chapter]);
         if (damaged) throw new Error(DAMAGED);
         if (hold?.turn === b.turn) {
-          ledger[b.chapter] = withoutHold(ledger[b.chapter]);
+          ledger[b.chapter] = { ...withoutHold(ledger[b.chapter]), freed: { turn: hold.turn, asked: hold.asked } };
           save(ledger);
         }
         return view(ledger);
