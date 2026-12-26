@@ -372,6 +372,11 @@ async function run(browser, name, [w, h], fn) {
   let page = null;
   try {
     page = await ctx.newPage();
+    // `?lang=` no pasa de página: sin esto, al cambiar de página manda el idioma del sistema (es en el iMac, en en el CI)
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, 'language', { get: () => 'en-US' });
+      Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+    });
     await page.setViewport({ width: w, height: h });
     page.on('pageerror', (e) => problems.push(`${name}: error de página: ${e.message.split('\n')[0]}`));
     page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.some((re) => re.test(m.text()))) problems.push(`${name}: console.error: ${m.text().slice(0, 200)}`); });
