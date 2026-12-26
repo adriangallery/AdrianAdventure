@@ -1331,6 +1331,24 @@ test('F12.6b11-5: la marca de pagada solo se quita con la plaza, la partida juga
   assert.deepEqual(flow.roomMarks(7001).map((m) => [m.done, m.paid]), [[true, undefined]]);
 });
 
+test('F12.6b18-1: renunciada por pagada y sin intentos: aunque la lista la siga dando por pagada, no vuelve a abrirse sola', async () => {
+  const x = await emptyRoom({ prePaid: true });
+  x.answers(no(409, 'room_entry_used'));
+  x.go({ roomId: A }); await x.at('seat');
+  await x.answer(() => x.s.onMain());
+  await x.answer(() => x.s.onAlt()); await x.next();
+  assert.equal(x.s.next.key, 'RoomsScene');
+  assert.deepEqual(await lobbyRows(x), [[A, 'play']], 'sigue en la lista, para abrirla a mano');
+  assert.deepEqual([x.marks(), x.M.flow.isPaid(7001, A)], [{ A: true }, false]);
+  assert.equal(await x.M.flow.pendingRoom(x.real), null);
+  // abrirla a mano y volver a intentarlo sí la deja pendiente
+  x.go({ roomId: A }); await x.at('seat');
+  assert.deepEqual(x.marks(), { A: true });
+  x.answers(PAID);
+  await x.answer(() => x.s.onMain());
+  assert.equal(x.M.flow.isPaid(7001, A), true);
+});
+
 test('F12.6b11-5: insistir solo vale con reserva o cobro en duda en el servidor; con el estado vacío o sin leer, no', async () => {
   for (const [what, state, quits] of [
     ['reserva', { ok: true, value: { ...EMPTY, reserved: WAS } }, true], ['duda', { ok: true, value: { ...EMPTY, doubt: WAS } }, true],

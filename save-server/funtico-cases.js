@@ -19,8 +19,8 @@
 // cobra ni cómo se consulta una compra. Sin él se contesta 409 `purchase_unavailable` y no se abre.
 import { randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { syncDir, writeSynced } from './funtico-durable.js';
+import { dirname, join } from 'node:path';
+import { mkdirGrown, syncDir, writeSynced } from './funtico-durable.js';
 
 /** Expedientes que pueden llevar candado (los de src/funtico/campaign/gates.ts; un test comprueba que coinciden). */
 export const GATED_CASES = Object.freeze([3, 4, 5]);
@@ -90,9 +90,15 @@ export function createCases({ itemId, itemCount, env, dir, verifyPurchase = null
     return null;
   }
   const ledgerDir = join(dir, 'cases', env);
-  try { mkdirSync(ledgerDir, { recursive: true }); } catch {
+  let grown;
+  try { grown = mkdirGrown(ledgerDir); } catch {
     log.warn('[funtico] expedientes: no se pudo crear su directorio; apagados en el servidor');
     return null;
+  }
+  // Las carpetas recién creadas, también a disco: si un corte de luz se las llevara, se iría el turno de quien está cobrando.
+  // Las de encima, siempre: las pudo crear otro (cases, funtico y el directorio de datos)
+  for (const d of new Set([...grown, dirname(ledgerDir), dirname(dirname(ledgerDir)), dirname(dir)])) {
+    try { syncDir(d); } catch { log.warn('[funtico] expedientes: no se pudo asegurar en disco una carpeta del libro'); }
   }
   const looseTmp = new Map(); // jugador → sus .tmp sueltos de la versión anterior vistos al arrancar y aún recientes
   try {

@@ -420,7 +420,7 @@ export class RoomScene extends Screen {
     const st = release && !j.ok && !paid && !refused && insisted ? await this.bridge.getRoomState(roomId) : null;
     const held = !!st?.ok && !st.value.joined && !!(st.value.reserved || st.value.doubt);
     const quit = release && !j.ok && !paid && releaseStands(j.error, held);
-    if (quit && r && this.tries.get(roomId) === n) markRoom(userId, r, true, true);
+    if (quit && r && this.tries.get(roomId) === n) markRoom(userId, r, true, true, undefined, j.error.serverCode === 'room_entry_used');
     if (!this.alive(v)) { if (refused && !release) void this.readState(roomId, userId, n); return; }
     this.busy = false;
     if (quit) { this.scene.start('RoomsScene'); return; }

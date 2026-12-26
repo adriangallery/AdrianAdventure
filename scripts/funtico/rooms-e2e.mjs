@@ -431,7 +431,7 @@ async function main() {
     }
     // La misma entrada y la sala pasa a gratis: con ella no se entra; comprobar o renunciar, que vuelve a la lista
     await patch(page, 'listRooms', { ok: true, value: listed.value.map((r) => (r.id === CONTENDER ? { ...r, entryFee: 0, currency: 0, isFree: true, prizePool: 0, prizes: [] } : r)) });
-    await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved: { entryFee: 1500, currency: listed.value.find((r) => r.id === CONTENDER).currency } } });
+    await patch(page, 'getRoomState', { ok: true, value: { joined: false, reserved: { entryFee: 1500, currency: listed.value.find((r) => r.id === CONTENDER).currency }, waitMs: 110000 } });
     await tap(page, 'room-main');
     await waitFor(page, 'error');
     await patch(page, 'listRooms', null);
@@ -446,7 +446,9 @@ async function main() {
       ['error-llena', { code: 'rejected', message: 'Rooms/join-room 409', status: 409, serverCode: 'room_full' }, 'rooms.err.full'],
       ['error-saldo', { code: 'rejected', message: 'Rooms/join-room 400', status: 400, serverCode: 'insufficient_balance' }, 'rooms.err.balance'],
       ['error-caido', { code: 'network', message: 'Rooms/join-room 502', status: 502, serverCode: 'funtico_unavailable' }, 'rooms.err.joinDown'],
+      ['error-sin-intentos', { code: 'rejected', message: 'Rooms/join-room 409', status: 409, serverCode: 'room_entry_used' }, 'rooms.err.used'],
     ]) {
+      const unsure = error.code === 'network' || error.serverCode === 'room_entry_used';
       await patch(page, 'joinRoom', no(error));
       await tap(page, 'room-main');
       await waitFor(page, 'error');
@@ -459,7 +461,7 @@ async function main() {
       await waitFor(page, 'list');
       await tap(page, 'room-0-join');
       await waitFor(page, 'confirm');
-      check((await scr(page, 'alert')) === (error.code === 'network' ? J['rooms.unsure'] : ''), `[${lang}] ${name}: sale al lobby y al volver ${error.code === 'network' ? 'avisa de la entrada sin confirmar' : 'no hay aviso'}`);
+      check((await scr(page, 'alert')) === (unsure ? J['rooms.unsure'] : ''), `[${lang}] ${name}: sale al lobby y al volver ${unsure ? 'avisa de la entrada sin confirmar' : 'no hay aviso'}`);
     }
     await patch(page, 'joinRoom', null);
     await patch(page, 'startRoom', no({ code: 'network', message: 'down' }));
